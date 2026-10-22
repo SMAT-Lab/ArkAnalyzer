@@ -316,6 +316,20 @@ describe('Infer Array Test', () => {
         const stmt = method?.getCfg()?.getStmts()[1];
         assert.equal(stmt?.toString(), 'ptrinvoke this.onClick2<@inferType/Field.ts: TestPTA.%AM1(number)>(2)');
     });
+
+    it('test Dynamic Import', () => {
+        const fileId = new FileSignature(projectScene.getProjectName(), 'CorrectType.ts');
+        const file = projectScene.getFile(fileId);
+        const importLocal = file?.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals().get('%0');
+        assert.isDefined(importLocal);
+        if (importLocal) {
+            assert.equal(importLocal.getType().toString(), '@built-in/lib.es5.d.ts: Promise<@inferType/constants.ts: %dflt>');
+        }
+        const stmts = file?.getDefaultClass()?.getMethodWithName('%AM0')?.getCfg()?.getStmts();
+        if (stmts) {
+            assert.equal(stmts[2].toString(), '%0 = staticinvoke <@inferType/constants.ts: %dflt.globalFunction()>()');
+        }
+    });
 });
 
 describe('function Test', () => {

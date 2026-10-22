@@ -45,3 +45,5 @@ class CatManager extends ManageAnimal {
         this.animal.makeSound(); // invokeExpr is Animal.makeSound
     }
 }
+
+import('./constants').then(c => c.globalFunction());
