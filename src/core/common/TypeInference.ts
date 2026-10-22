@@ -23,7 +23,7 @@ import {
     ArkInstanceFieldRef,
     ArkParameterRef,
     ArkStaticFieldRef,
-    GlobalRef
+    GlobalRef,
 } from '../base/Ref';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkReturnStmt, Stmt } from '../base/Stmt';
 import {
@@ -86,7 +86,7 @@ import {
     INSTANCE_INIT_METHOD_NAME,
     LEXICAL_ENV_NAME_PREFIX,
     STATIC_INIT_METHOD_NAME,
-    UNKNOWN_FILE_NAME
+    UNKNOWN_FILE_NAME,
 } from './Const';
 import { EMPTY_STRING } from './ValueUtil';
 import { ImportInfo } from '../model/ArkImport';
@@ -936,7 +936,14 @@ export class TypeInference {
         importInfo.setImportClauseName(ALL);
         importInfo.setImportFrom(from);
         importInfo.setDeclaringArkFile(arkClass.getDeclaringArkFile());
-        return TypeInference.parseArkExport2Type(importInfo.getLazyExportInfo()?.getArkExport());
+        const type = TypeInference.parseArkExport2Type(importInfo.getLazyExportInfo()?.getArkExport());
+        if (type) {
+            const promise = arkClass.getDeclaringArkFile().getScene().getSdkGlobal(PROMISE);
+            if (promise instanceof ArkClass) {
+                return new ClassType(promise.getSignature(), [type]);
+            }
+        }
+        return null;
     }
 
     public static replaceTypeWithReal(type: Type, realTypes?: Type[], visited: Set<Type> = new Set()): Type {
