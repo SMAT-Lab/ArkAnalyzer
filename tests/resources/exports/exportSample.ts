@@ -16,6 +16,7 @@
 import { cc } from './test';
 import dfs, { something } from './else';
 import { Constants } from './api';
+import {} from './test';
 
 export * as z from './test'; //kind 278
 

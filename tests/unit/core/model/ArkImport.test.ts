@@ -16,6 +16,7 @@
 import { assert, describe, expect, it } from 'vitest';
 import { buildScene } from '../../common';
 import path from 'path';
+import { ImportType } from '../../../../src/core/model/ArkImport';
 
 describe('ArkImport Position Test', () => {
     const scene = buildScene(path.join(__dirname, '../../../resources/exports'));
@@ -109,5 +110,11 @@ describe('ArkImport Position Test', () => {
         const tsPosition = importInfo!.getOriginTsPosition();
         expect(tsPosition.getLineNo()).eq(17);
         expect(tsPosition.getColNo()).eq(15);
+    });
+
+    it('test empty import {} from', async () => {
+        const importInfo = arkFile?.getImportInfos().find(i => i.getImportType() === '');
+        assert.isDefined(importInfo);
+        expect(importInfo!.getImportClauseName()).toMatch(/^%Empty\d+$/);
     });
 });
