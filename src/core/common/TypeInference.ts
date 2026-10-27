@@ -1076,7 +1076,14 @@ export class TypeInference {
         importInfo.setImportClauseName(ALL);
         importInfo.setImportFrom(from);
         importInfo.setDeclaringArkFile(arkClass.getDeclaringArkFile());
-        return TypeInference.parseArkExport2Type(importInfo.getLazyExportInfo()?.getArkExport());
+        const type = TypeInference.parseArkExport2Type(importInfo.getLazyExportInfo()?.getArkExport());
+        if (type) {
+            const promise = arkClass.getDeclaringArkFile().getScene().getSdkGlobal(PROMISE);
+            if (promise instanceof ArkClass) {
+                return new ClassType(promise.getSignature(), [type]);
+            }
+        }
+        return null;
     }
 
     public static replaceTypeWithReal(type: Type, realTypes?: Type[], visited?: Set<Type>): Type {
