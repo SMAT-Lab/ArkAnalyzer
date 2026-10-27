@@ -30,7 +30,7 @@ export const FUNCTION = 'Function';
 export const CALL = 'call';
 
 export const TEMP_EXPORT_ALL_PREFIX = NAME_PREFIX + ALL;
-
+export const TEMP_IMPORT_EMPTY_PREFIX = NAME_PREFIX + 'Empty';
 // ast const
 export const DECLARE_KEYWORD = 'DeclareKeyword';
 export const NULL_KEYWORD = 'null';
