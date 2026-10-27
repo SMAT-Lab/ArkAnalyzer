@@ -304,8 +304,7 @@ export class IRInference {
         this.inferBase(ref, arkMethod);
         const baseType: Type = TypeInference.replaceAliasType(ref.getBase().getType());
         if (baseType instanceof ArrayType && ref.getFieldName() !== 'length') {
-            // 本 ref 即将被 ArkArrayRef 替换——temp 行随之 retire（数组访问无字段归宿，纯 retire；dynamic ref 独占行无共享者）。
-            ref.retireTemp();
+            // 本 ref 即将被 ArkArrayRef 替换。temp 行钉活（产物无字段归宿可记）。
             return new ArkArrayRef(ref.getBase(), ValueUtil.createConst(ref.getFieldName()));
         }
 
@@ -359,14 +358,25 @@ export class IRInference {
         const registry = SignatureCanonicalizerRegistry.getInstance();
         const existingId = registry.fieldSigCanonicalizer.getExistingId(staticSig);
         if (existingId !== -1) {
-            // 替换埋葬：static params 形态（新 ref 自走首路径，旧 ref 纯 retire）。
-            ref.retireTemp();
+            // 替换埋葬：static params 形态（新 ref 自走首路径，旧 ref 埋葬带 formal 归宿——
+            // 调用方替换不到位时旧 ref 经 getReplacement 三级兜底仍可解析，不落 no signature）。
+            ref.retireTempTo(existingId);
             return new ArkStaticFieldRef(registry.fieldSigCanonicalizer.get(existingId)!);
         }
-        // formal miss：unclear stub 经 route 干净注册 temp，再就地演进（clear declaring/type 入 temp 行，不入 formal），形态与 formal 命中路径统一。
-        const staticRef = new ArkStaticFieldRef(ArkSignatureBuilder.buildFieldSignatureFromFieldName(resolution.fieldName, true));
+        // formal miss：行共享——temp-held 旧 ref 的行实例直接传入新 ref 构造（objectIdentity 幂等
+        // → 同一 temp ID），就地演进（applyFields）对旧 ref 持有者实时可见，升格时
+        // retireWithReplacement 迁移共享行、旧 ref 经 getReplacement 跟随。行不可共享
+        // （formal-held / 行已 retire）时回退新建 stub，演进命中 formal 则旧 ref 埋葬带归宿。
+        const sharedTempId = ref.getFieldSigID() === -1 ? ref.getTempSigID() : undefined;
+        const sharedSig = sharedTempId !== undefined ? registry.tempFieldSigCanonicalizer.get(sharedTempId) : undefined;
+        const staticRef = new ArkStaticFieldRef(sharedSig ?? ArkSignatureBuilder.buildFieldSignatureFromFieldName(resolution.fieldName, true));
         staticRef.updateFieldSignature(resolution.fieldName, resolution.declaringOrID, resolution.type, resolution.staticFlag, resolution.namespaceDeclared);
-        ref.retireTemp();
+        if (sharedSig === undefined) {
+            const staticFormalId = staticRef.getFieldSigID();
+            if (staticFormalId > 0) {
+                ref.retireTempTo(staticFormalId);
+            }
+        }
         return staticRef;
     }
 
@@ -891,8 +901,8 @@ export class IRInference {
         }
         if (baseType instanceof ArrayType) {
             if (ref instanceof ArkInstanceFieldRef && ref.isDynamic()) {
-                // dynamic ref 被 ArkArrayRef 替换——纯 retire。
-                ref.retireTemp();
+                // dynamic ref 被 ArkArrayRef 替换。temp 行钉活（产物 ArkArrayRef 无字段归宿可记，
+                // 埋葬会使仍持有旧 ref 的一方的三级查找全落空）。
                 return new ArkArrayRef(ref.getBase(), TypeInference.getLocalFromMethodBody(fieldName, arkMethod) ?? ValueUtil.createConst(fieldName));
             }
             const arrayClass = SdkUtils.getSdkGlobal(Builtin.ARRAY);
@@ -910,8 +920,8 @@ export class IRInference {
             return null;
         }
         if (resolution.kind === 'getter') {
-            // 替换埋葬：getter 裸引用被 invokeExpr 替换——纯 retire（产物无字段归宿）。
-            ref.retireTemp();
+            // getter 裸引用被 invokeExpr 替换。temp 行钉活（产物无字段归宿可记，
+            // 埋葬会使仍持有旧 ref 的一方的三级查找全落空）。
             return resolution.value;
         }
         if (resolution.kind === 'params') {

@@ -70,11 +70,13 @@ export class CxxFieldRefInference extends FieldRefInference {
             // probe：miss 时 params 携带值空间成员（ns 导出的 class/enum 等，字段
             // 空间无 formal 归宿）——转换会走 clear+miss error 路由并多占一个
             // slot；miss 保持 update 就地演进后的 value（不 retire、不转换）。
-            if (SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.getExistingId(staticSig) !== -1) {
+            const existingId = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.getExistingId(staticSig);
+            if (existingId !== -1) {
                 // 替换埋葬：static params 形态——value 的 temp 行已被 update
                 // （就地演进保持），但 value 即将被返回的 static ref 替换（IR 层
-                // 替换）——纯 retire（params 值非 formal，无归宿记录）。
-                value.retireTemp();
+                // 替换）——埋葬带 formal 归宿（调用方替换不到位时 value 经
+                // getReplacement 三级兜底仍可解析）。
+                value.retireTempTo(existingId);
                 return new ArkStaticFieldRef(staticSig);
             }
         }
