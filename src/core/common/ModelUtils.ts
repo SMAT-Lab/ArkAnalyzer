@@ -34,7 +34,7 @@ import { ArkField } from '../model/ArkField';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import path from 'path';
 import { Sdk } from '../../Config';
-import { ALL, DEFAULT, TEMP_EXPORT_ALL_PREFIX, THIS_NAME } from './TSConst';
+import { ALL, DEFAULT, TEMP_EXPORT_ALL_PREFIX, TEMP_IMPORT_EMPTY_PREFIX, THIS_NAME } from './TSConst';
 import { buildDefaultExportInfo } from '../model/builder/ArkExportBuilder';
 import { ArkSignatureBuilder } from '../model/builder/ArkSignatureBuilder';
 import {
@@ -1075,7 +1075,7 @@ function findExportInfoInfileVisited(fromInfo: FromInfo, file: ArkFile, visited:
         }
     }
 
-    if (fromInfo.getOriginName() === ALL) {
+    if (fromInfo.getOriginName() === ALL || fromInfo.getOriginName().startsWith(TEMP_IMPORT_EMPTY_PREFIX)) {
         exportInfo = buildDefaultExportInfo(fromInfo, file);
         file.addExportInfo(exportInfo, ALL);
         return exportInfo;

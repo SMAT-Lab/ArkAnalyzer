@@ -20,6 +20,13 @@ import { IRUtils } from '../../common/IRUtils';
 import { ArkFile } from '../ArkFile';
 import { ModifierType } from '../ArkBaseModel';
 import { cloneText } from '../../common/StringUtils';
+import { TEMP_IMPORT_EMPTY_PREFIX } from '../../common/TSConst';
+
+let tempIndex: number = 0;
+
+function importEmpty(): string {
+    return `${TEMP_IMPORT_EMPTY_PREFIX}${tempIndex++}`;
+}
 
 export function buildImportInfo(node: ts.ImportEqualsDeclaration | ts.ImportDeclaration, sourceFile: ts.SourceFile, arkFile: ArkFile): ImportInfo[] {
     if (ts.isImportDeclaration(node)) {
@@ -41,7 +48,7 @@ function buildImportDeclarationNode(node: ts.ImportDeclaration, sourceFile: ts.S
     let modifiers = 0;
     // just like: import '../xxx'
     if (!node.importClause) {
-        let importClauseName = '';
+        let importClauseName = importEmpty();
         let importInfo = new ImportInfo();
         importInfo.build(importClauseName, ImportType.NONE_IMPORT, importFrom, originFullPosition, modifiers);
         IRUtils.setComments(importInfo, node, sourceFile, arkFile.getScene().getOptions());
@@ -71,7 +78,12 @@ function buildImportDeclarationNode(node: ts.ImportDeclaration, sourceFile: ts.S
     // just like: import {xxx} from './yyy'
     if (ts.isNamedImports(node.importClause.namedBindings)) {
         const elements = node.importClause.namedBindings.elements;
-        if (elements === undefined) {
+        if (elements === undefined || elements.length === 0) {
+            let importClauseName = importEmpty();
+            let importInfo = new ImportInfo();
+            importInfo.build(importClauseName, ImportType.NONE_IMPORT, importFrom, originFullPosition, modifiers);
+            IRUtils.setComments(importInfo, node, sourceFile, arkFile.getScene().getOptions());
+            importInfos.push(importInfo);
             return importInfos;
         }
         elements.forEach(element => {
