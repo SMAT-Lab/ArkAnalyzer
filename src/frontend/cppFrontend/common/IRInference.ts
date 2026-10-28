@@ -844,7 +844,10 @@ export class IRInference {
                 model = type;
             }
             if (expr.getRealGenericTypes() !== undefined && originalObject instanceof UnclearReferenceType) {
-                expr.setRealGenericTypes(originalObject.getGenericTypes());
+                const realTypes = originalObject.getRealGenericTypes();
+                if (realTypes !== undefined) {
+                    expr.setRealGenericTypes(realTypes);
+                }
             }
         }
 

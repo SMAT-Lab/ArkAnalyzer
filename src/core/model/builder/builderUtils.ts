@@ -174,9 +174,8 @@ export function buildTypeParameters(
         }
     }
     typeParameters.forEach(typeParameter => {
-        const genericType = tsNode2Type(typeParameter, sourceFile, arkInstance);
+        const genericType = tsNode2Type(typeParameter, sourceFile, arkInstance, index++);
         if (genericType instanceof GenericType) {
-            genericType.setIndex(index++);
             genericTypes.push(genericType);
         }
 
@@ -342,48 +341,61 @@ export function buildGenericType(type: Type, arkInstance: ArkMethod | ArkField |
         if (gType) {
             return gType;
         }
-        const types = urType.getGenericTypes();
-        for (let i = 0; i < types.length; i++) {
-            const mayType = types[i];
+        const types = urType.getRealGenericTypes();
+        if (types === undefined) {
+            return urType;
+        }
+        const evolved: Type[] = [...types];
+        for (let i = 0; i < evolved.length; i++) {
+            const mayType = evolved[i];
             if (mayType instanceof UnclearReferenceType) {
-                types[i] = replace(mayType);
+                evolved[i] = replace(mayType);
             }
         }
-        return urType;
+        return new UnclearReferenceType(typeName, evolved);
     }
 
     if (type instanceof UnclearReferenceType) {
         return replace(type);
     } else if (type instanceof ClassType && arkInstance instanceof AliasType) {
-        type.setRealGenericTypes(arkInstance.getGenericTypes());
-    } else if (type instanceof UnionType || type instanceof TupleType) {
-        const types = type.getTypes();
+        return new ClassType(type.getClassSignature(), arkInstance.getGenericTypes());
+    } else if (type instanceof UnionType) {
+        const types = [...type.getTypes()];
         for (let i = 0; i < types.length; i++) {
             const mayType = types[i];
             if (mayType instanceof UnclearReferenceType) {
                 types[i] = replace(mayType);
             }
         }
+        return new UnionType(types, type.getCurrType());
+    } else if (type instanceof TupleType) {
+        const types = [...type.getTypes()];
+        for (let i = 0; i < types.length; i++) {
+            const mayType = types[i];
+            if (mayType instanceof UnclearReferenceType) {
+                types[i] = replace(mayType);
+            }
+        }
+        return new TupleType(types, type.getReadonlyFlag());
     } else if (type instanceof ArrayType) {
         const baseType = type.getBaseType();
         if (baseType instanceof UnclearReferenceType) {
-            type.setBaseType(replace(baseType));
+            return new ArrayType(replace(baseType), type.getDimension(), type.getReadonlyFlag());
         }
+        return type;
     } else if (type instanceof FunctionType) {
         const returnType = type.getMethodSignature().getType();
         if (returnType instanceof UnclearReferenceType) {
             type.getMethodSignature().getMethodSubSignature().setReturnType(replace(returnType));
         }
+        return type;
     }
     return type;
 }
 
 export function buildReturnType(node: TypeNode, sourceFile: ts.SourceFile, method: ArkMethod): Type {
     if (node.kind === ts.SyntaxKind.ThisType) {
-        return new ClassType(
-            method.getDeclaringArkClass().getSignature(),
-            method.getDeclaringArkClass().getGenericsTypes()
-        );
+        return new ClassType(method.getDeclaringArkClass().getSignature(), method.getDeclaringArkClass().getGenericsTypes());
     } else if (node) {
         return tsNode2Type(node, sourceFile, method);
     } else {
@@ -394,7 +406,8 @@ export function buildReturnType(node: TypeNode, sourceFile: ts.SourceFile, metho
 export function tsNode2Type(
     typeNode: ts.TypeNode | ts.TypeParameterDeclaration,
     sourceFile: ts.SourceFile,
-    arkInstance: ArkMethod | ArkClass | ArkField
+    arkInstance: ArkMethod | ArkClass | ArkField,
+    genericIndex?: number
 ): Type {
     if (ts.isTypeReferenceNode(typeNode)) {
         return buildTypeFromTypeReference(typeNode, sourceFile, arkInstance);
@@ -407,7 +420,7 @@ export function tsNode2Type(
     } else if (ts.isFunctionTypeNode(typeNode)) {
         return buildTypeFromFunctionType(typeNode, sourceFile, arkInstance);
     } else if (ts.isTypeParameterDeclaration(typeNode)) {
-        return buildTypeFromTypeParameter(typeNode, sourceFile, arkInstance);
+        return buildTypeFromTypeParameter(typeNode, sourceFile, arkInstance, genericIndex);
     } else if (ts.isTupleTypeNode(typeNode)) {
         const types: Type[] = [];
         typeNode.elements.forEach(element => {
@@ -431,8 +444,9 @@ export function tsNode2Type(
 }
 
 function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
-    const genericTypes: Type[] = [];
+    let genericTypes: Type[] | undefined;
     if (typeNode.typeArguments) {
+        genericTypes = [];
         for (const typeArgument of typeNode.typeArguments) {
             genericTypes.push(tsNode2Type(typeArgument, sourceFile, arkInstance));
         }
@@ -496,7 +510,7 @@ function buildTypeFromFunctionType(typeNode: ts.FunctionTypeNode, sourceFile: ts
     return new FunctionType(mtd.getSignature());
 }
 
-function buildTypeFromTypeParameter(typeNode: ts.TypeParameterDeclaration, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromTypeParameter(typeNode: ts.TypeParameterDeclaration, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField, index?: number): Type {
     const name = cloneText(typeNode.name.text);
     let defaultType;
     if (typeNode.default) {
@@ -506,7 +520,7 @@ function buildTypeFromTypeParameter(typeNode: ts.TypeParameterDeclaration, sourc
     if (typeNode.constraint) {
         constraint = tsNode2Type(typeNode.constraint, sourceFile, arkInstance);
     }
-    return new GenericType(name, defaultType, constraint);
+    return new GenericType(name, defaultType, constraint, index ?? 0);
 }
 
 export function buildTypeFromPreStr(preStr: string): Type {
@@ -635,7 +649,7 @@ export function unifyDeclaredTypeWithInitializer(declared: Type, initializer: Ty
         return unified !== declared.getBaseType() ? new ArrayType(unified, declared.getDimension()) : declared;
     }
     if (initializer instanceof ClassType && declared instanceof UnclearReferenceType &&
-        declared.getGenericTypes().length === 0 && initializer.getClassSignature().getClassName() === declared.getName()) {
+        (declared.getRealGenericTypes()?.length ?? 0) === 0 && initializer.getClassSignature().getClassName() === declared.getName()) {
         return initializer;
     }
     return declared;

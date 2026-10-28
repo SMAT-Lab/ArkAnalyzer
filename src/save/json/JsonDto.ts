@@ -247,7 +247,7 @@ export interface ArrayTypeDto {
 
 export interface UnclearReferenceTypeDto {
     name: string;
-    typeParameters: TypeDto[];
+    typeParameters?: TypeDto[];
 }
 
 export interface GenericTypeDto {

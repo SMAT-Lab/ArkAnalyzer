@@ -475,7 +475,7 @@ const TYPE_SERIALIZERS: TypeSerializerFn[] = [
         type instanceof UnclearReferenceType
             ? polymorphic('UnclearReferenceType', {
                   name: type.getName(),
-                  typeParameters: type.getGenericTypes().map(t => serializeType(t, active)),
+                  typeParameters: type.getRealGenericTypes()?.map(t => serializeType(t, active)),
               })
             : undefined,
     (type, active) =>

@@ -131,12 +131,13 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('TupleType self-reference', () => {
         it('TupleType contains itself in types array', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Pass empty array to constructor (stores reference), then push
-            // the TupleType itself. tupleType.types = types = [tupleType].
+            // Construction: TupleType constructor defensively copies the array, so the
+            // self-reference is injected directly into the internal array afterwards.
+            // tupleType.types = [tupleType].
             // getTypeString uses types.join(', ') which calls toString on each element.
             const types: any[] = [];
             const tupleType = new TupleType(types);
-            types.push(tupleType);
+            (tupleType as any).types.push(tupleType);
 
             // Verification: Does NOT overflow - same Array.join path as UnclearReferenceType.
             const result = tupleType.toString();

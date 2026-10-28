@@ -611,8 +611,8 @@ export class TypeInfo extends Type {
 }
 
 export class CxxNonType extends GenericType {
-    constructor(name: string, defaultType?: Type, isAutoType: boolean = false) {
-        super(name, defaultType);
+    constructor(name: string, defaultType?: Type, isAutoType: boolean = false, index: number = 0) {
+        super(name, defaultType, undefined, index);
     }
 }
 

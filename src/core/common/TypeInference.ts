@@ -742,13 +742,16 @@ export class TypeInference {
      * The original type is null if it failed to infer the type.
      * @param urType
      * @param arkClass
+     * @param arkMethod
      * @returns
      */
     public static inferUnclearRefType(urType: UnclearReferenceType, arkClass: ArkClass, arkMethod?: ArkMethod): Type | null {
-        const realTypes = urType.getGenericTypes();
-        this.inferRealGenericTypes(realTypes, arkClass);
-        if (urType.getName() === Builtin.ARRAY && realTypes.length > 0) {
-            return new ArrayType(realTypes[0], 1);
+        const realTypes = urType.getRealGenericTypes();
+        if (realTypes !== undefined) {
+            this.inferRealGenericTypes(realTypes, arkClass);
+            if (urType.getName() === Builtin.ARRAY && realTypes.length > 0) {
+                return new ArrayType(realTypes[0], 1);
+            }
         }
         const type = this.inferUnclearRefName(urType.getName(), arkClass, arkMethod);
         return type ? this.replaceTypeWithReal(type, realTypes) : null;
@@ -1321,7 +1324,8 @@ export class TypeInference {
             const types = type.getTypes().map(t => TypeInference.unwrapPromiseType(t));
             return new UnionType(types);
         } else if (type instanceof UnclearReferenceType && type.getName() === PROMISE) {
-            return type.getGenericTypes()[0];
+            const innerType = type.getRealGenericTypes()?.[0];
+            return innerType ? TypeInference.unwrapPromiseType(innerType) : type;
         }
         return type;
     }

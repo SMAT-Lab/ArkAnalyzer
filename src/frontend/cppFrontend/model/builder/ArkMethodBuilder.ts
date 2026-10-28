@@ -103,8 +103,7 @@ export function handleFunctionTemplateDecl(methodNode: CxxAstNode, mtd: ArkMetho
         if (innerNode.defaultArg) {
             defaultType = cxxNode2Type(innerNode, undefined);
         }
-        let templateType = new GenericType(typename, defaultType);
-        templateType.setIndex(++index);
+        const templateType = new GenericType(typename, defaultType, undefined, ++index);
         templateTypesArray.push(templateType);
     }
     mtd.setGenericTypes(templateTypesArray);

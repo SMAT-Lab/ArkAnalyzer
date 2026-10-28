@@ -252,18 +252,16 @@ export function buildTypeParameters(clsNode: CxxAstNode, sourceFile: CxxAstNode,
             if (innerNode.defaultArg) {
                 defaultType = cxxNode2Type(innerNode, arkInstance);
             }
-            let templateType = new GenericType(innerNode.name, defaultType);
-            templateType.setIndex(++index);
+            const templateType = new GenericType(innerNode.name, defaultType, undefined, ++index);
             genericTypes.push(templateType);
         } else if (innerNode.kind === AstKind.NonTypeTemplateParmDecl) {
             let templateType;
             if (innerNode.type.qualType === 'auto') {
-                templateType = new CxxNonType(innerNode.name, AutoType.getInstance());
+                templateType = new CxxNonType(innerNode.name, AutoType.getInstance(), false, ++index);
             } else {
                 const nonType = cxxNode2Type(innerNode, arkInstance, sourceFile);
-                templateType = new CxxNonType(innerNode.name, nonType);
+                templateType = new CxxNonType(innerNode.name, nonType, false, ++index);
             }
-            templateType.setIndex(++index);
             genericTypes.push(templateType);
         }
     }

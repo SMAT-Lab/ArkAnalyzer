@@ -925,10 +925,12 @@ export class TypeInference {
      * @returns
      */
     public static inferUnclearRefType(urType: UnclearReferenceType, arkClass: ArkClass): Type | null {
-        const realTypes = urType.getGenericTypes();
-        this.inferRealGenericTypes(realTypes, arkClass);
+        const realTypes = urType.getRealGenericTypes();
+        if (realTypes !== undefined) {
+            this.inferRealGenericTypes(realTypes, arkClass);
+        }
         if (urType.getName() === Builtin.ARRAY) {
-            return new ArrayType(realTypes[0] ?? AnyType.getInstance(), 1);
+            return new ArrayType(realTypes?.[0] ?? AnyType.getInstance(), 1);
         }
         const type = this.inferUnclearRefName(urType.getName(), arkClass);
         return type ? this.replaceTypeWithReal(type, realTypes) : null;

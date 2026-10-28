@@ -20,7 +20,29 @@ import { ArkNamespace } from '../model/ArkNamespace';
 import { ArkClass } from '../model/ArkClass';
 import { ArkMethod } from '../model/ArkMethod';
 import { ArkField } from '../model/ArkField';
-import { AliasType, ArrayType, ClassType, EnumValueType, FunctionType, IntersectionType, LexicalEnvType, TupleType, Type, UnionType } from '../base/Type';
+import {
+    AliasType,
+    AnyType,
+    ArrayType,
+    BigIntType,
+    BooleanType,
+    ClassType,
+    EnumValueType,
+    FunctionType,
+    IntersectionType,
+    LexicalEnvType,
+    LiteralType,
+    NeverType,
+    NullType,
+    NumberType,
+    StringType,
+    TupleType,
+    Type,
+    UndefinedType,
+    UnionType,
+    UnknownType,
+    VoidType,
+} from '../base/Type';
 import { AbstractInvokeExpr } from '../base/Expr';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
@@ -1002,6 +1024,110 @@ export class CanonicalizerValidator {
     }
 
     /**
+     * 校验 Type 空间的结构不变量，规则如下：
+     *
+     * TY1   DEFAULT 契约（正向断言）：get(0) 必须返回 UnknownType 单例，
+     *       且 useCount(0) >= 1（锚定引用存在，DEFAULT 恒不满足轮末回收条件）。
+     *
+     * TY2   clear 单例组占用 formal ID 1..11：Any/Boolean/Number/BigInt/String/
+     *       Null/Undefined/Void/Never/LiteralType.TRUE/LiteralType.FALSE 每个的
+     *       getOrCreateId 必须落在 [1,11] 且 get(id) 返回同一单例。违反说明
+     *       internDefaults 顺序被改变或单例空间被污染。
+     *
+     * TY3   formal ID 稠密性：[1, formalSize] 内每个 ID 都必须有条目。
+     *
+     * TY4   canonical 自反一致性：每个 formal ID 对应的 canonical 实例再次
+     *       getOrCreateId 必须得到同一 ID。违反说明该实例的 hash/equals 与
+     *       注册态脱节（身份字段构造后被变异——批 3.13/3.14 清理完成前的
+     *       已知风险点，Validator 可提前暴露）。
+     *
+     * TY5   单轨不变式：每个 formal 条目的 isUnclear() 必须为 false（违反说明
+     *       registry 构造后 isUnclear 行为改变——工厂路由与缓存脱节）。
+     *       temp 条目因无 dense 对外枚举 API，不参与本规则的逆向检查。
+     *
+     * TY6   值唯一性：任意两个不同 formal ID 不得持有 equals() 相等的 Type
+     *       实例（对齐 R5/N5/C5/F5/M5 的 hash 分组 + 组内两两比较模式）。
+     *
+     * 执行语义：与 formal 签名空间一致——全量执行、不中断、逐条收集。
+     *
+     * @returns 全部违规描述（空数组 = 空间干净）。
+     */
+    public static validateTypeSpace(): string[] {
+        const violations: string[] = [];
+        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+
+        const def = tc.get(0);
+        if (def !== UnknownType.getInstance()) {
+            violations.push('[type] TY1: get(0) must hold the DEFAULT (UnknownType singleton)');
+        }
+        if (tc.getUseCount(0) < 1) {
+            violations.push('[type] TY1: DEFAULT anchor (useCount >= 1) is missing — DEFAULT row becomes reclaimable');
+        }
+
+        const knownSingletons: { name: string; type: Type }[] = [
+            { name: 'AnyType', type: AnyType.getInstance() },
+            { name: 'BooleanType', type: BooleanType.getInstance() },
+            { name: 'NumberType', type: NumberType.getInstance() },
+            { name: 'BigIntType', type: BigIntType.getInstance() },
+            { name: 'StringType', type: StringType.getInstance() },
+            { name: 'NullType', type: NullType.getInstance() },
+            { name: 'UndefinedType', type: UndefinedType.getInstance() },
+            { name: 'VoidType', type: VoidType.getInstance() },
+            { name: 'NeverType', type: NeverType.getInstance() },
+            { name: 'LiteralType.TRUE', type: LiteralType.TRUE },
+            { name: 'LiteralType.FALSE', type: LiteralType.FALSE },
+        ];
+        for (const singleton of knownSingletons) {
+            const id = tc.getOrCreateId(singleton.type);
+            if (id < 1 || id > 11) {
+                violations.push(`[type] TY2: clear singleton ${singleton.name} got ID ${id}, expected within [1, 11]`);
+            } else if (tc.get(id) !== singleton.type) {
+                violations.push(`[type] TY2: clear singleton ${singleton.name} mapped to ID ${id}, but get(${id}) returns a different instance`);
+            }
+        }
+
+        const byHash: Map<number, { id: number; type: Type }[]> = new Map();
+        if (def !== undefined) {
+            byHash.set(def.getHashCode(), [{ id: 0, type: def }]);
+        }
+        const formalSize = tc.formalSize();
+        for (let id = 1; id <= formalSize; id++) {
+            const entry = tc.get(id);
+            if (entry === undefined) {
+                violations.push(`[type] TY3: formal ID ${id} has no entry — dense invariant broken`);
+                continue;
+            }
+            if (tc.getOrCreateId(entry) !== id) {
+                violations.push(`[type] TY4: canonical instance at formal ID ${id} re-registers to a different ID — hash/equals desynced from registration state`);
+            }
+            if (entry.isUnclear()) {
+                violations.push(`[type] TY5: formal ID ${id} holds an unclear type (${entry.toString()}) — single-track invariant broken`);
+            }
+            const group = byHash.get(entry.getHashCode());
+            if (group !== undefined) {
+                group.push({ id, type: entry });
+            } else {
+                byHash.set(entry.getHashCode(), [{ id, type: entry }]);
+            }
+        }
+
+        for (const group of byHash.values()) {
+            for (let i = 0; i < group.length; i++) {
+                for (let j = i + 1; j < group.length; j++) {
+                    if (group[i].type.equals(group[j].type)) {
+                        violations.push(
+                            `[type] TY6: formal IDs ${group[i].id} and ${group[j].id} hold equal types ` +
+                                `(${group[i].type.toString()}) — hash/equals contract broken`
+                        );
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    /**
      * 校验全部已注册空间，输出一份合并汇总（完整全貌，绝不截断）。
      * @returns 全部空间干净时返回 true。
      */
@@ -1013,6 +1139,7 @@ export class CanonicalizerValidator {
             ...this.validateFieldSpace(),
             ...this.validateMethodSpace(),
             ...this.validateTempSpaces(),
+            ...this.validateTypeSpace(),
         ];
         if (violations.length > 0) {
             logger.error(`Canonicalizer validation failed with ${violations.length} violation(s):\n  - ${violations.join('\n  - ')}`);
