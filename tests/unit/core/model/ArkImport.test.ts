@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,7 +16,6 @@
 import { assert, describe, expect, it } from 'vitest';
 import { buildScene } from '../../common';
 import path from 'path';
-import { ImportType } from '../../../../src/core/model/ArkImport';
 
 describe('ArkImport Position Test', () => {
     const scene = buildScene(path.join(__dirname, '../../../resources/exports'));
@@ -113,6 +112,7 @@ describe('ArkImport Position Test', () => {
     });
 
     it('test empty import {} from', async () => {
+        const arkFile = scene.getFiles().find((file) => file.getName() === 'exportType.ts');
         const importInfo = arkFile?.getImportInfos().find(i => i.getImportType() === '');
         assert.isDefined(importInfo);
         expect(importInfo!.getImportClauseName()).toMatch(/^%Empty\d+$/);
