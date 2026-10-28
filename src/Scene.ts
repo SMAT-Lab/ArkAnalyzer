@@ -750,14 +750,16 @@ export class Scene {
         const reg = this.registry;
         const size = reg.classSigCanonicalizer.size();
         const result: ArkClass[] = [];
+        const seen = new Set<ArkClass>();
         for (let id = 1; id < size; id++) {
             const cls = reg.classSigCanonicalizer.getModel(id);
-            if (cls === undefined) {
+            if (cls === undefined || seen.has(cls)) {
                 continue;
             }
             if (!cls.getDeclaringArkFile().isProjectFile()) {
                 continue;
             }
+            seen.add(cls);
             result.push(cls);
         }
         return result;
