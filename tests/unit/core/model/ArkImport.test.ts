@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -109,5 +109,12 @@ describe('ArkImport Position Test', () => {
         const tsPosition = importInfo!.getOriginTsPosition();
         expect(tsPosition.getLineNo()).eq(17);
         expect(tsPosition.getColNo()).eq(15);
+    });
+
+    it('test empty import {} from', async () => {
+        const arkFile = scene.getFiles().find((file) => file.getName() === 'exportType.ts');
+        const importInfo = arkFile?.getImportInfos().find(i => i.getImportType() === '');
+        assert.isDefined(importInfo);
+        expect(importInfo!.getImportClauseName()).toMatch(/^%Empty\d+$/);
     });
 });
