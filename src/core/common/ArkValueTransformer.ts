@@ -119,7 +119,7 @@ export class ArkValueTransformer {
     constructor(arkIRTransformer: ArkIRTransformer, sourceFile: ts.SourceFile, declaringMethod: ArkMethod) {
         this.arkIRTransformer = arkIRTransformer;
         this.sourceFile = sourceFile;
-        this.thisLocal = new Local(THIS_NAME, declaringMethod.getDeclaringArkClass().getSignature().getType());
+        this.thisLocal = new Local(THIS_NAME, declaringMethod.getDeclaringArkClass().getSignature().getClassTypeID());
         this.locals.set(this.thisLocal.getName(), this.thisLocal);
         this.declaringMethod = declaringMethod;
         this.declaringClass = arkIRTransformer.declaringClass;
@@ -139,8 +139,8 @@ export class ArkValueTransformer {
         return this.aliasTypeMap;
     }
 
-    public addNewLocal(localName: string, localType: Type = UnknownType.getInstance()): Local {
-        let local = new Local(localName, localType);
+    public addNewLocal(localName: string, localTypeID: number = UnknownType.getInstanceID()): Local {
+        let local = new Local(localName, localTypeID);
         this.locals.set(localName, local);
         return local;
     }
@@ -652,7 +652,7 @@ export class ArkValueTransformer {
         } else {
             buildNormalArkClassFromArkFile(classExpression, this.declaringFile, newClass, this.sourceFile, this.declaringMethod);
         }
-        const classValue = this.addNewLocal(newClass.getName(), new ClassType(newClass.getSignature()));
+        const classValue = this.addNewLocal(newClass.getName(), newClass.getSignature().getClassTypeID());
         return {
             value: classValue,
             valueOriginalPositions: [FullPosition.buildFromNode(classExpression, this.sourceFile)],
@@ -942,7 +942,7 @@ export class ArkValueTransformer {
             // type + heritage chain.
             const baseClass = SignatureCanonicalizerRegistry.getInstance().getClassById(baseType.getClassSigID());
             const field = baseClass?.getFieldWithName(fieldName);
-            fieldSignature = field?.getSignature() ?? new FieldSignature(fieldName, 0, UnknownType.getInstance());
+            fieldSignature = field?.getSignature() ?? new FieldSignature(fieldName, 0, UnknownType.getInstanceID());
         } else {
             fieldSignature = ArkSignatureBuilder.buildFieldSignatureFromFieldName(cloneText(propertyAccessExpression.name.getText(this.sourceFile)));
         }
@@ -1384,8 +1384,7 @@ export class ArkValueTransformer {
         }
         buildArkMethodFromArkClass(callableNode, this.declaringClass, arrowArkMethod, this.sourceFile, this.declaringMethod);
 
-        const callableType = new FunctionType(arrowArkMethod.getSignature());
-        const callableValue = this.addNewLocal(arrowArkMethod.getName(), callableType);
+        const callableValue = this.addNewLocal(arrowArkMethod.getName(), arrowArkMethod.getSignature().getFunctionTypeID());
         return {
             value: callableValue,
             valueOriginalPositions: [FullPosition.buildFromNode(callableNode, this.sourceFile)],
@@ -2248,20 +2247,20 @@ export class ArkValueTransformer {
         };
     }
 
-    protected getOrCreateLocal(localName: string, localType: Type = UnknownType.getInstance()): Local {
+    protected getOrCreateLocal(localName: string, localTypeID: number = UnknownType.getInstanceID()): Local {
         let local = this.locals.get(localName);
         if (local !== undefined) {
             return local;
         }
-        local = this.addNewLocal(localName, localType);
+        local = this.addNewLocal(localName, localTypeID);
         this.addNewGlobal(localName);
         return local;
     }
 
-    public generateTempLocal(localType: Type = UnknownType.getInstance()): Local {
+    public generateTempLocal(localTypeID: number = UnknownType.getInstanceID()): Local {
         const tempLocalName = TEMP_LOCAL_PREFIX + this.tempLocalNo;
         this.tempLocalNo++;
-        const tempLocal: Local = new Local(tempLocalName, localType);
+        const tempLocal: Local = new Local(tempLocalName, localTypeID);
         this.locals.set(tempLocalName, tempLocal);
         return tempLocal;
     }
@@ -2393,8 +2392,11 @@ export class ArkValueTransformer {
 
         switch (typeOperatorNode.operator) {
             case ts.SyntaxKind.ReadonlyKeyword: {
-                if (type instanceof ArrayType || type instanceof TupleType) {
-                    type.setReadonlyFlag(true);
+                if (type instanceof ArrayType) {
+                    return new ArrayType(type.getBaseTypeID(), type.getDimension(), true);
+                }
+                if (type instanceof TupleType) {
+                    return new TupleType(type.getTypeIDs(), true);
                 }
                 return type;
             }
@@ -2525,7 +2527,7 @@ export class ArkValueTransformer {
     private resolveFunctionTypeNode(functionTypeNode: ts.FunctionTypeNode): Type {
         const anonymousMethod = new ArkMethod(this.declaringClass.getClassSigID());
         buildArkMethodFromArkClass(functionTypeNode, this.declaringClass, anonymousMethod, this.sourceFile);
-        return new FunctionType(anonymousMethod.getSignature());
+        return anonymousMethod.getSignature().getFunctionType();
     }
 
     public static isCompoundAssignmentOperator(operator: ts.SyntaxKind): boolean {

@@ -193,7 +193,7 @@ export class DummyMainCreater {
 
     private addClassInit(firstBlock: BasicBlock): void {
         for (const [cls, local] of this.classLocalMap) {
-            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getType()));
+            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getClassType()));
             firstBlock.addStmt(assStmt);
             local.setDeclaringStmt(assStmt);
             let consMtd = cls.getMethodWithName(CONSTRUCTOR_NAME);

@@ -22,6 +22,7 @@ import { ModelUtils } from '../common/ModelUtils';
 import { ArkClass } from '../model/ArkClass';
 import { Local } from './Local';
 import { TypeInference } from '../common/TypeInference';
+import { hashCombineU32 } from '../../utils/HashUtils';
 
 /**
  * abstract type expr represents the type operations of types or values.
@@ -36,9 +37,21 @@ import { TypeInference } from '../common/TypeInference';
  *  ```
  */
 export abstract class AbstractTypeExpr extends Type {
+    private static instanceSeq = 0;
+    private readonly instanceID: number = ++AbstractTypeExpr.instanceSeq;
+
+    constructor() {
+        super();
+        this.hashCode = hashCombineU32(this.hashCode, this.instanceID);
+    }
+
     abstract getUses(acc?: Value[]): Value[];
 
     abstract getType(): Type;
+
+    public equals(other: Type): boolean {
+        return this === other;
+    }
 
     public inferType(arkMethod: ArkMethod): void {
         return;

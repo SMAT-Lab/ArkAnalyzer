@@ -133,15 +133,15 @@ export class ArkIRTransformer {
         const stmts: Stmt[] = [];
         let index = 0;
         for (const methodParameter of this.declaringMethod.getParameters()) {
-            const parameterRef = new ArkParameterRef(index, methodParameter.getType());
-            const stmt = new ArkAssignStmt(this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getType()), parameterRef);
+            const parameterRef = new ArkParameterRef(index, methodParameter.getTypeID());
+            const stmt = new ArkAssignStmt(this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getTypeID()), parameterRef);
             const paramPosition = this.declaringMethod.getBodyBuilder()?.getParamsPositions().get(methodParameter.getName()) ?? FullPosition.DEFAULT;
             stmt.setOperandOriginalPositions([paramPosition, paramPosition]);
             stmts.push(stmt);
             index++;
         }
 
-        const thisRef = new ArkThisRef(this.arkValueTransformer.getThisLocal().getType() as ClassType);
+        const thisRef = new ArkThisRef(this.arkValueTransformer.getThisLocal().getTypeID());
         stmts.push(new ArkAssignStmt(this.arkValueTransformer.getThisLocal(), thisRef));
         return stmts;
     }
@@ -928,7 +928,7 @@ export class ArkIRTransformer {
      * single-element stmts array that generateAssignStmtForValue allocates per call.
      */
     public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Value; positions: FullPosition[] } {
-        const leftOp = this.arkValueTransformer.generateTempLocal(value.getType());
+        const leftOp = this.arkValueTransformer.generateTempLocal(value.getTypeID());
         if (valueOriginalPositions.length === 0) {
             return { value: leftOp, positions: [] };
         }

@@ -66,4 +66,6 @@ export interface Value {
     ```
      */
     getType(): Type;
+
+    getTypeID(): number;
 }

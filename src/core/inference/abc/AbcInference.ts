@@ -220,7 +220,7 @@ export class AbcFieldRefInference extends FieldRefInference {
                 const cls = scene.getClass(signature);
                 if (cls) {
                     const field = new ArkField(cls.getClassSigID());
-                    const fieldSignature = new FieldSignature(value.getFieldSignature().getFieldName(), cls.getClassSigID(), UnknownType.getInstance());
+                    const fieldSignature = new FieldSignature(value.getFieldSignature().getFieldName(), cls.getClassSigID(), UnknownType.getInstanceID());
                     field.setSignature(fieldSignature);
                     cls.addField(field);
                     // 终点确定，graduateToFormal 直达。

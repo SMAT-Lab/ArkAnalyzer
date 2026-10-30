@@ -14,7 +14,7 @@
  */
 
 import { Stmt } from './Stmt';
-import { ClassType, FunctionType, Type, UnknownType } from './Type';
+import { ClassType, FunctionType, Type, internChild, resolveChild } from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkExport, ExportType } from '../model/ArkExport';
@@ -30,7 +30,7 @@ import { THIS_NAME } from '../common/TSConst';
  */
 export class Local implements Value, ArkExport {
     private name: string;
-    private type: Type;
+    private typeID: number = 0;
 
     private originalValue: Value | null;
 
@@ -39,31 +39,40 @@ export class Local implements Value, ArkExport {
     private signature?: LocalSignature;
     private constFlag?: boolean;
 
-    constructor(name: string, type: Type = UnknownType.getInstance()) {
+    constructor(name: string, type?: Type);
+    constructor(name: string, typeID?: number);
+    constructor(name: string, typeOrID?: Type | number) {
         this.name = name;
-        this.type = type;
-
         this.originalValue = null;
         this.declaringStmt = null;
+        if (typeOrID === undefined) {
+            return;
+        }
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public inferType(arkMethod: ArkMethod): Local {
-        if (this.name === THIS_NAME && this.type instanceof UnknownType) {
+        if (this.name === THIS_NAME && this.typeID === 0) {
             const declaringArkClass = arkMethod.getDeclaringArkClass();
-            this.type = new ClassType(declaringArkClass.getSignature(), declaringArkClass.getRealTypes());
-        } else if (!this.name.startsWith(NAME_PREFIX) && TypeInference.isUnclearType(this.type)) {
+            this.typeID = internChild(new ClassType(declaringArkClass.getSignature(), declaringArkClass.getRealTypes()));
+        } else if (!this.name.startsWith(NAME_PREFIX) && TypeInference.isUnclearType(this.getType())) {
             const type = TypeInference.inferBaseType(this.name, arkMethod.getDeclaringArkClass()) ?? ModelUtils.findDeclaredLocalType(this.name, arkMethod);
             if (type) {
-                this.type = type;
+                this.typeID = internChild(type);
             }
         }
-        if (this.type instanceof FunctionType) {
-            this.type
+        const currentType = this.getType();
+        if (currentType instanceof FunctionType) {
+            currentType
                 .getMethodSignature()
                 .getMethodSubSignature()
                 .getParameters()
                 .forEach(p => TypeInference.inferParameterType(p, arkMethod));
-            TypeInference.inferSignatureReturnType(this.type.getMethodSignature(), arkMethod);
+            TypeInference.inferSignatureReturnType(currentType.getMethodSignature(), arkMethod);
         }
         return this;
     }
@@ -82,11 +91,15 @@ export class Local implements Value, ArkExport {
      * @returns The type of this local.
      */
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public setType(newType: Type): void {
-        this.type = newType;
+        this.typeID = internChild(newType);
     }
 
     public getOriginalValue(): Value | null {

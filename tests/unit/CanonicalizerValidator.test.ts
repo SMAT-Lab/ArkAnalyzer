@@ -478,7 +478,7 @@ describe('CanonicalizerValidator field space Test', () => {
         cls.setSignature(new ClassSignature(className, file.getFileSignature()));
         file.addArkClass(cls);
         const field = new ArkField(cls.getClassSigID());
-        field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), NumberType.getInstance(), false));
+        field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), NumberType.getInstanceID(), false));
         cls.addField(field);
         return { file, cls, field };
     }
@@ -513,13 +513,13 @@ describe('CanonicalizerValidator field space Test', () => {
     it('F4+F6: back-pointer mismatch and double-mount are both reported in one pass', () => {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         const { cls } = setupField('src/fld-val-host.ts', 'FldValHost', 'hostField');
-        const otherSig = new FieldSignature('otherField', cls.getClassSigID(), NumberType.getInstance(), false);
+        const otherSig = new FieldSignature('otherField', cls.getClassSigID(), NumberType.getInstanceID(), false);
         const otherID = reg.fieldSigCanonicalizer.getOrCreateId(otherSig);
-        const confusedSig = new FieldSignature('confusedField', cls.getClassSigID(), NumberType.getInstance(), false);
+        const confusedSig = new FieldSignature('confusedField', cls.getClassSigID(), NumberType.getInstanceID(), false);
         const confused = new ArkField(cls.getClassSigID());
         confused.setSignature(confusedSig);
         reg.fieldSigCanonicalizer.setModel(otherID, confused); // 回指 confusedID ≠ otherID
-        const dupSig = new FieldSignature('dupField', cls.getClassSigID(), NumberType.getInstance(), false);
+        const dupSig = new FieldSignature('dupField', cls.getClassSigID(), NumberType.getInstanceID(), false);
         const dupID = reg.fieldSigCanonicalizer.getOrCreateId(dupSig);
         reg.fieldSigCanonicalizer.setModel(dupID, confused); // 双挂载
         try {
@@ -543,7 +543,7 @@ describe('CanonicalizerValidator field space Test', () => {
         otherCls.setSignature(new ClassSignature('F4bOtherCls', cls.getDeclaringArkFile().getFileSignature()));
         cls.getDeclaringArkFile().addArkClass(otherCls);
         const divergent = new ArkField(otherCls.getClassSigID());
-        divergent.setSignature(new FieldSignature('divergentField', otherCls.getClassSigID(), NumberType.getInstance(), false));
+        divergent.setSignature(new FieldSignature('divergentField', otherCls.getClassSigID(), NumberType.getInstanceID(), false));
         reg.fieldSigCanonicalizer.setModel(id, divergent); // 签名声明 cls，model 自报 otherCls
         try {
             const violations = CanonicalizerValidator.validateFieldSpace();
@@ -581,7 +581,7 @@ describe('CanonicalizerValidator field space Test', () => {
         bareCls.setSignature(new ClassSignature('FldF7bBare', cls.getDeclaringArkFile().getFileSignature()));
         cls.getDeclaringArkFile().addArkClass(bareCls);
         // 签名声明 bareCls（无索引挂载），model 为原 field 实例（回指一致但链断）。
-        const unindexedSig = new FieldSignature('unindexedField', bareCls.getClassSigID(), NumberType.getInstance(), false);
+        const unindexedSig = new FieldSignature('unindexedField', bareCls.getClassSigID(), NumberType.getInstanceID(), false);
         const unindexedID = reg.fieldSigCanonicalizer.getOrCreateId(unindexedSig);
         reg.fieldSigCanonicalizer.setModel(unindexedID, field);
         try {
@@ -857,7 +857,7 @@ describe('CanonicalizerValidator temp spaces Test', () => {
         const host = new ArkClass(fileA.getFileSigID());
         host.setSignature(new ClassSignature('T3Host', fileA.getFileSignature(), null));
         const field = new ArkField(host.getClassSigID());
-        field.setSignature(new FieldSignature('staleField', host.getClassSigID(), ct, false));
+        field.setSignature(new FieldSignature('staleField', host.getClassSigID(), SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(ct), false));
         host.addField(field);
         SignatureCanonicalizerRegistry.getInstance().registerClass(host);
         // 正常态：持有者声明的 tempSigID 在 temp 空间有效，零违规。
@@ -880,7 +880,7 @@ describe('CanonicalizerValidator temp spaces Test', () => {
         const host = new ArkClass(fileA.getFileSigID());
         host.setSignature(new ClassSignature('T3ReplacedHost', fileA.getFileSignature(), null));
         const field = new ArkField(host.getClassSigID());
-        field.setSignature(new FieldSignature('replacedField', host.getClassSigID(), ct, false));
+        field.setSignature(new FieldSignature('replacedField', host.getClassSigID(), SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(ct), false));
         host.addField(field);
         SignatureCanonicalizerRegistry.getInstance().registerClass(host);
         // 迁移场景：slot 置空 + 替换记录（持有者仍声明该 tempSigID——惰性物化

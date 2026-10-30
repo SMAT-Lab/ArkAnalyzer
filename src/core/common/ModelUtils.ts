@@ -98,7 +98,7 @@ export class ModelUtils {
         this.implicitArkUIBuilderMethods.clear();
         this.popMethodSignatureCache.clear();
         this.componentMethodSigCache.clear();
-        Builtin.clearStubMethodSigCaches();
+        Builtin.clear();
     }
 
     public static getMethodSignatureFromArkClass(arkClass: ArkClass, methodName: string): MethodSignature | null {
@@ -597,7 +597,7 @@ export class ModelUtils {
         } else if (arkBaseModel instanceof ArkNamespace) {
             return AnnotationNamespaceType.getInstance(arkBaseModel.getSignature());
         } else if (arkBaseModel instanceof ArkMethod) {
-            return new FunctionType(arkBaseModel.getSignature());
+            return arkBaseModel.getSignature().getFunctionType();
         } else if (arkBaseModel instanceof ArkField) {
             if (arkBaseModel.getType() instanceof UnknownType || arkBaseModel.getType() instanceof UnclearReferenceType) {
                 return null;

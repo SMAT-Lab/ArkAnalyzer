@@ -234,7 +234,10 @@ export class ArkTsInstanceInvokeExprInference extends InstanceInvokeExprInferenc
      */
     public infer(value: ArkInstanceInvokeExpr, stmt: Stmt): Value | undefined {
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        TypeInference.inferRealGenericTypes(value.getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+        const evolvedTypes = TypeInference.inferRealGenericTypes(value.getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+        if (evolvedTypes) {
+            value.setRealGenericTypes(evolvedTypes);
+        }
         const baseType = TypeInference.inferRefinedValueType(value.getBase(), arkMethod.getDeclaringArkFile().getScene());
         const result =
             IRInference.inferInstanceMember(baseType, value, arkMethod, InstanceInvokeExprInference.inferInvokeExpr) ??
@@ -299,8 +302,8 @@ export class AliasTypeExprInference extends ValueInference<AliasTypeExpr> {
         if (type) {
             const realGenericTypes = value.getRealGenericTypes();
             if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && realGenericTypes && realGenericTypes.length > 0) {
-                TypeInference.inferRealGenericTypes(realGenericTypes, arkMethod.getDeclaringArkClass());
-                type = TypeInference.replaceTypeWithReal(type, realGenericTypes);
+                const evolvedTypes = TypeInference.inferRealGenericTypes(realGenericTypes, arkMethod.getDeclaringArkClass()) ?? realGenericTypes;
+                type = TypeInference.replaceTypeWithReal(type, evolvedTypes);
             }
             value.setOriginalType(type);
             if (AliasTypeExpr.isAliasTypeOriginalModel(originalLocal)) {

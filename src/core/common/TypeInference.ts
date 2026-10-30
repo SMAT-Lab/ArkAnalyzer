@@ -189,15 +189,16 @@ export class TypeInference {
         let type;
         if (leftOpType instanceof ClassType && unknownFileName.includes(leftOpType.getClassSignature().getDeclaringFileSignature().getFileName())) {
             const realTypes = leftOpType.getRealGenericTypes();
-            this.inferRealGenericTypes(realTypes, declaringArkClass);
+            const evolvedTypes = this.inferRealGenericTypes(realTypes, declaringArkClass);
             let newType = TypeInference.inferUnclearRefName(leftOpType.getClassSignature().getClassName(), declaringArkClass, arkMethod);
-            type = newType ? this.replaceTypeWithReal(newType, realTypes) : null;
+            type = newType ? this.replaceTypeWithReal(newType, evolvedTypes) : null;
         } else if (leftOpType instanceof TypeQueryExpr) {
             this.inferRealGenericTypes(leftOpType.getGenerateTypes(), declaringArkClass);
             type = leftOpType;
         } else if (leftOpType instanceof TupleType) {
-            this.inferRealGenericTypes(leftOpType.getTypes(), declaringArkClass);
-            type = leftOpType;
+            const types = leftOpType.getTypes();
+            const evolvedTypes = this.inferRealGenericTypes(types, declaringArkClass) ?? types;
+            type = evolvedTypes !== types ? new TupleType(evolvedTypes, leftOpType.getReadonlyFlag()) : leftOpType;
         } else if (leftOpType instanceof GenericType) {
             this.inferGenericType([leftOpType], declaringArkClass);
             type = leftOpType;
@@ -216,19 +217,30 @@ export class TypeInference {
         const registry = SignatureCanonicalizerRegistry.getInstance();
         let type;
         if (leftOpType instanceof UnionType || leftOpType instanceof IntersectionType || leftOpType instanceof TupleType) {
-            let types = leftOpType.getTypes();
-            for (let i = 0; i < types.length; i++) {
-                let newType = this.inferUnclearedType(types[i], declaringArkClass, visited, arkMethod);
-                if (newType) {
-                    types[i] = newType;
+            const types = leftOpType.getTypes();
+            const evolvedTypes: Type[] = [...types];
+            let changed = false;
+            for (let i = 0; i < evolvedTypes.length; i++) {
+                const newType = this.inferUnclearedType(evolvedTypes[i], declaringArkClass, visited, arkMethod);
+                if (newType && newType !== evolvedTypes[i]) {
+                    evolvedTypes[i] = newType;
+                    changed = true;
                 }
             }
-            type = leftOpType;
+            if (!changed) {
+                return leftOpType;
+            }
+            if (leftOpType instanceof UnionType) {
+                return new UnionType(evolvedTypes, leftOpType.getCurrType());
+            }
+            if (leftOpType instanceof IntersectionType) {
+                return new IntersectionType(evolvedTypes);
+            }
+            return new TupleType(evolvedTypes, leftOpType.getReadonlyFlag());
         } else if (leftOpType instanceof ArrayType) {
             let baseType = this.inferUnclearedType(leftOpType.getBaseType(), declaringArkClass, visited, arkMethod);
-            if (baseType) {
-                leftOpType.setBaseType(baseType);
-                type = leftOpType;
+            if (baseType && baseType !== leftOpType.getBaseType()) {
+                type = new ArrayType(baseType, leftOpType.getDimension(), leftOpType.getReadonlyFlag());
             }
         } else if (leftOpType instanceof AliasType) {
             const defArkMethod = registry.getMethodBySig(leftOpType.getSignature().getDeclaringMethodSignature());
@@ -747,14 +759,20 @@ export class TypeInference {
      */
     public static inferUnclearRefType(urType: UnclearReferenceType, arkClass: ArkClass, arkMethod?: ArkMethod): Type | null {
         const realTypes = urType.getRealGenericTypes();
-        if (realTypes !== undefined) {
-            this.inferRealGenericTypes(realTypes, arkClass);
-            if (urType.getName() === Builtin.ARRAY && realTypes.length > 0) {
-                return new ArrayType(realTypes[0], 1);
-            }
+        const evolvedTypes = this.inferRealGenericTypes(realTypes, arkClass);
+        if (urType.getName() === Builtin.ARRAY && evolvedTypes !== undefined && evolvedTypes.length > 0) {
+            return new ArrayType(evolvedTypes[0], 1);
         }
         const type = this.inferUnclearRefName(urType.getName(), arkClass, arkMethod);
-        return type ? this.replaceTypeWithReal(type, realTypes) : null;
+        if (type) {
+            return this.replaceTypeWithReal(type, evolvedTypes);
+        }
+        // 名字解析失败时实参演进不丢弃（旧世界靠共享数组原位写穿传播——非变异化后需显式带回）：
+        // 返回演进实参的同壳类型，供持有者保留已推进的部分结果；完全无演进才返回 null。
+        if (evolvedTypes !== undefined && evolvedTypes !== realTypes) {
+            return new UnclearReferenceType(urType.getName(), evolvedTypes);
+        }
+        return null;
     }
 
     /**
@@ -840,7 +858,8 @@ export class TypeInference {
         const registry = SignatureCanonicalizerRegistry.getInstance();
         if (baseType instanceof AliasType) {
             baseType = baseType.getOriginalType();
-        } else if (baseType instanceof UnionType && baseType.getCurrType()) {
+        } else if (baseType instanceof UnionType && !baseType.getCurrType().isUnclear()) {
+            // narrowing 快路径：currType 非默认（UnknownType 恒 truthy——须按 unclear 判定）时直取收窄类型。
             baseType = baseType.getCurrType();
         }
         let propertyAndType: [any, Type] | null = null;
@@ -1058,19 +1077,37 @@ export class TypeInference {
         return this.parseArkExport2Type(arkExport);
     }
 
-    public static inferRealGenericTypes(realTypes: Type[] | undefined, arkClass: ArkClass): void {
+    /**
+     * Evolve unclear members of a generic-argument array. Returns the evolved array (a new
+     * array when any member evolved, otherwise the input reference). The input array is also
+     * updated in place for non-ID-internalized holders (e.g. TypeQueryExpr.generateTypes)
+     * whose getter still exposes the internal array; ID-internalized getters return copies
+     * on which the in-place write is a no-op — callers holding such copies must use the
+     * return value.
+     */
+    public static inferRealGenericTypes(realTypes: Type[] | undefined, arkClass: ArkClass): Type[] | undefined {
         if (!realTypes) {
-            return;
+            return undefined;
         }
-        for (let i = 0; i < realTypes.length; i++) {
-            const mayType = realTypes[i];
+        const evolved: Type[] = [...realTypes];
+        let changed = false;
+        for (let i = 0; i < evolved.length; i++) {
+            const mayType = evolved[i];
             if (this.isUnclearType(mayType)) {
                 const newType = this.inferUnclearedType(mayType, arkClass);
-                if (newType) {
-                    realTypes[i] = newType;
+                if (newType && newType !== mayType) {
+                    evolved[i] = newType;
+                    changed = true;
                 }
             }
         }
+        if (changed) {
+            for (let i = 0; i < evolved.length; i++) {
+                realTypes[i] = evolved[i];
+            }
+            return evolved;
+        }
+        return realTypes;
     }
 
     public static inferDynamicImportType(from: string, arkClass: ArkClass): Type | null {
@@ -1117,7 +1154,10 @@ export class TypeInference {
             return replacedTypes && replacedTypes.length > 0 ? new FunctionType(type.getMethodSignature(), replacedTypes) : type;
         } else if (type instanceof AliasType && realTypes) {
             const newObjectType = this.replaceTypeWithReal(type.getOriginalType(), realTypes, visited);
-            const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes, visited)) ?? realTypes;
+            // 实参 map 独立 visited：originalType 递归会把（canonical 单实例的）形式泛参加入父集合，
+            // 共享会把实参替换误判为环——别名自身实参是泛参叶子而非环回边，独立调用无环风险
+            //（TS 声明中别名实参自引用非法，且 GenericType 分支直接替换即终止）。
+            const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes)) ?? realTypes;
             if (replacedTypes.length > 0) {
                 const newAliasType = new AliasType(type.getName(), newObjectType, type.getSignature(), type.getGenericTypes());
                 newAliasType.setRealGenericTypes(replacedTypes);

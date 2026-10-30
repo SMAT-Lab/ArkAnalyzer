@@ -83,7 +83,7 @@ describe('ArkArrayRef', () => {
 
 describe('ArkInstanceFieldRef', () => {
     it('exposes the base, field signature, field name and dynamic flag', () => {
-        const sig = new FieldSignature('foo', 0, NumberType.getInstance(), false);
+        const sig = new FieldSignature('foo', 0, NumberType.getInstanceID(), false);
         const base = new Local('obj', sampleClassType);
         const ref = new ArkInstanceFieldRef(base, sig);
 
@@ -95,13 +95,13 @@ describe('ArkInstanceFieldRef', () => {
     });
 
     it('honours the dynamic constructor flag', () => {
-        const sig = new FieldSignature('bar', 0, NumberType.getInstance());
+        const sig = new FieldSignature('bar', 0, NumberType.getInstanceID());
         const ref = new ArkInstanceFieldRef(new Local('o'), sig, true);
         expect(ref.isDynamic()).toBe(true);
     });
 
     it('setBase / updateFieldSignature update fields', () => {
-        const sig1 = new FieldSignature('a', 0, NumberType.getInstance());
+        const sig1 = new FieldSignature('a', 0, NumberType.getInstanceID());
         const ref = new ArkInstanceFieldRef(new Local('o'), sig1);
 
         const newBase = new Local('o2');
@@ -117,14 +117,14 @@ describe('ArkInstanceFieldRef', () => {
     });
 
     it('getUses returns the base (plus its transitive uses)', () => {
-        const sig = new FieldSignature('x', 0, NumberType.getInstance());
+        const sig = new FieldSignature('x', 0, NumberType.getInstanceID());
         const base = new Local('o');
         const ref = new ArkInstanceFieldRef(base, sig);
         expect(ref.getUses()).toContain(base);
     });
 
     it('toString uses base.<fieldSignature> format', () => {
-        const sig = new FieldSignature('x', 0, NumberType.getInstance());
+        const sig = new FieldSignature('x', 0, NumberType.getInstanceID());
         const ref = new ArkInstanceFieldRef(new Local('o'), sig);
         const out = ref.toString();
         expect(out.startsWith('o.<')).toBe(true);
@@ -134,7 +134,7 @@ describe('ArkInstanceFieldRef', () => {
 
 describe('ArkStaticFieldRef', () => {
     it('exposes signature, type and name through the AbstractFieldRef base', () => {
-        const sig = new FieldSignature('S', 0, NumberType.getInstance(), true);
+        const sig = new FieldSignature('S', 0, NumberType.getInstanceID(), true);
         const ref = new ArkStaticFieldRef(sig);
         expect(ref.getFieldSignature()).toBe(sig);
         expect(ref.getFieldName()).toBe('S');
@@ -142,12 +142,12 @@ describe('ArkStaticFieldRef', () => {
     });
 
     it('getUses is always empty', () => {
-        const sig = new FieldSignature('S', 0, NumberType.getInstance(), true);
+        const sig = new FieldSignature('S', 0, NumberType.getInstanceID(), true);
         expect(new ArkStaticFieldRef(sig).getUses()).toEqual([]);
     });
 
     it('toString equals fieldSignature.toString()', () => {
-        const sig = new FieldSignature('S', 0, NumberType.getInstance(), true);
+        const sig = new FieldSignature('S', 0, NumberType.getInstanceID(), true);
         const ref = new ArkStaticFieldRef(sig);
         expect(ref.toString()).toBe(sig.toString());
     });
@@ -163,7 +163,7 @@ describe('ArkParameterRef', () => {
     it('setIndex and setType update the values', () => {
         const ref = new ArkParameterRef(0, NumberType.getInstance());
         ref.setIndex(7);
-        ref.setType(StringType.getInstance());
+        ref.setTypeID(StringType.getInstanceID());
         expect(ref.getIndex()).toBe(7);
         expect(ref.getType()).toBe(StringType.getInstance());
     });

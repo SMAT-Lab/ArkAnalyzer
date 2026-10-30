@@ -40,7 +40,7 @@ import { IRUtils } from '../../common/IRUtils';
 import { ClassSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkSignatureBuilder } from './ArkSignatureBuilder';
 import { FullPosition } from '../../base/Position';
-import { Type, UnknownType, VoidType } from '../../base/Type';
+import { UnknownType, VoidType } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { ArkNormalBinopExpr, ArkStaticInvokeExpr, NormalBinaryOperator } from '../../base/Expr';
 import { ModifierType } from '../ArkBaseModel';
@@ -532,13 +532,13 @@ function buildParameterProperty2ArkField(params: ts.NodeArray<ParameterDeclarati
         field.setCategory(FieldCategory.PARAMETER_PROPERTY);
         field.setOriginFullPosition(FullPosition.buildFromNode(parameter, sourceFile));
 
-        let fieldType: Type;
+        let fieldTypeID: number;
         if (parameter.type) {
-            fieldType = buildGenericType(tsNode2Type(parameter.type, sourceFile, field), field);
+            fieldTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(buildGenericType(tsNode2Type(parameter.type, sourceFile, field), field));
         } else {
-            fieldType = UnknownType.getInstance();
+            fieldTypeID = UnknownType.getInstanceID();
         }
-        const fieldSignature = new FieldSignature(fieldName, cls.getClassSigID(), fieldType, false);
+        const fieldSignature = new FieldSignature(fieldName, cls.getClassSigID(), fieldTypeID, false);
         field.setSignature(fieldSignature);
         field.setModifiers(buildModifiers(parameter));
         if (parameter.questionToken) {

@@ -93,7 +93,7 @@ describe('ArkAnalyzer Core Bug Reproduction', () => {
         const fieldSig = new FieldSignature(
             'staticVar',
             SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(cls2Sig),
-            BooleanType.getInstance(),
+            BooleanType.getInstanceID(),
             true
         );
         staticField.setSignature(fieldSig);

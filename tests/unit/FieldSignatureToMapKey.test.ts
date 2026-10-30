@@ -25,25 +25,25 @@ describe('FieldSignature.toMapKey Test', () => {
     const classSigID = reg.classSigCanonicalizer.getOrCreateId(new ClassSignature('MyClass', fileSig, null));
 
     it('returns same key for same declaringSignature + fieldName + staticFlag', () => {
-        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
-        const fs2 = new FieldSignature('name', classSigID, NumberType.getInstance(), false);
+        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
+        const fs2 = new FieldSignature('name', classSigID, NumberType.getInstanceID(), false);
         expect(fs1.toMapKey()).toBe(fs2.toMapKey());
     });
 
     it('returns different keys for different fieldNames', () => {
-        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
-        const fs2 = new FieldSignature('age', classSigID, UnknownType.getInstance(), false);
+        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
+        const fs2 = new FieldSignature('age', classSigID, UnknownType.getInstanceID(), false);
         expect(fs1.toMapKey()).not.toBe(fs2.toMapKey());
     });
 
     it('returns different keys for static vs non-static', () => {
-        const fs1 = new FieldSignature('count', classSigID, NumberType.getInstance(), false);
-        const fs2 = new FieldSignature('count', classSigID, NumberType.getInstance(), true);
+        const fs1 = new FieldSignature('count', classSigID, NumberType.getInstanceID(), false);
+        const fs2 = new FieldSignature('count', classSigID, NumberType.getInstanceID(), true);
         expect(fs1.toMapKey()).not.toBe(fs2.toMapKey());
     });
 
     it('type change does not affect key', () => {
-        const fs = new FieldSignature('value', classSigID, UnknownType.getInstance(), false);
+        const fs = new FieldSignature('value', classSigID, UnknownType.getInstanceID(), false);
         const keyBefore = fs.toMapKey();
         fs.setType(StringType.getInstance());
         const keyAfter = fs.toMapKey();
@@ -52,25 +52,25 @@ describe('FieldSignature.toMapKey Test', () => {
 
     it('returns different keys for different declaringSignatures', () => {
         const classSigID2 = reg.classSigCanonicalizer.getOrCreateId(new ClassSignature('OtherClass', fileSig, null));
-        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
-        const fs2 = new FieldSignature('name', classSigID2, UnknownType.getInstance(), false);
+        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
+        const fs2 = new FieldSignature('name', classSigID2, UnknownType.getInstanceID(), false);
         expect(fs1.toMapKey()).not.toBe(fs2.toMapKey());
     });
 
     it('returns different keys for namespace vs class declaringSignature', () => {
         const nsSigID = reg.namespaceSigCanonicalizer.getOrCreateId(new NamespaceSignature('MyNamespace', reg.fileSigCanonicalizer.getOrCreateId(fileSig)));
-        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
-        const fs2 = new FieldSignature('name', nsSigID, UnknownType.getInstance(), false, true);
+        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
+        const fs2 = new FieldSignature('name', nsSigID, UnknownType.getInstanceID(), false, true);
         expect(fs1.toMapKey()).not.toBe(fs2.toMapKey());
     });
 
     it('static flag prefix is [static]', () => {
-        const fs = new FieldSignature('count', classSigID, NumberType.getInstance(), true);
+        const fs = new FieldSignature('count', classSigID, NumberType.getInstanceID(), true);
         expect(fs.toMapKey()).toContain('[static]count');
     });
 
     it('non-static flag has no [static] prefix', () => {
-        const fs = new FieldSignature('count', classSigID, NumberType.getInstance(), false);
+        const fs = new FieldSignature('count', classSigID, NumberType.getInstanceID(), false);
         expect(fs.toMapKey()).not.toContain('[static]');
     });
 
@@ -79,7 +79,7 @@ describe('FieldSignature.toMapKey Test', () => {
         // (= toString), the recursive toMapKey chain no longer diverges from toString
         // for a clear (formal) declaring class — the legacy "hash + basename" format
         // difference at the file layer is gone.
-        const fs = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
+        const fs = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
         expect(fs.toMapKey()).toBe(fs.toString());
     });
 
@@ -89,8 +89,8 @@ describe('FieldSignature.toMapKey Test', () => {
     });
 
     it('same logical field with different instances returns same key', () => {
-        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstance(), false);
-        const fs2 = new FieldSignature('name', classSigID, NumberType.getInstance(), false);
+        const fs1 = new FieldSignature('name', classSigID, UnknownType.getInstanceID(), false);
+        const fs2 = new FieldSignature('name', classSigID, NumberType.getInstanceID(), false);
         expect(fs1.toMapKey()).toBe(fs2.toMapKey());
     });
 });

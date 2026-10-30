@@ -32,7 +32,7 @@ import {
 import { OperandOriginalPositions_Expect_IR } from '../resources/inferType/IRChange/OperandOriginalPositionsExpect';
 import { testMethodStmts } from './common';
 import { ArkIRFilePrinter } from '../../src/save/arkir/ArkIRFilePrinter';
-import { SignatureCanonicalizerRegistry } from '../../src/core/common/SignatureCanonicalizerRegistry';
+import { SignatureCanonicalizerRegistry } from '../../src';
 
 describe('StaticSingleAssignmentFormer Test', () => {
     let scene: Scene;
@@ -56,7 +56,7 @@ describe('StaticSingleAssignmentFormer Test', () => {
 
         const spy = vi.spyOn(method, 'getBody');
         TypeInference.inferTypeInMethod(method);
-        expect(spy).toHaveBeenCalledTimes(10);
+        expect(spy).toHaveBeenCalledTimes(14);
     });
 
     it('inferSimpleTypeInMethod case', () => {

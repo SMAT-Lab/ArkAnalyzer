@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { BigIntType, BooleanType, NullType, NumberType, StringType, Type, UndefinedType } from './Type';
+import { BigIntType, BooleanType, internChild, NullType, NumberType, resolveChild, StringType, Type, UndefinedType } from './Type';
 import { EMPTY_USES, Value } from './Value';
 import { NULL_KEYWORD, UNDEFINED_KEYWORD } from '../common/TSConst';
 
@@ -22,11 +22,17 @@ import { NULL_KEYWORD, UNDEFINED_KEYWORD } from '../common/TSConst';
  */
 export class Constant implements Value {
     private readonly value: string;
-    private readonly type: Type;
+    private readonly typeID: number;
 
-    constructor(value: string, type: Type) {
+    constructor(value: string, type: Type);
+    constructor(value: string, typeID: number);
+    constructor(value: string, typeOrID: Type | number) {
         this.value = value;
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     /**
@@ -46,7 +52,11 @@ export class Constant implements Value {
      * @returns The type of this constant.
      */
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     /**
@@ -55,7 +65,7 @@ export class Constant implements Value {
      */
     public toString(): string {
         let str = '';
-        if (this.type instanceof StringType) {
+        if (this.typeID === StringType.getInstanceID()) {
             str = "'" + this.value + "'";
         } else {
             str = this.value;
@@ -72,7 +82,7 @@ export class BooleanConstant extends Constant {
     private static TRUE?: BooleanConstant;
 
     constructor(value: boolean) {
-        super(value.toString(), BooleanType.getInstance());
+        super(value.toString(), BooleanType.getInstanceID());
     }
 
     public static getInstance(value: boolean): BooleanConstant {
@@ -85,19 +95,19 @@ export class BooleanConstant extends Constant {
 
 export class NumberConstant extends Constant {
     constructor(value: string) {
-        super(value, NumberType.getInstance());
+        super(value, NumberType.getInstanceID());
     }
 }
 
 export class BigIntConstant extends Constant {
     constructor(value: bigint) {
-        super(value.toString() + 'n', BigIntType.getInstance());
+        super(value.toString() + 'n', BigIntType.getInstanceID());
     }
 }
 
 export class StringConstant extends Constant {
     constructor(value: string) {
-        super(value.toString(), StringType.getInstance());
+        super(value.toString(), StringType.getInstanceID());
     }
 }
 
@@ -106,7 +116,7 @@ export class NullConstant extends Constant {
     private static INSTANCE?: NullConstant;
 
     constructor() {
-        super(NULL_KEYWORD, NullType.getInstance());
+        super(NULL_KEYWORD, NullType.getInstanceID());
     }
 
     public static getInstance(): NullConstant {
@@ -119,7 +129,7 @@ export class UndefinedConstant extends Constant {
     private static INSTANCE?: UndefinedConstant;
 
     constructor() {
-        super(UNDEFINED_KEYWORD, UndefinedType.getInstance());
+        super(UNDEFINED_KEYWORD, UndefinedType.getInstanceID());
     }
 
     public static getInstance(): UndefinedConstant {

@@ -580,7 +580,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public getFieldWithName(fieldName: string): ArkField | null {
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstance(), false));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstanceID(), false));
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }
@@ -589,7 +589,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
 
     public getStaticFieldWithName(fieldName: string): ArkField | null {
         // 同 getFieldWithName，staticFlag = true。
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstance(), true));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstanceID(), true));
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }

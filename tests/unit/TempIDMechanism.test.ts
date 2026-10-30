@@ -16,7 +16,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { Scene } from '../../src/Scene';
 import { ClassSignature, FileSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../../src/core/model/ArkSignature';
-import { ClassType, FunctionType, EnumValueType, GenericType, UnknownType, NumberType, StringType, Type } from '../../src/core/base/Type';
+import { ClassType, FunctionType, EnumValueType, GenericType, UnknownType, NumberType, StringType, Type, UndefinedType } from '../../src/core/base/Type';
 import { ArkFile, Language } from '../../src/core/model/ArkFile';
 import { ArkClass, ClassCategory } from '../../src/core/model/ArkClass';
 import { ArkField } from '../../src/core/model/ArkField';
@@ -125,7 +125,7 @@ describe('Temp ID Mechanism Test', () => {
         const fs = new FieldSignature(
             'RED',
             reg.classSigCanonicalizer.getOrCreateId(classSig),
-            NumberType.getInstance(),
+            NumberType.getInstanceID(),
             false
         );
         const internedId = reg.fieldSigCanonicalizer.getOrCreateId(fs);
@@ -141,7 +141,7 @@ describe('Temp ID Mechanism Test', () => {
         const fs = new FieldSignature(
             'BLUE',
             reg.classSigCanonicalizer.getOrCreateId(classSig),
-            NumberType.getInstance(),
+            NumberType.getInstanceID(),
             false
         );
         const evt = new EnumValueType(fs);
@@ -155,7 +155,7 @@ describe('Temp ID Mechanism Test', () => {
         const fs = new FieldSignature(
             'field',
             SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig),
-            UnknownType.getInstance(),
+            UnknownType.getInstanceID(),
             false
         );
         expect(fs.getDeclaringClassSigID()).toBeGreaterThan(0);
@@ -166,7 +166,7 @@ describe('Temp ID Mechanism Test', () => {
         const fs = new FieldSignature(
             'field',
             SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig),
-            UnknownType.getInstance(),
+            UnknownType.getInstanceID(),
             false
         );
         const id = fs.getDeclaringClassSigID();
@@ -297,7 +297,7 @@ describe('Temp ID Mechanism Test', () => {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         const formalSizeBefore = reg.fieldSigCanonicalizer.size();
         // ID 重载现场构造、值未注册（stub 形态：declaring=0）。
-        const sig = new FieldSignature('dynamicProp', 0, UnknownType.getInstance(), false);
+        const sig = new FieldSignature('dynamicProp', 0, UnknownType.getInstanceID(), false);
         const ref = new ArkInstanceFieldRef(new Local('base'), sig);
         expect(ref.getFieldSigID()).toBe(-1);
         expect(ref.getTempSigID()).toBeDefined();
@@ -315,7 +315,7 @@ describe('Temp ID Mechanism Test', () => {
         arkClass.setSignature(classSig);
         // 真实字段注册：ArkField.setSignature（builder 路径）→ ArkClass.addField。
         const arkField = new ArkField(arkClass.getClassSigID());
-        arkField.setSignature(new FieldSignature('realField', arkClass.getClassSigID(), NumberType.getInstance(), false));
+        arkField.setSignature(new FieldSignature('realField', arkClass.getClassSigID(), NumberType.getInstanceID(), false));
         arkClass.addField(arkField);
 
         const ref = new ArkInstanceFieldRef(new Local('base'), arkField.getSignature());
@@ -332,7 +332,7 @@ describe('Temp ID Mechanism Test', () => {
         const classSig = new ClassSignature('LateFieldHost', fileSig, null);
         const arkClass = new ArkClass(fileID);
         arkClass.setSignature(classSig);
-        const pendingSig = new FieldSignature('lateField', arkClass.getClassSigID(), UnknownType.getInstance(), false);
+        const pendingSig = new FieldSignature('lateField', arkClass.getClassSigID(), UnknownType.getInstanceID(), false);
 
         const ref = new ArkInstanceFieldRef(new Local('base'), pendingSig);
         expect(ref.getFieldSigID()).toBe(-1);
@@ -350,7 +350,7 @@ describe('Temp ID Mechanism Test', () => {
     });
 
     it('fieldRef same signature instance reuses one temp ID (idempotent register)', () => {
-        const sig = new FieldSignature('sharedStubField', 0, UnknownType.getInstance(), false);
+        const sig = new FieldSignature('sharedStubField', 0, UnknownType.getInstanceID(), false);
         const ref1 = new ArkStaticFieldRef(sig);
         const ref2 = new ArkStaticFieldRef(sig);
         // 弱注册表幂等：同一实例 → 同一 temp ID，无新条目。
@@ -368,7 +368,7 @@ describe('Temp ID Mechanism Test', () => {
         const arkClass = new ArkClass(fileID);
         arkClass.setSignature(new ClassSignature(className, fileSig, null));
         const arkField = new ArkField(arkClass.getClassSigID());
-        arkField.setSignature(new FieldSignature(fieldName, arkClass.getClassSigID(), type, false));
+        arkField.setSignature(new FieldSignature(fieldName, arkClass.getClassSigID(), SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(type), false));
         arkClass.addField(arkField);
         return { arkClass, arkField };
     }
@@ -377,7 +377,7 @@ describe('Temp ID Mechanism Test', () => {
         const { arkField } = setupFieldWith('GenericHost', 'value', new GenericType('T'));
         // 新链路形态：定义点签名（type=T，formal 身份）+ ref 上实参表承载使用点实例化。
         const ref = new ArkInstanceFieldRef(new Local('base'), arkField.getSignature());
-        ref.setRealFieldTypes([NumberType.getInstance()]);
+        ref.setRealFieldTypes([NumberType.getInstanceID()]);
 
         // 身份 = 定义点 formal ID；无 temp 注册（原双视图 temp 路由已退役）。
         expect(ref.getFieldSigID()).toBe(arkField.getFieldSigID());
@@ -387,17 +387,16 @@ describe('Temp ID Mechanism Test', () => {
         expect(arkField.getSignature().getType().toString()).toBe('T');
         // getType() 动态组合：T + [number] → number（Expr.realGenericTypes 同构）。
         expect(ref.getType().toString()).toBe('number');
-        // 无实例化上下文（static 访问 / 未解析 base）时原样返回定义点 type。
-        ref.setRealFieldTypes(undefined);
-        expect(ref.getType().toString()).toBe('T');
+        ref.setRealFieldTypes([UndefinedType.getInstanceID()]);
+        expect(ref.getType().toString()).toBe('undefined');
     });
 
     it('generic field: two use sites with different instantiations stay independent', () => {
         const { arkField } = setupFieldWith('GenericHost2', 'value', new GenericType('T'));
         const refA = new ArkInstanceFieldRef(new Local('a'), arkField.getSignature());
-        refA.setRealFieldTypes([NumberType.getInstance()]);
+        refA.setRealFieldTypes([NumberType.getInstanceID()]);
         const refB = new ArkInstanceFieldRef(new Local('b'), arkField.getSignature());
-        refB.setRealFieldTypes([StringType.getInstance()]);
+        refB.setRealFieldTypes([StringType.getInstanceID()]);
 
         // 两个使用点共享定义点 canonical（身份一致，签名同为 formal 实例）。
         expect(refA.getFieldSignature()).toBe(arkField.getSignature());
@@ -415,7 +414,7 @@ describe('Temp ID Mechanism Test', () => {
         const { arkField } = setupFieldWith('FenceHost', 'unknownField', UnknownType.getInstance());
         const declClassID = arkField.getDeclaringArkClass().getClassSigID();
         // canonical type = Unknown（unclear）；incoming = number（clear）→ 栅栏放行写穿。
-        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('unknownField', declClassID, NumberType.getInstance(), false));
+        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('unknownField', declClassID, NumberType.getInstanceID(), false));
         expect(ref.getFieldSigID()).toBe(arkField.getFieldSigID());
         expect(ref.getTempSigID()).toBeUndefined();
         // 活视图：canonical 被精确化，fieldRef 与 ArkField 读到同一精化结果。
@@ -428,7 +427,7 @@ describe('Temp ID Mechanism Test', () => {
         const { arkField } = setupFieldWith('FenceHost2', 'clearField', NumberType.getInstance());
         const declClassID = arkField.getDeclaringArkClass().getClassSigID();
         // canonical type = number（clear）；incoming = Unknown（unclear）→ 栅栏拦截，不倒退。
-        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('clearField', declClassID, UnknownType.getInstance(), false));
+        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('clearField', declClassID, UnknownType.getInstanceID(), false));
         expect(ref.getFieldSigID()).toBe(arkField.getFieldSigID());
         // formal 路径：活视图下读到 canonical（number），不受 unclear incoming 影响。
         expect(ref.getType().toString()).toBe('number');
@@ -439,7 +438,7 @@ describe('Temp ID Mechanism Test', () => {
         const { arkField } = setupFieldWith('FenceHost3', 'typedField', NumberType.getInstance());
         const declClassID = arkField.getDeclaringArkClass().getClassSigID();
         // canonical = number；incoming = string（同为 clear）→ 竞争拦截，first-precise-wins。
-        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('typedField', declClassID, StringType.getInstance(), false));
+        const ref = new ArkInstanceFieldRef(new Local('base'), new FieldSignature('typedField', declClassID, StringType.getInstanceID(), false));
         expect(ref.getFieldSigID()).toBe(arkField.getFieldSigID());
         expect(ref.getFieldSignature()).toBe(arkField.getSignature());
         expect(ref.getType().toString()).toBe('number');

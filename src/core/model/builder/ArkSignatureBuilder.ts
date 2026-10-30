@@ -63,6 +63,6 @@ export class ArkSignatureBuilder {
     }
 
     public static buildFieldSignatureFromFieldName(fieldName: string, staticFlag: boolean = false): FieldSignature {
-        return new FieldSignature(fieldName, 0, UnknownType.getInstance(), staticFlag);
+        return new FieldSignature(fieldName, 0, UnknownType.getInstanceID(), staticFlag);
     }
 }

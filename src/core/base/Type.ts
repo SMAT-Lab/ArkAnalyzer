@@ -89,23 +89,46 @@ export class ArrayUnclearVisited implements UnclearVisited {
 
 const unclearVisited = new ArrayUnclearVisited();
 
-function typeArrayHashCode(seed: number, types: Type[]): number {
-    let h = hashCombineU32(seed, types.length);
-    for (let i = 0; i < types.length; i++) {
-        h = hashCombineU32(h, types[i].getHashCode());
-    }
-    return h;
+export function internChild(type: Type): number {
+    return SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(type);
 }
 
-function typeArrayEquals(a: Type[], b: Type[]): boolean {
+function internChildren(types: Type[] | undefined): number[] | undefined {
+    if (types === undefined) {
+        return undefined;
+    }
+    const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+    return types.map(t => tc.getOrCreateId(t));
+}
+
+export function resolveChild(typeID: number): Type {
+    const resolved = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.get(typeID);
+    if (resolved === undefined) {
+        return UnknownType.getInstance();
+    }
+    return resolved;
+}
+
+function resolveChildren(typeIDs: number[] | undefined): Type[] | undefined {
+    if (typeIDs === undefined) {
+        return undefined;
+    }
+    const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+    return typeIDs.map(id => tc.get(id) ?? UnknownType.getInstance());
+}
+
+function typeIDArrayEquals(a: number[] | undefined, b: number[] | undefined): boolean {
     if (a === b) {
         return true;
+    }
+    if (a === undefined || b === undefined) {
+        return false;
     }
     if (a.length !== b.length) {
         return false;
     }
     for (let i = 0; i < a.length; i++) {
-        if (!a[i].equals(b[i])) {
+        if (a[i] !== b[i]) {
             return false;
         }
     }
@@ -201,14 +224,26 @@ export abstract class Type {
  * @category core/base/type
  */
 export class AnyType extends Type {
-    private static readonly INSTANCE = new AnyType();
+    private static id?: number;
 
-    public static getInstance(): AnyType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super();
     }
 
-    private constructor() {
-        super();
+    public static getInstance(): AnyType {
+        return resolveChild(AnyType.ensureID()) as AnyType;
+    }
+
+    public static getInstanceID(): number {
+        return AnyType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (AnyType.id === undefined) {
+            AnyType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new AnyType());
+        }
+        return AnyType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -225,14 +260,26 @@ export class AnyType extends Type {
  * @category core/base/type
  */
 export class UnknownType extends Type {
-    private static readonly INSTANCE = new UnknownType();
+    private static id?: number;
 
-    public static getInstance(): UnknownType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super();
     }
 
-    private constructor() {
-        super();
+    public static getInstance(): UnknownType {
+        return resolveChild(UnknownType.ensureID()) as UnknownType;
+    }
+
+    public static getInstanceID(): number {
+        return UnknownType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (UnknownType.id === undefined) {
+            UnknownType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new UnknownType());
+        }
+        return UnknownType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -250,7 +297,7 @@ export class UnknownType extends Type {
  */
 export class UnclearReferenceType extends Type {
     private name: string;
-    private realGenericTypes?: Type[];
+    private realGenericTypeIDs?: number[];
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -261,20 +308,33 @@ export class UnclearReferenceType extends Type {
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(name: string, realGenericTypes?: Type[]) {
+    constructor(name: string, realGenericTypes?: Type[]);
+    constructor(name: string, realGenericTypeIDs?: number[]);
+    constructor(name: string, realGenericArgs?: Type[] | number[]) {
         super();
         this.name = name;
-        this.realGenericTypes = realGenericTypes;
+        if (typeof realGenericArgs?.[0] === 'number') {
+            this.realGenericTypeIDs = [...(realGenericArgs as number[])];
+        } else {
+            this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
+        }
+        let h = hashCombineU32(this.hashCode, hashString32(this.name));
+        if (this.realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, this.realGenericTypeIDs.length);
+            for (const id of this.realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(name: string, realGenericTypes?: Type[]): UnclearReferenceType {
-        const candidate = new UnclearReferenceType(name, realGenericTypes);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。 */
+    public static getOrCreate(name: string, realGenericTypeIDs?: number[]): number {
+        const candidate = new UnclearReferenceType(name, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as UnclearReferenceType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getName(): string {
@@ -283,21 +343,12 @@ export class UnclearReferenceType extends Type {
 
     /** 泛型实参（type arguments——非泛型形参声明）；无实参时返回 undefined。与 ClassType/FunctionType 同名同语义。 */
     public getRealGenericTypes(): Type[] | undefined {
-        return this.realGenericTypes;
+        return resolveChildren(this.realGenericTypeIDs);
     }
 
     /** @deprecated 命名歧义（返回的是泛型实参而非形参）；请改用 {@link getRealGenericTypes}。 */
     public getGenericTypes(): Type[] {
-        return this.realGenericTypes ?? [];
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = hashCombineU32(hashString32(this.constructor.name), hashString32(this.name));
-        if (this.realGenericTypes !== undefined) {
-            h = typeArrayHashCode(h, this.realGenericTypes);
-        }
-        return h;
+        return this.getRealGenericTypes() ?? [];
     }
 
     /** @internal */
@@ -308,12 +359,7 @@ export class UnclearReferenceType extends Type {
         if (this.name !== other.name) {
             return false;
         }
-        const a = this.realGenericTypes;
-        const b = other.realGenericTypes;
-        if (a === undefined || b === undefined) {
-            return a === b;
-        }
-        return typeArrayEquals(a, b);
+        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -321,9 +367,10 @@ export class UnclearReferenceType extends Type {
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
+        const realGenericTypes = this.getRealGenericTypes();
         let str = this.name;
-        if (this.realGenericTypes && this.realGenericTypes.length > 0) {
-            str += '<' + this.realGenericTypes.map(t => t.toStringWithVisited(visited)).join(',') + '>';
+        if (realGenericTypes && realGenericTypes.length > 0) {
+            str += '<' + realGenericTypes.map(t => t.toStringWithVisited(visited)).join(',') + '>';
         }
         return str;
     }
@@ -357,26 +404,50 @@ export abstract class PrimitiveType extends Type {
 }
 
 export class BooleanType extends PrimitiveType {
-    private static readonly INSTANCE = new BooleanType();
+    private static id?: number;
 
-    private constructor() {
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
         super(BOOLEAN_KEYWORD);
     }
 
     public static getInstance(): BooleanType {
-        return this.INSTANCE;
+        return resolveChild(BooleanType.ensureID()) as BooleanType;
+    }
+
+    public static getInstanceID(): number {
+        return BooleanType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (BooleanType.id === undefined) {
+            BooleanType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new BooleanType());
+        }
+        return BooleanType.id;
     }
 }
 
 export class NumberType extends PrimitiveType {
-    private static readonly INSTANCE = new NumberType();
+    private static id?: number;
 
-    protected constructor() {
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
         super(NUMBER_KEYWORD);
     }
 
     public static getInstance(): NumberType {
-        return this.INSTANCE;
+        return resolveChild(NumberType.ensureID()) as NumberType;
+    }
+
+    public static getInstanceID(): number {
+        return NumberType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (NumberType.id === undefined) {
+            NumberType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new NumberType());
+        }
+        return NumberType.id;
     }
 }
 
@@ -385,14 +456,26 @@ export class NumberType extends PrimitiveType {
  * @category core/base/type
  */
 export class BigIntType extends PrimitiveType {
-    private static readonly INSTANCE = new BigIntType();
+    private static id?: number;
 
-    private constructor() {
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
         super(BIGINT_KEYWORD);
     }
 
     public static getInstance(): BigIntType {
-        return this.INSTANCE;
+        return resolveChild(BigIntType.ensureID()) as BigIntType;
+    }
+
+    public static getInstanceID(): number {
+        return BigIntType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (BigIntType.id === undefined) {
+            BigIntType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new BigIntType());
+        }
+        return BigIntType.id;
     }
 }
 
@@ -401,14 +484,26 @@ export class BigIntType extends PrimitiveType {
  * @category core/base/type
  */
 export class StringType extends PrimitiveType {
-    private static readonly INSTANCE = new StringType();
+    private static id?: number;
 
-    protected constructor() {
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
         super(STRING_KEYWORD);
     }
 
     public static getInstance(): StringType {
-        return this.INSTANCE;
+        return resolveChild(StringType.ensureID()) as StringType;
+    }
+
+    public static getInstanceID(): number {
+        return StringType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (StringType.id === undefined) {
+            StringType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new StringType());
+        }
+        return StringType.id;
     }
 }
 
@@ -417,14 +512,26 @@ export class StringType extends PrimitiveType {
  * @category core/base/type
  */
 export class NullType extends PrimitiveType {
-    private static readonly INSTANCE = new NullType();
+    private static id?: number;
 
-    public static getInstance(): NullType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super(NULL_KEYWORD);
     }
 
-    private constructor() {
-        super(NULL_KEYWORD);
+    public static getInstance(): NullType {
+        return resolveChild(NullType.ensureID()) as NullType;
+    }
+
+    public static getInstanceID(): number {
+        return NullType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (NullType.id === undefined) {
+            NullType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new NullType());
+        }
+        return NullType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -438,14 +545,26 @@ export class NullType extends PrimitiveType {
  * @category core/base/type
  */
 export class UndefinedType extends PrimitiveType {
-    private static readonly INSTANCE = new UndefinedType();
+    private static id?: number;
 
-    public static getInstance(): UndefinedType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super(UNDEFINED_KEYWORD);
     }
 
-    private constructor() {
-        super(UNDEFINED_KEYWORD);
+    public static getInstance(): UndefinedType {
+        return resolveChild(UndefinedType.ensureID()) as UndefinedType;
+    }
+
+    public static getInstanceID(): number {
+        return UndefinedType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (UndefinedType.id === undefined) {
+            UndefinedType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new UndefinedType());
+        }
+        return UndefinedType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -459,8 +578,40 @@ export class UndefinedType extends PrimitiveType {
  * @category core/base/type
  */
 export class LiteralType extends PrimitiveType {
-    public static readonly TRUE = new LiteralType(true);
-    public static readonly FALSE = new LiteralType(false);
+    private static trueID?: number;
+    private static falseID?: number;
+
+    /** 单实例经 registry 值语义去重保证（internDefaults 预注册为固定 ID）。 */
+    public static get TRUE(): LiteralType {
+        return resolveChild(LiteralType.ensureTrueID()) as LiteralType;
+    }
+
+    public static get TRUEID(): number {
+        return LiteralType.ensureTrueID();
+    }
+
+    /** 单实例经 registry 值语义去重保证（internDefaults 预注册为固定 ID）。 */
+    public static get FALSE(): LiteralType {
+        return resolveChild(LiteralType.ensureFalseID()) as LiteralType;
+    }
+
+    public static get FALSEID(): number {
+        return LiteralType.ensureFalseID();
+    }
+
+    private static ensureTrueID(): number {
+        if (LiteralType.trueID === undefined) {
+            LiteralType.trueID = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new LiteralType(true));
+        }
+        return LiteralType.trueID;
+    }
+
+    private static ensureFalseID(): number {
+        if (LiteralType.falseID === undefined) {
+            LiteralType.falseID = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new LiteralType(false));
+        }
+        return LiteralType.falseID;
+    }
 
     private literalName: string | number | boolean;
 
@@ -481,12 +632,11 @@ export class LiteralType extends PrimitiveType {
         this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(literalName: string | number | boolean): LiteralType {
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(literalName: string | number | boolean): number {
         const candidate = new LiteralType(literalName);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as LiteralType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getLiteralName(): string | number | boolean {
@@ -511,51 +661,58 @@ export class LiteralType extends PrimitiveType {
  * @category core/base/type
  */
 export class UnionType extends Type {
-    private types: Type[];
-    private currType: Type; // The true type of the value at this time
+    private typeIDs: number[];
+    private currTypeID: number;
 
     protected canParticipateInCycle(): boolean {
         return true;
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(types: Type[], currType: Type = UnknownType.getInstance()) {
+    constructor(types: Type[], currType?: Type);
+    constructor(typeIDs: number[], currTypeID?: number);
+    constructor(types: Type[] | number[], currType?: Type | number) {
         super();
-        this.types = [...types];
-        this.currType = currType;
+        const isIDForm = typeof (types as number[])[0] === 'number';
+        if (isIDForm) {
+            this.typeIDs = [...(types as number[])].sort((a, b) => a - b);
+        } else {
+            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort((a, b) => a - b);
+        }
+        if (currType === undefined) {
+            this.currTypeID = 0;
+        } else if (isIDForm) {
+            this.currTypeID = currType as number;
+        } else {
+            this.currTypeID = internChild(currType as Type);
+        }
+        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
+        for (const id of this.typeIDs) {
+            h = hashCombineU32(h, id);
+        }
+        this.hashCode = hashCombineU32(h, this.currTypeID);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(types: Type[], currType: Type = UnknownType.getInstance()): UnionType {
-        const candidate = new UnionType(types, currType);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。 */
+    public static getOrCreate(typeIDs: number[], currTypeID: number = 0): number {
+        const candidate = new UnionType(typeIDs, currTypeID);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as UnionType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getTypes(): Type[] {
-        return this.types;
+        return this.typeIDs.map(id => resolveChild(id));
     }
 
     public getCurrType(): Type {
-        return this.currType;
+        return resolveChild(this.currTypeID);
     }
 
+    /** @deprecated */
     public setCurrType(newType: Type): void {
-        this.currType = newType;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        const memberHashes = this.types.map(t => t.getHashCode()).sort((x, y) => x - y);
-        let h = hashString32(this.constructor.name);
-        h = hashCombineU32(h, memberHashes.length);
-        for (const memberHash of memberHashes) {
-            h = hashCombineU32(h, memberHash);
-        }
-        return hashCombineU32(h, this.currType.getHashCode());
+        this.currTypeID = internChild(newType);
     }
 
     /** @internal */
@@ -563,18 +720,10 @@ export class UnionType extends Type {
         if (!(other instanceof UnionType) || !super.equals(other)) {
             return false;
         }
-        if (this.types.length !== other.types.length || !this.currType.equals(other.currType)) {
+        if (this.currTypeID !== other.currTypeID) {
             return false;
         }
-        const remaining = [...other.types];
-        for (const member of this.types) {
-            const idx = remaining.findIndex(t => member.equals(t));
-            if (idx === -1) {
-                return false;
-            }
-            remaining.splice(idx, 1);
-        }
-        return true;
+        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
     public isUnclearWithVisited(visited: UnclearVisited): boolean {
@@ -582,14 +731,7 @@ export class UnionType extends Type {
             return false;
         }
         visited.add(this);
-        // Unified full semantics: a union is unclear iff any member is unclear.
-        const memberTypes = this.getTypes();
-        for (let i = 0; i < memberTypes.length; i++) {
-            if (memberTypes[i].isUnclearWithVisited(visited)) {
-                return true;
-            }
-        }
-        return false;
+        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -607,7 +749,7 @@ export class UnionType extends Type {
     // TODO: Need to remove this function because of IntersectionType has been added.
     public flatType(): Type[] {
         const result: Type[] = [];
-        this.types.forEach(t => {
+        this.getTypes().forEach(t => {
             if (t instanceof UnionType) {
                 t.flatType().forEach(e => result.push(e));
             } else {
@@ -623,41 +765,40 @@ export class UnionType extends Type {
  * @category core/base/type
  */
 export class IntersectionType extends Type {
-    private types: Type[];
+    private typeIDs: number[];
 
     protected canParticipateInCycle(): boolean {
         return true;
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(types: Type[]) {
+    constructor(types: Type[]);
+    constructor(typeIDs: number[]);
+    constructor(types: Type[] | number[]) {
         super();
-        this.types = [...types];
+        if (typeof (types as number[])[0] === 'number') {
+            this.typeIDs = [...(types as number[])].sort((a, b) => a - b);
+        } else {
+            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort((a, b) => a - b);
+        }
+        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
+        for (const id of this.typeIDs) {
+            h = hashCombineU32(h, id);
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(types: Type[]): IntersectionType {
-        const candidate = new IntersectionType(types);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。 */
+    public static getOrCreate(typeIDs: number[]): number {
+        const candidate = new IntersectionType(typeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as IntersectionType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getTypes(): Type[] {
-        return this.types;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        const memberHashes = this.types.map(t => t.getHashCode()).sort((x, y) => x - y);
-        let h = hashString32(this.constructor.name);
-        h = hashCombineU32(h, memberHashes.length);
-        for (const memberHash of memberHashes) {
-            h = hashCombineU32(h, memberHash);
-        }
-        return h;
+        return this.typeIDs.map(id => resolveChild(id));
     }
 
     /** @internal */
@@ -665,18 +806,7 @@ export class IntersectionType extends Type {
         if (!(other instanceof IntersectionType) || !super.equals(other)) {
             return false;
         }
-        if (this.types.length !== other.types.length) {
-            return false;
-        }
-        const remaining = [...other.types];
-        for (const member of this.types) {
-            const idx = remaining.findIndex(t => member.equals(t));
-            if (idx === -1) {
-                return false;
-            }
-            remaining.splice(idx, 1);
-        }
-        return true;
+        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
     public isUnclearWithVisited(visited: UnclearVisited): boolean {
@@ -684,14 +814,7 @@ export class IntersectionType extends Type {
             return false;
         }
         visited.add(this);
-        // Unified full semantics (see UnionType).
-        const memberTypes = this.getTypes();
-        for (let i = 0; i < memberTypes.length; i++) {
-            if (memberTypes[i].isUnclearWithVisited(visited)) {
-                return true;
-            }
-        }
-        return false;
+        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -712,14 +835,26 @@ export class IntersectionType extends Type {
  * @category core/base/type
  */
 export class VoidType extends Type {
-    private static readonly INSTANCE = new VoidType();
+    private static id?: number;
 
-    public static getInstance(): VoidType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super();
     }
 
-    private constructor() {
-        super();
+    public static getInstance(): VoidType {
+        return resolveChild(VoidType.ensureID()) as VoidType;
+    }
+
+    public static getInstanceID(): number {
+        return VoidType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (VoidType.id === undefined) {
+            VoidType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new VoidType());
+        }
+        return VoidType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -736,14 +871,26 @@ export class VoidType extends Type {
  * @category core/base/type
  */
 export class NeverType extends Type {
-    private static readonly INSTANCE = new NeverType();
+    private static id?: number;
 
-    public static getInstance(): NeverType {
-        return this.INSTANCE;
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    constructor() {
+        super();
     }
 
-    private constructor() {
-        super();
+    public static getInstance(): NeverType {
+        return resolveChild(NeverType.ensureID()) as NeverType;
+    }
+
+    public static getInstanceID(): number {
+        return NeverType.ensureID();
+    }
+
+    private static ensureID(): number {
+        if (NeverType.id === undefined) {
+            NeverType.id = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(new NeverType());
+        }
+        return NeverType.id;
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -761,7 +908,7 @@ export class NeverType extends Type {
  */
 export class FunctionType extends Type {
     private methodSigID: number;
-    private realGenericTypes?: Type[];
+    private realGenericTypeIDs?: number[];
 
     private tempSigID?: number;
 
@@ -772,9 +919,11 @@ export class FunctionType extends Type {
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(methodSignature: MethodSignature, realGenericTypes?: Type[]) {
+    constructor(methodSignature: MethodSignature, realGenericTypes?: Type[]);
+    constructor(methodSignature: MethodSignature, realGenericTypeIDs?: number[]);
+    constructor(methodSignature: MethodSignature, realGenericArgs?: Type[] | number[]) {
         super();
         const reg = SignatureCanonicalizerRegistry.getInstance();
         if (methodSignature.isUnclear()) {
@@ -791,16 +940,27 @@ export class FunctionType extends Type {
                 this.tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
             }
         }
-        this.realGenericTypes = realGenericTypes;
+        if (typeof realGenericArgs?.[0] === 'number') {
+            this.realGenericTypeIDs = [...(realGenericArgs as number[])];
+        } else {
+            this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
+        }
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.methodSigID;
+        let h = hashCombineU32(this.hashCode, this.identitySigKey);
+        if (this.realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, this.realGenericTypeIDs.length);
+            for (const id of this.realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(methodSignature: MethodSignature, realGenericTypes?: Type[]): FunctionType {
-        const candidate = new FunctionType(methodSignature, realGenericTypes);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(methodSignature: MethodSignature, realGenericTypeIDs?: number[]): number {
+        const candidate = new FunctionType(methodSignature, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as FunctionType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getMethodSignature(): MethodSignature {
@@ -837,16 +997,7 @@ export class FunctionType extends Type {
     }
 
     public getRealGenericTypes(): Type[] | undefined {
-        return this.realGenericTypes;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = hashCombineU32(hashString32(this.constructor.name), this.identitySigKey);
-        if (this.realGenericTypes !== undefined) {
-            h = typeArrayHashCode(h, this.realGenericTypes);
-        }
-        return h;
+        return resolveChildren(this.realGenericTypeIDs);
     }
 
     /** @internal */
@@ -857,12 +1008,7 @@ export class FunctionType extends Type {
         if (this.identitySigKey !== other.identitySigKey) {
             return false;
         }
-        const a = this.realGenericTypes;
-        const b = other.realGenericTypes;
-        if (a === undefined || b === undefined) {
-            return a === b;
-        }
-        return typeArrayEquals(a, b);
+        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -893,38 +1039,35 @@ export class FunctionType extends Type {
  * @category core/base/type
  */
 export class ClosureType extends FunctionType {
-    private lexicalEnv: LexicalEnvType;
+    private lexicalEnvID: number;
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated LexicalEnvType/Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
      */
-    constructor(lexicalEnv: LexicalEnvType, methodSignature: MethodSignature, realGenericTypes?: Type[]) {
-        super(methodSignature, realGenericTypes);
-        this.lexicalEnv = lexicalEnv;
+    constructor(lexicalEnv: LexicalEnvType, methodSignature: MethodSignature, realGenericTypes?: Type[]);
+    constructor(lexicalEnvID: number, methodSignature: MethodSignature, realGenericTypeIDs?: number[]);
+    constructor(lexicalEnvOrID: LexicalEnvType | number, methodSignature: MethodSignature, realGenericArgs?: Type[] | number[]) {
+        super(methodSignature, realGenericArgs as Type[] | undefined);
+        this.lexicalEnvID = typeof lexicalEnvOrID === 'number' ? lexicalEnvOrID : internChild(lexicalEnvOrID);
+        this.hashCode = hashCombineU32(this.hashCode, this.lexicalEnvID);
     }
 
     /**
-     * 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。
-     * lexicalEnv 为 ClosureType 的必传身份分量，置于第三参以兼容父类静态签名
+     * 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。
+     * lexicalEnvID 为 ClosureType 的必传身份分量，置于第三参以兼容父类静态签名
      * （TS 要求子类静态方法签名可赋给父类静态方法签名）。
      */
-    public static getOrCreate(methodSignature: MethodSignature, realGenericTypes?: Type[], lexicalEnv?: LexicalEnvType): ClosureType {
-        if (lexicalEnv === undefined) {
-            throw new Error('ClosureType.getOrCreate: lexicalEnv is required');
+    public static getOrCreate(methodSignature: MethodSignature, realGenericTypeIDs?: number[], lexicalEnvID?: number): number {
+        if (lexicalEnvID === undefined) {
+            throw new Error('ClosureType.getOrCreate: lexicalEnvID is required');
         }
-        const candidate = new ClosureType(lexicalEnv, methodSignature, realGenericTypes);
+        const candidate = new ClosureType(lexicalEnvID, methodSignature, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as ClosureType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getLexicalEnv(): LexicalEnvType {
-        return this.lexicalEnv;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        return hashCombineU32(super.getHashCode(), this.lexicalEnv.getHashCode());
+        return resolveChild(this.lexicalEnvID) as LexicalEnvType;
     }
 
     /** @internal */
@@ -932,7 +1075,7 @@ export class ClosureType extends FunctionType {
         if (!(other instanceof ClosureType) || !super.equals(other)) {
             return false;
         }
-        return this.lexicalEnv.equals(other.lexicalEnv);
+        return this.lexicalEnvID === other.lexicalEnvID;
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -946,7 +1089,7 @@ export class ClosureType extends FunctionType {
  */
 export class ClassType extends Type {
     private classSigID: number;
-    private realGenericTypes?: Type[];
+    private realGenericTypeIDs?: number[];
 
     private tempSigID?: number;
 
@@ -961,9 +1104,11 @@ export class ClassType extends Type {
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(classSignature: ClassSignature, realGenericTypes?: Type[]) {
+    constructor(classSignature: ClassSignature, realGenericTypes?: Type[]);
+    constructor(classSignature: ClassSignature, realGenericTypeIDs?: number[]);
+    constructor(classSignature: ClassSignature, realGenericArgs?: Type[] | number[]) {
         super();
         const reg = SignatureCanonicalizerRegistry.getInstance();
         if (classSignature.isUnclear()) {
@@ -979,16 +1124,27 @@ export class ClassType extends Type {
                 this.tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
             }
         }
-        this.realGenericTypes = realGenericTypes;
+        if (typeof realGenericArgs?.[0] === 'number') {
+            this.realGenericTypeIDs = [...(realGenericArgs as number[])];
+        } else {
+            this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
+        }
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.classSigID;
+        let h = hashCombineU32(this.hashCode, this.identitySigKey);
+        if (this.realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, this.realGenericTypeIDs.length);
+            for (const id of this.realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(classSignature: ClassSignature, realGenericTypes?: Type[]): ClassType {
-        const candidate = new ClassType(classSignature, realGenericTypes);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(classSignature: ClassSignature, realGenericTypeIDs?: number[]): number {
+        const candidate = new ClassType(classSignature, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as ClassType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getClassSignature(): ClassSignature {
@@ -1046,20 +1202,16 @@ export class ClassType extends Type {
     }
 
     public getRealGenericTypes(): Type[] | undefined {
-        return this.realGenericTypes;
+        return resolveChildren(this.realGenericTypeIDs);
     }
 
+    public getRealGenericTypeIDs(): number[] | undefined {
+        return this.realGenericTypeIDs !== undefined ? [...this.realGenericTypeIDs] : undefined;
+    }
+
+    /** @deprecated 身份字段不可后置变异——构造参数传入。 */
     public setRealGenericTypes(types: Type[] | undefined): void {
-        this.realGenericTypes = types;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = hashCombineU32(hashString32(this.constructor.name), this.identitySigKey);
-        if (this.realGenericTypes !== undefined) {
-            h = typeArrayHashCode(h, this.realGenericTypes);
-        }
-        return h;
+        this.realGenericTypeIDs = internChildren(types);
     }
 
     /** @internal */
@@ -1070,12 +1222,7 @@ export class ClassType extends Type {
         if (this.identitySigKey !== other.identitySigKey) {
             return false;
         }
-        const a = this.realGenericTypes;
-        const b = other.realGenericTypes;
-        if (a === undefined || b === undefined) {
-            return a === b;
-        }
-        return typeArrayEquals(a, b);
+        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -1088,8 +1235,9 @@ export class ClassType extends Type {
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
         let temp = this.getClassSignature().toString();
-        if (this.realGenericTypes && this.realGenericTypes.length > 0) {
-            temp += `<${this.realGenericTypes.map(t => t.toStringWithVisited(visited)).join(',')}>`;
+        const realGenericTypes = this.getRealGenericTypes();
+        if (realGenericTypes && realGenericTypes.length > 0) {
+            temp += `<${realGenericTypes.map(t => t.toStringWithVisited(visited)).join(',')}>`;
         }
         return temp;
     }
@@ -1109,7 +1257,7 @@ export class ClassType extends Type {
  ```
  */
 export class ArrayType extends Type {
-    private baseType: Type;
+    private baseTypeID: number;
     private dimension: number;
     private readonlyFlag?: boolean;
 
@@ -1118,21 +1266,28 @@ export class ArrayType extends Type {
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
      */
-    constructor(baseType: Type, dimension: number, readonlyFlag?: boolean) {
+    constructor(baseType: Type, dimension: number, readonlyFlag?: boolean);
+    constructor(baseTypeID: number, dimension: number, readonlyFlag?: boolean);
+    constructor(baseTypeOrID: Type | number, dimension: number, readonlyFlag?: boolean) {
         super();
-        this.baseType = baseType;
+        this.baseTypeID = typeof baseTypeOrID === 'number' ? baseTypeOrID : internChild(baseTypeOrID);
         this.dimension = dimension;
         this.readonlyFlag = readonlyFlag;
+        let h = hashCombineU32(this.hashCode, this.baseTypeID);
+        h = hashCombineU32(h, this.dimension);
+        if (this.readonlyFlag === true) {
+            h = hashCombineU32(h, 1);
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(baseType: Type, dimension: number, readonlyFlag?: boolean): ArrayType {
-        const candidate = new ArrayType(baseType, dimension, readonlyFlag);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(baseTypeID: number, dimension: number, readonlyFlag?: boolean): number {
+        const candidate = new ArrayType(baseTypeID, dimension, readonlyFlag);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as ArrayType;
+        return tc.getOrCreateId(candidate);
     }
 
     /**
@@ -1140,33 +1295,29 @@ export class ArrayType extends Type {
      * @returns The base type of array.
      */
     public getBaseType(): Type {
-        return this.baseType;
+        return resolveChild(this.baseTypeID);
     }
 
+    public getBaseTypeID(): number {
+        return this.baseTypeID;
+    }
+
+    /** @deprecated 身份字段不可后置变异——构造参数传入（原 cpp 推导链活跃调用已迁移为构造新实例）。 */
     public setBaseType(newType: Type): void {
-        this.baseType = newType;
+        this.baseTypeID = internChild(newType);
     }
 
     public getDimension(): number {
         return this.dimension;
     }
 
+    /** @deprecated */
     public setReadonlyFlag(readonlyFlag: boolean): void {
         this.readonlyFlag = readonlyFlag;
     }
 
     public getReadonlyFlag(): boolean | undefined {
         return this.readonlyFlag;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = hashCombineU32(hashString32(this.constructor.name), this.baseType.getHashCode());
-        h = hashCombineU32(h, this.dimension);
-        if (this.readonlyFlag === true) {
-            h = hashCombineU32(h, 1);
-        }
-        return h;
     }
 
     /** @internal */
@@ -1182,7 +1333,7 @@ export class ArrayType extends Type {
         if (aReadonly !== bReadonly) {
             return false;
         }
-        return this.baseType.equals(other.baseType);
+        return this.baseTypeID === other.baseTypeID;
     }
 
     public isUnclearWithVisited(visited: UnclearVisited): boolean {
@@ -1190,20 +1341,20 @@ export class ArrayType extends Type {
             return false;
         }
         visited.add(this);
-        // Unified full semantics: the array is unclear iff its base type is unclear.
-        return this.getBaseType().isUnclearWithVisited(visited);
+        return this.baseTypeID > 0 ? false : resolveChild(this.baseTypeID).isUnclearWithVisited(visited);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
+        const baseType = this.getBaseType();
         const strs: string[] = [];
         if (this.getReadonlyFlag()) {
             strs.push('readonly ');
         }
-        if (this.baseType) {
-            if (this.baseType instanceof UnionType || this.baseType instanceof IntersectionType) {
-                strs.push('(' + this.baseType.toStringWithVisited(visited) + ')');
+        if (baseType) {
+            if (baseType instanceof UnionType || baseType instanceof IntersectionType) {
+                strs.push('(' + baseType.toStringWithVisited(visited) + ')');
             } else {
-                strs.push(this.baseType.toStringWithVisited(visited));
+                strs.push(baseType.toStringWithVisited(visited));
             }
         }
         for (let i = 0; i < this.dimension; i++) {
@@ -1227,7 +1378,7 @@ export class ArrayType extends Type {
  ```
  */
 export class TupleType extends Type {
-    private types: Type[];
+    private typeIDs: number[];
     private readonlyFlag?: boolean;
 
     protected canParticipateInCycle(): boolean {
@@ -1235,41 +1386,50 @@ export class TupleType extends Type {
     }
 
     /**
-     * @deprecated 请改用 {@link getOrCreate}——工厂返回 canonical 单实例（同值同实例同 TypeID）；本构造产物非 canonical（不占表行），仅兼容期保留。
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
-    constructor(types: Type[], readonlyFlag?: boolean) {
+    constructor(types: Type[], readonlyFlag?: boolean);
+    constructor(typeIDs: number[], readonlyFlag?: boolean);
+    constructor(types: Type[] | number[], readonlyFlag?: boolean) {
         super();
-        this.types = [...types];
+        if (typeof (types as number[])[0] === 'number') {
+            this.typeIDs = [...(types as number[])];
+        } else {
+            this.typeIDs = (types as Type[]).map(t => internChild(t));
+        }
         this.readonlyFlag = readonlyFlag;
+        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
+        for (const id of this.typeIDs) {
+            h = hashCombineU32(h, id);
+        }
+        if (this.readonlyFlag === true) {
+            h = hashCombineU32(h, 1);
+        }
+        this.hashCode = h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(types: Type[], readonlyFlag?: boolean): TupleType {
-        const candidate = new TupleType(types, readonlyFlag);
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。元组成员保序存储（位置语义）。 */
+    public static getOrCreate(typeIDs: number[], readonlyFlag?: boolean): number {
+        const candidate = new TupleType(typeIDs, readonlyFlag);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as TupleType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getTypes(): Type[] {
-        return this.types;
+        return this.typeIDs.map(id => resolveChild(id));
     }
 
+    public getTypeIDs(): number[] {
+        return [...this.typeIDs];
+    }
+
+    /** @deprecated */
     public setReadonlyFlag(readonlyFlag: boolean): void {
         this.readonlyFlag = readonlyFlag;
     }
 
     public getReadonlyFlag(): boolean | undefined {
         return this.readonlyFlag;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = typeArrayHashCode(hashString32(this.constructor.name), this.types);
-        if (this.readonlyFlag === true) {
-            h = hashCombineU32(h, 1);
-        }
-        return h;
     }
 
     /** @internal */
@@ -1282,7 +1442,7 @@ export class TupleType extends Type {
         if (aReadonly !== bReadonly) {
             return false;
         }
-        return typeArrayEquals(this.types, other.types);
+        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
     public isUnclearWithVisited(visited: UnclearVisited): boolean {
@@ -1290,18 +1450,11 @@ export class TupleType extends Type {
             return false;
         }
         visited.add(this);
-        // Unified full semantics (see UnionType).
-        const memberTypes = this.getTypes();
-        for (let i = 0; i < memberTypes.length; i++) {
-            if (memberTypes[i].isUnclearWithVisited(visited)) {
-                return true;
-            }
-        }
-        return false;
+        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
-        const typesStr = this.types.map(t => t.toStringWithVisited(visited)).join(', ');
+        const typesStr = this.getTypes().map(t => t.toStringWithVisited(visited)).join(', ');
         if (this.getReadonlyFlag()) {
             return 'readonly [' + typesStr + ']';
         }
@@ -1335,6 +1488,9 @@ export class AliasType extends Type implements ArkExport {
     private genericTypes?: GenericType[];
     private realGenericTypes?: Type[];
 
+    private static instanceSeq = 0;
+    private readonly instanceID: number = ++AliasType.instanceSeq;
+
     protected canParticipateInCycle(): boolean {
         return true;
     }
@@ -1349,6 +1505,7 @@ export class AliasType extends Type implements ArkExport {
         this.originalType = originalType;
         this.signature = signature;
         this.genericTypes = genericTypes;
+        this.hashCode = hashCombineU32(this.hashCode, this.instanceID);
     }
 
     public getName(): string {
@@ -1439,12 +1596,16 @@ export class AliasType extends Type implements ArkExport {
     public getRealGenericTypes(): Type[] | undefined {
         return this.realGenericTypes;
     }
+
+    public equals(other: Type): boolean {
+        return this === other;
+    }
 }
 
 export class GenericType extends Type {
     private name: string;
-    private defaultType?: Type;
-    private constraint?: Type;
+    private defaultTypeID?: number;
+    private constraintID?: number;
     private index: number = 0;
 
     protected canParticipateInCycle(): boolean {
@@ -1458,8 +1619,8 @@ export class GenericType extends Type {
     constructor(name: string, defaultType?: Type, constraint?: Type, index: number = 0) {
         super();
         this.name = name;
-        this.defaultType = defaultType;
-        this.constraint = constraint;
+        this.defaultTypeID = defaultType !== undefined ? internChild(defaultType) : undefined;
+        this.constraintID = constraint !== undefined ? internChild(constraint) : undefined;
         this.index = index;
     }
 
@@ -1470,8 +1631,8 @@ export class GenericType extends Type {
     /** @internal */
     public getHashCode(): number {
         let h = hashCombineU32(hashString32(this.constructor.name), hashString32(this.name));
-        h = hashCombineOptionalU32(h, this.defaultType?.getHashCode());
-        h = hashCombineOptionalU32(h, this.constraint?.getHashCode());
+        h = hashCombineOptionalU32(h, this.defaultTypeID);
+        h = hashCombineOptionalU32(h, this.constraintID);
         return hashCombineU32(h, this.index);
     }
 
@@ -1486,43 +1647,28 @@ export class GenericType extends Type {
         if (this.index !== other.index) {
             return false;
         }
-        const defaultA = this.defaultType;
-        const defaultB = other.defaultType;
-        if (defaultA === undefined || defaultB === undefined) {
-            if (defaultA !== defaultB) {
-                return false;
-            }
-        } else if (!defaultA.equals(defaultB)) {
+        if (this.defaultTypeID !== other.defaultTypeID) {
             return false;
         }
-        const constraintA = this.constraint;
-        const constraintB = other.constraint;
-        if (constraintA === undefined || constraintB === undefined) {
-            if (constraintA !== constraintB) {
-                return false;
-            }
-        } else if (!constraintA.equals(constraintB)) {
-            return false;
-        }
-        return true;
+        return this.constraintID === other.constraintID;
     }
 
     public getDefaultType(): Type | undefined {
-        return this.defaultType;
+        return this.defaultTypeID !== undefined ? resolveChild(this.defaultTypeID) : undefined;
     }
 
     /** @deprecated 身份字段不可后置变异（防 canonical hash 脱节）——构造参数传入。 */
     public setDefaultType(type: Type): void {
-        this.defaultType = type;
+        this.defaultTypeID = type !== undefined ? internChild(type) : undefined;
     }
 
     public getConstraint(): Type | undefined {
-        return this.constraint;
+        return this.constraintID !== undefined ? resolveChild(this.constraintID) : undefined;
     }
 
     /** @deprecated 身份字段不可后置变异（防 canonical hash 脱节）——构造参数传入。 */
     public setConstraint(type: Type): void {
-        this.constraint = type;
+        this.constraintID = type !== undefined ? internChild(type) : undefined;
     }
 
     /** @deprecated index 是身份字段（声明内槽位），不可后置变更——构造参数传入；后置变异导致身份漂移。 */
@@ -1540,11 +1686,13 @@ export class GenericType extends Type {
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
         let str = this.name;
-        if (this.constraint) {
-            str += ' extends ' + this.constraint.toStringWithVisited(visited);
+        const constraint = this.getConstraint();
+        if (constraint) {
+            str += ' extends ' + constraint.toStringWithVisited(visited);
         }
-        if (this.defaultType) {
-            str += ' = ' + this.defaultType.toStringWithVisited(visited);
+        const defaultType = this.getDefaultType();
+        if (defaultType) {
+            str += ' = ' + defaultType.toStringWithVisited(visited);
         }
         return str;
     }
@@ -1553,13 +1701,21 @@ export class GenericType extends Type {
 export abstract class AnnotationType extends Type {
     private originType: string;
 
+    private static instanceSeq = 0;
+    private readonly instanceID: number = ++AnnotationType.instanceSeq;
+
     protected constructor(originType: string) {
         super();
         this.originType = originType;
+        this.hashCode = hashCombineU32(this.hashCode, this.instanceID);
     }
 
     public getOriginType(): string {
         return this.originType;
+    }
+
+    public equals(other: Type): boolean {
+        return this === other;
     }
 
     // Transit implementation: annotation types are concrete leaf types
@@ -1634,14 +1790,14 @@ export class LexicalEnvType extends Type {
         }
         this.closures = closures ?? [];
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.nestedMethodSigID;
+        this.hashCode = hashCombineU32(this.hashCode, this.identitySigKey);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(nestedMethod: MethodSignature, closures?: Local[]): LexicalEnvType {
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(nestedMethod: MethodSignature, closures?: Local[]): number {
         const candidate = new LexicalEnvType(nestedMethod, closures);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as LexicalEnvType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getNestedMethod(): MethodSignature {
@@ -1683,11 +1839,6 @@ export class LexicalEnvType extends Type {
 
     public addClosure(closure: Local): void {
         this.closures.push(closure);
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        return hashCombineU32(hashString32(this.constructor.name), this.identitySigKey);
     }
 
     /** @internal */
@@ -1737,14 +1888,14 @@ export class EnumValueType extends Type {
         }
         this.constant = constant;
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.fieldSigID;
+        this.hashCode = hashCombineU32(this.hashCode, this.identitySigKey);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等，返回表内 canonical 实例）。 */
-    public static getOrCreate(signature: FieldSignature, constant?: Constant): EnumValueType {
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(signature: FieldSignature, constant?: Constant): number {
         const candidate = new EnumValueType(signature, constant);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const id = tc.getOrCreateId(candidate);
-        return tc.get(id)! as EnumValueType;
+        return tc.getOrCreateId(candidate);
     }
 
     public getFieldSignature(): FieldSignature {
@@ -1782,11 +1933,6 @@ export class EnumValueType extends Type {
 
     public getConstant(): Constant | undefined {
         return this.constant;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        return hashCombineU32(hashString32(this.constructor.name), this.identitySigKey);
     }
 
     /** @internal */

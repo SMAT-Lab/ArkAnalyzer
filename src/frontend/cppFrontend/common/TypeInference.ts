@@ -40,6 +40,7 @@ import {
     UnionType,
     UnknownType,
     VoidType,
+    internChild,
 } from '../../../core/base/Type';
 import {
     CxxCharType,
@@ -200,8 +201,7 @@ export class TypeInference {
         if (leftOpType instanceof ArrayType) {
             let baseType = this.inferUnclearedType(leftOpType.getBaseType(), declaringArkClass, visited);
             if (baseType) {
-                leftOpType.setBaseType(baseType);
-                type = leftOpType;
+                type = new ArrayType(internChild(baseType), leftOpType.getDimension(), leftOpType.getReadonlyFlag());
             }
         } else if (leftOpType instanceof AliasType) {
             const defArkClass = declaringArkClass
@@ -441,7 +441,7 @@ export class TypeInference {
         } else if (arkExport instanceof ArkNamespace) {
             return AnnotationNamespaceType.getInstance(arkExport.getSignature());
         } else if (arkExport instanceof ArkMethod) {
-            return new FunctionType(arkExport.getSignature());
+            return arkExport.getSignature().getFunctionType();
         } else if (arkExport instanceof Local) {
             if (arkExport.getType() instanceof UnknownType || arkExport.getType() instanceof UnclearReferenceType) {
                 return null;

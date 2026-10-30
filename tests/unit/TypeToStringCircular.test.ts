@@ -47,13 +47,16 @@ import {
     MethodSignature,
     MethodSubSignature,
     NumberType,
+    StringType,
     TupleType,
     UnclearReferenceType,
     UnionType,
     UnknownType,
     VoidType,
+    UNKNOWN_KEYWORD,
+    resolveChild,
+    internChild
 } from '../../src';
-import { UNKNOWN_KEYWORD } from '../../src/core/common/TSConst';
 import { MethodParameter } from '../../src/core/model/builder/ArkMethodBuilder';
 
 const TIMEOUT_MS = 5000;
@@ -61,16 +64,16 @@ const TIMEOUT_MS = 5000;
 describe('Type.toString circular reference - no stack overflow', () => {
     describe('UnionType circular (A ↔ B)', () => {
         it('UnionType A contains B, B contains A', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create two UnionTypes, then mutate their private `types` array
-            // so that A.types = [B] and B.types = [A]. getTypeString iterates and calls
-            // t.toString() for each member, causing infinite recursion.
-            const typeA = new UnionType([NumberType.getInstance()]);
-            const typeB = new UnionType([NumberType.getInstance()]);
-            (typeA as any).types = [typeB];
-            (typeB as any).types = [typeA];
+            // 环注入：工厂注册 A、B 拿 ID（成员值必须不同，否则值语义去重返回同一实例），
+            // 互相直改内部 typeIDs 指向对方——正常构造路径下环不可达（构造 A 需先有 B 的 ID）。
+            // toString 展开：A → 成员 B 展开 → B 的成员 A 命中 visited → 回引显示名（匿名 → unknown）。
+            const idA = UnionType.getOrCreate([NumberType.getInstanceID()]);
+            const idB = UnionType.getOrCreate([StringType.getInstanceID()]);
+            (resolveChild(idA) as any).typeIDs = [idB];
+            (resolveChild(idB) as any).typeIDs = [idA];
 
             // Verification: toString should complete without stack overflow (after fix).
-            const result = typeA.toString();
+            const result = resolveChild(idA).toString();
             assert.isString(result);
             assert.equal(result, `((${UNKNOWN_KEYWORD}))`, 'UnionType A contains B, B contains A; anonymous uses unknown');
         });
@@ -78,15 +81,14 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('IntersectionType circular (A ↔ B)', () => {
         it('IntersectionType A contains B, B contains A', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Same as UnionType - mutate private `types` so A and B
-            // reference each other. getTypeString uses t.toString() in forEach.
-            const typeA = new IntersectionType([NumberType.getInstance()]);
-            const typeB = new IntersectionType([NumberType.getInstance()]);
-            (typeA as any).types = [typeB];
-            (typeB as any).types = [typeA];
+            // 同 Union 互指：typeIDs 互写对方 ID。回引匿名 → unknown，交集成员加双层括号。
+            const idA = IntersectionType.getOrCreate([NumberType.getInstanceID()]);
+            const idB = IntersectionType.getOrCreate([StringType.getInstanceID()]);
+            (resolveChild(idA) as any).typeIDs = [idB];
+            (resolveChild(idB) as any).typeIDs = [idA];
 
             // Verification: toString should complete without stack overflow (after fix).
-            const result = typeA.toString();
+            const result = resolveChild(idA).toString();
             assert.isString(result);
             assert.equal(result, `((${UNKNOWN_KEYWORD}))`, 'IntersectionType A contains B, B contains A; anonymous uses unknown');
         });
@@ -94,36 +96,32 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('UnionType ↔ IntersectionType cross circular', () => {
         it('UnionType contains IntersectionType which contains UnionType', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Cross-type cycle - UnionType.types = [IntersectionType],
-            // IntersectionType.types = [UnionType]. Both call t.toString() when iterating.
-            const unionType = new UnionType([NumberType.getInstance()]);
-            const interType = new IntersectionType([NumberType.getInstance()]);
-            (unionType as any).types = [interType];
-            (interType as any).types = [unionType];
+            // 跨类型交叉环：Union 的成员是 Inter、Inter 的成员是 Union，两者共享同一个 visited 集合。
+            const idUnion = UnionType.getOrCreate([NumberType.getInstanceID()]);
+            const idInter = IntersectionType.getOrCreate([StringType.getInstanceID()]);
+            (resolveChild(idUnion) as any).typeIDs = [idInter];
+            (resolveChild(idInter) as any).typeIDs = [idUnion];
 
             // Verification: toString should complete without stack overflow (after fix).
-            const result = unionType.toString();
+            const result = resolveChild(idUnion).toString();
             assert.isString(result);
             assert.equal(result, `((${UNKNOWN_KEYWORD}))`, 'Union contains Inter contains Union; anonymous uses unknown');
         });
     });
 
     describe('UnclearReferenceType circular (genericTypes A ↔ B)', () => {
-        it('Constructor with mutable arrays, push to form cycle - no overflow, outputs A<B<A<>>>', {
+        it('realGenericTypeIDs point to each other - no overflow, outputs A<B<A>>', {
             timeout: TIMEOUT_MS
         }, () => {
-            // Construction: Pass mutable arrays to constructor, then push the other type
-            // into each. typeA.genericTypes = typesA = [typeB], typeB.genericTypes = typesB = [typeA].
-            // getTypeString uses genericTypes.join(',') which calls toString on each element.
-            const typesA: any[] = [];
-            const typesB: any[] = [];
-            const typeA = new UnclearReferenceType('A', typesA);
-            const typeB = new UnclearReferenceType('B', typesB);
-            typesA.push(typeB);
-            typesB.push(typeA);
+            // 命名类型互指：构造器对传入数组做快照（map internChild），环须注入 ID 字段——
+            // A 的实参指 B、B 的实参指 A。命中环时回引显示类型名（非匿名 → A）。
+            const idA = UnclearReferenceType.getOrCreate('A');
+            const idB = UnclearReferenceType.getOrCreate('B');
+            (resolveChild(idA) as any).realGenericTypeIDs = [idB];
+            (resolveChild(idB) as any).realGenericTypeIDs = [idA];
 
             // Verification: Does NOT overflow - cycle detected, back-reference uses type name "A".
-            const result = typeA.toString();
+            const result = resolveChild(idA).toString();
             assert.isString(result);
             assert.equal(result, 'A<B<A>>', 'Cycle detected and replaced with type name back-reference');
         });
@@ -131,16 +129,12 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('TupleType self-reference', () => {
         it('TupleType contains itself in types array', { timeout: TIMEOUT_MS }, () => {
-            // Construction: TupleType constructor defensively copies the array, so the
-            // self-reference is injected directly into the internal array afterwards.
-            // tupleType.types = [tupleType].
-            // getTypeString uses types.join(', ') which calls toString on each element.
-            const types: any[] = [];
-            const tupleType = new TupleType(types);
-            (tupleType as any).types.push(tupleType);
+            // 单节点自环：注册拿 ID 后把自身 ID 写进 typeIDs。Tuple 保序存储（位置语义）不排序。
+            const id = TupleType.getOrCreate([NumberType.getInstanceID()]);
+            (resolveChild(id) as any).typeIDs = [id];
 
-            // Verification: Does NOT overflow - same Array.join path as UnclearReferenceType.
-            const result = tupleType.toString();
+            // Verification: Does NOT overflow - same back-reference path as UnclearReferenceType.
+            const result = resolveChild(id).toString();
             assert.isString(result);
             assert.equal(result, `[${UNKNOWN_KEYWORD}]`, 'TupleType self-ref uses unknown');
         });
@@ -148,15 +142,14 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('ArrayType circular (baseType contains ArrayType)', () => {
         it('ArrayType baseType is UnionType that contains the ArrayType', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create ArrayType with placeholder baseType, create UnionType
-            // containing the ArrayType, then set ArrayType.baseType = UnionType.
-            // Cycle: ArrayType.toString -> baseType.toString (Union) -> t.toString (ArrayType) -> ...
-            const arrType = new ArrayType(NumberType.getInstance(), 1);
-            const unionType = new UnionType([arrType]);
-            arrType.setBaseType(unionType);
+            // Array→Union→Array 环：Union 的成员含 Array、Array 的 base 指回 Union。
+            // setBaseType 是 @deprecated 过渡接口，测试注入场景使用（构造器无法表达环——鸡生蛋）。
+            const idArr = ArrayType.getOrCreate(NumberType.getInstanceID(), 1);
+            const idUnion = UnionType.getOrCreate([idArr]);
+            (resolveChild(idArr) as any).baseTypeID = idUnion;
 
             // Verification: toString should complete without stack overflow (after fix).
-            const result = arrType.toString();
+            const result = resolveChild(idArr).toString();
             assert.isString(result);
             assert.equal(result, `(${UNKNOWN_KEYWORD})[]`, 'ArrayType baseType cycle uses unknown');
         });
@@ -190,9 +183,9 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('GenericType self-reference (constraint)', () => {
         it('GenericType constraint references itself', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create GenericType, setConstraint(self). getTypeString explicitly
-            // calls constraint.toString(), causing infinite recursion (no Array.join).
-            const genericT = new GenericType('T');
+            // setConstraint 是 @deprecated 过渡接口（身份字段后置变异）——树内存 ID 后
+            // 经其写入 constraintID，测试注入场景使用（正常构造无法表达自指——鸡生蛋）。
+            const genericT = resolveChild(internChild(new GenericType('T'))) as GenericType;
             genericT.setConstraint(genericT);
 
             // Verification: toString should complete - back-reference uses "T".
@@ -204,9 +197,8 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('GenericType self-reference (defaultType)', () => {
         it('GenericType defaultType references itself', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create GenericType, setDefaultType(self). getTypeString explicitly
-            // calls defaultType.toString(), causing infinite recursion.
-            const genericT = new GenericType('T');
+            // 同 constraint：经 @deprecated setDefaultType 注入自指。
+            const genericT = resolveChild(internChild(new GenericType('T'))) as GenericType;
             genericT.setDefaultType(genericT);
 
             // Verification: toString should complete - back-reference uses "T".
@@ -218,18 +210,17 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('ClassType circular (realGenericTypes A ↔ B)', () => {
         it('ClassType A.realGenericTypes contains B, B.realGenericTypes contains A', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create two ClassTypes with different ClassSignatures, then
-            // setRealGenericTypes to reference each other. getTypeString uses
-            // realGenericTypes?.join(',') which calls toString on each.
+            // ClassType 互指：经工厂拿 ID（不同 ClassSignature 保证两行不同值），实参 ID 互写。
+            // setRealGenericTypes 为 @deprecated 过渡接口，此处作为注入通道。
             const sigA = new ClassSignature('A', FileSignature.DEFAULT, null);
             const sigB = new ClassSignature('B', FileSignature.DEFAULT, null);
-            const classTypeA = new ClassType(sigA);
-            const classTypeB = new ClassType(sigB);
-            classTypeA.setRealGenericTypes([classTypeB]);
-            classTypeB.setRealGenericTypes([classTypeA]);
+            const idA = ClassType.getOrCreate(sigA);
+            const idB = ClassType.getOrCreate(sigB);
+            (resolveChild(idA) as any).realGenericTypeIDs = [idB];
+            (resolveChild(idB) as any).realGenericTypeIDs = [idA];
 
             // Verification: Does NOT overflow - back-reference uses class signature.
-            const result = classTypeA.toString();
+            const result = resolveChild(idA).toString();
             assert.isString(result);
             assert.include(result, 'A<', 'ClassType A with generic');
             assert.include(result, 'B<', 'ClassType B with generic');
@@ -239,20 +230,19 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('FunctionType circular (parameter type references function)', () => {
         it('FunctionType param type is the FunctionType itself (recursive fn)', { timeout: TIMEOUT_MS }, () => {
-            // Construction: Create MethodParameter with placeholder type, build MethodSubSignature
-            // and MethodSignature, create FunctionType, then set param.type = funcType.
-            // MethodSubSignature.toString() calls parameterType.toString() for each param.
+            // FunctionType 自指：param 的 type 指回所属 FunctionType。经 MethodParameter.setType
+            // 落 typeID（param 持有点已 ID 化）。签名链 toString 沿 param.getType() 反查递归。
             const param = new MethodParameter();
             param.setName('self');
             param.setType(UnknownType.getInstance()); // placeholder, will replace
 
             const subSig = new MethodSubSignature('recursive', [param], VoidType.getInstance());
             const methodSig = new MethodSignature(0, subSig);
-            const funcType = new FunctionType(methodSig);
-            param.setType(funcType);
+            const idFunc = FunctionType.getOrCreate(methodSig);
+            param.setType(resolveChild(idFunc));
 
             // Verification: toString should complete - FunctionType uses %unk for cycle.
-            const result = funcType.toString();
+            const result = resolveChild(idFunc).toString();
             assert.isString(result);
             assert.include(result, 'recursive', 'Method name present');
             assert.include(result, UNKNOWN_KEYWORD, 'Cycle uses unknown placeholder');
@@ -314,14 +304,14 @@ describe('Type.toString circular reference - no stack overflow', () => {
 
     describe('Complex chain: Union → Array → Union', () => {
         it('Union contains Array whose baseType is the Union', { timeout: TIMEOUT_MS }, () => {
-            // Construction: UnionType.types = [ArrayType], ArrayType.baseType = UnionType.
-            // Cycle: Union.toString -> forEach t.toString (Array) -> baseType.toString (Union) -> ...
-            const unionType = new UnionType([NumberType.getInstance()]);
-            const arrType = new ArrayType(unionType, 1);
-            (unionType as any).types = [arrType];
+            // Union→Array→Union 链式环：Array 的 base 指回含它的 Union。
+            // 工厂直传 ID 表达"Array base 是 Union"半边，另半边注入 union 的成员指向 array。
+            const idUnion = UnionType.getOrCreate([NumberType.getInstanceID()]);
+            const idArr = ArrayType.getOrCreate(idUnion, 1);
+            (resolveChild(idUnion) as any).typeIDs = [idArr];
 
             // Verification: toString should complete - Union contains Array of Union.
-            const result = unionType.toString();
+            const result = resolveChild(idUnion).toString();
             assert.isString(result);
             assert.equal(result, `(${UNKNOWN_KEYWORD})[]`, 'Union->Array->Union cycle');
         });

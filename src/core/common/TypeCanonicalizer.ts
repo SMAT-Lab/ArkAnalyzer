@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+import { UnknownType } from '../base/Type';
 import type { Type } from '../base/Type';
 import { Canonicalizer } from '../../utils/Canonicalizer';
 import { Canonicalizable } from './SignatureCanonicalizer';
@@ -24,12 +25,13 @@ import { Canonicalizable } from './SignatureCanonicalizer';
  * TypeID 的符号区分两个存储空间，归属由元素的`isUnclear()` 决定：
  *
  * - formal 表：clear 类型，ID 从 1 起连续编号
- * - temp 表：unclear 类型（类型推导时被替换），ID 为 0, -1, -2, ... 其中 `0` 恒为 DEFAULT（构造注入的默认实例，通常是 UnknownType），可安全用作持有点的初始值与反查失败的降级目标
+ * - temp 表：unclear 类型（类型推导时被替换），ID 为 0, -1, -2, ... 其中 `0` 恒为 DEFAULT（构造注入的实例，UnknownType），可安全用作持有点的初始值与反查失败的降级目标
  *
  * 主要入口：
  * - {@link getOrCreateId}：注册并返回 TypeID（同值幂等）
  * - {@link getExistingId}：只查不建，未注册返回 null
  * - {@link get}：按 TypeID 反查 canonical 实例（含 `get(0)`）
+ * - {@link getDefaultID}：DEFAULT 行的 TypeID（持有点初始态/降级目标的 ID 形态入口）
  *
  * temp 条目附带 useCount 引用计数（{@link incUse}/{@link decUse}），供推导轮末回收无引用的 unclear 条目；DEFAULT 条目（ID 0）构造时锚定了一条引用，不会被回收。
  *
@@ -46,19 +48,32 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
         (a: T, b: T) => a.equals(b)
     );
 
-    private readonly defaultInstance: T;
+    private readonly defaultID: number;
 
     private useCounts = new Int32Array(1024);
 
     constructor(defaultInstance: T) {
-        this.defaultInstance = defaultInstance;
-        this.internDefault();
+        this.defaultID = this.internDefault(defaultInstance);
     }
 
-    private internDefault(): void {
-        const defaultID = this.getOrCreateId(this.defaultInstance);
-        // 锚定：default type 是持有点初始态与 stale 反查的降级目标，生命周期必须与表本身一致，以表自身为引用者登记一条使用信息，使其 useCount > 0 恒成立，恒不满足轮末回收条件。
+    /**
+     * Anchor the DEFAULT row: registers the given instance as temp row 0 and pins one useCount so it is
+     * never collected. Called at construction and by {@link clear} (clear-and-reuse keeps the anchor —
+     * an anchorless empty table turns the resolveChild degradation path into infinite recursion, since
+     * stale singleton caches short-circuit re-registration).
+     */
+    private internDefault(defaultInstance: T): number {
+        const defaultID = this.getOrCreateId(defaultInstance);
         this.incUse(defaultID);
+        return defaultID;
+    }
+
+    /**
+     * DEFAULT 行的 TypeID（temp 首行锚定，恒为 0）。持有点初始态与降级目标的 ID 形态入口——
+     * 用于替代散落各处获取 defaultType 的点（字面量 0 / UnknownType.getInstance()）。
+     */
+    public getDefaultID(): number {
+        return this.defaultID;
     }
 
     /**
@@ -131,14 +146,16 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
         return typeID <= 0 ? this.useCounts[-typeID] : 0;
     }
 
-    /** Clear both tables and reset use counts, then restore the DEFAULT anchor. */
+    /**
+     * @internal 仅供 registry dispose 前清空（旧对象整体丢弃；新代经 internDefaults 重建恒定 ID 布局，
+     * 单例静态缓存跨代幂等命中）。直接调用后复用时，单例静态缓存指向的行已不存在且不自动失效。
+     */
     public clear(): void {
         this.formalInner.clear();
         this.tempInner.clear();
         this.useCounts = new Int32Array(1024);
-        this.internDefault();
+        this.internDefault(new UnknownType() as unknown as T);
     }
-
     /**
      * 扩容。唯一调用点是 getOrCreateId 的 temp 分支（分配即扩容）——维护"计数表覆盖全部已分配 temp idx"的不变式，使 incUse/decUse/getUseCount 界内安全。
      * 快速路径一次下标比较；慢路径翻倍扩容（主流几何增长，摊还 O(1)）。

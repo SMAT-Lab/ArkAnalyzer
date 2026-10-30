@@ -1427,10 +1427,10 @@
                   "_": "UnionType",
                   "types": [
                     {
-                      "_": "StringType"
+                      "_": "NumberType"
                     },
                     {
-                      "_": "NumberType"
+                      "_": "StringType"
                     }
                   ]
                 },
@@ -1465,10 +1465,10 @@
                   "_": "UnionType",
                   "types": [
                     {
-                      "_": "StringType"
+                      "_": "NumberType"
                     },
                     {
-                      "_": "NumberType"
+                      "_": "StringType"
                     }
                   ]
                 }
@@ -1517,10 +1517,10 @@
                           "_": "UnionType",
                           "types": [
                             {
-                              "_": "StringType"
+                              "_": "NumberType"
                             },
                             {
-                              "_": "NumberType"
+                              "_": "StringType"
                             }
                           ]
                         }
@@ -1532,10 +1532,10 @@
                           "_": "UnionType",
                           "types": [
                             {
-                              "_": "StringType"
+                              "_": "NumberType"
                             },
                             {
-                              "_": "NumberType"
+                              "_": "StringType"
                             }
                           ]
                         }
@@ -1585,10 +1585,10 @@
                               "_": "UnionType",
                               "types": [
                                 {
-                                  "_": "StringType"
+                                  "_": "NumberType"
                                 },
                                 {
-                                  "_": "NumberType"
+                                  "_": "StringType"
                                 }
                               ]
                             }
@@ -1633,24 +1633,33 @@
                             "_": "UnionType",
                             "types": [
                               {
-                                "_": "StringType"
+                                "_": "NumberType"
                               },
                               {
-                                "_": "NumberType"
+                                "_": "StringType"
                               }
                             ]
                           }
                         },
                         "method": {
                           "declaringClass": {
-                            "name": "String",
+                            "name": "Number",
                             "declaringFile": {
                               "projectName": "built-in",
                               "fileName": "lib.es5.d.ts"
                             }
                           },
                           "name": "toString",
-                          "parameters": [],
+                          "parameters": [
+                            {
+                              "name": "radix",
+                              "type": {
+                                "_": "NumberType"
+                              },
+                              "isOptional": true,
+                              "isRest": false
+                            }
+                          ],
                           "returnType": {
                             "_": "StringType"
                           }
@@ -1722,10 +1731,10 @@
                               "_": "UnionType",
                               "types": [
                                 {
-                                  "_": "StringType"
+                                  "_": "NumberType"
                                 },
                                 {
-                                  "_": "NumberType"
+                                  "_": "StringType"
                                 }
                               ]
                             }
@@ -1770,24 +1779,33 @@
                             "_": "UnionType",
                             "types": [
                               {
-                                "_": "StringType"
+                                "_": "NumberType"
                               },
                               {
-                                "_": "NumberType"
+                                "_": "StringType"
                               }
                             ]
                           }
                         },
                         "method": {
                           "declaringClass": {
-                            "name": "String",
+                            "name": "Number",
                             "declaringFile": {
                               "projectName": "built-in",
                               "fileName": "lib.es5.d.ts"
                             }
                           },
                           "name": "toString",
-                          "parameters": [],
+                          "parameters": [
+                            {
+                              "name": "radix",
+                              "type": {
+                                "_": "NumberType"
+                              },
+                              "isOptional": true,
+                              "isRest": false
+                            }
+                          ],
                           "returnType": {
                             "_": "StringType"
                           }

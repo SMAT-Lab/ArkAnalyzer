@@ -232,20 +232,22 @@ export class CxxBodyBuilder {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
-                localType.setBaseType(typeAlias[0]);
-                return localType;
+                return new ArrayType(typeAlias[0], localType.getDimension(), localType.getReadonlyFlag());
             }
             return null;
         }
         if (localType instanceof UnionType) {
             const optionTypes = localType.getTypes();
+            const evolvedTypes = [...optionTypes];
+            let changed = false;
             for (let i = 0; i < optionTypes.length; i++) {
                 const newType = this.inferUnclearReferenceTypeWithTypeAlias(optionTypes[i], typeAliases);
                 if (newType !== null) {
-                    optionTypes[i] = newType;
+                    evolvedTypes[i] = newType;
+                    changed = true;
                 }
             }
-            return localType;
+            return changed ? new UnionType(evolvedTypes, localType.getCurrType()) : localType;
         }
         if (localType instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get(localType.getName());
@@ -337,6 +339,14 @@ export class CxxBodyBuilder {
         if (typeAliases !== undefined && nestedLocals !== undefined) {
             this.updateLocalTypesWithTypeAlias(nestedLocals, typeAliases);
         }
+        if (typeAliases !== undefined) {
+            for (const param of childrenChain.parent.getSubSignature().getParameters()) {
+                const newType = this.inferUnclearReferenceTypeWithTypeAlias(param.getType(), typeAliases);
+                if (newType !== null) {
+                    param.setType(newType);
+                }
+            }
+        }
         const childrenChains = childrenChain.children;
         if (childrenChains === null) {
             return;
@@ -373,7 +383,7 @@ export class CxxBodyBuilder {
             const fieldSignature = new FieldSignature(
                 nestedMethodName,
                 nestedMethod.getDeclaringArkClass().getClassSigID(),
-                new FunctionType(nestedMethod.getSignature())
+                nestedMethod.getSignature().getFunctionTypeID()
             );
             callGlobal.setRef(new ArkStaticFieldRef(fieldSignature));
         }
@@ -484,7 +494,7 @@ export class CxxBodyBuilder {
         const fieldSignature = new FieldSignature(
             methodSignature.getMethodSubSignature().getMethodName(),
             methodSignature.getDeclaringClassSigID(),
-            new ClosureType(lexicalEnv, methodSignature)
+            SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(new ClosureType(lexicalEnv, methodSignature))
         );
         globalRef.setRef(new ArkStaticFieldRef(fieldSignature));
         this.updateAbstractInvokeExprWithClosures(globalRef, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);

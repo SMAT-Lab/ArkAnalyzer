@@ -646,10 +646,10 @@ export class IRInference {
                 const firstStmt = body.getCfg().getStartingStmt();
                 if (firstStmt instanceof ArkAssignStmt && firstStmt.getRightOp() instanceof ArkParameterRef) {
                     const parameterRef = firstStmt.getRightOp() as ArkParameterRef;
-                    parameterRef.setType(baseType.getBaseType());
+                    parameterRef.setTypeID(baseType.getBaseTypeID());
                     const argMethodParams = argMethod.getSignature().getMethodSubSignature().getParameters();
                     const actualParam = argMethodParams[argMethodParams.length - 1];
-                    actualParam.setType(baseType.getBaseType());
+                    actualParam.setTypeID(baseType.getBaseTypeID());
                 }
                 TypeInference.inferTypeInMethod(argMethod);
             }
@@ -771,7 +771,7 @@ export class IRInference {
                 if (type instanceof UnknownType) {
                     // 类型对齐而非签名过户：同 assignAnonField——只补类型，不把匿名字段
                     // intern 到声明类名下（防 model 顶替写穿）。
-                    anonField.getSignature().setType(new FunctionType(property.getSignature()));
+                    anonField.getSignature().setTypeID(property.getSignature().getFunctionTypeID());
                 }
             }
         }
@@ -930,9 +930,9 @@ export class IRInference {
         }
         if (paramType instanceof UnknownType || paramType instanceof UnclearReferenceType) {
             const signature = arkMethod.getDeclareSignatures()?.[0] ?? arkMethod.getSignature();
-            const type1 = signature.getMethodSubSignature().getParameters()[ref.getIndex()]?.getType();
-            if (!TypeInference.isUnclearType(type1)) {
-                ref.setType(type1);
+            const paramTypeID = signature.getMethodSubSignature().getParameters()[ref.getIndex()]?.getTypeID();
+            if (paramTypeID > 0) {
+                ref.setTypeID(paramTypeID);
                 return ref;
             }
         } else if (paramType instanceof LexicalEnvType) {

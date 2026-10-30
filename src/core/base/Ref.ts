@@ -17,7 +17,7 @@ import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { BaseSignature, ClassSignature, FieldSignature } from '../model/ArkSignature';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { Local } from './Local';
-import { AnyType, ArrayType, ClassType, GenericType, LexicalEnvType, StringType, Type, UnknownType } from './Type';
+import { AnyType, ArrayType, ClassType, GenericType, internChild, LexicalEnvType, resolveChild, StringType, Type, UnknownType } from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkMethod } from '../model/ArkMethod';
@@ -35,6 +35,8 @@ export abstract class AbstractRef implements Value {
     abstract getUses(acc?: Value[]): Value[];
 
     abstract getType(): Type;
+
+    abstract getTypeID(): number;
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
         return this;
@@ -113,6 +115,10 @@ export class ArkArrayRef extends AbstractRef {
         }
     }
 
+    public getTypeID(): number {
+        return internChild(this.getType());
+    }
+
     public getUses(acc: Value[] = []): Value[] {
         acc.push(this.base);
         this.base.getUses(acc);
@@ -131,7 +137,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
     private fieldSigID!: number;
     /**  @internal temp FieldSigID（索引表）。undefined = formal 路径。*/
     private tempFieldSigID?: number;
-    private realFieldTypes?: Type[];
+    private realFieldTypeIDs?: number[];
 
     constructor(fieldSignature: FieldSignature) {
         super();
@@ -270,9 +276,10 @@ export abstract class AbstractFieldRef extends AbstractRef {
         namespaceDeclared: boolean
     ): FieldSignature {
         if (typeof declaringOrID === 'number') {
+            const typeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(type);
             return namespaceDeclared
-                ? new FieldSignature(fieldName, declaringOrID, type, staticFlag, true)
-                : new FieldSignature(fieldName, declaringOrID, type, staticFlag);
+                ? new FieldSignature(fieldName, declaringOrID, typeID, staticFlag, true)
+                : new FieldSignature(fieldName, declaringOrID, typeID, staticFlag);
         }
         return new FieldSignature(fieldName, declaringOrID, type, staticFlag);
     }
@@ -331,20 +338,24 @@ export abstract class AbstractFieldRef extends AbstractRef {
 
     /** @internal Get the generic instantiation real types of the field (Expr.realGenericTypes 同构)。 */
     public getRealFieldTypes(): Type[] | undefined {
-        return this.realFieldTypes;
+        return this.realFieldTypeIDs?.map(id => resolveChild(id));
     }
 
     /** @internal Set the generic instantiation real types. */
-    public setRealFieldTypes(realTypes: Type[] | undefined): void {
-        this.realFieldTypes = realTypes;
+    public setRealFieldTypes(realTypes?: number[]): void {
+        this.realFieldTypeIDs = realTypes;
     }
 
     public getType(): Type {
         const type = this.getFieldSignature().getType();
-        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realFieldTypes) {
-            return TypeInference.replaceTypeWithReal(type, this.realFieldTypes);
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realFieldTypeIDs) {
+            return TypeInference.replaceTypeWithReal(type, this.getRealFieldTypes());
         }
         return type;
+    }
+
+    public getTypeID(): number {
+        return internChild(this.getType());
     }
 }
 
@@ -423,12 +434,18 @@ export class ArkStaticFieldRef extends AbstractFieldRef {
 
 export class ArkParameterRef extends AbstractRef {
     private index: number;
-    private paramType: Type;
+    private paramTypeID: number;
 
-    constructor(index: number, paramType: Type) {
+    constructor(index: number, paramType: Type);
+    constructor(index: number, paramTypeID: number);
+    constructor(index: number, paramTypeOrID: Type | number) {
         super();
         this.index = index;
-        this.paramType = paramType;
+        if (typeof paramTypeOrID === 'number') {
+            this.paramTypeID = paramTypeOrID;
+        } else {
+            this.paramTypeID = internChild(paramTypeOrID);
+        }
     }
 
     public getIndex(): number {
@@ -440,11 +457,19 @@ export class ArkParameterRef extends AbstractRef {
     }
 
     public getType(): Type {
-        return this.paramType;
+        return resolveChild(this.paramTypeID);
+    }
+
+    public getTypeID(): number {
+        return this.paramTypeID;
     }
 
     public setType(newType: Type): void {
-        this.paramType = newType;
+        this.paramTypeID = internChild(newType);
+    }
+
+    public setTypeID(id: number): void {
+        this.paramTypeID = id;
     }
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
@@ -456,20 +481,30 @@ export class ArkParameterRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'parameter' + this.index + ': ' + this.paramType;
+        return 'parameter' + this.index + ': ' + this.getType();
     }
 }
 
 export class ArkThisRef extends AbstractRef {
-    private type: ClassType;
+    private typeID: number;
 
-    constructor(type: ClassType) {
+    constructor(type: ClassType);
+    constructor(typeID: number);
+    constructor(typeOrID: ClassType | number) {
         super();
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getType(): ClassType {
-        return this.type;
+        return resolveChild(this.typeID) as ClassType;
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -477,24 +512,34 @@ export class ArkThisRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'this: ' + this.type;
+        return 'this: ' + this.getType();
     }
 }
 
 export class ArkCaughtExceptionRef extends AbstractRef {
-    private type: Type;
+    private typeID: number;
 
-    constructor(type: Type) {
+    constructor(type: Type);
+    constructor(typeID: number);
+    constructor(typeOrID: Type | number) {
         super();
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public setType(newType: Type): void {
-        this.type = newType;
+        this.typeID = internChild(newType);
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -502,7 +547,7 @@ export class ArkCaughtExceptionRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'caughtexception: ' + this.type;
+        return 'caughtexception: ' + this.getType();
     }
 }
 
@@ -528,6 +573,10 @@ export class GlobalRef extends AbstractRef {
 
     public getType(): Type {
         return this.ref?.getType() || UnknownType.getInstance();
+    }
+
+    public getTypeID(): number {
+        return internChild(this.getType());
     }
 
     public getRef(): Value | null {
@@ -568,13 +617,19 @@ export class GlobalRef extends AbstractRef {
 export class ClosureFieldRef extends AbstractRef {
     private base: Local;
     private fieldName: string;
-    private type: Type;
+    private typeID: number;
 
-    constructor(base: Local, fieldName: string, type: Type) {
+    constructor(base: Local, fieldName: string, type: Type);
+    constructor(base: Local, fieldName: string, typeID: number);
+    constructor(base: Local, fieldName: string, typeOrID: Type | number) {
         super();
         this.base = base;
         this.fieldName = fieldName;
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -586,11 +641,15 @@ export class ClosureFieldRef extends AbstractRef {
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public setType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
     }
 
     public getFieldName(): string {
@@ -602,7 +661,7 @@ export class ClosureFieldRef extends AbstractRef {
     }
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
-        if (TypeInference.isUnclearType(this.type)) {
+        if (TypeInference.isUnclearType(this.getType())) {
             let type: Type | undefined = this.base.getType();
             if (type instanceof LexicalEnvType) {
                 type = type
@@ -611,7 +670,7 @@ export class ClosureFieldRef extends AbstractRef {
                     ?.getType();
             }
             if (type && !TypeInference.isUnclearType(type)) {
-                this.type = type;
+                this.typeID = internChild(type);
             }
         }
         return this;

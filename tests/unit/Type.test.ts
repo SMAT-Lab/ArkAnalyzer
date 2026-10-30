@@ -172,7 +172,7 @@ beforeAll(() => {
 
 describe('Special Test', () => {
     it('Special check for function isUnclearType', () => {
-        const typeStr = '@type/exportExample.ts: A.B.C|null';
+        const typeStr = 'null|@type/exportExample.ts: A.B.C';
         const specialClass = projectScene.getFile(fileSig)?.getClassWithName('SpecialForIsUnclearCheck');
 
         const fieldA = specialClass?.getFieldWithName('A');
@@ -242,7 +242,7 @@ describe('Simple Alias Type Test', () => {
         assert.equal(params.length, 1);
         const booleanAliasType = '@type/test.ts: %dflt.simpleAliasType()#BooleanAliasType';
         const stringAliasType = '@type/test.ts: %dflt.simpleAliasType()#StringAliasType';
-        assert.equal(params[0].getType().toString(), `${booleanAliasType}[]|${stringAliasType}`);
+        assert.equal(params[0].getType().toString(), `${stringAliasType}|${booleanAliasType}[]`);
     });
 
     it('type alias should not in locals', () => {
@@ -845,19 +845,19 @@ describe('Intersection Type Test', () => {
     it('case1: simple intersection', () => {
         const alias = method?.getBody()?.getAliasTypeMap()?.get('IntersectionType');
         assert.isDefined(alias);
-        assert.equal(alias![0].getOriginalType().toString(), 'string&number&void');
+        assert.equal(alias![0].getOriginalType().toString(), 'number&string&void');
     });
 
     it('case2: complicated intersection', () => {
         const alias = method?.getBody()?.getAliasTypeMap()?.get('ComplicatedType');
         assert.isDefined(alias);
-        assert.equal(alias![0].getOriginalType().toString(), 'string|((number&any)&(string|void))');
+        assert.equal(alias![0].getOriginalType().toString(), 'string|((any&number)&(string|void))');
     });
 
     it('case3: interface intersection', () => {
         const alias = method?.getBody()?.getAliasTypeMap()?.get('IC');
         assert.isDefined(alias);
-        assert.equal(alias![0].getOriginalType().toString(), '@type/intersectionType.ts: IA&@type/intersectionType.ts: IB');
+        assert.equal(alias![0].getOriginalType().toString(), '@type/intersectionType.ts: IB&@type/intersectionType.ts: IA');
     });
 
     it('case4: alias type intersection', () => {
@@ -899,10 +899,10 @@ describe('Intersection Type Test', () => {
     it('case10: class field with class intersection', () => {
         const fields = projectScene.getFile(fileSig)?.getClassWithName('Inter')?.getFields();
         assert.isDefined(fields);
-        assert.equal(fields![1].getType().toString(), 'string&number');
+        assert.equal(fields![1].getType().toString(), 'number&string');
         assert.equal(fields![2].getType().toString(), '@type/intersectionType.ts: %dflt.[static]%dflt()#A&@type/intersectionType.ts: %dflt.[static]%dflt()#B');
-        assert.equal(fields![0].getType().toString(), '@type/intersectionType.ts: %dflt.[static]%dflt()#Employee&(number|boolean)');
-        assert.equal(((fields![0].getType() as IntersectionType).getTypes()[0] as AliasType).getOriginalType().toString(), '@type/intersectionType.ts: %dflt.[static]%dflt()#Person&@type/intersectionType.ts: %AC3');
+        assert.equal(fields![0].getType().toString(), '(boolean|number)&@type/intersectionType.ts: %dflt.[static]%dflt()#Employee');
+        assert.equal(((fields![0].getType() as IntersectionType).getTypes()[1] as AliasType).getOriginalType().toString(), '@type/intersectionType.ts: %dflt.[static]%dflt()#Person&@type/intersectionType.ts: %AC3');
     });
 });
 
@@ -950,15 +950,15 @@ describe('Readonly Type With Basic Type Test', () => {
 
         const unionLocal = method?.getBody()?.getLocals().get('readonlyUnionLocal');
         assert.isDefined(unionLocal);
-        assert.equal(unionLocal!.getType().toString(), 'readonly number[]|readonly [number, string]');
-        assert.equal(((unionLocal!.getType() as UnionType).getTypes()[0] as ArrayType).getReadonlyFlag(), true);
-        assert.equal(((unionLocal!.getType() as UnionType).getTypes()[1] as TupleType).getReadonlyFlag(), true);
+        assert.equal(unionLocal!.getType().toString(), 'readonly [number, string]|readonly number[]');
+        assert.equal(((unionLocal!.getType() as UnionType).getTypes()[1] as ArrayType).getReadonlyFlag(), true);
+        assert.equal(((unionLocal!.getType() as UnionType).getTypes()[0] as TupleType).getReadonlyFlag(), true);
 
         const intersectionLocal = method?.getBody()?.getLocals().get('readonlyIntersectionLocal');
         assert.isDefined(intersectionLocal);
-        assert.equal(intersectionLocal!.getType().toString(), 'readonly number[]&readonly [number, string]');
-        assert.equal(((intersectionLocal!.getType() as IntersectionType).getTypes()[0] as ArrayType).getReadonlyFlag(), true);
-        assert.equal(((intersectionLocal!.getType() as IntersectionType).getTypes()[1] as TupleType).getReadonlyFlag(), true);
+        assert.equal(intersectionLocal!.getType().toString(), 'readonly [number, string]&readonly number[]');
+        assert.equal(((intersectionLocal!.getType() as IntersectionType).getTypes()[1] as ArrayType).getReadonlyFlag(), true);
+        assert.equal(((intersectionLocal!.getType() as IntersectionType).getTypes()[0] as TupleType).getReadonlyFlag(), true);
     });
 
     it('alias type with readonly', () => {
@@ -982,7 +982,7 @@ describe('Readonly Type With Basic Type Test', () => {
         assert.equal(((aliasC![0].getOriginalType() as IntersectionType).getTypes()[1] as TupleType).getReadonlyFlag(), true);
 
         assert.isDefined(aliasD);
-        assert.equal(aliasD![0].getOriginalType().toString(), 'readonly (string&number)[]&readonly (string|number)[]');
+        assert.equal(aliasD![0].getOriginalType().toString(), 'readonly (number&string)[]&readonly (number|string)[]');
         assert.equal(((aliasD![0].getOriginalType() as UnionType).getTypes()[0] as ArrayType).getReadonlyFlag(), true);
         assert.equal(((aliasD![0].getOriginalType() as UnionType).getTypes()[1] as TupleType).getReadonlyFlag(), true);
     });
@@ -1114,8 +1114,8 @@ describe('Readonly Type With Reference Type Test', () => {
         const aliases = referenceClass?.getMethodWithName('readonlyVariable')?.getBody()?.getAliasTypeMap();
         const aliasB = aliases?.get('B');
         assert.isDefined(aliasB);
-        assert.equal(aliasB![0].getOriginalType().toString(), `readonly ${aliasAStr}[]|string`);
-        assert.equal(((aliasB![0].getOriginalType() as UnionType).getTypes()[0] as ArrayType).getReadonlyFlag(), true);
+        assert.equal(aliasB![0].getOriginalType().toString(), `string|readonly ${aliasAStr}[]`);
+        assert.equal(((aliasB![0].getOriginalType() as UnionType).getTypes()[1] as ArrayType).getReadonlyFlag(), true);
     });
 });
 
@@ -1168,7 +1168,7 @@ describe('Readonly Type With Generic Reference Type Test', () => {
         assert.isDefined(tupleLocal);
         assert.equal(tupleLocal!.getType().toString(), `readonly [${methodSignatureStr}#D, string]`);
         const tuple0 = (tupleLocal!.getType() as TupleType).getTypes()[0];
-        const tuple0Union0 = (((tuple0 as AliasType).getOriginalType() as UnionType).getTypes()[0] as ArrayType).getBaseType();
+        const tuple0Union0 = (((tuple0 as AliasType).getOriginalType() as UnionType).getTypes()[1] as ArrayType).getBaseType();
         assert.equal((tuple0Union0 as AliasType).getRealGenericTypes()?.toString(), 'number');
         assert.equal((tupleLocal!.getType() as TupleType).getReadonlyFlag(), true);
 
@@ -1198,8 +1198,8 @@ describe('Readonly Type With Generic Reference Type Test', () => {
         const aliases = referenceClass?.getMethodWithName('readonlyVariable')?.getBody()?.getAliasTypeMap();
         const aliasD = aliases?.get('D');
         assert.isDefined(aliasD);
-        assert.equal(aliasD![0].getOriginalType().toString(), `readonly ${aliasCNumberStr}[]|string`);
-        const union0 = (aliasD![0].getOriginalType() as UnionType).getTypes()[0];
+        assert.equal(aliasD![0].getOriginalType().toString(), `string|readonly ${aliasCNumberStr}[]`);
+        const union0 = (aliasD![0].getOriginalType() as UnionType).getTypes()[1];
         assert.equal(((union0 as ArrayType).getBaseType() as AliasType).getRealGenericTypes()?.toString(), `number`);
         assert.equal((union0 as ArrayType).getReadonlyFlag(), true);
     });
@@ -1525,8 +1525,8 @@ describe('BigInt Type Test', () => {
         assert.isDefined(fieldC);
         assert.isNotNull(fieldC);
         assert.isTrue(fieldC!.getType() instanceof UnionType);
-        assert.isTrue((fieldC!.getType() as UnionType).getTypes()[0] instanceof BigIntType);
-        assert.equal(fieldC!.getType().toString(), `bigint|number`);
+        assert.isTrue((fieldC!.getType() as UnionType).getTypes().some(t => t instanceof BigIntType));
+        assert.equal(fieldC!.getType().toString(), `number|bigint`);
     });
 
     it('bigint method param', () => {
@@ -1542,8 +1542,8 @@ describe('BigInt Type Test', () => {
         const returnType = method?.getReturnType();
         assert.isDefined(returnType);
         assert.isTrue(returnType instanceof UnionType);
-        assert.isTrue((returnType as UnionType).getTypes()[1] instanceof BigIntType);
-        assert.equal(returnType!.toString(), `string|bigint`);
+        assert.isTrue((returnType as UnionType).getTypes().some(t => t instanceof BigIntType));
+        assert.equal(returnType!.toString(), `bigint|string`);
     });
 
     it('bigint method local', () => {
@@ -1584,7 +1584,7 @@ describe('BigInt Type Test', () => {
         assert.isDefined(aliasType);
         assert.isNotNull(aliasType);
         assert.isTrue(aliasType!.getOriginalType() instanceof IntersectionType);
-        assert.isTrue((aliasType!.getOriginalType() as IntersectionType).getTypes()[1] instanceof BigIntType);
+        assert.isTrue((aliasType!.getOriginalType() as IntersectionType).getTypes().some(t => t instanceof BigIntType));
     });
 });
 

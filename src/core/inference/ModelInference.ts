@@ -796,6 +796,7 @@ export class StmtInference extends ArkModelInference {
                 const realGenericTypes = invokeExpr.getRealGenericTypes();
                 if (declareReturnType instanceof GenericType && realGenericTypes && !realGenericTypes[declareReturnType.getIndex()]) {
                     realGenericTypes[declareReturnType.getIndex()] = returnType;
+                    invokeExpr.setRealGenericTypes(realGenericTypes);
                 }
             }
         }

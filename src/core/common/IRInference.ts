@@ -349,14 +349,15 @@ export class IRInference {
     /** params+static 分支的统一收敛（applyFieldResolution 与 updateRefSignature 共用）。 */
     private static applyStaticParamsResolution(ref: AbstractFieldRef, resolution: ParamsFieldResolution): AbstractFieldRef {
         let staticSig: FieldSignature;
+        const registry = SignatureCanonicalizerRegistry.getInstance();
         if (typeof resolution.declaringOrID === 'number') {
+            const typeID = registry.getOrCreateTypeId(resolution.type);
             staticSig = resolution.namespaceDeclared
-                ? new FieldSignature(resolution.fieldName, resolution.declaringOrID, resolution.type, resolution.staticFlag, true)
-                : new FieldSignature(resolution.fieldName, resolution.declaringOrID, resolution.type, resolution.staticFlag);
+                ? new FieldSignature(resolution.fieldName, resolution.declaringOrID, typeID, resolution.staticFlag, true)
+                : new FieldSignature(resolution.fieldName, resolution.declaringOrID, typeID, resolution.staticFlag);
         } else {
             staticSig = new FieldSignature(resolution.fieldName, resolution.declaringOrID, resolution.type, resolution.staticFlag);
         }
-        const registry = SignatureCanonicalizerRegistry.getInstance();
         const existingId = registry.fieldSigCanonicalizer.getExistingId(staticSig);
         if (existingId !== -1) {
             // 替换埋葬：static params 形态（新 ref 自走首路径，旧 ref 埋葬带 formal 归宿。
@@ -804,10 +805,10 @@ export class IRInference {
                 const firstStmt = body.getCfg().getStartingStmt();
                 if (firstStmt instanceof ArkAssignStmt && firstStmt.getRightOp() instanceof ArkParameterRef) {
                     const parameterRef = firstStmt.getRightOp() as ArkParameterRef;
-                    parameterRef.setType(baseType.getBaseType());
+                    parameterRef.setTypeID(baseType.getBaseTypeID());
                     const argMethodParams = argMethod.getSignature().getMethodSubSignature().getParameters();
                     const actualParam = argMethodParams[argMethodParams.length - 1];
-                    actualParam.setType(baseType.getBaseType());
+                    actualParam.setTypeID(baseType.getBaseTypeID());
                 }
                 TypeInference.inferTypeInMethod(argMethod);
             }
@@ -851,7 +852,27 @@ export class IRInference {
             return newType ? IRInference.inferInstanceMember(newType, value, arkMethod, inferMember) : null;
         } else if (baseType instanceof AliasType) {
             return IRInference.inferInstanceMember(TypeInference.replaceAliasType(baseType), value, arkMethod, inferMember);
-        } else if (baseType instanceof UnionType || baseType instanceof IntersectionType) {
+        } else if (baseType instanceof UnionType) {
+            // 成员试探序无关的两轮优先：结果（含原地改进，物化后的 getType()）clear 非 any 优先于 clear any
+            // （与 generateNewFieldSignature 同语义，对冲 sorted 存储下成员顺序随 ID 分配序漂移——
+            // Yield<number> 的 value:number 应胜过 Return<any> 的 value:any）。
+            let anyFallback: U | null | undefined;
+            for (let type of baseType.getTypes()) {
+                if (type instanceof UndefinedType || type instanceof NullType) {
+                    continue;
+                }
+                let result = IRInference.inferInstanceMember(type, value, arkMethod, inferMember);
+                if (!result) {
+                    continue;
+                }
+                if (result.getType() instanceof AnyType) {
+                    anyFallback = anyFallback ?? result;
+                    continue;
+                }
+                return result;
+            }
+            return anyFallback ?? null;
+        } else if (baseType instanceof IntersectionType) {
             for (let type of baseType.getTypes()) {
                 if (type instanceof UndefinedType || type instanceof NullType) {
                     continue;
@@ -870,17 +891,25 @@ export class IRInference {
 
     public static generateNewFieldSignature(ref: AbstractFieldRef, arkClass: ArkClass, baseType: Type): FieldSigResolution {
         if (baseType instanceof UnionType) {
+            // Union 试探按 resolution.type 判 unclear（formal 分支带定义点 type，params 分支即构造 type——零实例读取）。
+            // 两轮优先级：clear 非 any 优先于 clear any（any 信息量最低——Yield<number>.value:number 优先于 Return<any>.value:any，
+            // 与成员试探序无关，对冲 sorted 存储下成员顺序随 ID 分配序漂移）。
+            let anyFallback: FieldSigResolution | null = null;
             for (let type of baseType.flatType()) {
                 if (type instanceof UndefinedType || type instanceof NullType) {
                     continue;
                 }
                 let resolution = this.generateNewFieldSignature(ref, arkClass, type);
-                // Union 试探按 resolution.type 判 unclear（formal 分支带定义点 type，params 分支即构造 type——零实例读取）。
-                if (resolution !== null && !TypeInference.isUnclearType(resolution.type)) {
-                    return resolution;
+                if (resolution === null || TypeInference.isUnclearType(resolution.type)) {
+                    continue;
                 }
+                if (resolution.type instanceof AnyType) {
+                    anyFallback = anyFallback ?? resolution;
+                    continue;
+                }
+                return resolution;
             }
-            return null;
+            return anyFallback;
         } else if (baseType instanceof AliasType) {
             return this.generateNewFieldSignature(ref, arkClass, baseType.getOriginalType());
         } else if (baseType instanceof ArrayType) {
@@ -967,7 +996,7 @@ export class IRInference {
                 // （Expr.realGenericTypes 同构，getType() 动态组合）。实参表从 baseType 提取（与 inferFieldType 的 replaceTypeWithReal 同源）。
                 // 实参表残留无害：getType 的 Generic/Any 守卫使非泛型 type 不受影响。
                 if (property.getType() instanceof GenericType) {
-                    ref.setRealFieldTypes(baseType.getRealGenericTypes());
+                    ref.setRealFieldTypes(baseType.getRealGenericTypeIDs());
                 }
                 let fieldType = property.getType();
                 if (TypeInference.isUnclearType(fieldType)) {
@@ -1008,7 +1037,7 @@ export class IRInference {
             } else if (property instanceof ArkField && property.getCategory() !== FieldCategory.ENUM_MEMBER) {
                 // 非泛型与泛型字段统一返回定义点签名；泛型字段的使用点实例化由 ref.realFieldTypes 承载（与 genFieldSignature 分支同构）。
                 if (property.getType() instanceof GenericType) {
-                    ref.setRealFieldTypes(baseType.getRealGenericTypes());
+                    ref.setRealFieldTypes(baseType.getRealGenericTypeIDs());
                 }
                 let fieldType = property.getType();
                 if (TypeInference.isUnclearType(fieldType)) {
@@ -1165,7 +1194,7 @@ export class IRInference {
                 if (type instanceof UnknownType) {
                     // 类型对齐而非签名过户：同 assignAnonField——只补类型，不把匿名字段
                     // intern 到声明类名下（防 model 顶替写穿）。
-                    anonField.getSignature().setType(new FunctionType(property.getSignature()));
+                    anonField.getSignature().setTypeID(property.getSignature().getFunctionTypeID());
                 }
             }
         }
@@ -1250,7 +1279,7 @@ export class IRInference {
             if (expr.getRealGenericTypes() !== undefined && originalObject instanceof UnclearReferenceType) {
                 const realTypes = originalObject.getRealGenericTypes();
                 if (realTypes !== undefined) {
-                    expr.setRealGenericTypes(realTypes);
+                    expr.setRealGenericTypes(TypeInference.inferRealGenericTypes(realTypes, arkMethod.getDeclaringArkClass()) ?? realTypes);
                 }
             }
         }
@@ -1322,9 +1351,9 @@ export class IRInference {
         const paramType = ref.getType();
         if (paramType instanceof UnknownType || paramType instanceof UnclearReferenceType) {
             const signature = arkMethod.getDeclareSignatures()?.[0] ?? arkMethod.getSignature();
-            const type1 = signature.getMethodSubSignature().getParameters()[ref.getIndex()]?.getType();
-            if (!TypeInference.isUnclearType(type1)) {
-                ref.setType(type1);
+            const paramTypeID = signature.getMethodSubSignature().getParameters()[ref.getIndex()]?.getTypeID();
+            if (paramTypeID > 0) {
+                ref.setTypeID(paramTypeID);
                 return ref;
             }
         } else if (paramType instanceof LexicalEnvType) {

@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, Type, UnknownType } from '../../base/Type';
+import { ClassType, Type, UnknownType, internChild, resolveChild } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { buildViewTree } from '../../graph/builder/ViewTreeBuilder';
 import { ArkClass, ClassCategory } from '../ArkClass';
@@ -259,7 +259,7 @@ export class ArrayBindingPatternParameter {
 
 export class MethodParameter implements Value {
     private name: string = '';
-    private type!: Type;
+    private typeID: number = UnknownType.getInstanceID();
     private optional: boolean = false;
     private restFlag: boolean = false;
     private objElements!: ObjectBindingPatternParameter[];
@@ -276,11 +276,19 @@ export class MethodParameter implements Value {
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public setType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
+    }
+
+    public setTypeID(id: number): void {
+        this.typeID = id;
     }
 
     public isOptional(): boolean {

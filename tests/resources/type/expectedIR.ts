@@ -753,7 +753,7 @@ export const SourceAliasTypeWithFunctionType = `function aliasTypeWithFunctionTy
 `;
 
 export const SourceAliasTypeWithUnionType = `function aliasTypeWithUnionType(): void {
-  type UnionAliasType = A.B.C | numberA;
+  type UnionAliasType = numberA | A.B.C;
 }
 `;
 
@@ -774,15 +774,15 @@ export const SourceAliasTypeWithClassType = `function aliasTypeWithClassType(): 
 }
 `;
 
-export const SourceIntersectionTypeForDefaultMethod = `type IntersectionType = string & number & void;
-type ComplicatedType = string | ((number & any) & (string | void));
-type IC = IA & IB;
+export const SourceIntersectionTypeForDefaultMethod = `type IntersectionType = number & string & void;
+type ComplicatedType = string | ((any & number) & (string | void));
+type IC = IB & IA;
 type A = {name: string, age: number};
 type B = {name: string, gender: 'male' | 'female'};
 type C = A & B;
 type Person = {name: string, age: number};
 type Employee = Person & {employeeId: number};
-type CanEatAndSleep = CanEat & CanSleep;
+type CanEatAndSleep = CanSleep & CanEat;
 let student: A & B = {name: 'abc', age: 12, gender: 'male'};
 `;
 
@@ -794,9 +794,9 @@ export const SourceIntersectionTypeForFunction = `function animal(property: CanE
 `;
 
 export const SourceIntersectionTypeForClass = `class Inter {
-  private fieldA: string & number;
+  private fieldA: number & string;
   fieldB: A & B;
-  static fieldC: Employee & (number | boolean);
+  static fieldC: (boolean | number) & Employee;
 }
 `;
 
@@ -814,7 +814,7 @@ export const SourceBasicReadonlyClassWithTypeOperator = `class BasicReadonly {
     type A = readonly string[];
     type B = readonly string[] | readonly [number, string];
     type C = readonly string[] & readonly [number, string];
-    type D = readonly (string & number)[] & readonly (string | number)[];
+    type D = readonly (number & string)[] & readonly (number | string)[];
     type E = string[];
     type F = string[] | [number, string];
     type G = string[] & [number, string];
@@ -921,8 +921,8 @@ export const SourceKeyofWithGenericClassWithTypeOperator = `class KeyofWithGener
 export const SourceBigIntType = `class BigIntClass {
   private fieldA: bigint = 1n;
   fieldB: number & bigint;
-  static fieldC: bigint | number;
-  transfer2String(num: number | bigint): string | bigint {
+  static fieldC: number | bigint;
+  transfer2String(num: number | bigint): bigint | string {
     if (typeof(num) === 'bigint') {
       let a: bigint = 10n;
       const b: bigint = 100n;
@@ -939,21 +939,21 @@ export const SourceBigIntType = `class BigIntClass {
     return c;
   }
 }
-type IntersectionType = string & bigint & void;
+type IntersectionType = bigint & string & void;
 `;
 
 export const IRBigIntType = `class %dflt {
   %dflt(): void {
     label0:
       this = this: @type/bigIntType.ts: %dflt
-      type @type/bigIntType.ts: %dflt.[static]%dflt()#IntersectionType = string&bigint&void
+      type @type/bigIntType.ts: %dflt.[static]%dflt()#IntersectionType = bigint&string&void
       return
   }
 }
 class BigIntClass {
   private fieldA: bigint
   fieldB: number&bigint
-  static fieldC: bigint|number
+  static fieldC: number|bigint
 
   constructor(): @type/bigIntType.ts: BigIntClass {
     label0:
@@ -975,7 +975,7 @@ class BigIntClass {
       return
   }
 
-  transfer2String(num: number|bigint): string|bigint {
+  transfer2String(num: number|bigint): bigint|string {
     label0:
       num = parameter0: number|bigint
       this = this: @type/bigIntType.ts: BigIntClass

@@ -84,7 +84,7 @@ describe('Model Relationship ID Test', () => {
 
         const field = new ArkField(arkClass.getClassSigID());
         field.setSignature(
-            new FieldSignature('myField', SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstance(), false)
+            new FieldSignature('myField', SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstanceID(), false)
         );
 
         const classID = field.getDeclaringClassID();
@@ -127,7 +127,7 @@ describe('Model Relationship ID Test', () => {
         arkClass.setSignature(new ClassSignature('FieldSigHost', fileSig, null));
 
         const field = new ArkField(arkClass.getClassSigID());
-        const fieldSig = new FieldSignature('sigField', arkClass.getClassSigID(), UnknownType.getInstance(), false);
+        const fieldSig = new FieldSignature('sigField', arkClass.getClassSigID(), UnknownType.getInstanceID(), false);
         field.setSignature(fieldSig);
 
         expect(field.getFieldSigID()).toBeGreaterThan(0);
@@ -148,7 +148,7 @@ describe('Model Relationship ID Test', () => {
         arkClass.setSignature(new ClassSignature('FieldMutateHost', fileSig, null));
 
         const field = new ArkField(arkClass.getClassSigID());
-        const fieldSig = new FieldSignature('mutateField', arkClass.getClassSigID(), UnknownType.getInstance(), false);
+        const fieldSig = new FieldSignature('mutateField', arkClass.getClassSigID(), UnknownType.getInstanceID(), false);
         field.setSignature(fieldSig);
 
         // Mutating the restored canonical signature keeps identity stable (type is not part

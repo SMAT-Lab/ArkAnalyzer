@@ -15,7 +15,6 @@
 
 import {
     ClassType,
-    FunctionType,
     GenericType,
     Type,
     UnclearReferenceType,
@@ -329,8 +328,7 @@ export function buildFuncPtrType(funcPtrNode: CxxAstNode, arkMtd: ArkMethod, sou
     const declaringClass = arkMtd.getDeclaringArkClass();
     const anonymousMethod = new ArkMethod(declaringClass.getClassSigID());
     buildArkMethodFromArkClass(funcPtrNode, declaringClass, anonymousMethod, sourceFile);
-    const funcType = new FunctionType(anonymousMethod.getSignature());
-    return new PointerType(funcType, 1);
+    return new PointerType(anonymousMethod.getSignature().getFunctionType(), 1);
 }
 
 /**

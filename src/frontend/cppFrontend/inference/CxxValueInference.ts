@@ -62,8 +62,8 @@ export class CxxFieldRefInference extends FieldRefInference {
             let staticSig: FieldSignature;
             if (typeof params.declaringOrID === 'number') {
                 staticSig = params.namespaceDeclared
-                    ? new FieldSignature(params.fieldName, params.declaringOrID, params.type, params.staticFlag, true)
-                    : new FieldSignature(params.fieldName, params.declaringOrID, params.type, params.staticFlag);
+                    ? new FieldSignature(params.fieldName, params.declaringOrID, SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(params.type), params.staticFlag, true)
+                    : new FieldSignature(params.fieldName, params.declaringOrID, SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(params.type), params.staticFlag);
             } else {
                 staticSig = new FieldSignature(params.fieldName, params.declaringOrID, params.type, params.staticFlag);
             }

@@ -31,7 +31,7 @@ const CASE1_EXPECT = `/*
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-let someArray: (number | string | boolean)[] = [1, 'string', false];
+let someArray: (boolean | number | string)[] = [1, 'string', false];
 for (let entry of someArray) {
   console.info(entry);
 }

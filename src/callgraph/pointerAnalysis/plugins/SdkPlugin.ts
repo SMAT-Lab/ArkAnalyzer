@@ -103,7 +103,7 @@ export class SdkPlugin implements IPagPlugin {
 
         // Local
         args.forEach((arg) => {
-            let argInstance: Local = new Local(arg.getName(), arg.getType());
+            let argInstance: Local = new Local(arg.getName(), arg.getTypeID());
             argInstance.setDeclaringStmt(this.fakeSdkMethodParamDeclaringStmt);
             paramArr.push(argInstance);
         });

@@ -46,7 +46,18 @@ import {
     ArkCxxUnaryExpr,
     Operator,
 } from '../base/Expr';
-import { AliasType, AnyType, ClassType, FunctionType, NumberType, Type, UnclearReferenceType, UndefinedType, UnknownType } from '../../../core/base/Type';
+import {
+    AliasType,
+    AnyType,
+    ClassType,
+    FunctionType,
+    internChild,
+    NumberType,
+    Type,
+    UnclearReferenceType,
+    UndefinedType,
+    UnknownType,
+} from '../../../core/base/Type';
 import { CxxArrayType, PointerType, ReferenceType } from '../base/Type';
 import { ArkSignatureBuilder } from '../../../core/model/builder/ArkSignatureBuilder';
 import { ClassSignature, FieldSignature, MethodSignature } from '../../../core/model/ArkSignature';
@@ -1155,13 +1166,13 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             identifierValue = CxxValueUtil.getUndefinedConst();
         } else {
             if (variableDefFlag) {
-                identifierValue = this.addNewLocal(varName, varType);
+                identifierValue = this.addNewLocal(varName, internChild(varType));
             } else {
                 if (identifier.name?.includes('::' + varName + '<')) {
                     // Determine whether it is a variable template
                     varName = identifier.name;
                 }
-                identifierValue = this.getOrCreateLocal(varName, varType);
+                identifierValue = this.getOrCreateLocal(varName, internChild(varType));
             }
         }
         return {
@@ -1236,12 +1247,12 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             const enumClassName = memberExpression.type.qualType.replace('enum', '').trim();
             const enumArkClass = CxxModelUtils.findSymbolInFileWithName(enumClassName, this.declaringMethod.getDeclaringArkClass());
             if (enumArkClass instanceof ArkClass) {
-                return new FieldSignature(memberName, enumArkClass.getClassSigID(), enumArkClass.getSignature().getType(), true);
+                return new FieldSignature(memberName, enumArkClass.getClassSigID(), enumArkClass.getSignature().getClassTypeID(), true);
             }
             // Object path: the stub enum class signature (unclear) is routed to the temp
             // canonicalizer inside the constructor — no formal interning without a model.
             const enumStubSignature = ArkSignatureBuilder.buildClassSignatureFromClassName(enumClassName);
-            return new FieldSignature(memberName, enumStubSignature, enumStubSignature.getType(), true);
+            return new FieldSignature(memberName, enumStubSignature, enumStubSignature.getClassType(), true);
         }
         // ==Handling common scenarios==
         let baseType = baseValue.getType();
@@ -2142,8 +2153,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const lambdaArkMethod = new ArkMethod(declaringClass.getClassSigID());
         buildArkMethodFromArkClass(callableNode, declaringClass, lambdaArkMethod, this.cxxSourceFile, this.declaringMethod);
 
-        const callableType = new FunctionType(lambdaArkMethod.getSignature());
-        const callableValue = this.addNewLocal(lambdaArkMethod.getName(), callableType);
+        const callableValue = this.addNewLocal(lambdaArkMethod.getName(), lambdaArkMethod.getSignature().getFunctionTypeID());
         return {
             value: callableValue,
             valueOriginalPositions: [FullPosition.cxxBuildFromNode(callableNode, this.cxxSourceFile)],

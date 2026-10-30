@@ -954,6 +954,7 @@ export class Scene {
         }
         SdkUtils.dispose();
         ModuleUtils.dispose();
+        ModelUtils.dispose();
         ValueUtil.dispose();
         clearCxxTypeStringCache();
         this.stageStatistics?.endStage(StageName.InferTypesFinalize);

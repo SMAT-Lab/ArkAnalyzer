@@ -32,7 +32,7 @@ import { Value } from '../../../core/base/Value';
 import * as ts from 'ohos-typescript';
 import { Local } from '../../../core/base/Local';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../../core/base/Stmt';
-import { AliasType, BooleanType, ClassType, UnknownType, VoidType, Type, AnyType, ArrayType, StringType } from '../../../core/base/Type';
+import { AliasType, BooleanType, ClassType, UnknownType, VoidType, Type, AnyType, ArrayType, StringType, internChild } from '../../../core/base/Type';
 import { CxxValueUtil } from './ValueUtil';
 import { IRUtils } from './IRUtils';
 import { ArkMethod } from '../../../core/model/ArkMethod';
@@ -106,7 +106,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
         let index = 0;
         for (const methodParameter of this.declaringMethod.getParameters()) {
             const parameterRef = new ArkParameterRef(index, methodParameter.getType());
-            stmts.push(new ArkAssignStmt(this.ArkCxxValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getType()), parameterRef));
+            stmts.push(new ArkAssignStmt(this.ArkCxxValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getTypeID()), parameterRef));
             index++;
         }
 
@@ -983,7 +983,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
         } else {
             valueType = value.getType();
         }
-        const leftOp = this.ArkCxxValueTransformer.generateTempLocal(valueType);
+        const leftOp = this.ArkCxxValueTransformer.generateTempLocal(internChild(valueType));
         const leftOpPosition = valueOriginalPositions[0];
         const assignStmt = new ArkAssignStmt(leftOp, value);
         assignStmt.setOperandOriginalPositions([leftOpPosition, ...valueOriginalPositions]);
