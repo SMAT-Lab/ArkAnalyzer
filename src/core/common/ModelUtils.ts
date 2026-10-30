@@ -33,7 +33,7 @@ import { ArkField } from '../model/ArkField';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import path from 'path';
 import { Sdk } from '../../Config';
-import { ALL, DEFAULT, TEMP_EXPORT_ALL_PREFIX, THIS_NAME } from './TSConst';
+import { ALL, DEFAULT, TEMP_EXPORT_ALL_PREFIX, TEMP_IMPORT_EMPTY_PREFIX, THIS_NAME } from './TSConst';
 import { buildDefaultExportInfo } from '../model/builder/ArkExportBuilder';
 import {
     AliasType,
@@ -45,7 +45,7 @@ import {
     Type,
     UnclearReferenceType,
     UnionType,
-    UnknownType
+    UnknownType,
 } from '../base/Type';
 import { Scene } from '../../Scene';
 import {
@@ -56,7 +56,7 @@ import {
     LEXICAL_ENV_NAME_PREFIX,
     NAME_DELIMITER,
     NESTED_CLASS_METHOD_DELIMITER,
-    TEMP_LOCAL_PREFIX
+    TEMP_LOCAL_PREFIX,
 } from './Const';
 import { EMPTY_STRING } from './ValueUtil';
 import { ArkBaseModel } from '../model/ArkBaseModel';
@@ -75,7 +75,7 @@ import {
     ETS_PATH,
     PATH_BE_OMITTED,
     PATH_DELIMITER,
-    SCOPE_PREFIX
+    SCOPE_PREFIX,
 } from './EtsConst';
 import { ModuleUtils } from '../../utils/ModuleUtils';
 
@@ -936,7 +936,7 @@ export function findExportInfoInfile(fromInfo: FromInfo, file: ArkFile,
         }
     }
 
-    if (fromInfo.getOriginName() === ALL) {
+    if (fromInfo.getOriginName() === ALL || fromInfo.getOriginName().startsWith(TEMP_IMPORT_EMPTY_PREFIX)) {
         exportInfo = buildDefaultExportInfo(fromInfo, file);
         file.addExportInfo(exportInfo, ALL);
     } else if (/\.d\.e?ts$/.test(file.getName())) {
