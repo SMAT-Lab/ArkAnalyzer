@@ -1030,55 +1030,66 @@ export function findExportInfoInfile(fromInfo: FromInfo, file: ArkFile, visited?
     }
 }
 
-function findExportInfoInfileVisited(fromInfo: FromInfo, file: ArkFile, visited: VisitedSegment<ArkFile>): ExportInfo | undefined {
-    //check cycle
-    if (!visited.has(file)) {
-        visited.add(file);
-        // expand export *
-        const allExports = file.getExportInfos();
-        for (let i = 0; i < allExports.length; i++) {
-            if (allExports[i].getExportClauseName().startsWith(TEMP_EXPORT_ALL_PREFIX)) {
-                findExportInfo(allExports[i], visited);
-                file.removeExportInfo(allExports[i]);
-            }
+function expandExportStar(file: ArkFile, visited: VisitedSegment<ArkFile>): void {
+    if (visited.has(file)) {
+        return;
+    }
+    visited.add(file);
+    const allExports = file.getExportInfos();
+    for (let i = 0; i < allExports.length; i++) {
+        if (allExports[i].getExportClauseName().startsWith(TEMP_EXPORT_ALL_PREFIX)) {
+            findExportInfo(allExports[i], visited);
+            file.removeExportInfo(allExports[i]);
         }
     }
-    if (fromInfo.getOriginName().startsWith(TEMP_EXPORT_ALL_PREFIX) && fromInfo instanceof ExportInfo) {
-        const declaringArkFile = fromInfo.getDeclaringArkFile();
-        const expandableExports = file.getExportInfos();
-        for (let i = 0; i < expandableExports.length; i++) {
-            const exportInfo = expandableExports[i];
-            if (exportInfo.isDefault() || exportInfo.getExportClauseName().startsWith(TEMP_EXPORT_ALL_PREFIX)) {
-                continue;
-            }
-            const existing = declaringArkFile.getExportInfoBy(exportInfo.getExportClauseName());
-            if (!existing || existing.getFrom()) {
-                declaringArkFile.addExportInfo(exportInfo);
-            }
+}
+
+function expandTempExportAll(fromInfo: ExportInfo, file: ArkFile): void {
+    const declaringArkFile = fromInfo.getDeclaringArkFile();
+    const expandableExports = file.getExportInfos();
+    for (let i = 0; i < expandableExports.length; i++) {
+        const exportInfo = expandableExports[i];
+        if (exportInfo.isDefault() || exportInfo.getExportClauseName().startsWith(TEMP_EXPORT_ALL_PREFIX)) {
+            continue;
         }
-        declaringArkFile.removeExportInfo(fromInfo);
+        const existing = declaringArkFile.getExportInfoBy(exportInfo.getExportClauseName());
+        if (!existing || existing.getFrom()) {
+            declaringArkFile.addExportInfo(exportInfo);
+        }
+    }
+    declaringArkFile.removeExportInfo(fromInfo);
+}
+
+function findDefaultExport(file: ArkFile): ExportInfo | undefined {
+    const exportInfo = file.getExportInfos().find(candidate => candidate.isDefault());
+    if (exportInfo !== undefined) {
+        file.addExportInfo(exportInfo, DEFAULT);
+    }
+    return exportInfo;
+}
+
+function findExportInfoInfileVisited(fromInfo: FromInfo, file: ArkFile, visited: VisitedSegment<ArkFile>): ExportInfo | undefined {
+    expandExportStar(file, visited);
+    if (fromInfo.getOriginName().startsWith(TEMP_EXPORT_ALL_PREFIX) && fromInfo instanceof ExportInfo) {
+        expandTempExportAll(fromInfo, file);
         return undefined;
     }
     const exportName = fromInfo.isDefault() ? DEFAULT : fromInfo.getOriginName();
     let exportInfo = file.getExportInfoBy(exportName);
     if (exportInfo) {
-        // Re-export with target already in visited indicates a cycle; return undefined to avoid stack overflow
         const targetFile = exportInfo.getFrom() ? getArkFile(exportInfo) : null;
         return visited.has(targetFile) ? undefined : exportInfo;
     }
-
     if (exportName === DEFAULT) {
-        exportInfo = file.getExportInfos().find(candidate => candidate.isDefault());
-        if (exportInfo !== undefined) {
-            file.addExportInfo(exportInfo, DEFAULT);
+        exportInfo = findDefaultExport(file);
+        if (exportInfo) {
             return exportInfo;
         }
     }
-
     if (fromInfo.getOriginName() === ALL || fromInfo.getOriginName().startsWith(TEMP_IMPORT_EMPTY_PREFIX)) {
-        exportInfo = buildDefaultExportInfo(fromInfo, file);
-        file.addExportInfo(exportInfo, ALL);
-        return exportInfo;
+        const allExportInfo = buildDefaultExportInfo(fromInfo, file);
+        file.addExportInfo(allExportInfo, ALL);
+        return allExportInfo;
     }
     if (/\.d\.e?ts$/.test(file.getName())) {
         return buildDefaultExportInfo(fromInfo, file, exportName === DEFAULT ? undefined : findArkExportInFile(fromInfo.getOriginName(), file, visited));
