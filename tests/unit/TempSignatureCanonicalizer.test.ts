@@ -106,7 +106,7 @@ describe('TempSignatureCanonicalizer Test', () => {
 
     it('getStats reports live/total/retired with the three-number invariant', () => {
         const c = new TempSignatureCanonicalizer<TestSig>();
-        expect(c.getStats()).toEqual({ liveCount: 0, totalRegistered: 0, retiredCount: 0, replacedCount: 0 });
+        expect(c.getStats()).toEqual({ liveCount: 0, totalRegistered: 0, retiredCount: 0, replacedCount: 0, pinnedCount: 0 });
         c.register(makeSig('a'));
         c.register(makeSig('b'));
         const stats = c.getStats();
@@ -217,7 +217,7 @@ describe('TempSignatureCanonicalizer Test', () => {
         c.clear();
         expect(c.getReplacement(id)).toBe(-1);
         expect(c.retired()).toBe(0);
-        expect(c.getStats()).toEqual({ liveCount: 0, totalRegistered: 0, retiredCount: 0, replacedCount: 0 });
+        expect(c.getStats()).toEqual({ liveCount: 0, totalRegistered: 0, retiredCount: 0, replacedCount: 0, pinnedCount: 0 });
     });
 
     it('retire of an id beyond the initial 1024-slot capacity migrates correctly (growth path)', () => {
@@ -245,5 +245,69 @@ describe('TempSignatureCanonicalizer Test', () => {
         expect(c.getReplacement(ids[beyond - 1])).toBe(-1);
         expect(c.retired()).toBe(2);
         expect(c.liveCount() + c.retired()).toBe(c.totalRegistered());
+    });
+
+    // --- 钉活标记（live 子状态）：pin / isPinned / pinnedIds / retire 清除 ---
+
+    it('pin marks a live row idempotently without affecting get', () => {
+        const c = new TempSignatureCanonicalizer<TestSig>();
+        const sig = makeSig('a');
+        const id = c.register(sig);
+        expect(c.isPinned(id)).toBe(false);
+        c.pin(id);
+        c.pin(id);
+        expect(c.isPinned(id)).toBe(true);
+        // live 子状态：get 判定不受影响。
+        expect(c.get(id)).toBe(sig);
+        expect(c.liveCount()).toBe(1);
+    });
+
+    it('isPinned is false for retired and unregistered rows', () => {
+        const c = new TempSignatureCanonicalizer<TestSig>();
+        const id = c.register(makeSig('a'));
+        expect(c.isPinned(-1)).toBe(false);
+        expect(c.isPinned(99)).toBe(false);
+        c.pin(id);
+        c.retire(id);
+        // pin 严格为 live 子状态：retire 后不再钉活。
+        expect(c.isPinned(id)).toBe(false);
+    });
+
+    it('pinnedIds and getStats expose pinned rows for future cleanup', () => {
+        const c = new TempSignatureCanonicalizer<TestSig>();
+        const idA = c.register(makeSig('a'));
+        const idB = c.register(makeSig('b'));
+        c.pin(idA);
+        c.pin(idB);
+        expect(c.pinnedIds()).toEqual([idA, idB]);
+        const st = c.getStats();
+        expect(st.pinnedCount).toBe(2);
+        expect(st.liveCount).toBe(2);
+        // retire 清除 pin：pinnedIds 收敛。
+        c.retire(idA);
+        expect(c.pinnedIds()).toEqual([idB]);
+        expect(c.getStats().pinnedCount).toBe(1);
+    });
+
+    it('pin on a retired or unregistered row is a no-op', () => {
+        const c = new TempSignatureCanonicalizer<TestSig>();
+        const id = c.register(makeSig('a'));
+        c.retire(id);
+        c.pin(id);
+        expect(c.isPinned(id)).toBe(false);
+        c.pin(999);
+        expect(c.pinnedIds()).toEqual([]);
+        expect(c.getStats().pinnedCount).toBe(0);
+    });
+
+    it('clear resets the pinned marks', () => {
+        const c = new TempSignatureCanonicalizer<TestSig>();
+        const id = c.register(makeSig('a'));
+        c.pin(id);
+        expect(c.isPinned(id)).toBe(true);
+        c.clear();
+        const idAfter = c.register(makeSig('a'));
+        expect(c.isPinned(idAfter)).toBe(false);
+        expect(c.pinnedIds()).toEqual([]);
     });
 });

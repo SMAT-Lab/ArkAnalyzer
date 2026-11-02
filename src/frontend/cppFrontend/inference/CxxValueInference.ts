@@ -72,10 +72,7 @@ export class CxxFieldRefInference extends FieldRefInference {
             // slot；miss 保持 update 就地演进后的 value（不 retire、不转换）。
             const existingId = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.getExistingId(staticSig);
             if (existingId !== -1) {
-                // 替换埋葬：static params 形态——value 的 temp 行已被 update
-                // （就地演进保持），但 value 即将被返回的 static ref 替换（IR 层
-                // 替换）——埋葬带 formal 归宿（调用方替换不到位时 value 经
-                // getReplacement 三级兜底仍可解析）。
+                // 替换埋葬：static params 形态——value 的 temp 行已被 update（就地演进保持），但 value 即将被返回的 static ref 替换（IR 层替换）——埋葬带 formal 归宿。
                 value.retireTempTo(existingId);
                 return new ArkStaticFieldRef(staticSig);
             }

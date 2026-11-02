@@ -330,7 +330,7 @@ describe('Static Params Field Ref Retire With Replacement Test', () => {
         assert.isDefined(method);
         const stmts = method!.getCfg()?.getStmts();
         assert.isDefined(stmts);
-        return stmts!.find(stmt => stmt instanceof ArkAssignStmt && (stmt as ArkAssignStmt).getRightOp() instanceof ArkInstanceFieldRef) as ArkAssignStmt | undefined;
+        return stmts!.find(stmt => stmt instanceof ArkAssignStmt && stmt.getRightOp() instanceof ArkInstanceFieldRef) as ArkAssignStmt | undefined;
     };
 
     it('params+static refs keep resolvable signature after replacement case', () => {
@@ -350,6 +350,8 @@ describe('Static Params Field Ref Retire With Replacement Test', () => {
         assert.equal(oldNsRef.getFieldSignature().toString(), '@StaticRefInNonAssignStmt/StaticRefInNonAssignStmtTest.ts: NS.[static]flag');
         assert.isTrue(nsStmt!.getRightOp() instanceof ArkStaticFieldRef);
         assert.isTrue(enumStmt!.getRightOp() instanceof ArkStaticFieldRef);
+        // 行共享 / 带归宿埋葬路径不产生钉活标记（该场景集无 ArkArrayRef / getter 替换）。
+        assert.equal(SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer.getStats().pinnedCount, 0);
     });
 });
 
@@ -389,6 +391,8 @@ describe('Pinned Temp Row on Non-FieldRef Replacement Test', () => {
         const getterRef = getInstanceFieldRef('readGetter', r => r.getFieldName() === 'val');
         assert.isDefined(dynamicRef);
         assert.isDefined(getterRef);
+        const dynamicTempId = dynamicRef!.getTempSigID();
+        const getterTempId = getterRef!.getTempSigID();
 
         scene.inferTypes();
 
@@ -396,5 +400,12 @@ describe('Pinned Temp Row on Non-FieldRef Replacement Test', () => {
         // 仍持有旧 ref 的一方可解析（修复前：无归宿 retire 使三级查找全落空）。
         assert.isDefined(dynamicRef!.getFieldSignature());
         assert.isDefined(getterRef!.getFieldSignature());
+        // 钉活行带 pinned 标记（未来批量清理的埋点证据）。
+        const tempFieldSigTable = SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer;
+        assert.isTrue(tempFieldSigTable.isPinned(dynamicTempId!));
+        assert.isTrue(tempFieldSigTable.isPinned(getterTempId!));
+        const pinned = tempFieldSigTable.pinnedIds();
+        assert.include(pinned, dynamicTempId!);
+        assert.include(pinned, getterTempId!);
     });
 });

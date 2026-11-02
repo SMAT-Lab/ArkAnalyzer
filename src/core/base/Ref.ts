@@ -310,8 +310,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
     }
 
     /**
-     * @internal 替换埋葬（带归宿版）：旧 ref 的 temp 行埋葬并记录 formal 归宿
-     * （static 转换等 formalId 已知场景）——retire 同时记录替换（temp → formal），
+     * @internal 替换埋葬（带归宿版）：旧 ref 的 temp 行埋葬并记录 formal 归宿（static 转换等 formalId 已知场景）——retire 同时记录替换（temp → formal），
      * 旧 ref 持有者经 getFieldSignature 三级兜底跟随，供诊断追溯。
      */
     public retireTempTo(formalId: number): void {

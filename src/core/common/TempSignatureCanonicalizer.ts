@@ -27,6 +27,7 @@ import { Canonicalizer } from '../../utils/Canonicalizer';
  *
  * 生命周期（全保留）：未 retire 的条目永不清——完整注册审计表。"推导中间垃圾"
  * 钉活到 Registry.dispose——知情权衡（JS 无法感知强可达对象的持有者消亡）。
+ * 钉活行带 pinned 标记（{@link pin}）——替换产物无字段归宿的场景埋点，供未来批量清理识别。
  * 三数自洽：totalRegistered（inner.size）= liveCount + retiredCount。
  */
 export class TempSignatureCanonicalizer<S extends object> {
@@ -38,6 +39,12 @@ export class TempSignatureCanonicalizer<S extends object> {
      * 值为 formal 归宿。get/getReplacement 的判定共用此一次数组读。
      */
     private retireSlots = new Int32Array(1024);
+
+    /**
+     * 钉活标记表（下标 = temp SigID）：1 = 钉活，0 = 未钉。钉活是 live 的子状态（get 判定不受影响），标记替换产物无字段归宿、行被有意保留的行；
+     * retire 时清除（pin 严格为 live 子状态）。与 retireSlots 由 register 的扩容同步覆盖。
+     */
+    private pinSlots = new Uint8Array(1024);
 
     /** 注册签名对象：同一实例重复注册复用同一 ID；新实例分配新 ID。扩容保证槽表覆盖全部已分配 ID。 */
     public register(sig: S): number {
@@ -76,6 +83,7 @@ export class TempSignatureCanonicalizer<S extends object> {
         if (this.retireSlots[id] === 0) {
             this.retireSlots[id] = -1;
             this.inner.removeAt(id);
+            this.pinSlots[id] = 0;
         }
     }
 
@@ -94,6 +102,29 @@ export class TempSignatureCanonicalizer<S extends object> {
     /** 查询迁移记录的 formal 归宿。-1 = 无记录（未迁移 / 已迁移无归宿）。 */
     public getReplacement(id: number): number {
         return this.retireSlots[id] > 0 ? this.retireSlots[id] : -1;
+    }
+
+    /** 标记钉活（幂等；仅 live 行有效）。钉活 = 替换产物无字段归宿、行被有意保留（旧 ref 持有者仍可解析）——live 的子状态，不影响 get 判定。 */
+    public pin(id: number): void {
+        if (id >= 0 && id < this.inner.size() && this.retireSlots[id] === 0 && this.inner.get(id) !== undefined) {
+            this.pinSlots[id] = 1;
+        }
+    }
+
+    /** 是否钉活。live 且带标记才 true（retired / 未注册均为 false）。 */
+    public isPinned(id: number): boolean {
+        return id >= 0 && id < this.inner.size() && this.retireSlots[id] === 0 && this.pinSlots[id] === 1 && this.inner.get(id) !== undefined;
+    }
+
+    /** 钉活行 ID 集视图（未来批量清理的审计入口）。 */
+    public pinnedIds(): number[] {
+        const ids: number[] = [];
+        for (let i = 0; i < this.inner.size(); i++) {
+            if (this.retireSlots[i] === 0 && this.pinSlots[i] === 1 && this.inner.get(i) !== undefined) {
+                ids.push(i);
+            }
+        }
+        return ids;
     }
 
     /**
@@ -138,12 +169,13 @@ export class TempSignatureCanonicalizer<S extends object> {
     }
 
     /** 索引表统计（同步即精确；计数为遍历槽表，仅 statistics 低频调用）。 */
-    public getStats(): { liveCount: number; totalRegistered: number; retiredCount: number; replacedCount: number } {
+    public getStats(): { liveCount: number; totalRegistered: number; retiredCount: number; replacedCount: number; pinnedCount: number } {
         return {
             liveCount: this.liveCount(),
             totalRegistered: this.totalRegistered(),
             retiredCount: this.retiredCount(),
             replacedCount: this.replacedCount(),
+            pinnedCount: this.pinnedCount(),
         };
     }
 
@@ -151,12 +183,23 @@ export class TempSignatureCanonicalizer<S extends object> {
     public clear(): void {
         this.inner.clear();
         this.retireSlots = new Int32Array(1024);
+        this.pinSlots = new Uint8Array(1024);
     }
 
     private retiredCount(): number {
         let count = 0;
         for (let i = 0; i < this.retireSlots.length; i++) {
             if (this.retireSlots[i] !== 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private pinnedCount(): number {
+        let count = 0;
+        for (let i = 0; i < this.inner.size(); i++) {
+            if (this.retireSlots[i] === 0 && this.pinSlots[i] === 1 && this.inner.get(i) !== undefined) {
                 count++;
             }
         }
@@ -186,5 +229,8 @@ export class TempSignatureCanonicalizer<S extends object> {
         const next = new Int32Array(newLength);
         next.set(this.retireSlots);
         this.retireSlots = next;
+        const nextPins = new Uint8Array(newLength);
+        nextPins.set(this.pinSlots);
+        this.pinSlots = nextPins;
     }
 }
