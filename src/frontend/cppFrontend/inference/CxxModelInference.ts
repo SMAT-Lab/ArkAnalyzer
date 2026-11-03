@@ -26,6 +26,7 @@ import { ExportInfo } from '../../../core/model/ArkExport';
 import { ValueInference } from '../../../core/inference/ValueInference';
 import { Value } from '../../../core/base/Value';
 import { ArkAliasTypeDefineStmt, Stmt } from '../../../core/base/Stmt';
+import { AliasType, internChild, resolveChild } from '../../../core/base/Type';
 
 export class CxxFileInference extends FileInference {
     private preprocessedProjectName: string = '';
@@ -54,7 +55,10 @@ export class CxxImportInference extends ImportInfoInference {
 export class CxxClassInference extends ClassInference {
     public preInfer(arkClass: ArkClass): void {
         super.preInfer(arkClass);
-        CxxTypeInference.inferGenericType(arkClass.getGenericsTypes(), arkClass);
+        const evolvedGenericTypes = CxxTypeInference.inferGenericType(arkClass.getGenericsTypes(), arkClass);
+        if (evolvedGenericTypes) {
+            arkClass.setGenericsTypes(evolvedGenericTypes);
+        }
         arkClass.getFields()
             .filter(p => CxxTypeInference.isUnclearType(p.getType()))
             .forEach(f => {
@@ -68,7 +72,10 @@ export class CxxClassInference extends ClassInference {
 
 export class CxxMethodInference extends MethodInference {
     public preInfer(arkMethod: ArkMethod): void {
-        CxxTypeInference.inferGenericType(arkMethod.getGenericTypes(), arkMethod.getDeclaringArkClass());
+        const evolvedGenericTypes = CxxTypeInference.inferGenericType(arkMethod.getGenericTypes(), arkMethod.getDeclaringArkClass());
+        if (evolvedGenericTypes) {
+            arkMethod.setGenericTypes(evolvedGenericTypes);
+        }
         const signatures: MethodSignature[] = [];
         arkMethod.getDeclareSignatures()?.forEach(m => signatures.push(m));
         const impl = arkMethod.getImplementationSignature();
@@ -95,7 +102,19 @@ export class CxxStmtInference extends StmtInference {
         if (stmt instanceof ArkAliasTypeDefineStmt && CxxTypeInference.isUnclearType(stmt.getAliasType().getOriginalType())) {
             const originalType = stmt.getAliasTypeExpr().getOriginalType();
             if (originalType) {
-                stmt.getAliasType().setOriginalType(originalType);
+                const oldAliasType = stmt.getAliasType();
+                const evolvedAlias = resolveChild(
+                    AliasType.getOrCreate(
+                        oldAliasType.getName(),
+                        internChild(originalType),
+                        oldAliasType.getSignature(),
+                        oldAliasType.getGenericTypeIDs(),
+                        oldAliasType.getRealGenericTypeIDs()
+                    )
+                ) as AliasType;
+                evolvedAlias.setModifiers(oldAliasType.getModifiers());
+                stmt.setAliasType(evolvedAlias);
+                method.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
             }
         }
         return super.typeSpread(stmt, method);

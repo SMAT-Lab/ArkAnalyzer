@@ -22,7 +22,7 @@ import { ArkClass } from '../../../../core/model/ArkClass';
 import { ArkMethod } from '../../../../core/model/ArkMethod';
 import { ArkCxxIRTransformer, ValueAndStmts } from '../../common/ArkIRTransformer';
 import { IRUtils } from '../../common/IRUtils';
-import { AliasType, ClassType, UnclearReferenceType, UnknownType, VoidType } from '../../../../core/base/Type';
+import { AliasType, UnclearReferenceType, UnknownType, VoidType, internChild } from '../../../../core/base/Type';
 import { CxxTrap } from '../../base/Trap';
 import { GlobalRef } from '../../../../core/base/Ref';
 import { CxxSwitchBuilder } from './SwitchBuilder';
@@ -1530,9 +1530,9 @@ export class CfgBuilder {
             if (this.declaringMethod.containsModifier(ModifierType.ASYNC)) {
                 const promise = SdkUtils.getSdkGlobal(PROMISE);
                 if (promise instanceof ArkClass) {
-                    this.declaringMethod.getSubSignature().setReturnType(new ClassType(promise.getSignature()));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(promise.getSignature().getClassTypeID());
                 } else {
-                    this.declaringMethod.getSubSignature().setReturnType(new UnclearReferenceType(PROMISE, [VoidType.getInstance()]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [internChild(VoidType.getInstance())]));
                 }
             } else {
                 this.declaringMethod.getSubSignature().setReturnType(VoidType.getInstance());

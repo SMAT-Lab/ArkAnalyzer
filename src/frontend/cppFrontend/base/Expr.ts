@@ -145,9 +145,9 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): ArkCxxNewArrayExpr {
-        const type = TypeInference.inferUnclearedType(this.getBaseType(), arkMethod.getDeclaringArkClass());
-        if (type) {
-            this.baseTypeID = internChild(type);
+        const typeID = TypeInference.inferUnclearedType(this.getBaseType(), arkMethod.getDeclaringArkClass());
+        if (typeID) {
+            this.baseTypeID = typeID;
             this.arrayTypeID = undefined;
         }
         return this;
@@ -585,7 +585,8 @@ export class ArkAllocExpr extends AbstractExpr {
             const className = classSignature.getClassName();
             let type: Type | null | undefined = ModelUtils.findDeclaredLocal(new Local(className), arkMethod, 1)?.getType();
             if (TypeInference.isUnclearType(type)) {
-                type = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass());
+                const evolvedTypeID = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass());
+                type = evolvedTypeID ? resolveChild(evolvedTypeID) : null;
             }
             // If the type is an alias type, replace with the original type
             if (type instanceof AliasType) {
@@ -668,9 +669,9 @@ export class ArkAggregateExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): ArkAggregateExpr {
-        const trueType = TypeInference.inferUnclearedType(this.getType(), arkMethod.getDeclaringArkClass());
-        if (trueType) {
-            this.typeID = internChild(trueType);
+        const trueTypeID = TypeInference.inferUnclearedType(this.getType(), arkMethod.getDeclaringArkClass());
+        if (trueTypeID) {
+            this.typeID = trueTypeID;
         }
         return this;
     }

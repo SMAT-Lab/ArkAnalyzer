@@ -32,7 +32,19 @@ import { Value } from '../../../core/base/Value';
 import * as ts from 'ohos-typescript';
 import { Local } from '../../../core/base/Local';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../../core/base/Stmt';
-import { AliasType, BooleanType, ClassType, UnknownType, VoidType, Type, AnyType, ArrayType, StringType, internChild } from '../../../core/base/Type';
+import {
+    AliasType,
+    BooleanType,
+    ClassType,
+    UnknownType,
+    VoidType,
+    Type,
+    AnyType,
+    ArrayType,
+    StringType,
+    internChild,
+    resolveChild,
+} from '../../../core/base/Type';
 import { CxxValueUtil } from './ValueUtil';
 import { IRUtils } from './IRUtils';
 import { ArkMethod } from '../../../core/model/ArkMethod';
@@ -235,12 +247,25 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
         // 2. Resolve the underlying type (handling anonymous types and AbstractTypeExpr)
         let rightType = this.resolveInitialRightType(typeAliasDeclaration);
 
-        // 3. Create the AliasType instance
+        // 3. Compute declaration-body generics and 'typename' adjustments before canonicalization
         const aliasName = typeAliasDeclaration.name;
-        const aliasType = new AliasType(aliasName, rightType, new AliasTypeSignature(aliasName, this.declaringMethod.getSignature()));
+        const aliasSignature = new AliasTypeSignature(aliasName, this.declaringMethod.getSignature());
+        const aliasModifiers = buildModifiers(typeAliasDeclaration);
+        let originalTypeID = internChild(rightType);
+        let genericTypeIDs: number[] | undefined;
+        if (typeAliasDeclaration.kind === AstKind.TypeAliasTemplateDecl) {
+            const genericTypes = buildTypeParameters(typeAliasDeclaration, this.cxxSourceFile, this.declaringMethod);
+            genericTypeIDs = genericTypes.map(t => internChild(t));
+            const preAliasType = resolveChild(AliasType.getOrCreate(aliasName, internChild(rightType), aliasSignature, genericTypeIDs)) as AliasType;
+            originalTypeID = buildGenericType(internChild(rightType), preAliasType);
+        }
+        if (rightOp.startsWith(BuiltinCxx.TYPENAME_KEYWORD) && genericTypeIDs !== undefined && genericTypeIDs.length > 0) {
+            originalTypeID = genericTypeIDs[0];
+        }
 
-        // 4. Handle Template definitions and 'typename' keyword logic
-        this.configureTemplateAndTypename(typeAliasDeclaration, aliasType, rightOp, rightType);
+        // 4. Create the canonical AliasType instance
+        const aliasType = resolveChild(AliasType.getOrCreate(aliasName, originalTypeID, aliasSignature, genericTypeIDs)) as AliasType;
+        aliasType.setModifiers(aliasModifiers);
 
         // 5. Generate the type expression
         const expr = this.cxxGenerateAliasTypeExpr(rightOp, aliasType);
@@ -248,10 +273,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
         // 6. Populate real generic types if it is a template declaration
         this.populateRealGenericTypes(typeAliasDeclaration, expr);
 
-        // 7. Set modifiers
-        aliasType.setModifiers(buildModifiers(typeAliasDeclaration));
-
-        // 8. Create and return the statement
+        // 7. Create and return the statement
         const stmt = this.createAliasStmt(aliasType, expr, typeAliasDeclaration, typeNode);
 
         this.getAliasTypeMap().set(aliasName, [aliasType, stmt]);
@@ -293,26 +315,6 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
     }
 
     /**
-     * Configures generics for template aliases and handles the 'typename' keyword.
-     */
-    private configureTemplateAndTypename(node: CxxAstNode, aliasType: AliasType, rightOp: string, initialRightType: Type): void {
-        // Handle Template Alias
-        if (node.kind === AstKind.TypeAliasTemplateDecl) {
-            const genericTypes = buildTypeParameters(node, this.cxxSourceFile, this.declaringMethod);
-            aliasType.setGenericTypes(genericTypes);
-            aliasType.setOriginalType(buildGenericType(initialRightType, aliasType));
-        }
-
-        // Handle scenario: template<typename T> using value_type_t = typename T::value_type;
-        if (rightOp.startsWith(BuiltinCxx.TYPENAME_KEYWORD)) {
-            const firstGeneric = aliasType.getGenericTypes()?.[0];
-            if (firstGeneric) {
-                aliasType.setOriginalType(firstGeneric);
-            }
-        }
-    }
-
-    /**
      * Extracts real generic types from TemplateTypeParmDecl nodes and sets them on the expression.
      */
     private populateRealGenericTypes(node: CxxAstNode, expr: AliasTypeExpr): void {
@@ -346,7 +348,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
             if (classSigID !== undefined) {
                 const cls = SignatureCanonicalizerRegistry.getInstance().getClassById(classSigID);
                 if (cls) {
-                    return new ClassType(cls.getSignature());
+                    return resolveChild(cls.getSignature().getClassTypeID());
                 }
             }
         }
@@ -1050,7 +1052,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
                 return baseTypeOfArray;
             }
             // Handle multi-dimension array
-            return new ArrayType(baseTypeOfArray, dimension - 1);
+            return resolveChild(ArrayType.getOrCreate(internChild(baseTypeOfArray), dimension - 1));
         } else if (valueBaseType instanceof StringType) {
             return CxxCharType.getInstance(CxxTypeSigned.UNKNOWN, CxxTypeBitWidth.EIGHT_BITS, CxxStdTypeName.CHAR);
         }

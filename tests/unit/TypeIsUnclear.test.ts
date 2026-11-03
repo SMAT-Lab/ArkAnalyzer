@@ -164,11 +164,11 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         const unknownLocal = new Local('u', UnknownType.getInstance());
         const numberLocal = new Local('n', NumberType.getInstance());
 
-        expect(new TypeQueryExpr(unknownLocal).isUnclear()).toBe(true);
-        expect(new TypeQueryExpr(numberLocal).isUnclear()).toBe(false);
+        expect(new TypeQueryExpr(unknownLocal, 0).isUnclear()).toBe(true);
+        expect(new TypeQueryExpr(numberLocal, 0).isUnclear()).toBe(false);
         // generateTypes carrying an unclear reference makes the query unclear (core semantics,
         // unified from the cpp twin that historically skipped generateTypes)
-        expect(new TypeQueryExpr(numberLocal, [new UnclearReferenceType('X')]).isUnclear()).toBe(true);
+        expect(new TypeQueryExpr(numberLocal, 0, [new UnclearReferenceType('X')]).isUnclear()).toBe(true);
 
         expect(new KeyofTypeExpr(UnknownType.getInstance()).isUnclear()).toBe(true);
         expect(new KeyofTypeExpr(NumberType.getInstance()).isUnclear()).toBe(false);

@@ -117,7 +117,7 @@ function resolveChildren(typeIDs: number[] | undefined): Type[] | undefined {
     return typeIDs.map(id => tc.get(id) ?? UnknownType.getInstance());
 }
 
-function typeIDArrayEquals(a: number[] | undefined, b: number[] | undefined): boolean {
+export function typeIDArrayEquals(a: number[] | undefined, b: number[] | undefined): boolean {
     if (a === b) {
         return true;
     }
@@ -344,6 +344,13 @@ export class UnclearReferenceType extends Type {
     /** 泛型实参（type arguments——非泛型形参声明）；无实参时返回 undefined。与 ClassType/FunctionType 同名同语义。 */
     public getRealGenericTypes(): Type[] | undefined {
         return resolveChildren(this.realGenericTypeIDs);
+    }
+
+    public getRealGenericTypeIDs(): number[] | undefined {
+        if (this.realGenericTypeIDs) {
+            return [...this.realGenericTypeIDs];
+        }
+        return undefined;
     }
 
     /** @deprecated 命名歧义（返回的是泛型实参而非形参）；请改用 {@link getRealGenericTypes}。 */
@@ -662,7 +669,7 @@ export class LiteralType extends PrimitiveType {
  */
 export class UnionType extends Type {
     private typeIDs: number[];
-    private currTypeID: number;
+    private currTypeID: number = 0;
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -706,8 +713,16 @@ export class UnionType extends Type {
         return this.typeIDs.map(id => resolveChild(id));
     }
 
+    public getTypeIDs(): number[] {
+        return [...this.typeIDs];
+    }
+
     public getCurrType(): Type {
         return resolveChild(this.currTypeID);
+    }
+
+    public getCurrTypeID(): number {
+        return this.currTypeID;
     }
 
     /** @deprecated */
@@ -799,6 +814,10 @@ export class IntersectionType extends Type {
 
     public getTypes(): Type[] {
         return this.typeIDs.map(id => resolveChild(id));
+    }
+
+    public getTypeIDs(): number[] {
+        return [...this.typeIDs];
     }
 
     /** @internal */
@@ -998,6 +1017,10 @@ export class FunctionType extends Type {
 
     public getRealGenericTypes(): Type[] | undefined {
         return resolveChildren(this.realGenericTypeIDs);
+    }
+
+    public getRealGenericTypeIDs(): number[] | undefined {
+        return this.realGenericTypeIDs ? [...this.realGenericTypeIDs] : undefined;
     }
 
     /** @internal */
@@ -1467,29 +1490,26 @@ export class TupleType extends Type {
  * @category core/base/type
  * @extends Type
  * @example
- ```typescript
- // alias type A is defined without any genericTypes (undefined) or realGenericTypes (undefined)
- type A = number;
+  ```typescript
+  // alias type A is defined without any genericTypes (undefined) or realGenericTypes (undefined)
+  type A = number;
 
- // alias type B is defined with genericTypes but not instance with realGenericTypes (undefined)
- type B<T> = T[];
+  // alias type B is defined with genericTypes but not instance with realGenericTypes (undefined)
+  type B<T> = T[];
 
- // alias type could also be defined with another instance generic type such as aliaType, FunctionType and ClassType
- // genericTypes and realGenericTypes of C are both undefined
- // originalType of C is an instance of B with genericTypes [T] and realGenericTypes [numberType]
- type C = B<number>;
- ```
- */
+  // alias type could also be defined with another instance generic type such as aliaType, FunctionType and ClassType
+  // genericTypes and realGenericTypes of C are both undefined
+  // originalType of C is an instance of B with genericTypes [T] and realGenericTypes [numberType]
+  type C = B<number>;
+  ```
+  */
 export class AliasType extends Type implements ArkExport {
-    private originalType: Type;
+    private originalTypeID: number;
     private name: string;
     private signature: AliasTypeSignature;
     protected modifiers?: number;
-    private genericTypes?: GenericType[];
-    private realGenericTypes?: Type[];
-
-    private static instanceSeq = 0;
-    private readonly instanceID: number = ++AliasType.instanceSeq;
+    private genericTypeIDs?: number[];
+    private realGenericTypeIDs?: number[];
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -1499,25 +1519,91 @@ export class AliasType extends Type implements ArkExport {
         return this.name;
     }
 
-    constructor(name: string, originalType: Type, signature: AliasTypeSignature, genericTypes?: GenericType[]) {
+    /**
+     * @deprecated Type/GenericType[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 ID 重载或 {@link getOrCreate}。
+     */
+    constructor(name: string, originalType: Type, signature: AliasTypeSignature, genericTypes?: GenericType[]);
+    constructor(name: string, originalTypeID: number, signature: AliasTypeSignature, genericTypeIDs?: number[], realGenericTypeIDs?: number[]);
+    constructor(
+        name: string,
+        originalTypeOrID: Type | number,
+        signature: AliasTypeSignature,
+        genericTypeArgs?: GenericType[] | number[],
+        realGenericTypeIDs?: number[]
+    ) {
         super();
         this.name = name;
-        this.originalType = originalType;
         this.signature = signature;
-        this.genericTypes = genericTypes;
-        this.hashCode = hashCombineU32(this.hashCode, this.instanceID);
+        if (typeof originalTypeOrID === 'number') {
+            this.originalTypeID = originalTypeOrID;
+            this.genericTypeIDs = genericTypeArgs !== undefined ? [...(genericTypeArgs as number[])] : undefined;
+            this.realGenericTypeIDs = realGenericTypeIDs !== undefined ? [...realGenericTypeIDs] : undefined;
+        } else {
+            this.originalTypeID = internChild(originalTypeOrID);
+            this.genericTypeIDs = (genericTypeArgs as GenericType[] | undefined)?.map(t => internChild(t));
+        }
+        this.recomputeIdentity();
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(
+        name: string,
+        originalTypeID: number,
+        signature: AliasTypeSignature,
+        genericTypeIDs?: number[],
+        realGenericTypeIDs?: number[]
+    ): number {
+        const candidate = new AliasType(name, originalTypeID, signature, genericTypeIDs, realGenericTypeIDs);
+        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+        return tc.getOrCreateId(candidate);
+    }
+
+    /** 值语义身份：name + 签名投影 + 声明体 ID + 实参 ID 组合（覆盖基类默认种子）。 */
+    private recomputeIdentity(): void {
+        let h = hashCombineU32(hashCombineU32(this.hashCode, hashString32(this.name)), this.signature.getHashCode());
+        h = hashCombineU32(h, this.originalTypeID);
+        if (this.realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, this.realGenericTypeIDs.length);
+            for (const id of this.realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        this.hashCode = h;
     }
 
     public getName(): string {
         return this.name;
     }
 
+    /** @deprecated 身份字段不可后置变异——演进经工厂构造新值（{@link getOrCreate}）+ 持有点写回（原 ID > 0 的 formal 新行）。 */
     public setOriginalType(type: Type): void {
-        this.originalType = type;
+        this.originalTypeID = internChild(type);
+    }
+
+    /**
+     * 从声明处获取最新 Type：按实例自带的声明签名定位声明方法，查其 body 的 aliasTypeMap
+     * 取同名最新实例（演进已写回声明处 map）。持有者手中的旧快照（演进前的 temp 行实例）
+     * 经此取到演进后的 canonical 实例；声明处无更新（或定位失败）时返回 this 自身。
+     * 仅在消费点显式调用，不修改 this——各推导路径独立取值，与泛型/union 的上下文相关演进正交。
+     */
+    public getLatestFromDeclaration(): AliasType {
+        const declMethod = SignatureCanonicalizerRegistry.getInstance().getMethodBySig(this.getSignature().getDeclaringMethodSignature());
+        return declMethod?.getBody()?.getAliasTypeByName(this.getName()) ?? this;
     }
 
     public getOriginalType(): Type {
-        return this.originalType;
+        if (this.originalTypeID <= 0) {
+            const latest = this.getLatestFromDeclaration();
+            if (latest !== this) {
+                return latest.getOriginalType();
+            }
+        }
+        return resolveChild(this.originalTypeID);
+    }
+
+    /** @internal */
+    public getOriginalTypeID(): number {
+        return this.originalTypeID;
     }
 
     public isUnclearWithVisited(visited: UnclearVisited): boolean {
@@ -1525,8 +1611,16 @@ export class AliasType extends Type implements ArkExport {
             return false;
         }
         visited.add(this);
+        if (this.originalTypeID > 0) {
+            return false;
+        }
         // The alias propagates the unclear semantics of its original type.
-        return this.getOriginalType().isUnclearWithVisited(visited);
+        // 旧快照（unclear 侧）向声明处取最新——演进产物落 formal 正 ID（快路径返回），新旧快照判定收敛。
+        const latest = this.getLatestFromDeclaration();
+        if (latest !== this) {
+            return latest.isUnclearWithVisited(visited);
+        }
+        return resolveChild(this.originalTypeID).isUnclearWithVisited(visited);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -1581,24 +1675,46 @@ export class AliasType extends Type implements ArkExport {
         return this.signature;
     }
 
+    /** @deprecated 身份字段不可后置变异——构造参数传入。 */
     public setGenericTypes(genericTypes: GenericType[]): void {
-        this.genericTypes = genericTypes;
+        this.genericTypeIDs = genericTypes.map(t => internChild(t));
+        this.recomputeIdentity();
     }
 
     public getGenericTypes(): GenericType[] | undefined {
-        return this.genericTypes;
+        return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
     }
 
+    /** @internal */
+    public getGenericTypeIDs(): number[] | undefined {
+        return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    /** @deprecated 身份字段不可后置变异——构造参数传入。 */
     public setRealGenericTypes(realGenericTypes: Type[]): void {
-        this.realGenericTypes = realGenericTypes;
+        this.realGenericTypeIDs = realGenericTypes.map(t => internChild(t));
+        this.recomputeIdentity();
     }
 
     public getRealGenericTypes(): Type[] | undefined {
-        return this.realGenericTypes;
+        return this.realGenericTypeIDs?.map(id => resolveChild(id));
     }
 
+    /** @internal */
+    public getRealGenericTypeIDs(): number[] | undefined {
+        return this.realGenericTypeIDs !== undefined ? [...this.realGenericTypeIDs] : undefined;
+    }
+
+    /** @internal */
     public equals(other: Type): boolean {
-        return this === other;
+        return (
+            other instanceof AliasType &&
+            super.equals(other) &&
+            this.name === other.name &&
+            this.signature.getHashCode() === other.signature.getHashCode() &&
+            this.originalTypeID === other.originalTypeID &&
+            typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs)
+        );
     }
 }
 
@@ -1616,24 +1732,32 @@ export class GenericType extends Type {
         return this.name;
     }
 
-    constructor(name: string, defaultType?: Type, constraint?: Type, index: number = 0) {
+    /**
+     * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
+     */
+    constructor(name: string, defaultType?: Type, constraint?: Type, index?: number);
+    constructor(name: string, defaultTypeID?: number, constraintID?: number, index?: number);
+    constructor(name: string, defaultTypeOrID?: Type | number, constraintOrID?: Type | number, index?: number) {
         super();
         this.name = name;
-        this.defaultTypeID = defaultType !== undefined ? internChild(defaultType) : undefined;
-        this.constraintID = constraint !== undefined ? internChild(constraint) : undefined;
-        this.index = index;
+        this.defaultTypeID = typeof defaultTypeOrID === 'number' ? defaultTypeOrID : defaultTypeOrID !== undefined ? internChild(defaultTypeOrID) : undefined;
+        this.constraintID = typeof constraintOrID === 'number' ? constraintOrID : constraintOrID !== undefined ? internChild(constraintOrID) : undefined;
+        this.index = index ?? 0;
+        let h = hashCombineU32(this.hashCode, hashString32(this.name));
+        h = hashCombineOptionalU32(h, this.defaultTypeID);
+        h = hashCombineOptionalU32(h, this.constraintID);
+        this.hashCode = hashCombineU32(h, this.index);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(name: string, defaultTypeID?: number, constraintID?: number, index: number = 0): number {
+        const candidate = new GenericType(name, defaultTypeID, constraintID, index);
+        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+        return tc.getOrCreateId(candidate);
     }
 
     public getName(): string {
         return this.name;
-    }
-
-    /** @internal */
-    public getHashCode(): number {
-        let h = hashCombineU32(hashString32(this.constructor.name), hashString32(this.name));
-        h = hashCombineOptionalU32(h, this.defaultTypeID);
-        h = hashCombineOptionalU32(h, this.constraintID);
-        return hashCombineU32(h, this.index);
     }
 
     /** @internal */
@@ -1657,13 +1781,23 @@ export class GenericType extends Type {
         return this.defaultTypeID !== undefined ? resolveChild(this.defaultTypeID) : undefined;
     }
 
-    /** @deprecated 身份字段不可后置变异（防 canonical hash 脱节）——构造参数传入。 */
+    /** @internal */
+    public getDefaultTypeID(): number | undefined {
+        return this.defaultTypeID;
+    }
+
+    /** @deprecated 身份字段不可后置变异（防 canonical hash 脱节）——演进经工厂构造新值（{@link getOrCreate}）+ 持有点写回。 */
     public setDefaultType(type: Type): void {
         this.defaultTypeID = type !== undefined ? internChild(type) : undefined;
     }
 
     public getConstraint(): Type | undefined {
         return this.constraintID !== undefined ? resolveChild(this.constraintID) : undefined;
+    }
+
+    /** @internal */
+    public getConstraintID(): number | undefined {
+        return this.constraintID;
     }
 
     /** @deprecated 身份字段不可后置变异（防 canonical hash 脱节）——构造参数传入。 */

@@ -696,6 +696,11 @@ export class ArkAliasTypeDefineStmt extends Stmt {
         return this.aliasType;
     }
 
+    /** @internal 演进写回（推导期 alias 声明体 unclear → clear 时经工厂构造新实例替换持有）。 */
+    public setAliasType(aliasType: AliasType): void {
+        this.aliasType = aliasType;
+    }
+
     public getAliasTypeExpr(): AliasTypeExpr {
         return this.aliasTypeExpr;
     }

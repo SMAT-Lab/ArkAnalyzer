@@ -24,7 +24,7 @@ import { Bind, FieldRefInference, InferLanguage, InstanceInvokeExprInference, Va
 import { Stmt } from '../../base/Stmt';
 import { TypeInference } from '../../common/TypeInference';
 import { Value } from '../../base/Value';
-import { ClassType, GenericType, Type, UnknownType } from '../../base/Type';
+import { ClassType, GenericType, resolveChild, Type, UnknownType } from '../../base/Type';
 import { Local } from '../../base/Local';
 import { AbstractFieldRef, ArkCaughtExceptionRef, ArkInstanceFieldRef, ArkParameterRef, GlobalRef } from '../../base/Ref';
 import { ANONYMOUS_CLASS_PREFIX } from '../../common/Const';
@@ -265,7 +265,7 @@ export class AbcInstanceInvokeExprInference extends InstanceInvokeExprInference 
                 const cls = scene.getMethod(signature.getDeclaringMethodSignature())?.getDeclaringArkClass();
                 if (cls) {
                     return IRInference.inferInstanceMember(
-                        new ClassType(cls.getSignature(), cls.getGenericsTypes()),
+                        resolveChild(ClassType.getOrCreate(cls.getSignature(), cls.getGenericsTypeIDs())),
                         value,
                         arkMethod,
                         InstanceInvokeExprInference.inferInvokeExpr
@@ -312,7 +312,7 @@ export class AbcExceptionRefInference extends ValueInference<ArkCaughtExceptionR
             }
         }
         if (err instanceof ArkClass) {
-            AbcExceptionRefInference.ERROR_TYPE = new ClassType(err.getSignature(), err.getGenericsTypes());
+            AbcExceptionRefInference.ERROR_TYPE = resolveChild(ClassType.getOrCreate(err.getSignature(), err.getGenericsTypeIDs())) as ClassType;
             value.setType(AbcExceptionRefInference.ERROR_TYPE);
         }
         return undefined;

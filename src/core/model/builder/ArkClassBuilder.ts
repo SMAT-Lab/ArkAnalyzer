@@ -534,7 +534,7 @@ function buildParameterProperty2ArkField(params: ts.NodeArray<ParameterDeclarati
 
         let fieldTypeID: number;
         if (parameter.type) {
-            fieldTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(buildGenericType(tsNode2Type(parameter.type, sourceFile, field), field));
+            fieldTypeID = buildGenericType(tsNode2Type(parameter.type, sourceFile, field), field);
         } else {
             fieldTypeID = UnknownType.getInstanceID();
         }

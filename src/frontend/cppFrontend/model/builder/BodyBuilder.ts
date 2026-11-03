@@ -22,7 +22,18 @@ import { MethodParameter } from '../../../../core/model/builder/ArkMethodBuilder
 import { LEXICAL_ENV_NAME_PREFIX, NAME_DELIMITER, NAME_PREFIX } from '../../../../core/common/Const';
 import { ArkParameterRef, ArkStaticFieldRef, GlobalRef } from '../../../../core/base/Ref';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt } from '../../../../core/base/Stmt';
-import { AliasType, ArrayType, ClosureType, FunctionType, LexicalEnvType, Type, UnclearReferenceType, UnionType } from '../../../../core/base/Type';
+import {
+    AliasType,
+    ArrayType,
+    ClosureType,
+    FunctionType,
+    internChild,
+    LexicalEnvType,
+    resolveChild,
+    Type,
+    UnclearReferenceType,
+    UnionType,
+} from '../../../../core/base/Type';
 import { AbstractInvokeExpr, ArkPtrInvokeExpr } from '../../../../core/base/Expr';
 import { CxxAstNode, AstKind } from '../../utils/ArkCxxAstNode';
 import { IRUtils } from '../../common/IRUtils';
@@ -124,8 +135,7 @@ export class CxxBodyBuilder {
         const nestedMethod = childrenChain.parent;
         const nestedSignature = nestedMethod.getImplementationSignature();
         if (nestedSignature !== null && usedClosures !== null && usedClosures.length > 0) {
-            let lexicalEnv = new LexicalEnvType(nestedSignature, usedClosures);
-            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, lexicalEnv);
+            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, LexicalEnvType.getOrCreate(nestedSignature, usedClosures));
             baseLocals.set(closuresLocal.getName(), closuresLocal);
             this.updateNestedMethodWithClosures(nestedMethod, closuresLocal);
         } else if (usedClosures === null || usedClosures.length === 0) {
@@ -232,7 +242,7 @@ export class CxxBodyBuilder {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
-                return new ArrayType(typeAlias[0], localType.getDimension(), localType.getReadonlyFlag());
+                return resolveChild(ArrayType.getOrCreate(internChild(typeAlias[0]), localType.getDimension(), localType.getReadonlyFlag()));
             }
             return null;
         }
@@ -247,7 +257,14 @@ export class CxxBodyBuilder {
                     changed = true;
                 }
             }
-            return changed ? new UnionType(evolvedTypes, localType.getCurrType()) : localType;
+            return changed
+                ? resolveChild(
+                      UnionType.getOrCreate(
+                          evolvedTypes.map(t => internChild(t)),
+                          internChild(localType.getCurrType())
+                      )
+                  )
+                : localType;
         }
         if (localType instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get(localType.getName());
@@ -494,7 +511,7 @@ export class CxxBodyBuilder {
         const fieldSignature = new FieldSignature(
             methodSignature.getMethodSubSignature().getMethodName(),
             methodSignature.getDeclaringClassSigID(),
-            SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(new ClosureType(lexicalEnv, methodSignature))
+            ClosureType.getOrCreate(methodSignature, undefined, internChild(lexicalEnv))
         );
         globalRef.setRef(new ArkStaticFieldRef(fieldSignature));
         this.updateAbstractInvokeExprWithClosures(globalRef, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);
@@ -514,9 +531,21 @@ export class CxxBodyBuilder {
         // Update the local type to CloseType and methodSignature to inner nested function
         const nestedMethodSignature = nestedMethod.getImplementationSignature();
         if (nestedMethodSignature !== null) {
-            local.setType(new ClosureType(lexicalEnv, nestedMethodSignature, localType.getRealGenericTypes()));
+            local.setTypeID(
+                ClosureType.getOrCreate(
+                    nestedMethodSignature,
+                    localType.getRealGenericTypes()?.map(t => internChild(t)),
+                    internChild(lexicalEnv)
+                )
+            );
         } else {
-            local.setType(new ClosureType(lexicalEnv, localType.getMethodSignature(), localType.getRealGenericTypes()));
+            local.setTypeID(
+                ClosureType.getOrCreate(
+                    localType.getMethodSignature(),
+                    localType.getRealGenericTypes()?.map(t => internChild(t)),
+                    internChild(lexicalEnv)
+                )
+            );
         }
 
         this.updateAbstractInvokeExprWithClosures(local, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);

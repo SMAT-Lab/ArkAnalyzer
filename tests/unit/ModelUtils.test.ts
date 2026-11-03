@@ -31,7 +31,7 @@ describe('ModelUtils local resolution Test', () => {
         const probes = [...paramNames, 'definitelyNotAName', 'this', '%temp0'];
         for (const name of probes) {
             for (const times of [0, 1]) {
-                const viaLocal = ModelUtils.findDeclaredLocal(new Local(name), method!, times)?.getType();
+                const viaLocal = ModelUtils.findDeclaredLocal(new Local(name), method!, times)?.getTypeID();
                 const viaType = ModelUtils.findDeclaredLocalType(name, method!, times);
                 expect(viaType).toEqual(viaLocal);
             }

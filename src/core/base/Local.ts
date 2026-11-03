@@ -60,9 +60,9 @@ export class Local implements Value, ArkExport {
             const declaringArkClass = arkMethod.getDeclaringArkClass();
             this.typeID = internChild(new ClassType(declaringArkClass.getSignature(), declaringArkClass.getRealTypes()));
         } else if (!this.name.startsWith(NAME_PREFIX) && TypeInference.isUnclearType(this.getType())) {
-            const type = TypeInference.inferBaseType(this.name, arkMethod.getDeclaringArkClass()) ?? ModelUtils.findDeclaredLocalType(this.name, arkMethod);
-            if (type) {
-                this.typeID = internChild(type);
+            const typeID = TypeInference.inferBaseType(this.name, arkMethod.getDeclaringArkClass()) ?? ModelUtils.findDeclaredLocalType(this.name, arkMethod);
+            if (typeID) {
+                this.typeID = typeID;
             }
         }
         const currentType = this.getType();
@@ -100,6 +100,10 @@ export class Local implements Value, ArkExport {
 
     public setType(newType: Type): void {
         this.typeID = internChild(newType);
+    }
+
+    public setTypeID(id: number): void {
+        this.typeID = id;
     }
 
     public getOriginalValue(): Value | null {

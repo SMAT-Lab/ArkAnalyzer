@@ -53,6 +53,7 @@ import {
     FunctionType,
     internChild,
     NumberType,
+    resolveChild,
     Type,
     UnclearReferenceType,
     UndefinedType,
@@ -1091,8 +1092,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const stmts: Stmt[] = [...currStmts];
         const componentExpressionPosition = FullPosition.cxxBuildFromNode(componentExpression, this.cxxSourceFile);
         const classSignature = ArkSignatureBuilder.buildClassSignatureFromClassName(componentName);
-        const classType = new ClassType(classSignature);
-        const newExpr = new ArkNewExpr(classType);
+        const newExpr = new ArkNewExpr(classSignature.getClassTypeID());
         const {
             value: newExprLocal,
             valueOriginalPositions: newExprPositions,
@@ -2168,7 +2168,6 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             return this.cxxNewArrayExpressionToValueAndStmts(newExpression);
         }
         const stmts: Stmt[] = [];
-        let realGenericTypes = this.getRealGenericTypes(newExpression);
         // Handle the scenarios of namespace::Member and class::member
         const parentClassOrNs = newExpression.getParent?.(true).inner.filter(inn => ([AstKind.TypeRef, AstKind.NamespaceRef] as AstKind[]).includes(inn.kind));
         let refType: Type | null = null;
@@ -2196,7 +2195,12 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                 CxxModelUtils.findClassByShortName(className, this.declaringMethod.getDeclaringArkClass(), this.declaringMethod) ??
                 this.declaringMethod.getDeclaringArkFile().getClassWithName(className);
             classSignature = curClass ? curClass.getSignature() : ArkSignatureBuilder.buildClassSignatureFromClassName(className);
-            classType = new ClassType(classSignature, realGenericTypes);
+            classType = resolveChild(
+                ClassType.getOrCreate(
+                    classSignature,
+                    this.getRealGenericTypes(newExpression)?.map(t => internChild(t))
+                )
+            ) as ClassType;
         }
         const expr = new ArkNewExpr(classType);
         const {

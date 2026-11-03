@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, GenericType, Type, UnknownType, VoidType } from '../../../../core/base/Type';
+import { GenericType, internChild, UnknownType, VoidType } from '../../../../core/base/Type';
 import { CxxBodyBuilder } from './BodyBuilder';
 import { ArkClass } from '../../../../core/model/ArkClass';
 import { ArkMethod } from '../../../../core/model/ArkMethod';
@@ -88,7 +88,7 @@ export function handleFunctionTemplateDecl(methodNode: CxxAstNode, mtd: ArkMetho
         return;
     }
     mtd.isGenericsMethod();
-    let templateTypesArray = [];
+    let templateTypesIDs: number[] = [];
     let index = -1;
     for (const innerNode of methodNode.inner) {
         if (innerNode.kind !== AstKind.TemplateTypeParmVarDecl && innerNode.kind !== AstKind.TemplateTypeParmDecl) {
@@ -103,10 +103,10 @@ export function handleFunctionTemplateDecl(methodNode: CxxAstNode, mtd: ArkMetho
         if (innerNode.defaultArg) {
             defaultType = cxxNode2Type(innerNode, undefined);
         }
-        const templateType = new GenericType(typename, defaultType, undefined, ++index);
-        templateTypesArray.push(templateType);
+        const templateTypeID = GenericType.getOrCreate(typename, defaultType ? internChild(defaultType) : undefined, undefined, ++index);
+        templateTypesIDs.push(templateTypeID);
     }
-    mtd.setGenericTypes(templateTypesArray);
+    mtd.setGenericTypeIDs(templateTypesIDs);
 }
 
 export function buildArkMethodFromArkClass(
@@ -133,19 +133,19 @@ export function buildArkMethodFromArkClass(
     const methodParameters: MethodParameter[] = [];
     const parameters = getSpecificNodes(methodNode, AstKind.ParmVarDecl);
     buildParameters(parameters, mtd, sourceFile).forEach(parameter => {
-        buildGenericType(parameter.getType(), mtd);
+        buildGenericType(parameter.getTypeID(), mtd);
         methodParameters.push(parameter);
     });
-    let returnType: Type = UnknownType.getInstance();
+    let returnTypeID: number = UnknownType.getInstanceID();
     if (methodNode.type) {
-        returnType = buildGenericType(buildReturnType(methodNode, sourceFile, mtd), mtd);
+        returnTypeID = buildGenericType(internChild(buildReturnType(methodNode, sourceFile, mtd)), mtd);
     }
     if (isRelatedToCXXInheritedCtorInitExpr(methodNode)) {
         addParamsToCXXInheritedCtorInitExpr(methodNode, mtd, methodParameters);
-        returnType = VoidType.getInstance();
+        returnTypeID = VoidType.getInstanceID();
     }
     reCheckModifiers(methodName, declaringClass, mtd, methodParameters);
-    const methodSubSignature = new MethodSubSignature(methodName, methodParameters, returnType, mtd.isStatic());
+    const methodSubSignature = new MethodSubSignature(methodName, methodParameters, returnTypeID, mtd.isStatic());
     const methodSignature = new MethodSignature(mtd.getDeclaringArkClass().getClassSigID(), methodSubSignature);
     if (isMethodImplementation(methodNode)) {
         mtd.setImplementationSignature(methodSignature);
@@ -240,7 +240,7 @@ function addParamsToCXXInheritedCtorInitExpr(mtdNode: CxxAstNode, mtd: ArkMethod
         return;
     }
     superConstructor.getParameters().forEach(param => {
-        buildGenericType(param.getType(), mtd);
+        buildGenericType(param.getTypeID(), mtd);
         methodParameters.push(param);
     });
 }
@@ -300,7 +300,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
 
     recursivelyCheckAndBuildSuperConstructor(arkClass);
 
-    const thisLocal = new Local(THIS_NAME, new ClassType(arkClass.getSignature()));
+    const thisLocal = new Local(THIS_NAME, arkClass.getSignature().getClassTypeID());
     const locals: Set<Local> = new Set([thisLocal]);
     const basicBlock = new BasicBlock();
     basicBlock.setId(0);
@@ -319,7 +319,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
         }
     }
 
-    basicBlock.addStmt(new ArkAssignStmt(thisLocal, new ArkThisRef(new ClassType(arkClass.getSignature()))));
+    basicBlock.addStmt(new ArkAssignStmt(thisLocal, new ArkThisRef(arkClass.getSignature().getClassTypeID())));
 
     if (superConstructor) {
         const superMethodSubSignature = new MethodSubSignature(SUPER_NAME, parameters, superConstructor.getReturnType());
@@ -348,8 +348,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
 }
 
 export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: Stmt[], thisLocal: Local): void {
-    const classType = new ClassType(initMethod.getDeclaringArkClass().getSignature());
-    const assignStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(classType));
+    const assignStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(initMethod.getDeclaringArkClass().getSignature().getClassTypeID()));
     const block = new BasicBlock();
     block.setId(0);
     block.addStmt(assignStmt);

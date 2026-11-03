@@ -31,7 +31,7 @@ import { Value } from '../base/Value';
 import * as ts from 'ohos-typescript';
 import { Local } from '../base/Local';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../base/Stmt';
-import { AliasType, BooleanType, ClassType, Type, UnclearReferenceType, UnknownType, VoidType } from '../base/Type';
+import { AliasType, BooleanType, ClassType, UnclearReferenceType, UnknownType, VoidType, internChild, resolveChild } from '../base/Type';
 import { ValueUtil } from './ValueUtil';
 import { AliasTypeSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../model/ArkSignature';
 
@@ -342,9 +342,9 @@ export class ArkIRTransformer {
             if (this.declaringMethod.containsModifier(ModifierType.ASYNC)) {
                 const promise = SdkUtils.getSdkGlobal(PROMISE);
                 if (promise instanceof ArkClass) {
-                    this.declaringMethod.getSubSignature().setReturnType(new ClassType(promise.getSignature(), [returnType]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(ClassType.getOrCreate(promise.getSignature(), [internChild(returnType)]));
                 } else {
-                    this.declaringMethod.getSubSignature().setReturnType(new UnclearReferenceType(PROMISE, [returnType]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [internChild(returnType)]));
                 }
             } else {
                 this.declaringMethod.getSubSignature().setReturnType(returnType);
@@ -421,27 +421,35 @@ export class ArkIRTransformer {
     private typeAliasDeclarationToStmts(typeAliasDeclaration: ts.TypeAliasDeclaration): Stmt[] {
         const aliasName = cloneText(typeAliasDeclaration.name.text);
         const rightOp = typeAliasDeclaration.type;
-        let rightType = this.arkValueTransformer.resolveTypeNode(rightOp);
+        let rightTypeID = this.arkValueTransformer.resolveTypeNode(rightOp);
+        let rightType = resolveChild(rightTypeID);
         if (rightType instanceof AbstractTypeExpr) {
+            rightTypeID = rightType.getTypeID();
             rightType = rightType.getType();
         }
 
-        const aliasType = new AliasType(aliasName, rightType, new AliasTypeSignature(aliasName, this.declaringMethod.getSignature()));
+        const aliasSignature = new AliasTypeSignature(aliasName, this.declaringMethod.getSignature());
+        const aliasModifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
+        let originalTypeID = rightTypeID;
+        let genericTypeIDs: number[] | undefined;
         if (typeAliasDeclaration.typeParameters) {
             const genericTypes = buildTypeParameters(typeAliasDeclaration.typeParameters, this.sourceFile, this.declaringMethod);
-            aliasType.setGenericTypes(genericTypes);
-            aliasType.setOriginalType(buildGenericType(rightType, aliasType));
-            rightType = aliasType.getOriginalType();
+            genericTypeIDs = genericTypes.map(t => internChild(t));
+            const preAliasType = resolveChild(AliasType.getOrCreate(aliasName, rightTypeID, aliasSignature, genericTypeIDs)) as AliasType;
+            originalTypeID = buildGenericType(rightTypeID, preAliasType);
         }
+
+        const aliasType = resolveChild(AliasType.getOrCreate(aliasName, originalTypeID, aliasSignature, genericTypeIDs)) as AliasType;
+        aliasType.setModifiers(aliasModifiers);
 
         let expr = this.generateAliasTypeExpr(rightOp, aliasType);
 
         if ((ts.isTypeQueryNode(rightOp) || ts.isTypeReferenceNode(rightOp)) && rightOp.typeArguments) {
-            let realGenericTypes: Type[] = [];
+            let realGenericTypeIDs: number[] = [];
             rightOp.typeArguments.forEach(typeArgument => {
-                realGenericTypes.push(this.arkValueTransformer.resolveTypeNode(typeArgument));
+                realGenericTypeIDs.push(this.arkValueTransformer.resolveTypeNode(typeArgument));
             });
-            expr.setRealGenericTypes(realGenericTypes);
+            expr.setRealGenericTypes(realGenericTypeIDs);
         }
 
         const modifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;

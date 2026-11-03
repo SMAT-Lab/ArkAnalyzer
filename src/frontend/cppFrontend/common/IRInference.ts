@@ -34,6 +34,8 @@ import {
     UndefinedType,
     UnionType,
     UnknownType,
+    internChild,
+    resolveChild,
 } from '../../../core/base/Type';
 import { Local } from '../../../core/base/Local';
 import { TypeInference } from './TypeInference';
@@ -118,7 +120,10 @@ export class IRInference {
     public static inferFile(file: ArkFile): void {
         this.inferImportInfos(file);
         ModelUtils.getAllClassesInFile(file).forEach(arkClass => {
-            TypeInference.inferGenericType(arkClass.getGenericsTypes(), arkClass);
+            const evolvedGenericTypes = TypeInference.inferGenericType(arkClass.getGenericsTypes(), arkClass);
+            if (evolvedGenericTypes) {
+                arkClass.setGenericsTypes(evolvedGenericTypes);
+            }
             arkClass.getAllHeritageClasses();
             arkClass.getFields().forEach(arkField => TypeInference.inferTypeInArkField(arkField));
             const methods = arkClass.getMethods().sort((a, b) => {
@@ -333,7 +338,7 @@ export class IRInference {
                     instance.setBase(newBase);
                 }
             } else if (base.getType() instanceof UnknownType) {
-                base.setType(new ClassType(declaringArkClass.getSignature(), declaringArkClass.getRealTypes()));
+                base.setTypeID(ClassType.getOrCreate(declaringArkClass.getSignature(), declaringArkClass.getRealTypeIDs()));
             }
         } else {
             this.inferLocal(instance.getBase(), arkMethod);
@@ -492,7 +497,12 @@ export class IRInference {
     private static inferInvokeExprWithArray(methodName: string, expr: AbstractInvokeExpr, baseType: ArrayType, scene: Scene): AbstractInvokeExpr | null {
         const arrayInterface = SdkUtils.getSdkGlobal(Builtin.ARRAY);
         if (arrayInterface instanceof ArkClass) {
-            return this.inferInvokeExpr(expr, new ClassType(arrayInterface.getSignature(), [baseType.getBaseType()]), methodName, scene);
+            return this.inferInvokeExpr(
+                expr,
+                resolveChild(ClassType.getOrCreate(arrayInterface.getSignature(), [internChild(baseType.getBaseType())])),
+                methodName,
+                scene
+            );
         } else if (methodName === Builtin.ITERATOR_FUNCTION) {
             expr.getMethodSignature().getMethodSubSignature().setReturnType(Builtin.ITERATOR_CLASS_TYPE);
             expr.setRealGenericTypes([baseType.getBaseType()]);
@@ -551,7 +561,7 @@ export class IRInference {
                 expr.setMethodSignature(this.replaceMethodSignature(expr.getMethodSignature(), methodSignature));
                 expr.setRealGenericTypes(IRInference.getRealTypes(expr, declaredClass, baseType, constructor));
             } else {
-                const subSignature = new MethodSubSignature(methodName, [], new ClassType(baseType.getClassSignature()));
+                const subSignature = new MethodSubSignature(methodName, [], baseType.getClassSignature().getClassTypeID());
                 // getClassSignature() (not getClassSigID()): the class may still be unclear and live in
                 // the temp canonicalizer; the object overload interns it properly.
                 expr.setMethodSignature(new MethodSignature(baseType.getClassSignature(), subSignature));
@@ -608,7 +618,7 @@ export class IRInference {
         if (tmp.length > 0) {
             realTypes = tmp;
         } else if (declaredClass?.hasComponentDecorator()) {
-            realTypes = [new ClassType(declaredClass?.getSignature())];
+            realTypes = [resolveChild(declaredClass.getSignature().getClassTypeID())];
         } else {
             realTypes = baseType.getRealGenericTypes() ?? declaredClass?.getRealTypes();
         }
@@ -857,18 +867,29 @@ export class IRInference {
         return expr;
     }
 
-    public static inferTypeQueryExpr(expr: TypeQueryExpr, arkMethod: ArkMethod): void {
-        let gTypes = expr.getGenerateTypes();
+    /**
+     * 演进 TypeQueryExpr（泛型实参演进 / opValue 解析替换）。非变异：演进经工厂构造新值返回新实例；
+     * 无演进（无实参演进 / opValueType 已 clear 且无替换 / Local 就地推导不换引用）返回原实例。
+     * 持有点由调用方接返回值写回（AbstractTypeExpr.inferType 返回链）。
+     */
+    public static inferTypeQueryExpr(expr: TypeQueryExpr, arkMethod: ArkMethod): Type {
+        const declaringKey = expr.getDeclaringKey();
+        let opValue: Value | ArkBaseModel = expr.getOpValue();
+        let genericTypeIDs = expr.getGenericTypeIDs();
+        let evolved = false;
+
+        const gTypes = expr.getGenerateTypes();
         if (gTypes) {
+            genericTypeIDs = genericTypeIDs ?? [];
             for (let i = 0; i < gTypes.length; i++) {
                 const newType = TypeInference.inferUnclearedType(gTypes[i], arkMethod.getDeclaringArkClass());
-                if (newType) {
-                    gTypes[i] = newType;
+                if (newType && newType !== gTypes[i]) {
+                    genericTypeIDs[i] = internChild(newType);
+                    evolved = true;
                 }
             }
         }
 
-        const opValue = expr.getOpValue();
         let opValueType;
         if (opValue instanceof ArkBaseModel) {
             opValueType = ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstance();
@@ -876,42 +897,62 @@ export class IRInference {
             opValueType = opValue.getType();
         }
 
-        if (!TypeInference.isUnclearType(opValueType)) {
-            return;
-        }
-        if (opValue instanceof Local) {
-            const newOpValueType = TypeInference.inferBaseType(opValue.getName(), arkMethod.getDeclaringArkClass());
-            const scene = arkMethod.getDeclaringArkFile().getScene();
-            if (newOpValueType instanceof ClassType) {
-                const newOpValue = ModelUtils.findArkModelBySignature(newOpValueType.getClassSignature(), scene);
-                if (newOpValue instanceof ArkBaseModel) {
-                    expr.setOpValue(newOpValue);
+        if (TypeInference.isUnclearType(opValueType)) {
+            if (opValue instanceof Local) {
+                const newOpValueType = TypeInference.inferBaseType(opValue.getName(), arkMethod.getDeclaringArkClass());
+                const scene = arkMethod.getDeclaringArkFile().getScene();
+                if (newOpValueType instanceof ClassType) {
+                    const resolved = ModelUtils.findArkModelBySignature(newOpValueType.getClassSignature(), scene);
+                    if (resolved instanceof ArkBaseModel) {
+                        opValue = resolved;
+                        evolved = true;
+                    }
+                } else if (newOpValueType instanceof FunctionType) {
+                    const resolved = ModelUtils.findArkModelBySignature(newOpValueType.getMethodSignature(), scene);
+                    if (resolved instanceof ArkBaseModel) {
+                        opValue = resolved;
+                        evolved = true;
+                    }
+                } else {
+                    this.inferLocal(opValue, arkMethod);
                 }
-            } else if (newOpValueType instanceof FunctionType) {
-                const newOpValue = ModelUtils.findArkModelBySignature(newOpValueType.getMethodSignature(), scene);
-                if (newOpValue instanceof ArkBaseModel) {
-                    expr.setOpValue(newOpValue);
+            } else if (opValue instanceof AbstractRef || opValue instanceof AbstractExpr) {
+                const newOpValue = opValue.inferType(arkMethod);
+                if (newOpValue !== opValue) {
+                    opValue = newOpValue;
+                    evolved = true;
                 }
-            } else {
-                this.inferLocal(opValue, arkMethod);
             }
-        } else if (opValue instanceof AbstractRef || opValue instanceof AbstractExpr) {
-            expr.setOpValue(opValue.inferType(arkMethod));
         }
+
+        if (!evolved) {
+            return expr;
+        }
+        return resolveChild(TypeQueryExpr.getOrCreate(opValue, declaringKey, genericTypeIDs));
     }
 
-    public static inferKeyofTypeExpr(expr: KeyofTypeExpr, arkMethod: ArkMethod): void {
+    /**
+     * 演进 KeyofTypeExpr 的 opType（unclear → clear）。非变异：演进经工厂构造新值返回新实例；
+     * 无演进（opType 已 clear / TypeQuery 嵌套推导 / 推导失败）返回原实例。
+     * 持有点由调用方接返回值写回（身份字段不可后置变异）。
+     */
+    public static inferKeyofTypeExpr(expr: KeyofTypeExpr, arkMethod: ArkMethod): Type {
         const opType = expr.getOpType();
-        if (TypeInference.isUnclearType(opType)) {
-            if (opType instanceof TypeQueryExpr) {
-                this.inferTypeQueryExpr(opType, arkMethod);
-            } else {
-                const type = TypeInference.inferUnclearedType(opType, arkMethod.getDeclaringArkClass());
-                if (type) {
-                    expr.setOpType(type);
-                }
-            }
+        if (!TypeInference.isUnclearType(opType)) {
+            return expr;
         }
+        if (opType instanceof TypeQueryExpr) {
+            const evolvedQuery = this.inferTypeQueryExpr(opType, arkMethod);
+            if (evolvedQuery !== opType) {
+                return resolveChild(KeyofTypeExpr.getOrCreate(internChild(evolvedQuery)));
+            }
+            return expr;
+        }
+        const type = TypeInference.inferUnclearedType(opType, arkMethod.getDeclaringArkClass());
+        if (type) {
+            return resolveChild(KeyofTypeExpr.getOrCreate(internChild(type)));
+        }
+        return expr;
     }
 
     public static inferParameterRef(ref: ArkParameterRef, arkMethod: ArkMethod): AbstractRef {

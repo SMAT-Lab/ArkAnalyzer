@@ -160,6 +160,10 @@ export class ArkField extends ArkBaseModel {
         return this.getSignature().getType();
     }
 
+    public getTypeID(): number {
+        return this.getSignature().getTypeID();
+    }
+
     public getSignature(): FieldSignature {
         if (this.fieldSigID !== -1) {
             const sig = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.get(this.fieldSigID);

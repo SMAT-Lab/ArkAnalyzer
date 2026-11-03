@@ -17,7 +17,6 @@ import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { Local } from '../base/Local';
 import { ArkInstanceFieldRef, ArkStaticFieldRef } from '../base/Ref';
 import { ArkAssignStmt } from '../base/Stmt';
-import { ClassType } from '../base/Type';
 import { Value } from '../base/Value';
 import { BasicBlock } from '../graph/BasicBlock';
 import { ArkClass } from '../model/ArkClass';
@@ -167,7 +166,7 @@ export class VisibleValue {
                 const staticFieldRef = new ArkStaticFieldRef(field.getSignature());
                 values.push(staticFieldRef);
             } else {
-                const instanceFieldRef = new ArkInstanceFieldRef(new Local('this', new ClassType(classSignature)), field.getSignature());
+                const instanceFieldRef = new ArkInstanceFieldRef(new Local('this', classSignature.getClassTypeID()), field.getSignature());
                 values.push(instanceFieldRef);
             }
         }

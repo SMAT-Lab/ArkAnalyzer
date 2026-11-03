@@ -48,6 +48,7 @@ import {
     UnclearReferenceType,
     UnionType,
     UnknownType,
+    resolveChild,
 } from '../base/Type';
 import { Scene } from '../../Scene';
 import { ANONYMOUS_CLASS_PREFIX, DEFAULT_ARK_METHOD_NAME, GETTER_PREFIX, LEXICAL_ENV_NAME_PREFIX, TEMP_LOCAL_PREFIX } from './Const';
@@ -421,14 +422,14 @@ export class ModelUtils {
      * type: matches `findDeclaredLocal(...)?.getType()` exactly (undefined when not found) but
      * neither wraps the name into a throwaway Local nor allocates a parameter Local on hits.
      */
-    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): Type | undefined {
+    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): number | undefined {
         if (name === THIS_NAME || name.startsWith(TEMP_LOCAL_PREFIX)) {
             return undefined;
         }
         const parameters = arkMethod.getParameters();
         for (let i = 0; i < parameters.length; i++) {
             if (parameters[i].getName() === name) {
-                return parameters[i].getType();
+                return parameters[i].getTypeID();
             }
         }
         if (times > 0) {
@@ -438,7 +439,7 @@ export class ModelUtils {
                 declaredLocal.getDeclaringStmt() instanceof ArkAssignStmt &&
                 !((declaredLocal.getDeclaringStmt() as ArkAssignStmt).getRightOp() instanceof ClosureFieldRef)
             ) {
-                return declaredLocal.getType();
+                return declaredLocal.getTypeID();
             }
         }
         let parentName = arkMethod.getName();
@@ -448,7 +449,7 @@ export class ModelUtils {
         let invokeMethod: ArkMethod | null | undefined = arkMethod.getOuterMethod();
         if (!invokeMethod) {
             const symbol = this.findSymbolInFileWithName(name, arkMethod.getDeclaringArkClass(), true);
-            return symbol instanceof Local ? symbol.getType() : undefined;
+            return symbol instanceof Local ? symbol.getTypeID() : undefined;
         }
         return this.findDeclaredLocalType(name, invokeMethod, times + 1);
     }
@@ -593,7 +594,7 @@ export class ModelUtils {
 
     public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): Type | null {
         if (arkBaseModel instanceof ArkClass) {
-            return new ClassType(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypes());
+            return resolveChild(ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs()));
         } else if (arkBaseModel instanceof ArkNamespace) {
             return AnnotationNamespaceType.getInstance(arkBaseModel.getSignature());
         } else if (arkBaseModel instanceof ArkMethod) {

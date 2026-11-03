@@ -828,6 +828,10 @@ export class FieldSignature {
         return resolveChild(this.typeID);
     }
 
+    public getTypeID(): number {
+        return this.typeID;
+    }
+
     public isStatic(): boolean {
         return this.staticFlag;
     }
@@ -908,10 +912,10 @@ export class MethodSubSignature {
     private returnTypeID: number;
     private staticFlag: boolean;
 
-    constructor(methodName: string, parameters: MethodParameter[], returnType: Type, staticFlag: boolean = false) {
+    constructor(methodName: string, parameters: MethodParameter[], returnTypeOrID: Type | number, staticFlag: boolean = false) {
         this.methodName = methodName;
         this.parameters = parameters;
-        this.returnTypeID = internChild(returnType);
+        this.returnTypeID = typeof returnTypeOrID === "number" ? returnTypeOrID : internChild(returnTypeOrID);
         this.staticFlag = staticFlag;
     }
 
@@ -1244,6 +1248,11 @@ export class AliasTypeSignature {
 
     public getDeclaringMethodSignature(): MethodSignature {
         return this.declaringMethodSignature;
+    }
+
+    /** alias 类型签名身份投影（name + 声明方法签名维度；未入 canonicalizer，仅作 AliasType 值身份分量）。 */
+    public getHashCode(): number {
+        return hashCombineU32(hashString32(this.name), this.declaringMethodSignature.getHashCode());
     }
 
     public toString(visited?: Set<Type>): string {

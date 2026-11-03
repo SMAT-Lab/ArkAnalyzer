@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, Type, UnknownType, internChild, resolveChild } from '../../base/Type';
+import { Type, UnknownType, internChild, resolveChild } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { buildViewTree } from '../../graph/builder/ViewTreeBuilder';
 import { ArkClass, ClassCategory } from '../ArkClass';
@@ -109,14 +109,14 @@ export function buildArkMethodFromArkClass(
     const methodParameters: MethodParameter[] = [];
     let paramsPosition: Map<string, FullPosition> = new Map<string, FullPosition>();
     buildParameters(methodNode.parameters, mtd, sourceFile, paramsPosition).forEach(parameter => {
-        buildGenericType(parameter.getType(), mtd);
+        buildGenericType(parameter.getTypeID(), mtd);
         methodParameters.push(parameter);
     });
-    let returnType: Type = UnknownType.getInstance();
+    let returnTypeID: number = UnknownType.getInstanceID();
     if (methodNode.type) {
-        returnType = buildGenericType(buildReturnType(methodNode.type, sourceFile, mtd), mtd);
+        returnTypeID = buildGenericType(buildReturnType(methodNode.type, sourceFile, mtd), mtd);
     }
-    const methodSubSignature = new MethodSubSignature(methodName, methodParameters, returnType, mtd.isStatic());
+    const methodSubSignature = new MethodSubSignature(methodName, methodParameters, returnTypeID, mtd.isStatic());
     const methodSignature = new MethodSignature(mtd.getDeclaringArkClass().getClassSigID(), methodSubSignature);
     if (isMethodImplementation(methodNode)) {
         mtd.setImplementationSignature(methodSignature);
@@ -389,8 +389,8 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     if (!force && !needDefaultConstructorInClass(arkClass)) {
         return false;
     }
-    const thisLocal = new Local(THIS_NAME, new ClassType(arkClass.getSignature()));
-    const thisDefStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(new ClassType(arkClass.getSignature())));
+    const thisLocal = new Local(THIS_NAME, arkClass.getSignature().getClassTypeID());
+    const thisDefStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(arkClass.getSignature().getClassTypeID()));
     thisLocal.setDeclaringStmt(thisDefStmt);
     const locals: Set<Local> = new Set([thisLocal]);
     const basicBlock = new BasicBlock();
@@ -440,8 +440,7 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
 }
 
 export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: Stmt[], thisLocal: Local, globals?: Map<string, GlobalRef> | null): void {
-    const classType = new ClassType(initMethod.getDeclaringArkClass().getSignature());
-    const assignStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(classType));
+    const assignStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(initMethod.getDeclaringArkClass().getSignature().getClassTypeID()));
     const block = new BasicBlock();
     block.setId(0);
     block.addStmt(assignStmt);

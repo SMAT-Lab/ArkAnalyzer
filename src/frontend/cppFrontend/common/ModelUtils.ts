@@ -595,7 +595,7 @@ export class CxxModelUtils {
         if (arkClass.getCategory() === ClassCategory.ENUM) {
             const field = arkClass.getStaticFieldWithName(symbolName);
             if (field) {
-                return new Local(symbolName, TypeInference.getEnumValueType(field) ?? field.getType());
+                return new Local(symbolName, TypeInference.getEnumValueType(field) ?? field.getTypeID());
             }
         }
         // Nested classes are visible by their bare name inside the enclosing class scope;

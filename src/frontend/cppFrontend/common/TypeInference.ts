@@ -41,6 +41,7 @@ import {
     UnknownType,
     VoidType,
     internChild,
+    resolveChild,
 } from '../../../core/base/Type';
 import {
     CxxCharType,
@@ -172,8 +173,8 @@ export class TypeInference {
             this.inferRealGenericTypes(typeWithoutPtrOrRef.getTypes(), declaringArkClass);
             type = typeWithoutPtrOrRef;
         } else if (typeWithoutPtrOrRef instanceof GenericType) {
-            this.inferGenericType([typeWithoutPtrOrRef], declaringArkClass);
-            type = typeWithoutPtrOrRef;
+            const evolved = this.inferGenericType([typeWithoutPtrOrRef], declaringArkClass);
+            type = evolved![0];
         } else if (typeWithoutPtrOrRef instanceof AnnotationNamespaceType) {
             type = this.inferBaseType(typeWithoutPtrOrRef.getOriginType(), declaringArkClass);
         } else if (typeWithoutPtrOrRef instanceof UnclearReferenceType) {
@@ -201,7 +202,7 @@ export class TypeInference {
         if (leftOpType instanceof ArrayType) {
             let baseType = this.inferUnclearedType(leftOpType.getBaseType(), declaringArkClass, visited);
             if (baseType) {
-                type = new ArrayType(internChild(baseType), leftOpType.getDimension(), leftOpType.getReadonlyFlag());
+                type = resolveChild(ArrayType.getOrCreate(internChild(baseType), leftOpType.getDimension(), leftOpType.getReadonlyFlag()));
             }
         } else if (leftOpType instanceof AliasType) {
             const defArkClass = declaringArkClass
@@ -211,8 +212,15 @@ export class TypeInference {
                 ?.getDeclaringArkClass();
             let baseType = this.inferUnclearedType(leftOpType.getOriginalType(), defArkClass ?? declaringArkClass, visited);
             if (baseType) {
-                leftOpType.setOriginalType(baseType);
-                type = leftOpType;
+                type = resolveChild(
+                    AliasType.getOrCreate(
+                        leftOpType.getName(),
+                        internChild(baseType),
+                        leftOpType.getSignature(),
+                        leftOpType.getGenericTypeIDs(),
+                        leftOpType.getRealGenericTypeIDs()
+                    )
+                );
             }
         }
         return type;
@@ -224,7 +232,10 @@ export class TypeInference {
      */
     public static inferTypeInMethod(arkMethod: ArkMethod): void {
         const arkClass = arkMethod.getDeclaringArkClass();
-        this.inferGenericType(arkMethod.getGenericTypes(), arkClass);
+        const evolvedGenericTypes = this.inferGenericType(arkMethod.getGenericTypes(), arkClass);
+        if (evolvedGenericTypes) {
+            arkMethod.setGenericTypes(evolvedGenericTypes);
+        }
         const signatures: MethodSignature[] = [];
         arkMethod.getDeclareSignatures()?.forEach(m => signatures.push(m));
         const impl = arkMethod.getImplementationSignature();
@@ -329,7 +340,20 @@ export class TypeInference {
             }
         }
         if (stmt instanceof ArkAliasTypeDefineStmt && this.isUnclearType(stmt.getAliasType().getOriginalType())) {
-            stmt.getAliasType().setOriginalType(stmt.getAliasTypeExpr().getType());
+            const oldAliasType = stmt.getAliasType();
+            const evolvedOriginal = stmt.getAliasTypeExpr().getType();
+            const evolvedAlias = resolveChild(
+                AliasType.getOrCreate(
+                    oldAliasType.getName(),
+                    internChild(evolvedOriginal),
+                    oldAliasType.getSignature(),
+                    oldAliasType.getGenericTypeIDs(),
+                    oldAliasType.getRealGenericTypeIDs()
+                )
+            ) as AliasType;
+            evolvedAlias.setModifiers(oldAliasType.getModifiers());
+            stmt.setAliasType(evolvedAlias);
+            arkMethod.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
         }
         // 处理ts2cxxFuncMap
         if (stmt instanceof ArkInvokeStmt) {
@@ -437,7 +461,7 @@ export class TypeInference {
             return null;
         }
         if (arkExport instanceof ArkClass) {
-            return new ClassType(arkExport.getSignature(), arkExport.getGenericsTypes());
+            return resolveChild(ClassType.getOrCreate(arkExport.getSignature(), arkExport.getGenericsTypeIDs()));
         } else if (arkExport instanceof ArkNamespace) {
             return AnnotationNamespaceType.getInstance(arkExport.getSignature());
         } else if (arkExport instanceof ArkMethod) {
@@ -669,14 +693,14 @@ export class TypeInference {
                 return NeverType.getInstance();
             case 'RegularExpression': {
                 const classSignature = Builtin.REGEXP_CLASS_SIGNATURE;
-                return new ClassType(classSignature);
+                return resolveChild(classSignature.getClassTypeID());
             }
             case 'type_info':
-                return new TypeInfo('type_info', new UnclearReferenceType(tsTypeStr));
+                return new TypeInfo('type_info', resolveChild(UnclearReferenceType.getOrCreate(tsTypeStr)));
             case 'auto':
                 return AutoType.getInstance();
             default:
-                return new UnclearReferenceType(tsTypeStr);
+                return resolveChild(UnclearReferenceType.getOrCreate(tsTypeStr));
         }
     }
 
@@ -731,7 +755,7 @@ export class TypeInference {
             case 'long double':
                 return CxxLongDoubleType.getInstance();
             default:
-                return new UnclearReferenceType(cxxTypeStr);
+                return resolveChild(UnclearReferenceType.getOrCreate(cxxTypeStr));
         }
     }
 
@@ -759,7 +783,7 @@ export class TypeInference {
             case 'wchar_t':
                 return CxxWcharType.getInstance(CxxTypeSigned.UNKNOWN, CxxTypeBitWidth.UNKNOWN, CxxStdTypeName.WCHAR_T);
             default:
-                return new UnclearReferenceType(cxxTypeStr);
+                return resolveChild(UnclearReferenceType.getOrCreate(cxxTypeStr));
         }
     }
 
@@ -798,7 +822,10 @@ export class TypeInference {
         const arkClass = arkMethod.getDeclaringArkClass();
         let type;
         if (pType instanceof AbstractTypeExpr) {
-            pType.inferType(arkMethod);
+            const evolvedType = pType.inferType(arkMethod);
+            if (evolvedType !== pType) {
+                param.setType(evolvedType);
+            }
         } else if (param.getName() === 'value' && arkClass.hasComponentDecorator() && arkMethod.getName() === CONSTRUCTOR_NAME) {
             type = this.parseArkExport2Type(arkClass);
         } else {
@@ -817,8 +844,8 @@ export class TypeInference {
      */
     public static inferSignatureReturnType(oldSignature: MethodSignature, arkMethod: ArkMethod): void {
         if (oldSignature.getMethodSubSignature().getMethodName() === CONSTRUCTOR_NAME) {
-            const newReturnType = new ClassType(oldSignature.getDeclaringClassSignature());
-            oldSignature.getMethodSubSignature().setReturnType(newReturnType);
+            const newReturnTypeID = oldSignature.getDeclaringClassSignature().getClassTypeID();
+            oldSignature.getMethodSubSignature().setReturnTypeID(newReturnTypeID);
             return;
         }
         const currReturnType = oldSignature.getType();
@@ -832,12 +859,21 @@ export class TypeInference {
         }
 
         if (currReturnType instanceof AbstractTypeExpr) {
-            currReturnType.inferType(arkMethod);
+            const evolvedType = currReturnType.inferType(arkMethod);
+            if (evolvedType !== currReturnType) {
+                oldSignature.getMethodSubSignature().setReturnType(evolvedType);
+            }
             return;
         }
 
         if (currReturnType instanceof ArrayType && currReturnType.getBaseType() instanceof AbstractTypeExpr) {
-            (currReturnType.getBaseType() as AbstractTypeExpr).inferType(arkMethod);
+            const evolvedBase = (currReturnType.getBaseType() as AbstractTypeExpr).inferType(arkMethod);
+            if (evolvedBase !== currReturnType.getBaseType()) {
+                const evolvedArrayType = resolveChild(
+                    ArrayType.getOrCreate(internChild(evolvedBase), currReturnType.getDimension(), currReturnType.getReadonlyFlag())
+                );
+                oldSignature.getMethodSubSignature().setReturnType(evolvedArrayType);
+            }
             return;
         }
 
@@ -879,11 +915,11 @@ export class TypeInference {
         }
         if (typeMap.size > 0) {
             const types: Type[] = Array.from(typeMap.values());
-            let returnType = types.length === 1 ? types[0] : new UnionType(types);
+            let returnType = types.length === 1 ? types[0] : resolveChild(UnionType.getOrCreate(types.map(t => internChild(t))));
             if (arkMethod.containsModifier(ModifierType.ASYNC)) {
                 const promise = SdkUtils.getSdkGlobal(PROMISE);
                 if (promise instanceof ArkClass) {
-                    returnType = new ClassType(promise.getSignature(), [returnType]);
+                    returnType = resolveChild(ClassType.getOrCreate(promise.getSignature(), [internChild(returnType)]));
                 }
             }
             return returnType;
@@ -897,23 +933,42 @@ export class TypeInference {
      * @param types - The generic type array that needs to be inferred
      * @param arkClass - The class object that the generic type belongs to
      */
-    public static inferGenericType(types: GenericType[] | undefined, arkClass: ArkClass): void {
-        types?.forEach(type => {
+    public static inferGenericType(types: GenericType[] | undefined, arkClass: ArkClass): GenericType[] | undefined {
+        if (!types) {
+            return undefined;
+        }
+        let changed = false;
+        const evolved = types.map(type => {
+            let defaultTypeID = type.getDefaultTypeID();
             const defaultType = type.getDefaultType();
             if (defaultType && this.isUnclearType(defaultType)) {
                 const newDefaultType = TypeInference.inferUnclearedType(defaultType, arkClass);
                 if (newDefaultType) {
-                    type.setDefaultType(this.replaceTypeWithReal(newDefaultType));
+                    const replacedID = internChild(this.replaceTypeWithReal(newDefaultType));
+                    if (replacedID !== defaultTypeID) {
+                        defaultTypeID = replacedID;
+                        changed = true;
+                    }
                 }
             }
+            let constraintID = type.getConstraintID();
             const constraint = type.getConstraint();
             if (constraint && this.isUnclearType(constraint)) {
                 const newConstraint = TypeInference.inferUnclearedType(constraint, arkClass);
                 if (newConstraint) {
-                    type.setConstraint(this.replaceTypeWithReal(newConstraint));
+                    const replacedID = internChild(this.replaceTypeWithReal(newConstraint));
+                    if (replacedID !== constraintID) {
+                        constraintID = replacedID;
+                        changed = true;
+                    }
                 }
             }
+            if (defaultTypeID === type.getDefaultTypeID() && constraintID === type.getConstraintID()) {
+                return type;
+            }
+            return resolveChild(GenericType.getOrCreate(type.getName(), defaultTypeID, constraintID, type.getIndex())) as GenericType;
         });
+        return changed ? evolved : types;
     }
 
     /**
@@ -930,7 +985,7 @@ export class TypeInference {
             this.inferRealGenericTypes(realTypes, arkClass);
         }
         if (urType.getName() === Builtin.ARRAY) {
-            return new ArrayType(realTypes?.[0] ?? AnyType.getInstance(), 1);
+            return resolveChild(ArrayType.getOrCreate(internChild(realTypes?.[0] ?? AnyType.getInstance()), 1));
         }
         const type = this.inferUnclearRefName(urType.getName(), arkClass);
         return type ? this.replaceTypeWithReal(type, realTypes) : null;
@@ -966,14 +1021,17 @@ export class TypeInference {
                 return null;
             }
             if (genericName) {
-                const realTypes = genericName.split(',').map(generic => {
+                const realTypeIDs = genericName.split(',').map(generic => {
                     const realType = this.inferUnclearRefName(generic, arkClass);
-                    return realType ?? new UnclearReferenceType(generic);
+                    if (realType) {
+                        return internChild(realType);
+                    }
+                    return UnclearReferenceType.getOrCreate(generic);
                 });
                 if (type instanceof ClassType) {
-                    type = new ClassType(type.getClassSignature(), realTypes);
+                    type = resolveChild(ClassType.getOrCreate(type.getClassSignature(), realTypeIDs));
                 } else if (type instanceof FunctionType) {
-                    type = new FunctionType(type.getMethodSignature(), realTypes);
+                    type = resolveChild(FunctionType.getOrCreate(type.getMethodSignature(), realTypeIDs));
                 }
             }
         }
@@ -1078,7 +1136,7 @@ export class TypeInference {
             const rightOp = lastStmt.getRightOp();
             constant = rightOp instanceof Constant ? rightOp : new Constant('unknown', rightOp.getType());
         }
-        const enumValueType = new EnumValueType(property.getSignature(), constant);
+        const enumValueType = resolveChild(EnumValueType.getOrCreate(property.getSignature(), constant)) as EnumValueType;
         property.getSignature().setType(enumValueType);
         return enumValueType;
     }
@@ -1218,33 +1276,54 @@ export class TypeInference {
     public static replaceRecursiveType(type: Type, visited: Set<Type>, realTypes?: Type[]): Type {
         if (type instanceof ClassType) {
             const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes, visited)) ?? realTypes;
-            return replacedTypes && replacedTypes.length > 0 ? new ClassType(type.getClassSignature(), replacedTypes) : type;
-        } else if (type instanceof FunctionType) {
+            return replacedTypes && replacedTypes.length > 0
+                ? resolveChild(ClassType.getOrCreate(type.getClassSignature(), replacedTypes.map(t => internChild(t))))
+                : type;
+        }
+        if (type instanceof FunctionType) {
             const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes, visited)) ?? realTypes;
-            return replacedTypes && replacedTypes.length > 0 ? new FunctionType(type.getMethodSignature(), replacedTypes) : type;
-        } else if (type instanceof AliasType && realTypes) {
+            return replacedTypes && replacedTypes.length > 0
+                ? resolveChild(FunctionType.getOrCreate(type.getMethodSignature(), replacedTypes.map(t => internChild(t))))
+                : type;
+        }
+        if (realTypes === undefined) {
+            return type;
+        }
+        if (type instanceof AliasType) {
             const newObjectType = this.replaceTypeWithReal(type.getOriginalType(), realTypes, visited);
             const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes, visited)) ?? realTypes;
             if (replacedTypes.length > 0) {
-                const newAliasType = new AliasType(type.getName(), newObjectType, type.getSignature(), type.getGenericTypes());
-                newAliasType.setRealGenericTypes(replacedTypes);
-                return newAliasType;
+                return resolveChild(
+                    AliasType.getOrCreate(
+                        type.getName(),
+                        internChild(newObjectType),
+                        type.getSignature(),
+                        type.getGenericTypeIDs(),
+                        replacedTypes.map(t => internChild(t))
+                    )
+                );
             }
-        } else if (type instanceof UnionType && realTypes) {
+        }
+        if (type instanceof UnionType) {
             const types: Type[] = [];
             type.flatType().forEach(t => types.push(this.replaceTypeWithReal(t, realTypes, visited)));
-            return new UnionType(types, this.replaceTypeWithReal(type.getCurrType(), realTypes, visited));
-        } else if (type instanceof IntersectionType && realTypes) {
+            return resolveChild(
+                UnionType.getOrCreate(types.map(t => internChild(t)), internChild(this.replaceTypeWithReal(type.getCurrType(), realTypes, visited)))
+            );
+        }
+        if (type instanceof IntersectionType) {
             const types: Type[] = [];
             type.getTypes().forEach(t => types.push(this.replaceTypeWithReal(t, realTypes, visited)));
-            return new IntersectionType(types);
-        } else if (type instanceof ArrayType && realTypes) {
+            return resolveChild(IntersectionType.getOrCreate(types.map(t => internChild(t))));
+        }
+        if (type instanceof ArrayType) {
             const replacedBaseType = this.replaceTypeWithReal(type.getBaseType(), realTypes, visited);
-            return new ArrayType(replacedBaseType, type.getDimension());
-        } else if (type instanceof TupleType && realTypes) {
+            return resolveChild(ArrayType.getOrCreate(internChild(replacedBaseType), type.getDimension()));
+        }
+        if (type instanceof TupleType) {
             let replacedTypes: Type[] = [];
             type.getTypes().forEach(t => replacedTypes.push(this.replaceTypeWithReal(t, realTypes, visited)));
-            return new TupleType(replacedTypes);
+            return resolveChild(TupleType.getOrCreate(replacedTypes.map(t => internChild(t))));
         }
         return type;
     }

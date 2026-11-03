@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { UnclearReferenceType } from '../../core/base/Type';
+import { UnclearReferenceType, resolveChild } from '../../core/base/Type';
 import { ClassSignature, FieldSignature, MethodSignature } from '../../core/model/ArkSignature';
 import { Builtin } from '../../core/common/Builtin';
 
@@ -46,7 +46,7 @@ const containerFieldSignatureCache: Map<string, FieldSignature> = new Map();
 export function getContainerFieldSignature(className: string): FieldSignature {
     let sig = containerFieldSignatureCache.get(className);
     if (sig === undefined) {
-        sig = new FieldSignature('field', Builtin.getBuiltinClassSignature(className), new UnclearReferenceType(''));
+        sig = new FieldSignature('field', Builtin.getBuiltinClassSignature(className), resolveChild(UnclearReferenceType.getOrCreate('')));
         containerFieldSignatureCache.set(className, sig);
     }
     return sig;

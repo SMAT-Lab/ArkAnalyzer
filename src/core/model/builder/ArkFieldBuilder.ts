@@ -20,11 +20,10 @@ import { ArkClass } from '../ArkClass';
 import { buildDecorators, buildGenericType, buildModifiers, handlePropertyAccessExpression, tsNode2Type } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import { FieldSignature } from '../ArkSignature';
-import { ClassType, Type, UnknownType } from '../../base/Type';
+import {  UnknownType } from '../../base/Type';
 import { FullPosition } from '../../base/Position';
 import { ModifierType } from '../ArkBaseModel';
 import { IRUtils } from '../../common/IRUtils';
-import { SignatureCanonicalizerRegistry } from '../../common/SignatureCanonicalizerRegistry';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkFieldBuilder');
 
@@ -58,7 +57,7 @@ export function buildProperty2ArkField(
         logger.warn(`Other type of property name found: ${cloneText(member.getText(sourceFile))}!`);
     }
 
-    let fieldType: Type = UnknownType.getInstance();
+    let fieldTypeID: number = UnknownType.getInstanceID();
     if (ts.isPropertyDeclaration(member) || ts.isPropertySignature(member)) {
         if (member.modifiers) {
             field.addModifier(buildModifiers(member));
@@ -68,15 +67,15 @@ export function buildProperty2ArkField(
         field.setQuestionToken(member.questionToken !== undefined);
 
         if (member.type) {
-            fieldType = buildGenericType(tsNode2Type(member.type, sourceFile, cls), field);
+            fieldTypeID = buildGenericType(tsNode2Type(member.type, sourceFile, cls), field);
         }
     }
 
     if (ts.isEnumMember(member)) {
         field.addModifier(ModifierType.STATIC);
-        fieldType = new ClassType(cls.getSignature());
+        fieldTypeID = cls.getSignature().getClassTypeID();
     }
-    field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(fieldType), field.isStatic()));
+    field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), fieldTypeID, field.isStatic()));
 
     if (ts.isPropertyDeclaration(member) && member.exclamationToken) {
         field.setExclamationToken(true);
@@ -98,7 +97,7 @@ export function buildIndexSignature2ArkField(member: ts.IndexSignatureDeclaratio
     }
 
     const fieldName = '[' + cloneText(member.parameters[0].getText(sourceFile)) + ']';
-    const fieldTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(buildGenericType(tsNode2Type(member.type, sourceFile, field), field));
+    const fieldTypeID = buildGenericType(tsNode2Type(member.type, sourceFile, field), field);
     // staticFlag 与 addField 分流基准（field.isStatic()，读 modifier）保持一致——index-signature 是实例成员（obj[key] 访问）。硬编码 true 会导致
     // 签名 flag 与 isStatic() 分裂（addField 分流进 instance 数组而签名 flag=true），签名值直查（getFieldWithName）下必 miss。
     const fieldSignature = new FieldSignature(fieldName, cls.getClassSigID(), fieldTypeID, field.isStatic());
