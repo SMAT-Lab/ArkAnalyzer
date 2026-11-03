@@ -15,6 +15,7 @@
 import fs from 'fs';
 import path, { normalize } from 'path';
 import { IRInference as CoreIRInference, FieldSigResolution } from '../../../core/common/IRInference';
+import { SignatureCanonicalizerRegistry } from '../../../core/common/SignatureCanonicalizerRegistry';
 
 import { getCxxImplementationFileExtensions } from '../utils/cppUtils';
 import { ArkMethod } from '../../../core/model/ArkMethod';
@@ -307,8 +308,8 @@ export class IRInference {
         this.inferBase(ref, arkMethod);
         const baseType: Type = TypeInference.replaceAliasType(ref.getBase().getType());
         if (baseType instanceof ArrayType && ref.getFieldName() !== 'length') {
-            // 替换埋葬：本 ref 即将被 ArkArrayRef 替换——纯 retire。
-            ref.retireTemp();
+            // 本 ref 即将被 ArkArrayRef 替换。temp 行钉活（产物无字段归宿可记）。
+            SignatureCanonicalizerRegistry.getInstance().pinFieldSig(ref.getTempSigID());
             return new ArkArrayRef(ref.getBase(), ValueUtil.createConst(ref.getFieldName()));
         }
 

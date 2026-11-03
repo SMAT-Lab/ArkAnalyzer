@@ -309,17 +309,9 @@ export abstract class AbstractFieldRef extends AbstractRef {
         this.fieldSigID = formalId;
     }
 
-    /** @internal */
-    public retireTemp(): void {
-        if (this.fieldSigID === -1 && this.tempFieldSigID !== undefined) {
-            SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer.retire(this.tempFieldSigID);
-        }
-    }
-
     /**
-     * @internal 替换埋葬（带归宿版）：同 {@link retireTemp}，但替换产物为
-     * formal canonical（static 转换等 formalId 已知场景）——retire 同时记录
-     * 替换（temp → formal），供诊断追溯。
+     * @internal 替换埋葬（带归宿版）：旧 ref 的 temp 行埋葬并记录 formal 归宿（static 转换等 formalId 已知场景）——retire 同时记录替换（temp → formal），
+     * 旧 ref 持有者经 getFieldSignature 三级兜底跟随，供诊断追溯。
      */
     public retireTempTo(formalId: number): void {
         if (this.fieldSigID === -1 && this.tempFieldSigID !== undefined && formalId > 0) {

@@ -15,7 +15,20 @@
 
 import { assert, beforeAll, describe, expect, it, vi } from 'vitest';
 import path from 'path';
-import { ArkClass, ArkFile, ClassType, CONSTRUCTOR_NAME, MethodSignature, Printer, Scene, SceneConfig, TypeInference } from '../../src';
+import {
+    ArkAssignStmt,
+    ArkClass,
+    ArkFile,
+    ArkInstanceFieldRef,
+    ArkStaticFieldRef,
+    ClassType,
+    CONSTRUCTOR_NAME,
+    MethodSignature,
+    Printer,
+    Scene,
+    SceneConfig,
+    TypeInference,
+} from '../../src';
 import { OperandOriginalPositions_Expect_IR } from '../resources/inferType/IRChange/OperandOriginalPositionsExpect';
 import { testMethodStmts } from './common';
 import { ArkIRFilePrinter } from '../../src/save/arkir/ArkIRFilePrinter';
@@ -294,5 +307,105 @@ object %AC1$MyComponent2-build {
         let printer: Printer = new ArkIRFilePrinter(arkfile!);
         let ir = printer.dump();
         expect(ir).eq(CASE1_EXPECT);
+    });
+});
+
+describe('Static Params Field Ref Retire With Replacement Test', () => {
+    let scene: Scene;
+
+    beforeAll(() => {
+        SignatureCanonicalizerRegistry.dispose();
+        let config: SceneConfig = new SceneConfig();
+        config.buildFromProjectDir(path.join(__dirname, '../resources/inferType/StaticRefInNonAssignStmt'));
+        scene = new Scene();
+        scene.buildSceneFromProjectDir(config);
+    });
+
+    const getAssignStmtWithInstanceFieldRef = (methodName: string): ArkAssignStmt | undefined => {
+        const method = scene
+            .getFiles()
+            .find(file => file.getName() === 'StaticRefInNonAssignStmtTest.ts')
+            ?.getClassWithName('Sample')
+            ?.getMethodWithName(methodName);
+        assert.isDefined(method);
+        const stmts = method!.getCfg()?.getStmts();
+        assert.isDefined(stmts);
+        return stmts!.find(stmt => stmt instanceof ArkAssignStmt && stmt.getRightOp() instanceof ArkInstanceFieldRef) as ArkAssignStmt | undefined;
+    };
+
+    it('params+static refs keep resolvable signature after replacement case', () => {
+        const nsStmt = getAssignStmtWithInstanceFieldRef('returnNamespaceConst');
+        const enumStmt = getAssignStmtWithInstanceFieldRef('returnEnumMember');
+        assert.isDefined(nsStmt);
+        assert.isDefined(enumStmt);
+        const oldNsRef = nsStmt!.getRightOp() as ArkInstanceFieldRef;
+        const oldEnumRef = enumStmt!.getRightOp() as ArkInstanceFieldRef;
+
+        scene.inferTypes();
+
+        // formal 命中（enum 成员）：埋葬带归宿，旧 ref 经 getReplacement 三级兜底跟随。
+        assert.equal(oldEnumRef.getFieldSignature().toString(), '@StaticRefInNonAssignStmt/StaticRefInNonAssignStmtTest.ts: Color.[static]Red');
+        // formal miss（namespace const）：行共享——旧 ref 与新 staticRef 持同一 temp 行，
+        // 就地演进对旧 ref 实时可见（视图同步）。
+        assert.equal(oldNsRef.getFieldSignature().toString(), '@StaticRefInNonAssignStmt/StaticRefInNonAssignStmtTest.ts: NS.[static]flag');
+        assert.isTrue(nsStmt!.getRightOp() instanceof ArkStaticFieldRef);
+        assert.isTrue(enumStmt!.getRightOp() instanceof ArkStaticFieldRef);
+        // 行共享 / 带归宿埋葬路径不产生钉活标记（该场景集无 ArkArrayRef / getter 替换）。
+        assert.equal(SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer.getStats().pinnedCount, 0);
+    });
+});
+
+describe('Pinned Temp Row on Non-FieldRef Replacement Test', () => {
+    let scene: Scene;
+
+    beforeAll(() => {
+        SignatureCanonicalizerRegistry.dispose();
+        let config: SceneConfig = new SceneConfig();
+        config.buildFromProjectDir(path.join(__dirname, '../resources/inferType/FieldRefRetireScenarios'));
+        scene = new Scene();
+        scene.buildSceneFromProjectDir(config);
+    });
+
+    const getInstanceFieldRef = (methodName: string, pred: (ref: ArkInstanceFieldRef) => boolean): ArkInstanceFieldRef | undefined => {
+        const method = scene
+            .getFiles()
+            .find(file => file.getName() === 'FieldRefRetireScenariosTest.ts')
+            ?.getClassWithName('Sample')
+            ?.getMethodWithName(methodName);
+        assert.isDefined(method);
+        const stmts = method!.getCfg()?.getStmts();
+        assert.isDefined(stmts);
+        const refs: ArkInstanceFieldRef[] = [];
+        for (const stmt of stmts!) {
+            for (const v of stmt.getDefAndUses()) {
+                if (v instanceof ArkInstanceFieldRef) {
+                    refs.push(v);
+                }
+            }
+        }
+        return refs.find(pred);
+    };
+
+    it('dynamic array and getter replacement keep old refs resolvable case', () => {
+        const dynamicRef = getInstanceFieldRef('readUnionArray', r => r.isDynamic());
+        const getterRef = getInstanceFieldRef('readGetter', r => r.getFieldName() === 'val');
+        assert.isDefined(dynamicRef);
+        assert.isDefined(getterRef);
+        const dynamicTempId = dynamicRef!.getTempSigID();
+        const getterTempId = getterRef!.getTempSigID();
+
+        scene.inferTypes();
+
+        // 产物（ArkArrayRef/invokeExpr）无字段归宿可记——旧 ref 的 temp 行钉活，
+        // 仍持有旧 ref 的一方可解析（修复前：无归宿 retire 使三级查找全落空）。
+        assert.isDefined(dynamicRef!.getFieldSignature());
+        assert.isDefined(getterRef!.getFieldSignature());
+        // 钉活行带 pinned 标记（未来批量清理的埋点证据）。
+        const tempFieldSigTable = SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer;
+        assert.isTrue(tempFieldSigTable.isPinned(dynamicTempId!));
+        assert.isTrue(tempFieldSigTable.isPinned(getterTempId!));
+        const pinned = tempFieldSigTable.pinnedIds();
+        assert.include(pinned, dynamicTempId!);
+        assert.include(pinned, getterTempId!);
     });
 });

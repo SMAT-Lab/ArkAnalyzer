@@ -194,6 +194,13 @@ export class SignatureCanonicalizerRegistry {
 
     // --- Static shortcut methods ---
 
+    /** @internal 钉活标记：替换产物无字段归宿（ArkArrayRef / getter invokeExpr 等）的 temp 行保持活跃（旧 ref 持有者仍可解析），行带 pinned 标记——供未来批量清理识别。 */
+    public pinFieldSig(tempFieldSigID: number | undefined): void {
+        if (tempFieldSigID !== undefined) {
+            this.tempFieldSigCanonicalizer.pin(tempFieldSigID);
+        }
+    }
+
     /** @internal Get the formal FileSigID for a FileSignature. */
     public getFileId(sig: FileSignature): number {
         return this.fileSigCanonicalizer.getExistingId(sig);
