@@ -15,9 +15,9 @@
 
 'use strict';
 
-const { existsSync } = require('fs');
+const { existsSync, mkdirSync, renameSync, rmSync } = require('fs');
 const { join, resolve, delimiter } = require('path');
-const { spawnCommand, runCommand, isCommandAvailable } = require('./cppPackUtils');
+const { spawnCommand, runCommand, isCommandAvailable, extractZipArchive } = require('./cppPackUtils');
 
 const projectRoot = resolve(__dirname, '..', '..');
 const isWin = process.platform === 'win32';
@@ -90,7 +90,7 @@ function ensureGoogletest() {
     console.log('[test:cpp] tools/googletest missing and system GTest not found; downloading GoogleTest 1.14.0...');
     const toolsDir = join(projectRoot, 'tools');
     const zipPath = join(toolsDir, 'googletest-1.14.0.zip');
-    runCommand('mkdir', ['-p', toolsDir], { cwd: projectRoot });
+    mkdirSync(toolsDir, { recursive: true });
     const curl = spawnCommand(
         'curl',
         ['-L', '--retry', '3', '-o', zipPath, 'https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip'],
@@ -100,9 +100,10 @@ function ensureGoogletest() {
         printGoogletestOfflineHelp();
         process.exit(curl.status ?? 1);
     }
-    runCommand('unzip', ['-q', '-o', zipPath, '-d', toolsDir], { cwd: projectRoot });
-    runCommand('mv', ['-f', join(toolsDir, 'googletest-1.14.0'), GTEST_DIR], { cwd: projectRoot });
-    runCommand('rm', ['-f', zipPath], { cwd: projectRoot });
+    extractZipArchive(zipPath, toolsDir, '[test:cpp]');
+    rmSync(GTEST_DIR, { recursive: true, force: true });
+    renameSync(join(toolsDir, 'googletest-1.14.0'), GTEST_DIR);
+    rmSync(zipPath, { force: true });
 }
 
 const WIN_OUTPUT_SUBDIRS = [[], ['Release'], ['Debug'], ['RelWithDebInfo'], ['x64', 'Release'], ['x64', 'Debug']];
