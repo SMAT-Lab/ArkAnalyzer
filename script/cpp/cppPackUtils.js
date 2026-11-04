@@ -643,6 +643,7 @@ module.exports = {
     runCommand,
     runCommandOptional,
     isCommandAvailable,
+    extractZipArchive,
     ensureFlatbuffersTools,
     resolveFlatbuffersIncludeDir,
     readPinnedFlatbuffersVersion,
