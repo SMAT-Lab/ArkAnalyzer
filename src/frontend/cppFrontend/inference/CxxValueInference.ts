@@ -16,7 +16,7 @@
 import { ArkStaticInvokeExpr, ArkNewExpr, ArkInstanceInvokeExpr } from '../../../core/base/Expr';
 import { ArkInstanceFieldRef, ArkStaticFieldRef } from '../../../core/base/Ref';
 import { Stmt } from '../../../core/base/Stmt';
-import { Type, AliasType, ClassType, AnnotationNamespaceType, FunctionType } from '../../../core/base/Type';
+import { Type, AliasType, ClassType, AnnotationNamespaceType, FunctionType, internChild } from '../../../core/base/Type';
 import { Value } from '../../../core/base/Value';
 import { ValueInference, FieldRefInference, InstanceInvokeExprInference } from '../../../core/inference/ValueInference';
 import { ArkMethod } from '../../../core/model/ArkMethod';
@@ -147,8 +147,10 @@ export class CxxArkNewExprInference extends ValueInference<ArkNewExpr> {
             }
         }
         if (type && type instanceof ClassType) {
-            value.getClassType().setClassSignature(type.getClassSignature());
-            TypeInference.inferRealGenericTypes(value.getClassType().getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+            const currentRealTypes = value.getClassType().getRealGenericTypes();
+            const evolvedTypes = TypeInference.inferRealGenericTypes(currentRealTypes, arkMethod.getDeclaringArkClass());
+            const realTypeIDs = evolvedTypes !== undefined ? evolvedTypes.map(t => internChild(t)) : undefined;
+            value.setClassTypeID(ClassType.getOrCreate(type.getClassSignature(), realTypeIDs));
         }
         return undefined;
     }

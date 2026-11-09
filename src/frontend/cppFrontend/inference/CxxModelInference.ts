@@ -103,18 +103,17 @@ export class CxxStmtInference extends StmtInference {
             const originalType = stmt.getAliasTypeExpr().getOriginalType();
             if (originalType) {
                 const oldAliasType = stmt.getAliasType();
-                const evolvedAlias = resolveChild(
-                    AliasType.getOrCreate(
-                        oldAliasType.getName(),
-                        internChild(originalType),
-                        oldAliasType.getSignature(),
-                        oldAliasType.getGenericTypeIDs(),
-                        oldAliasType.getRealGenericTypeIDs()
-                    )
-                ) as AliasType;
+                const evolvedAliasID = AliasType.getOrCreate(
+                    oldAliasType.getName(),
+                    internChild(originalType),
+                    oldAliasType.getSignature(),
+                    oldAliasType.getGenericTypeIDs(),
+                    oldAliasType.getRealGenericTypeIDs()
+                );
+                const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
                 evolvedAlias.setModifiers(oldAliasType.getModifiers());
                 stmt.setAliasType(evolvedAlias);
-                method.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
+                method.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
             }
         }
         return super.typeSpread(stmt, method);

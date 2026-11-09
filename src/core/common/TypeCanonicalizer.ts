@@ -33,7 +33,9 @@ import { Canonicalizable } from './SignatureCanonicalizer';
  * - {@link get}：按 TypeID 反查 canonical 实例（含 `get(0)`）
  * - {@link getDefaultID}：DEFAULT 行的 TypeID（持有点初始态/降级目标的 ID 形态入口）
  *
- * temp 条目附带 useCount 引用计数（{@link incUse}/{@link decUse}），供推导轮末回收无引用的 unclear 条目；DEFAULT 条目（ID 0）构造时锚定了一条引用，不会被回收。
+ * 计数（{@link addUse}/{@link resetUseCounts}）为**扫描回填的实际使用计数**：
+ * count = 该类型在全部持有者的类型树展开中的出现次数（count 0 ⟺ scene 未实际使用——sweep 的删除判据）。
+ * 计数数组惰性存在——仅 {@link resetUseCounts}（集中计数统计入口）按两表当前长度重建并锚定 DEFAULT（count = 1 锚定 + N 真实出现）。
  *
  * @template T - Type 元素，须实现 {@link Canonicalizable}
  */
@@ -50,22 +52,16 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
 
     private readonly defaultID: number;
 
-    private useCounts = new Int32Array(1024);
+    private tempCounts?: Int32Array;
+    private formalCounts?: Int32Array;
 
     constructor(defaultInstance: T) {
         this.defaultID = this.internDefault(defaultInstance);
     }
 
-    /**
-     * Anchor the DEFAULT row: registers the given instance as temp row 0 and pins one useCount so it is
-     * never collected. Called at construction and by {@link clear} (clear-and-reuse keeps the anchor —
-     * an anchorless empty table turns the resolveChild degradation path into infinite recursion, since
-     * stale singleton caches short-circuit re-registration).
-     */
+    /** Register the DEFAULT row as temp row 0. Called at construction and by {@link clear}. */
     private internDefault(defaultInstance: T): number {
-        const defaultID = this.getOrCreateId(defaultInstance);
-        this.incUse(defaultID);
-        return defaultID;
+        return this.getOrCreateId(defaultInstance);
     }
 
     /**
@@ -83,8 +79,7 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
     public getOrCreateId(type: T): number {
         if (type.isUnclear()) {
             const idx = this.tempInner.getId(type);
-            this.ensureUseCapacity(idx);
-            // idx 0 (DEFAULT row) must yield +0, not -0: Object.is distinguishes them and downstream consumers (tests, maps, JSON) compare with ===.
+            // idx 0 (DEFAULT row) must yield +0, not -0.
             return idx === 0 ? 0 : -idx;
         }
         return this.formalInner.getId(type) + 1;
@@ -127,23 +122,33 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
         return this.tempInner.size();
     }
 
-    /** Increment the useCount of a temp entry (ID <= 0). No-op for formal IDs (formal entries are never collected, so they carry no count). */
-    public incUse(typeID: number): void {
-        if (typeID <= 0) {
-            this.useCounts[-typeID]++;
+    /** 扫描回填的实际使用计数 +1（formal 正 ID / temp 非正 ID 双侧）。 */
+    public addUse(typeID: number): void {
+        if (typeID > 0) {
+            this.formalCounts![typeID - 1]++;
+        } else {
+            this.tempCounts![-typeID]++;
         }
     }
 
-    /** Decrement the useCount of a temp entry (ID <= 0). No-op for formal IDs. */
-    public decUse(typeID: number): void {
-        if (typeID <= 0) {
-            this.useCounts[-typeID]--;
-        }
+    /** 集中计数统计入口，并锚定 DEFAULT（tempCounts[0] = 1（保证 DEFAULT 恒不满足 sweep 的 count===0 判据）。 */
+    public resetUseCounts(): void {
+        this.tempCounts = new Int32Array(this.tempInner.size());
+        this.formalCounts = new Int32Array(this.formalInner.size());
+        this.tempCounts[0] = 1;
     }
 
-    /** Read the useCount of a temp entry (always 0 for formal IDs). */
+    /** Read the scan-time use count of an entry. */
     public getUseCount(typeID: number): number {
-        return typeID <= 0 ? this.useCounts[-typeID] : 0;
+        if (typeID > 0) {
+            return this.formalCounts !== undefined ? this.formalCounts[typeID - 1] : 0;
+        }
+        return this.tempCounts !== undefined ? this.tempCounts[-typeID] : 0;
+    }
+
+    /** 计数是否已初始化（resetUseCounts 是否已运行过）——Validator 的锚定校验据此条件化。 */
+    public hasUseCounts(): boolean {
+        return this.tempCounts !== undefined;
     }
 
     /**
@@ -153,20 +158,8 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
     public clear(): void {
         this.formalInner.clear();
         this.tempInner.clear();
-        this.useCounts = new Int32Array(1024);
+        this.tempCounts = undefined;
+        this.formalCounts = undefined;
         this.internDefault(new UnknownType() as unknown as T);
-    }
-    /**
-     * 扩容。唯一调用点是 getOrCreateId 的 temp 分支（分配即扩容）——维护"计数表覆盖全部已分配 temp idx"的不变式，使 incUse/decUse/getUseCount 界内安全。
-     * 快速路径一次下标比较；慢路径翻倍扩容（主流几何增长，摊还 O(1)）。
-     */
-    private ensureUseCapacity(requiredIdx: number): void {
-        if (requiredIdx < this.useCounts.length) {
-            return;
-        }
-        const newLength = Math.max(this.useCounts.length * 2, requiredIdx + 1);
-        const next = new Int32Array(newLength);
-        next.set(this.useCounts);
-        this.useCounts = next;
     }
 }

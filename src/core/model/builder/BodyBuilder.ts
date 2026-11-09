@@ -25,7 +25,6 @@ import { SignatureCanonicalizerRegistry } from '../../common/SignatureCanonicali
 import { ArkParameterRef, ArkStaticFieldRef, ClosureFieldRef, GlobalRef } from '../../base/Ref';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt } from '../../base/Stmt';
 import {
-    AliasType,
     ArrayType,
     ClosureType,
     FunctionType,
@@ -237,7 +236,7 @@ export class BodyBuilder {
         }
     }
 
-    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): void {
+    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): void {
         for (let local of locals.values()) {
             const newType = this.inferUnclearReferenceTypeWithTypeAlias(local.getType(), typeAliases);
             if (newType !== null) {
@@ -246,11 +245,11 @@ export class BodyBuilder {
         }
     }
 
-    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): Type | null {
+    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): Type | null {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
-                return resolveChild(ArrayType.getOrCreate(internChild(typeAlias[0]), localType.getDimension(), localType.getReadonlyFlag()));
+                return resolveChild(ArrayType.getOrCreate(typeAlias[0], localType.getDimension(), localType.getReadonlyFlag()));
             }
             return null;
         }
@@ -272,7 +271,7 @@ export class BodyBuilder {
         if (localType instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get(localType.getName());
             if (typeAlias !== undefined) {
-                return typeAlias[0];
+                return resolveChild(typeAlias[0]);
             }
         }
         return null;
@@ -350,7 +349,7 @@ export class BodyBuilder {
 
     // 对嵌套函数中的UnclearReferenceType类型的变量进行类型推导，类型是否为外层函数中定义的类型别名
     private inferTypesDefineInOuter(outerMethod: ArkMethod, childrenChain: NestedMethodChain): void {
-        const typeAliases = outerMethod.getBody()?.getAliasTypeMap();
+        const typeAliases = outerMethod.getBody()?.getAliasTypeMapIDs();
         const nestedLocals = childrenChain.parent.getBody()?.getLocals();
         if (typeAliases !== undefined && nestedLocals !== undefined) {
             this.updateLocalTypesWithTypeAlias(nestedLocals, typeAliases);

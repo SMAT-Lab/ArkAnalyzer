@@ -44,7 +44,7 @@ import { ModelUtils } from './ModelUtils';
 import { SignatureCanonicalizerRegistry } from './SignatureCanonicalizerRegistry';
 import { Builtin } from './Builtin';
 import { CONSTRUCTOR_NAME, DEFAULT, PROMISE } from './TSConst';
-import { buildGenericType, buildModifiers, buildTypeParameters } from '../model/builder/builderUtils';
+import { buildModifiers, buildTypeParameters } from '../model/builder/builderUtils';
 import { cloneText } from './StringUtils';
 import { ArkValueTransformer } from './ArkValueTransformer';
 import { ImportInfo, ImportType } from '../model/ArkImport';
@@ -421,25 +421,24 @@ export class ArkIRTransformer {
     private typeAliasDeclarationToStmts(typeAliasDeclaration: ts.TypeAliasDeclaration): Stmt[] {
         const aliasName = cloneText(typeAliasDeclaration.name.text);
         const rightOp = typeAliasDeclaration.type;
-        let rightTypeID = this.arkValueTransformer.resolveTypeNode(rightOp);
+        const aliasSignature = new AliasTypeSignature(aliasName, this.declaringMethod.getSignature());
+        const aliasModifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
+        let genericTypeIDs: number[] | undefined;
+        let genericContext: Map<string, number> | undefined;
+        if (typeAliasDeclaration.typeParameters) {
+            const genericTypes = buildTypeParameters(typeAliasDeclaration.typeParameters, this.sourceFile, this.declaringMethod);
+            genericTypeIDs = genericTypes.map(t => internChild(t));
+            genericContext = new Map<string, number>();
+            genericTypes.forEach((gt, i) => genericContext!.set(gt.getName(), genericTypeIDs![i]));
+        }
+        let rightTypeID = this.arkValueTransformer.resolveTypeNode(rightOp, genericContext);
         let rightType = resolveChild(rightTypeID);
         if (rightType instanceof AbstractTypeExpr) {
             rightTypeID = rightType.getTypeID();
             rightType = rightType.getType();
         }
 
-        const aliasSignature = new AliasTypeSignature(aliasName, this.declaringMethod.getSignature());
-        const aliasModifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
-        let originalTypeID = rightTypeID;
-        let genericTypeIDs: number[] | undefined;
-        if (typeAliasDeclaration.typeParameters) {
-            const genericTypes = buildTypeParameters(typeAliasDeclaration.typeParameters, this.sourceFile, this.declaringMethod);
-            genericTypeIDs = genericTypes.map(t => internChild(t));
-            const preAliasType = resolveChild(AliasType.getOrCreate(aliasName, rightTypeID, aliasSignature, genericTypeIDs)) as AliasType;
-            originalTypeID = buildGenericType(rightTypeID, preAliasType);
-        }
-
-        const aliasType = resolveChild(AliasType.getOrCreate(aliasName, originalTypeID, aliasSignature, genericTypeIDs)) as AliasType;
+        const aliasType = resolveChild(AliasType.getOrCreate(aliasName, rightTypeID, aliasSignature, genericTypeIDs)) as AliasType;
         aliasType.setModifiers(aliasModifiers);
 
         let expr = this.generateAliasTypeExpr(rightOp, aliasType);

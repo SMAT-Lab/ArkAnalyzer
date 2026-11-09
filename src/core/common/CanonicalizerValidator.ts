@@ -1026,8 +1026,9 @@ export class CanonicalizerValidator {
     /**
      * 校验 Type 空间的结构不变量，规则如下：
      *
-     * TY1   DEFAULT 契约（正向断言）：get(0) 必须返回 UnknownType 单例，
-     *       且 useCount(0) >= 1（锚定引用存在，DEFAULT 恒不满足轮末回收条件）。
+     * TY1   DEFAULT 契约（正向断言）：get(0) 必须返回 UnknownType 单例；
+     *       锚定校验仅在计数已初始化时进行（useCount(0) >= 1——锚定在 resetUseCounts
+     *       集中计数入口建立，未扫描态跳过；DEFAULT 恒不满足轮末回收条件）。
      *
      * TY2   clear 单例组占用 formal ID 1..11：Any/Boolean/Number/BigInt/String/
      *       Null/Undefined/Void/Never/LiteralType.TRUE/LiteralType.FALSE 每个的
@@ -1060,7 +1061,7 @@ export class CanonicalizerValidator {
         if (def !== UnknownType.getInstance()) {
             violations.push('[type] TY1: get(0) must hold the DEFAULT (UnknownType singleton)');
         }
-        if (tc.getUseCount(0) < 1) {
+        if (tc.hasUseCounts() && tc.getUseCount(0) < 1) {
             violations.push('[type] TY1: DEFAULT anchor (useCount >= 1) is missing — DEFAULT row becomes reclaimable');
         }
 
@@ -1124,6 +1125,42 @@ export class CanonicalizerValidator {
             }
         }
 
+        return violations;
+    }
+
+    /**
+     * TY7   temp 侧单轨不变式（升级残行观测，独立于 validateAll）：
+     *       temp 表中每个条目的 isUnclear() 必须为 true。违反 = 注册时刻判 unclear 落
+     *       temp、之后判定语义变化（身份字段变异升级 / 演进中间态对齐）。表归属是注册
+     *       时刻一次性判定（行不搬家），isUnclear() 动态返回 false 但 ID 仍 <= 0，
+     *       单轨不变式 typeID<=0 ⟺ isUnclear() 被破坏。残行属已知行为非结构错误
+     *       （AliasType 演进中间态等），消除依赖 sweep 回收与完整非变异化改造，
+     *       故不进 validateAll 的硬断言，仅作独立观测入口（真实工程诊断用）。
+     *       输出限制：仅报告前 N 条（大工程可能海量违例）。
+     */
+    public static validateUpgradedRemnants(): string[] {
+        const violations: string[] = [];
+        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+        let ty7Count = 0;
+        const TY7_REPORT_LIMIT = 5;
+        const tempSize = tc.tempSize();
+        for (let idx = 1; idx < tempSize; idx++) {
+            const entry = tc.get(-idx);
+            if (entry === undefined) {
+                continue;
+            }
+            if (!entry.isUnclear()) {
+                ty7Count++;
+                if (ty7Count <= TY7_REPORT_LIMIT) {
+                    violations.push(
+                        `[type] TY7: temp ID -${idx} holds a clear type (${entry.toString().substring(0, 60)}) — upgraded remnant, single-track invariant broken`
+                    );
+                }
+            }
+        }
+        if (ty7Count > TY7_REPORT_LIMIT) {
+            violations.push(`[type] TY7: ... and ${ty7Count - TY7_REPORT_LIMIT} more upgraded remnants (total ${ty7Count})`);
+        }
         return violations;
     }
 

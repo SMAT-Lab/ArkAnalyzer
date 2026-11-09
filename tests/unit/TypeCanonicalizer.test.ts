@@ -57,7 +57,8 @@ describe('TypeCanonicalizer Test', () => {
         expect(tc().get(0)).toBe(UnknownType.getInstance());
     });
 
-    it('DEFAULT anchor keeps useCount at 1', () => {
+    it('resetUseCounts anchors DEFAULT at 1', () => {
+        tc().resetUseCounts();
         expect(tc().getUseCount(0)).toBe(1);
     });
 
@@ -123,6 +124,7 @@ describe('TypeCanonicalizer Test', () => {
 
     it('formal entries may hold negative-ID members (ClassType with unclear arg)', () => {
         const sig = new ClassSignature('List', 1, undefined);
+        SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(sig);
         const argId = UnclearReferenceType.getOrCreate('T');
         expect(argId).toBeLessThanOrEqual(0);
 
@@ -162,7 +164,9 @@ describe('TypeCanonicalizerValidator Test', () => {
         ArrayType.getOrCreate(NumberType.getInstanceID(), 1);
         UnionType.getOrCreate([NumberType.getInstanceID(), StringType.getInstanceID()]);
         UnclearReferenceType.getOrCreate('Foo');
-        ClassType.getOrCreate(new ClassSignature('A', 1, undefined), [NumberType.getInstanceID()]);
+        const classSig = new ClassSignature('A', 1, undefined);
+        SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig);
+        ClassType.getOrCreate(classSig, [NumberType.getInstanceID()]);
         expect(CanonicalizerValidator.validateTypeSpace()).toEqual([]);
     });
 });

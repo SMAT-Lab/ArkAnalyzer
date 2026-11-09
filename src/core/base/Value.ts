@@ -68,4 +68,7 @@ export interface Value {
     getType(): Type;
 
     getTypeID(): number;
+
+    /** 该 Value 直接持有的 TypeID 及其全部树内子孙。 */
+    getHeldTypeIDs(): number[] | undefined;
 }

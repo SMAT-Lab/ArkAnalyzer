@@ -46,6 +46,7 @@ import { ValueUtil } from './core/common/ValueUtil';
 import { InferenceManager } from './core/inference/Inference';
 import { IRInference } from './core/common/IRInference';
 import { ModuleUtils } from './utils/ModuleUtils';
+import { collectTypeUsage, getTypeUsageSummary } from './utils/SceneTypeUsageScanner';
 import { Canonicalizer } from './utils/Canonicalizer';
 import { ModuleDepGraph } from './core/graph/ModuleDepGraph';
 import { SignatureCanonicalizerRegistry } from './core/common/SignatureCanonicalizerRegistry';
@@ -292,6 +293,8 @@ export class Scene {
         // 完整构建结束：释放构建期上下文（工作态随 GC 回收）。
         this.releaseSceneBuilder();
         this.stageStatistics?.endStage(StageName.Builder);
+        collectTypeUsage();
+        logger.info(getTypeUsageSummary('post-build'));
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
     }
@@ -305,6 +308,8 @@ export class Scene {
         // 完整构建结束：释放构建期上下文（工作态随 GC 回收）。
         this.releaseSceneBuilder();
         this.stageStatistics?.endStage(StageName.Builder);
+        collectTypeUsage();
+        logger.info(getTypeUsageSummary('post-build'));
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
     }
@@ -948,6 +953,10 @@ export class Scene {
         if (this.buildStage < SceneBuildStage.TYPE_INFERRED) {
             this.buildStage = SceneBuildStage.TYPE_INFERRED;
         }
+        // Type 使用扫描在 dispose 链与 Validator 之前——计数就位后 TY1 的锚定校验（hasUseCounts）
+        // 同批生效；dispose 前完成观测记录。
+        collectTypeUsage();
+        logger.info(getTypeUsageSummary('post-infer'));
         this.checkTempSignatureCompleteness();
         if (this.getOptions().validateCanonicalizers === true) {
             CanonicalizerValidator.validateAll();

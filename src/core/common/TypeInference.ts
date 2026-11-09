@@ -46,6 +46,7 @@ import {
     VoidType,
     internChild,
     resolveChild,
+    getExistingID,
 } from '../base/Type';
 import { ArkMethod } from '../model/ArkMethod';
 import { ArkExport } from '../model/ArkExport';
@@ -374,18 +375,17 @@ export class TypeInference {
         if (stmt instanceof ArkAliasTypeDefineStmt && this.isUnclearType(stmt.getAliasType().getOriginalType())) {
             const oldAliasType = stmt.getAliasType();
             const evolvedOriginal = stmt.getAliasTypeExpr().getType();
-            const evolvedAlias = resolveChild(
-                AliasType.getOrCreate(
-                    oldAliasType.getName(),
-                    internChild(evolvedOriginal),
-                    oldAliasType.getSignature(),
-                    oldAliasType.getGenericTypeIDs(),
-                    oldAliasType.getRealGenericTypeIDs()
-                )
-            ) as AliasType;
+            const evolvedAliasID = AliasType.getOrCreate(
+                oldAliasType.getName(),
+                internChild(evolvedOriginal),
+                oldAliasType.getSignature(),
+                oldAliasType.getGenericTypeIDs(),
+                oldAliasType.getRealGenericTypeIDs()
+            );
+            const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
             evolvedAlias.setModifiers(oldAliasType.getModifiers());
             stmt.setAliasType(evolvedAlias);
-            arkMethod.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
+            arkMethod.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
         }
     }
 
@@ -488,10 +488,14 @@ export class TypeInference {
             return ClassType.getOrCreate(arkExport.getSignature(), arkExport.getGenericsTypes()?.map(t => internChild(t)));
         }
         if (arkExport instanceof ArkNamespace) {
-            return internChild(AnnotationNamespaceType.getInstance(arkExport.getSignature()));
+            return AnnotationNamespaceType.getOrCreate(arkExport.getSignature());
         }
         if (arkExport instanceof ArkMethod) {
-            return FunctionType.getOrCreate(arkExport.getSignature(), arkExport.getGenericTypes()?.map(t => internChild(t)));
+            const genericTypeIDs = arkExport.getGenericTypes()?.map(t => internChild(t));
+            if (genericTypeIDs === undefined || genericTypeIDs.length === 0) {
+                return arkExport.getSignature().getFunctionTypeID();
+            }
+            return FunctionType.getOrCreate(arkExport.getSignature(), genericTypeIDs);
         }
         if (arkExport instanceof Local) {
             const typeID = arkExport.getTypeID()
@@ -776,10 +780,14 @@ export class TypeInference {
             const type = returnValue.getType();
             if (type instanceof UnionType) {
                 type.flatType()
+                    .map(t => TypeInference.upgradeRetiredType(t))
                     .filter(t => !TypeInference.isUnclearType(t))
                     .forEach(t => typeMap.set(t.toString(), t));
-            } else if (!TypeInference.isUnclearType(type)) {
-                typeMap.set(type.toString(), type);
+            } else {
+                const evolved = TypeInference.upgradeRetiredType(type);
+                if (!TypeInference.isUnclearType(evolved)) {
+                    typeMap.set(evolved.toString(), evolved);
+                }
             }
         }
         let returnType;
@@ -817,24 +825,18 @@ export class TypeInference {
             const defaultType = type.getDefaultType();
             if (defaultType && this.isUnclearType(defaultType)) {
                 const newDefaultTypeID = TypeInference.inferUnclearedType(defaultType, arkClass);
-                if (newDefaultTypeID) {
-                    const replacedID = internChild(this.replaceTypeWithReal(resolveChild(newDefaultTypeID)));
-                    if (replacedID !== defaultTypeID) {
-                        defaultTypeID = replacedID;
-                        changed = true;
-                    }
+                if (newDefaultTypeID && newDefaultTypeID !== defaultTypeID) {
+                    defaultTypeID = newDefaultTypeID;
+                    changed = true;
                 }
             }
             let constraintID = type.getConstraintID();
             const constraint = type.getConstraint();
             if (constraint && this.isUnclearType(constraint)) {
                 const newConstraintID = TypeInference.inferUnclearedType(constraint, arkClass);
-                if (newConstraintID) {
-                    const replacedID = internChild(this.replaceTypeWithReal(resolveChild(newConstraintID)));
-                    if (replacedID !== constraintID) {
-                        constraintID = replacedID;
-                        changed = true;
-                    }
+                if (newConstraintID && newConstraintID !== constraintID) {
+                    constraintID = newConstraintID;
+                    changed = true;
                 }
             }
             if (defaultTypeID === type.getDefaultTypeID() && constraintID === type.getConstraintID()) {
@@ -1384,7 +1386,79 @@ export class TypeInference {
         );
     }
 
+    /** @internal 已迁移 temp 行升级为持 formal 签名的新行（读侧视图的实例形态，幂等命中同行）；非 retired 原样返回。树内容器的演进旧快照成员经递归升级后重建。 */
+    public static upgradeRetiredType(type: Type): Type {
+        const typeID = getExistingID(type);
+        if (typeID !== null && typeID > 0) {
+            return type;
+        }
+        if (type instanceof ClassType && type.getTempSigID() !== undefined && type.getClassSigID() >= 0) {
+            const formalSig = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.get(type.getClassSigID());
+            if (formalSig !== undefined) {
+                return resolveChild(ClassType.getOrCreate(formalSig, type.getRealGenericTypeIDs())) ?? type;
+            }
+        }
+        if (type instanceof AliasType && type.getOriginalTypeID() <= 0) {
+            return type.getLatestFromDeclaration();
+        }
+        if (type instanceof ArrayType) {
+            const baseType = resolveChild(type.getBaseTypeID());
+            const upgradedBase = this.upgradeRetiredType(baseType);
+            if (upgradedBase !== baseType) {
+                return resolveChild(ArrayType.getOrCreate(internChild(upgradedBase), type.getDimension(), type.getReadonlyFlag())) ?? type;
+            }
+            return type;
+        }
+        if (type instanceof UnionType || type instanceof IntersectionType || type instanceof TupleType) {
+            const memberIDs = type.getTypeIDs();
+            let changed = false;
+            const upgradedIDs = memberIDs.map(id => {
+                const member = resolveChild(id);
+                const upgraded = this.upgradeRetiredType(member);
+                if (upgraded !== member) {
+                    changed = true;
+                    return internChild(upgraded);
+                }
+                return id;
+            });
+            if (!changed) {
+                return type;
+            }
+            if (type instanceof UnionType) {
+                return resolveChild(UnionType.getOrCreate(upgradedIDs, type.getCurrTypeID())) ?? type;
+            }
+            if (type instanceof IntersectionType) {
+                return resolveChild(IntersectionType.getOrCreate(upgradedIDs)) ?? type;
+            }
+            return resolveChild(TupleType.getOrCreate(upgradedIDs, type.getReadonlyFlag())) ?? type;
+        }
+        return type;
+    }
+
+    /**
+     * @internal 刷新持有者类型：已迁移 temp 行就地写回 formal 形态新行（演进 = 新值 → 新 ID → 更新持有者），
+     * 使后续覆盖/传播判定在最新形态上进行。幂等；非持有者形态或无迁移记录时静默跳过。
+     */
+    public static refreshHolderType(target: Value): void {
+        if (target instanceof Local || target instanceof ArkParameterRef) {
+            const current = target.getType();
+            const refreshed = TypeInference.upgradeRetiredType(current);
+            if (refreshed !== current) {
+                target.setType(refreshed);
+            }
+            return;
+        }
+        if (target instanceof AbstractFieldRef) {
+            const current = target.getFieldSignature().getType();
+            const refreshed = TypeInference.upgradeRetiredType(current);
+            if (refreshed !== current) {
+                target.getFieldSignature().setType(refreshed);
+            }
+        }
+    }
+
     public static isTypeCanBeOverride(type: Type): boolean {
+        type = TypeInference.upgradeRetiredType(type);
         if (
             type instanceof UnknownType ||
             type instanceof NullType ||
@@ -1394,6 +1468,9 @@ export class TypeInference {
         ) {
             return true;
         } else if (type instanceof ClassType) {
+            if (type.isUnclear()) {
+                return true;
+            }
             return !!type.getRealGenericTypes()?.find(r => this.isTypeCanBeOverride(r));
         } else if (type instanceof AliasType) {
             return this.isTypeCanBeOverride(type.getOriginalType()) || !!type.getRealGenericTypes()?.find(r => this.isTypeCanBeOverride(r));

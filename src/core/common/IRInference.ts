@@ -1018,7 +1018,7 @@ export class IRInference {
                 // （Expr.realGenericTypes 同构，getType() 动态组合）。实参表从 baseType 提取（与 inferFieldType 的 replaceTypeWithReal 同源）。
                 // 实参表残留无害：getType 的 Generic/Any 守卫使非泛型 type 不受影响。
                 if (property.getType() instanceof GenericType) {
-                    ref.setRealFieldTypes(baseType.getRealGenericTypeIDs());
+                    ref.setRealGenericTypeIDs(baseType.getRealGenericTypeIDs());
                 }
                 let fieldType = property.getType();
                 if (TypeInference.isUnclearType(fieldType)) {
@@ -1059,7 +1059,7 @@ export class IRInference {
             } else if (property instanceof ArkField && property.getCategory() !== FieldCategory.ENUM_MEMBER) {
                 // 非泛型与泛型字段统一返回定义点签名；泛型字段的使用点实例化由 ref.realFieldTypes 承载（与 genFieldSignature 分支同构）。
                 if (property.getType() instanceof GenericType) {
-                    ref.setRealFieldTypes(baseType.getRealGenericTypeIDs());
+                    ref.setRealGenericTypeIDs(baseType.getRealGenericTypeIDs());
                 }
                 let fieldType = property.getType();
                 if (TypeInference.isUnclearType(fieldType)) {

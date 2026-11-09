@@ -2277,7 +2277,7 @@ export class ArkValueTransformer {
         return false;
     }
 
-    public resolveTypeNode(type: ts.TypeNode): number {
+    public resolveTypeNode(type: ts.TypeNode, genericContext?: Map<string, number>): number {
         const kind = type.kind;
         switch (kind) {
             case ts.SyntaxKind.BooleanKeyword:
@@ -2297,32 +2297,32 @@ export class ArkValueTransformer {
             case ts.SyntaxKind.BigIntKeyword:
                 return BigIntType.getInstanceID();
             case ts.SyntaxKind.TypeReference:
-                return this.resolveTypeReferenceNode(type as ts.TypeReferenceNode);
+                return this.resolveTypeReferenceNode(type as ts.TypeReferenceNode, genericContext);
             case ts.SyntaxKind.ArrayType:
-                return ArrayType.getOrCreate(this.resolveTypeNode((type as ts.ArrayTypeNode).elementType), 1);
+                return ArrayType.getOrCreate(this.resolveTypeNode((type as ts.ArrayTypeNode).elementType, genericContext), 1);
             case ts.SyntaxKind.UnionType: {
                 const mayTypeIDs: number[] = [];
-                (type as ts.UnionTypeNode).types.forEach(t => mayTypeIDs.push(this.resolveTypeNode(t)));
+                (type as ts.UnionTypeNode).types.forEach(t => mayTypeIDs.push(this.resolveTypeNode(t, genericContext)));
                 return UnionType.getOrCreate(mayTypeIDs);
             }
             case ts.SyntaxKind.IntersectionType: {
                 const intersectionTypeIDs: number[] = [];
-                (type as ts.IntersectionTypeNode).types.forEach(t => intersectionTypeIDs.push(this.resolveTypeNode(t)));
+                (type as ts.IntersectionTypeNode).types.forEach(t => intersectionTypeIDs.push(this.resolveTypeNode(t, genericContext)));
                 return IntersectionType.getOrCreate(intersectionTypeIDs);
             }
             case ts.SyntaxKind.TupleType: {
                 const typeIDs: number[] = [];
-                (type as ts.TupleTypeNode).elements.forEach(element => typeIDs.push(this.resolveTypeNode(element)));
+                (type as ts.TupleTypeNode).elements.forEach(element => typeIDs.push(this.resolveTypeNode(element, genericContext)));
                 return TupleType.getOrCreate(typeIDs);
             }
             case ts.SyntaxKind.NamedTupleMember:
-                return this.resolveTypeNode((type as ts.NamedTupleMember).type);
+                return this.resolveTypeNode((type as ts.NamedTupleMember).type, genericContext);
             case ts.SyntaxKind.LiteralType:
                 return ArkValueTransformer.resolveLiteralTypeNode(type as ts.LiteralTypeNode, this.sourceFile);
             case ts.SyntaxKind.TemplateLiteralType:
                 return this.resolveTemplateLiteralTypeNode(type as ts.TemplateLiteralTypeNode);
             case ts.SyntaxKind.TypeLiteral:
-                return this.resolveTypeLiteralNode(type as ts.TypeLiteralNode);
+                return this.resolveTypeLiteralNode(type as ts.TypeLiteralNode, genericContext);
             case ts.SyntaxKind.FunctionType:
                 return this.resolveFunctionTypeNode(type as ts.FunctionTypeNode);
             case ts.SyntaxKind.ImportType:
@@ -2330,7 +2330,7 @@ export class ArkValueTransformer {
             case ts.SyntaxKind.TypeQuery:
                 return this.resolveTypeQueryNode(type as ts.TypeQueryNode);
             case ts.SyntaxKind.ParenthesizedType:
-                return this.resolveTypeNode((type as ts.ParenthesizedTypeNode).type);
+                return this.resolveTypeNode((type as ts.ParenthesizedTypeNode).type, genericContext);
             case ts.SyntaxKind.TypeOperator:
                 return this.resolveTypeOperatorNode(type as ts.TypeOperatorNode);
             default:
@@ -2458,11 +2458,17 @@ export class ArkValueTransformer {
         return templateTypeIDs[0];
     }
 
-    private resolveTypeReferenceNode(typeReferenceNode: ts.TypeReferenceNode): number {
+    private resolveTypeReferenceNode(typeReferenceNode: ts.TypeReferenceNode, genericContext?: Map<string, number>): number {
         const typeReferenceFullName = ts.isIdentifier(typeReferenceNode.typeName) ? cloneText(typeReferenceNode.typeName.text) :
             cloneText(typeReferenceNode.typeName.getText(this.sourceFile));
         if (typeReferenceFullName === Builtin.OBJECT) {
             return Builtin.OBJECT_CLASS_TYPE_ID;
+        }
+        if (genericContext !== undefined) {
+            const genericID = genericContext.get(typeReferenceFullName);
+            if (genericID !== undefined) {
+                return genericID;
+            }
         }
         const aliasTypeAndStmt = this.aliasTypeMap.get(typeReferenceFullName);
 
@@ -2470,7 +2476,7 @@ export class ArkValueTransformer {
         if (typeReferenceNode.typeArguments) {
             genericTypeIDs = [];
             for (const typeArgument of typeReferenceNode.typeArguments) {
-                genericTypeIDs.push(this.resolveTypeNode(typeArgument));
+                genericTypeIDs.push(this.resolveTypeNode(typeArgument, genericContext));
             }
         }
 
@@ -2500,7 +2506,7 @@ export class ArkValueTransformer {
         }
     }
 
-    private resolveTypeLiteralNode(typeLiteralNode: ts.TypeLiteralNode): number {
+    private resolveTypeLiteralNode(typeLiteralNode: ts.TypeLiteralNode, genericContext?: Map<string, number>): number {
         const declaringNamespace = this.declaringNamespace;
         const anonymousClass = new ArkClass(this.declaringFile.getFileSigID(), declaringNamespace?.getNamespaceSigID());
         if (declaringNamespace) {
@@ -2508,6 +2514,9 @@ export class ArkValueTransformer {
             declaringNamespace.addArkClass(anonymousClass);
         } else {
             buildNormalArkClassFromArkFile(typeLiteralNode, this.declaringFile, anonymousClass, this.sourceFile);
+        }
+        if (genericContext !== undefined && genericContext.size > 0) {
+            return ClassType.getOrCreate(anonymousClass.getSignature(), [...genericContext.values()]);
         }
         return ClassType.getOrCreate(anonymousClass.getSignature());
     }

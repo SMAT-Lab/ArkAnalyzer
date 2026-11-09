@@ -693,6 +693,7 @@ export class StmtInference extends ArkModelInference {
     }
 
     public transferLeft2Right(rightOp: Value, leftType: Type, method: ArkMethod): Stmt[] | undefined {
+        leftType = TypeInference.upgradeRetiredType(leftType);
         if (TypeInference.isUnclearType(leftType)) {
             return undefined;
         }
@@ -705,6 +706,7 @@ export class StmtInference extends ArkModelInference {
     }
 
     public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
+        rightType = TypeInference.upgradeRetiredType(rightType);
         if (TypeInference.isUnclearType(rightType) || rightType instanceof UndefinedType || rightType instanceof NullType) {
             return undefined;
         }
@@ -719,6 +721,7 @@ export class StmtInference extends ArkModelInference {
      * @returns {Stmt[] | undefined} Array of statements impacted by the type update
      */
     public updateValueType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
+        TypeInference.refreshHolderType(target);
         const type = target.getType();
         if (type !== srcType && (TypeInference.isUnclearType(type) || type instanceof UndefinedType || type instanceof NullType)) {
             if (target instanceof Local) {

@@ -596,7 +596,7 @@ export class ModelUtils {
         if (arkBaseModel instanceof ArkClass) {
             return resolveChild(ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs()));
         } else if (arkBaseModel instanceof ArkNamespace) {
-            return AnnotationNamespaceType.getInstance(arkBaseModel.getSignature());
+            return resolveChild(AnnotationNamespaceType.getOrCreate(arkBaseModel.getSignature()));
         } else if (arkBaseModel instanceof ArkMethod) {
             return arkBaseModel.getSignature().getFunctionType();
         } else if (arkBaseModel instanceof ArkField) {

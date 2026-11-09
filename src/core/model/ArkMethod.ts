@@ -15,7 +15,7 @@
 
 import { ArkParameterRef, ArkThisRef } from '../base/Ref';
 import { ArkAssignStmt, ArkReturnStmt, ArkReturnVoidStmt, Stmt } from '../base/Stmt';
-import { FunctionType, GenericType, Type, internChild, resolveChild } from '../base/Type';
+import { expandHeldTypeIDs, FunctionType, GenericType, Type, internChild, resolveChild } from '../base/Type';
 import { Value } from '../base/Value';
 import { Cfg } from '../graph/Cfg';
 import { ViewTree } from '../graph/ViewTree';
@@ -648,6 +648,13 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     /** @internal */
     public getGenericTypeIDs(): number[] | undefined {
         return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.genericTypeIDs.flatMap(expandHeldTypeIDs);
     }
 
     public isGenericsMethod(): boolean {

@@ -93,6 +93,10 @@ export function internChild(type: Type): number {
     return SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getOrCreateId(type);
 }
 
+export function getExistingID(type: Type): number | null {
+    return SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.getExistingId(type);
+}
+
 function internChildren(types: Type[] | undefined): number[] | undefined {
     if (types === undefined) {
         return undefined;
@@ -117,6 +121,15 @@ function resolveChildren(typeIDs: number[] | undefined): Type[] | undefined {
     return typeIDs.map(id => tc.get(id) ?? UnknownType.getInstance());
 }
 
+/** 单个 TypeID 连同其全部树内子孙（含自身）——递归由 Type 层 getHeldTypeIDs 多态覆写承担（树内严格 DAG 保证终止）。 */
+export function expandHeldTypeIDs(typeID: number): number[] {
+    const childIDs = resolveChild(typeID).getHeldTypeIDs();
+    if (childIDs === undefined) {
+        return [typeID];
+    }
+    return [typeID, ...childIDs];
+}
+
 export function typeIDArrayEquals(a: number[] | undefined, b: number[] | undefined): boolean {
     if (a === b) {
         return true;
@@ -139,6 +152,11 @@ export abstract class Type {
     /** True if this type can contain other types and thus participate in cycles */
     protected canParticipateInCycle(): boolean {
         return false;
+    }
+
+    /** 全部树内子孙 TypeID（不含自身——实例不持有自身 ID；调用方自行补首元素），无子返回 undefined（零分配）。 */
+    public getHeldTypeIDs(): number[] | undefined {
+        return undefined;
     }
 
     /**
@@ -298,6 +316,13 @@ export class UnknownType extends Type {
 export class UnclearReferenceType extends Type {
     private name: string;
     private realGenericTypeIDs?: number[];
+
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.realGenericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+    }
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -675,6 +700,10 @@ export class UnionType extends Type {
         return true;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return [...this.typeIDs, this.currTypeID].flatMap(expandHeldTypeIDs);
+    }
+
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
@@ -784,6 +813,10 @@ export class IntersectionType extends Type {
 
     protected canParticipateInCycle(): boolean {
         return true;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return [...this.typeIDs].flatMap(expandHeldTypeIDs);
     }
 
     /**
@@ -937,6 +970,13 @@ export class FunctionType extends Type {
         return true;
     }
 
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.realGenericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+    }
+
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
@@ -992,12 +1032,11 @@ export class FunctionType extends Type {
             if (sig !== undefined) {
                 return sig;
             }
-            // 惰性物化：已迁移 → 替换记录直达 formal（tempSigID 保留作痕迹）。
+            // 纯读：已迁移 → 替换记录直达 formal，不缓存不改字段。
             const formalId = reg.tempMethodSigCanonicalizer.getReplacement(this.tempSigID);
             if (formalId !== -1) {
                 const formalSig = reg.methodSigCanonicalizer.get(formalId);
                 if (formalSig !== undefined) {
-                    this.methodSigID = formalId;
                     return formalSig;
                 }
             }
@@ -1075,6 +1114,14 @@ export class ClosureType extends FunctionType {
         this.hashCode = hashCombineU32(this.hashCode, this.lexicalEnvID);
     }
 
+    public getHeldTypeIDs(): number[] {
+        const ids = super.getHeldTypeIDs();
+        if (ids === undefined) {
+            return expandHeldTypeIDs(this.lexicalEnvID);
+        }
+        return [...ids, ...expandHeldTypeIDs(this.lexicalEnvID)];
+    }
+
     /**
      * 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。
      * lexicalEnvID 为 ClosureType 的必传身份分量，置于第三参以兼容父类静态签名
@@ -1124,6 +1171,13 @@ export class ClassType extends Type {
 
     protected getDisplayNameForCycle(): string {
         return this.getClassSignature().toString();
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.realGenericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
     }
 
     /**
@@ -1180,12 +1234,12 @@ export class ClassType extends Type {
             if (sig !== undefined) {
                 return sig;
             }
-            // 惰性物化：已迁移（slot 置空）→ 替换记录直达 formal（"下一处直接使用 formal ID"）；tempSigID 保留作"曾 temp"审计痕迹。
+            // 纯读：已迁移（slot 置空）→ 替换记录直达 formal，不缓存不改字段。
+            // 升级由推导器经工厂构造新值 + 写回持有者完成（不可变化演进），旧行保持原样待回收。
             const formalId = reg.tempClassSigCanonicalizer.getReplacement(this.tempSigID);
             if (formalId !== -1) {
                 const formalSig = reg.classSigCanonicalizer.get(formalId);
                 if (formalSig !== undefined) {
-                    this.classSigID = formalId;
                     return formalSig;
                 }
             }
@@ -1193,6 +1247,11 @@ export class ClassType extends Type {
         throw new Error('ClassType has no signature');
     }
 
+    /**
+     * @deprecated 表内 canonical 行的身份字段不可后置变异（TY4/单轨不变式）。演进经
+     * {@link ClassType.getOrCreate} 构造新值 + 写回持有者（{@link TypeInference.upgradeRetiredType} /
+     * {@link TypeInference.refreshHolderType}）完成。
+     */
     public setClassSignature(newClassSignature: ClassSignature): void {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         if (newClassSignature.isUnclear()) {
@@ -1214,9 +1273,15 @@ export class ClassType extends Type {
         }
     }
 
-    /** @internal Get the formal ClassSigID. */
+    /** @internal Get the formal ClassSigID；temp-held 行（含已迁移）返回 -1 或经替换记录读出 formal 归宿（读侧视图，不物化字段）。 */
     public getClassSigID(): number {
-        return this.classSigID;
+        if (this.classSigID >= 0) {
+            return this.classSigID;
+        }
+        if (this.tempSigID !== undefined) {
+            return SignatureCanonicalizerRegistry.getInstance().tempClassSigCanonicalizer.getReplacement(this.tempSigID);
+        }
+        return -1;
     }
 
     /** @internal Get the temp sigID for the unresolved-signature registration. */
@@ -1249,11 +1314,11 @@ export class ClassType extends Type {
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        const classSignature = this.getClassSignature();
-        if (classSignature.getDeclaringFileSigID() === 0) {
+        if (this.tempSigID !== undefined || this.classSigID === 0) {
             return true;
         }
-        return classSignature.getClassName() === PROMISE && !this.getRealGenericTypes();
+        const sig = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.get(this.classSigID);
+        return sig !== undefined && sig.getClassName() === PROMISE && !this.getRealGenericTypes();
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -1288,8 +1353,12 @@ export class ArrayType extends Type {
         return true;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.baseTypeID);
+    }
+
     /**
-     * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
+     * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
      */
     constructor(baseType: Type, dimension: number, readonlyFlag?: boolean);
     constructor(baseTypeID: number, dimension: number, readonlyFlag?: boolean);
@@ -1408,6 +1477,10 @@ export class TupleType extends Type {
         return true;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return [...this.typeIDs].flatMap(expandHeldTypeIDs);
+    }
+
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
@@ -1510,6 +1583,17 @@ export class AliasType extends Type implements ArkExport {
     protected modifiers?: number;
     private genericTypeIDs?: number[];
     private realGenericTypeIDs?: number[];
+
+    public getHeldTypeIDs(): number[] {
+        const own: number[] = [this.originalTypeID];
+        if (this.genericTypeIDs !== undefined) {
+            own.push(...this.genericTypeIDs);
+        }
+        if (this.realGenericTypeIDs !== undefined) {
+            own.push(...this.realGenericTypeIDs);
+        }
+        return own.flatMap(expandHeldTypeIDs);
+    }
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -1614,12 +1698,6 @@ export class AliasType extends Type implements ArkExport {
         if (this.originalTypeID > 0) {
             return false;
         }
-        // The alias propagates the unclear semantics of its original type.
-        // 旧快照（unclear 侧）向声明处取最新——演进产物落 formal 正 ID（快路径返回），新旧快照判定收敛。
-        const latest = this.getLatestFromDeclaration();
-        if (latest !== this) {
-            return latest.isUnclearWithVisited(visited);
-        }
         return resolveChild(this.originalTypeID).isUnclearWithVisited(visited);
     }
 
@@ -1723,6 +1801,20 @@ export class GenericType extends Type {
     private defaultTypeID?: number;
     private constraintID?: number;
     private index: number = 0;
+
+    public getHeldTypeIDs(): number[] | undefined {
+        const own: number[] = [];
+        if (this.defaultTypeID !== undefined) {
+            own.push(this.defaultTypeID);
+        }
+        if (this.constraintID !== undefined) {
+            own.push(this.constraintID);
+        }
+        if (own.length === 0) {
+            return undefined;
+        }
+        return own.flatMap(expandHeldTypeIDs);
+    }
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -1863,24 +1955,29 @@ export abstract class AnnotationType extends Type {
 }
 
 export class AnnotationNamespaceType extends AnnotationType {
-    private namespaceSignature: NamespaceSignature = NamespaceSignature.DEFAULT;
+    private readonly namespaceSignature: NamespaceSignature;
 
-    public static getInstance(signature: NamespaceSignature): AnnotationNamespaceType {
-        const type = new AnnotationNamespaceType(signature.getNamespaceName());
-        type.setNamespaceSignature(signature);
-        return type;
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    public static getOrCreate(namespaceSignature: NamespaceSignature): number {
+        const candidate = new AnnotationNamespaceType(namespaceSignature.getNamespaceName(), namespaceSignature);
+        return internChild(candidate);
     }
 
     public getNamespaceSignature(): NamespaceSignature {
         return this.namespaceSignature;
     }
 
-    public setNamespaceSignature(signature: NamespaceSignature): void {
-        this.namespaceSignature = signature;
+    constructor(originType: string, namespaceSignature: NamespaceSignature) {
+        super(originType);
+        this.namespaceSignature = namespaceSignature;
+        this.hashCode = hashCombineU32(hashString32('AnnotationNamespaceType'), namespaceSignature.getHashCode());
     }
 
-    constructor(originType: string) {
-        super(originType);
+    public equals(other: Type): boolean {
+        if (!(other instanceof AnnotationNamespaceType)) {
+            return false;
+        }
+        return this.namespaceSignature.equals(other.namespaceSignature);
     }
 
     public getOriginType(): string {
@@ -1944,12 +2041,11 @@ export class LexicalEnvType extends Type {
             if (sig !== undefined) {
                 return sig;
             }
-            // 惰性物化：已迁移 → 替换记录直达 formal（tempSigID 保留作痕迹）。
+            // 纯读：已迁移 → 替换记录直达 formal，不缓存不改字段。
             const formalId = reg.tempMethodSigCanonicalizer.getReplacement(this.tempSigID);
             if (formalId !== -1) {
                 const formalSig = reg.methodSigCanonicalizer.get(formalId);
                 if (formalSig !== undefined) {
-                    this.nestedMethodSigID = formalId;
                     return formalSig;
                 }
             }
@@ -2042,12 +2138,11 @@ export class EnumValueType extends Type {
             if (sig !== undefined) {
                 return sig;
             }
-            // 惰性物化：已迁移 → 替换记录直达 formal（tempSigID 保留作痕迹）。
+            // 纯读：已迁移 → 替换记录直达 formal，不缓存不改字段。
             const formalId = reg.tempFieldSigCanonicalizer.getReplacement(this.tempSigID);
             if (formalId !== -1) {
                 const formalSig = reg.fieldSigCanonicalizer.get(formalId);
                 if (formalSig !== undefined) {
-                    this.fieldSigID = formalId;
                     return formalSig;
                 }
             }

@@ -14,7 +14,7 @@
  */
 
 import { transfer2UnixPath } from '../../utils/pathTransfer';
-import { ClassType, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
+import { ClassType, expandHeldTypeIDs, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
 import { MethodParameter } from './builder/ArkMethodBuilder';
 import {
     ANONYMOUS_CLASS_PREFIX,
@@ -42,6 +42,10 @@ export class FileSignature {
     private projectName: string;
     private fileName: string;
     private readonly hashCode: number;
+
+    public getHeldTypeIDs(): number[] | undefined {
+        return undefined;
+    }
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): FileSignature {
@@ -102,6 +106,10 @@ export class NamespaceSignature {
     private namespaceName: string;
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
+
+    public getHeldTypeIDs(): number[] | undefined {
+        return undefined;
+    }
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
     private declaringNamespaceSigID?: number;
     private readonly hashCode: number;
@@ -270,6 +278,12 @@ export class ClassSignature {
     private className: string;
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
+
+    /** classTypeID 是懒缓存，若其存在则返回，不存在则返回 undefined。 */
+    public getHeldTypeIDs(): number[] | undefined {
+        return this.classTypeID !== undefined ? [this.classTypeID] : undefined;
+    }
+
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
     private declaringNamespaceSigID?: number;
     /**
@@ -832,6 +846,10 @@ export class FieldSignature {
         return this.typeID;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
+    }
+
     public isStatic(): boolean {
         return this.staticFlag;
     }
@@ -953,6 +971,14 @@ export class MethodSubSignature {
 
     public getReturnTypeID(): number {
         return this.returnTypeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        const ids: number[] = expandHeldTypeIDs(this.returnTypeID);
+        for (const parameter of this.parameters) {
+            ids.push(...parameter.getHeldTypeIDs());
+        }
+        return ids;
     }
 
     public setReturnType(returnType: Type): void {
@@ -1143,6 +1169,15 @@ export class MethodSignature {
             this.functionTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(new FunctionType(this));
         }
         return this.functionTypeID;
+    }
+
+    /** functionTypeID 是懒缓存，若其存在则需要加入结果。 */
+    public getHeldTypeIDs(): number[] {
+        const subIDs = this.methodSubSignature.getHeldTypeIDs();
+        if (this.functionTypeID === undefined) {
+            return subIDs;
+        }
+        return [this.functionTypeID, ...subIDs];
     }
 
     public getFunctionType(): FunctionType {

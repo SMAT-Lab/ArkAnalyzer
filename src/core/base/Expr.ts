@@ -37,8 +37,10 @@ import {
     UndefinedType,
     UnionType,
     UnknownType,
+    expandHeldTypeIDs,
     internChild,
     resolveChild,
+    getExistingID,
 } from './Type';
 import { EMPTY_USES, Value } from './Value';
 import { AbstractFieldRef, AbstractRef, ArkInstanceFieldRef, ArkStaticFieldRef } from './Ref';
@@ -83,6 +85,10 @@ export abstract class AbstractExpr implements Value {
     abstract getTypeID(): number;
 
     abstract toString(): string;
+
+    public getHeldTypeIDs(): number[] | undefined {
+        return undefined;
+    }
 
     public inferType(arkMethod: ArkMethod): AbstractExpr {
         return this;
@@ -263,6 +269,13 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
 
     public getRealGenericTypeIDs(): number[] | undefined {
         return this.realGenericTypeIDs ? [...this.realGenericTypeIDs] : undefined;
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.realGenericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
     }
 
     public setRealGenericTypes(realTypes: Type[] | undefined): void {
@@ -536,6 +549,15 @@ export class ArkNewExpr extends AbstractExpr {
         return this.classTypeID;
     }
 
+    /** @internal 持有写回——非变异化演进的演进端（对齐 inferType 的自写形态）。 */
+    public setClassTypeID(id: number): void {
+        this.classTypeID = id;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.classTypeID);
+    }
+
     public toString(): string {
         return 'new ' + this.getClassType();
     }
@@ -610,9 +632,6 @@ export class ArkNewArrayExpr extends AbstractExpr {
 
     private fromLiteral: boolean;
 
-    /** @internal 数组类型（ArrayType(baseTypeID, 1)）的 TypeID 懒缓存；undefined = 未推导。baseType 的两条变异路径（setBaseType/inferType）负责置空。 */
-    private arrayTypeID?: number;
-
     constructor(baseType: Type, size: Value, fromLiteral?: boolean);
     constructor(baseTypeID: number, size: Value, fromLiteral?: boolean);
     constructor(baseTypeOrID: Type | number, size: Value, fromLiteral: boolean = false) {
@@ -635,10 +654,11 @@ export class ArkNewArrayExpr extends AbstractExpr {
     }
 
     public getTypeID(): number {
-        if (this.arrayTypeID === undefined) {
-            this.arrayTypeID = ArrayType.getOrCreate(this.baseTypeID, 1);
-        }
-        return this.arrayTypeID;
+        return ArrayType.getOrCreate(this.baseTypeID, 1);
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.baseTypeID);
     }
 
     public getType(): ArrayType {
@@ -651,12 +671,10 @@ export class ArkNewArrayExpr extends AbstractExpr {
 
     public setBaseType(newType: Type): void {
         this.baseTypeID = internChild(newType);
-        this.arrayTypeID = undefined;
     }
 
     public setBaseTypeID(id: number): void {
         this.baseTypeID = id;
-        this.arrayTypeID = undefined;
     }
 
     public isFromLiteral(): boolean {
@@ -667,7 +685,6 @@ export class ArkNewArrayExpr extends AbstractExpr {
         const type = TypeInference.inferUnclearedType(this.getBaseType(), arkMethod.getDeclaringArkClass());
         if (type) {
             this.baseTypeID = type;
-            this.arrayTypeID = undefined;
         }
         return this;
     }
@@ -913,6 +930,10 @@ export abstract class AbstractBinopExpr extends AbstractExpr {
             this.setType();
         }
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public getUses(acc: Value[] = []): Value[] {
@@ -1173,6 +1194,10 @@ export class ArkInstanceOfExpr extends AbstractExpr {
         return resolveChild(this.checkTypeID);
     }
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.checkTypeID);
+    }
+
     public setCheckType(type: Type): void {
         this.checkTypeID = internChild(type);
     }
@@ -1248,6 +1273,10 @@ export class ArkCastExpr extends AbstractExpr {
 
     public getTypeID(): number {
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public setType(type: Type): void {
@@ -1448,6 +1477,26 @@ export class AliasTypeExpr extends AbstractExpr {
 
     public getOriginalType(): Type | undefined {
         return this.originalTypeID !== undefined ? resolveChild(this.originalTypeID) : undefined;
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        const own: number[] = [];
+        if (this.originalTypeID !== undefined) {
+            own.push(this.originalTypeID);
+        }
+        if (this.realGenericTypeIDs !== undefined) {
+            own.push(...this.realGenericTypeIDs);
+        }
+        if (this.originalObject instanceof Type) {
+            const id = getExistingID(this.originalObject);
+            if (id !== null) {
+                own.push(id);
+            }
+        }
+        if (own.length === 0) {
+            return undefined;
+        }
+        return own.flatMap(expandHeldTypeIDs);
     }
 
     public setOriginalType(type: Type): Type {

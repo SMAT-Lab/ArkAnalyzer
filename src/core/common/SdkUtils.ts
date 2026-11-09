@@ -15,6 +15,7 @@
 
 import { ArkFile } from '../model/ArkFile';
 import { ArkExport, ExportInfo } from '../model/ArkExport';
+import { AliasType, resolveChild } from '../base/Type';
 import {
     addSystemComponent,
     BUILDIN_SYSTEM_COMPONENT,
@@ -218,8 +219,8 @@ export class SdkUtils {
         file.getDefaultClass()
             .getDefaultArkMethod()
             ?.getBody()
-            ?.getAliasTypeMap()
-            ?.forEach(a => this.loadAPI(a[0], globalMap, true));
+            ?.getAliasTypeMapIDs()
+            ?.forEach(a => this.loadAPI(resolveChild(a[0]) as AliasType, globalMap, true));
         file.getNamespaces().forEach(ns => this.loadAPI(ns, globalMap));
     }
 
@@ -420,8 +421,8 @@ export class SdkUtils {
                     .forEach(local => dist.getBody()?.getLocals().set(local.getName(), local));
                 method
                     .getBody()
-                    ?.getAliasTypeMap()
-                    ?.forEach(type => dist.getBody()?.getAliasTypeMap()?.set(type[0].getName(), type));
+                    ?.getAliasTypeMapIDs()
+                    ?.forEach(([aliasTypeID, stmt], name) => dist.getBody()?.setAliasType(name, aliasTypeID, stmt));
             } else {
                 to.addMethod(method);
             }

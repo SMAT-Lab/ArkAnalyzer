@@ -377,7 +377,7 @@ describe('Temp ID Mechanism Test', () => {
         const { arkField } = setupFieldWith('GenericHost', 'value', new GenericType('T'));
         // 新链路形态：定义点签名（type=T，formal 身份）+ ref 上实参表承载使用点实例化。
         const ref = new ArkInstanceFieldRef(new Local('base'), arkField.getSignature());
-        ref.setRealFieldTypes([NumberType.getInstanceID()]);
+        ref.setRealGenericTypeIDs([NumberType.getInstanceID()]);
 
         // 身份 = 定义点 formal ID；无 temp 注册（原双视图 temp 路由已退役）。
         expect(ref.getFieldSigID()).toBe(arkField.getFieldSigID());
@@ -387,16 +387,16 @@ describe('Temp ID Mechanism Test', () => {
         expect(arkField.getSignature().getType().toString()).toBe('T');
         // getType() 动态组合：T + [number] → number（Expr.realGenericTypes 同构）。
         expect(ref.getType().toString()).toBe('number');
-        ref.setRealFieldTypes([UndefinedType.getInstanceID()]);
+        ref.setRealGenericTypeIDs([UndefinedType.getInstanceID()]);
         expect(ref.getType().toString()).toBe('undefined');
     });
 
     it('generic field: two use sites with different instantiations stay independent', () => {
         const { arkField } = setupFieldWith('GenericHost2', 'value', new GenericType('T'));
         const refA = new ArkInstanceFieldRef(new Local('a'), arkField.getSignature());
-        refA.setRealFieldTypes([NumberType.getInstanceID()]);
+        refA.setRealGenericTypeIDs([NumberType.getInstanceID()]);
         const refB = new ArkInstanceFieldRef(new Local('b'), arkField.getSignature());
-        refB.setRealFieldTypes([StringType.getInstanceID()]);
+        refB.setRealGenericTypeIDs([StringType.getInstanceID()]);
 
         // 两个使用点共享定义点 canonical（身份一致，签名同为 formal 实例）。
         expect(refA.getFieldSignature()).toBe(arkField.getSignature());

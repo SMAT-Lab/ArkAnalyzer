@@ -15,14 +15,13 @@
 
 import { Value } from './Value';
 import { ArkMethod } from '../model/ArkMethod';
-import { IntersectionType, Type, UnclearVisited, UnionType, UnknownType, internChild, resolveChild, typeIDArrayEquals } from './Type';
+import { IntersectionType, Type, UnclearVisited, UnionType, UnknownType, expandHeldTypeIDs, internChild, resolveChild, typeIDArrayEquals } from './Type';
 import { IRInference } from '../common/IRInference';
 import { ArkBaseModel } from '../model/ArkBaseModel';
 import { ModelUtils } from '../common/ModelUtils';
 import { ArkClass } from '../model/ArkClass';
 import { Local } from './Local';
 import { TypeInference } from '../common/TypeInference';
-import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { hashCombineU32, hashString32 } from '../../utils/HashUtils';
 
 /**
@@ -80,6 +79,13 @@ export class TypeQueryExpr extends AbstractTypeExpr {
     /** opValue 的类别化数值投影（构造期缓存，equals/hash 的身份分量；构造器经 recomputeIdentity 确定赋值）。 */
     private identityProjection!: number;
 
+    public getHeldTypeIDs(): number[] | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        return this.genericTypeIDs.flatMap(expandHeldTypeIDs);
+    }
+
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
@@ -100,8 +106,7 @@ export class TypeQueryExpr extends AbstractTypeExpr {
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
     public static getOrCreate(opValue: Value | ArkBaseModel, declaringKey: number, genericTypeIDs?: number[]): number {
         const candidate = new TypeQueryExpr(opValue, declaringKey, genericTypeIDs);
-        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        return internChild(candidate);
     }
 
     /**
@@ -261,6 +266,10 @@ export class TypeQueryExpr extends AbstractTypeExpr {
 export class KeyofTypeExpr extends AbstractTypeExpr {
     private opTypeID: number;
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.opTypeID);
+    }
+
     /**
      * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
      */
@@ -275,8 +284,7 @@ export class KeyofTypeExpr extends AbstractTypeExpr {
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
     public static getOrCreate(opTypeID: number): number {
         const candidate = new KeyofTypeExpr(opTypeID);
-        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        return internChild(candidate);
     }
 
     public getOpType(): Type {

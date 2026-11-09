@@ -21,7 +21,7 @@ import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
 import ts, { ClassElement, EnumMember, ParameterDeclaration, TypeElement } from 'ohos-typescript';
 import { ArkClass, ClassCategory } from '../ArkClass';
 import { buildArkMethodFromArkClass, buildDefaultArkMethodFromArkClass, buildInitMethod, checkAndUpdateMethod } from './ArkMethodBuilder';
-import { buildDecorators, buildGenericType, buildHeritageClauses, buildModifiers, buildTypeParameters, tsNode2Type, unifyDeclaredTypeWithInitializer } from './builderUtils';
+import { buildDecorators, buildHeritageClauses, buildModifiers, buildTypeParameters, tsNode2Type, unifyDeclaredTypeWithInitializer } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import { buildIndexSignature2ArkField, buildProperty2ArkField } from './ArkFieldBuilder';
 import { ArkIRTransformer, DummyStmt } from '../../common/ArkIRTransformer';
@@ -534,7 +534,7 @@ function buildParameterProperty2ArkField(params: ts.NodeArray<ParameterDeclarati
 
         let fieldTypeID: number;
         if (parameter.type) {
-            fieldTypeID = buildGenericType(tsNode2Type(parameter.type, sourceFile, field), field);
+            fieldTypeID = tsNode2Type(parameter.type, sourceFile, field);
         } else {
             fieldTypeID = UnknownType.getInstanceID();
         }

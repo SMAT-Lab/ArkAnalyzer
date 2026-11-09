@@ -15,6 +15,7 @@
 
 import { ArkAssignStmt, Stmt } from '../base/Stmt';
 import { SdkUtils } from '../common/SdkUtils';
+import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { Value } from '../base/Value';
 import { Inference, InferenceFlow } from './Inference';
 import { ArkInstanceFieldRef, ArkParameterRef, ArkStaticFieldRef, ClosureFieldRef } from '../base/Ref';
@@ -25,6 +26,7 @@ import {
     BooleanType,
     ClassType,
     FunctionType,
+    internChild,
     LexicalEnvType,
     NullType,
     resolveChild,
@@ -554,8 +556,20 @@ export class ArkNewExprInference extends ValueInference<ArkNewExpr> {
                 }
             }
         }
-        value.getClassType().setClassSignature(instanceType.getClassSignature());
-        TypeInference.inferRealGenericTypes(value.getClassType().getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+        const currentRealTypes = value.getClassType().getRealGenericTypes();
+        const evolvedTypes = TypeInference.inferRealGenericTypes(currentRealTypes, arkMethod.getDeclaringArkClass());
+        const realTypeIDs = evolvedTypes !== undefined ? evolvedTypes.map(t => internChild(t)) : undefined;
+        const oldClassType = value.getClassType();
+        const oldTempSigID = oldClassType instanceof ClassType ? oldClassType.getTempSigID() : undefined;
+        const newClassTypeID = ClassType.getOrCreate(instanceType.getClassSignature(), realTypeIDs);
+        value.setClassTypeID(newClassTypeID);
+        if (oldTempSigID !== undefined) {
+            const newClassType = resolveChild(newClassTypeID);
+            const newClassSigID = newClassType instanceof ClassType ? newClassType.getClassSigID() : -1;
+            if (newClassSigID > 0) {
+                SignatureCanonicalizerRegistry.getInstance().tempClassSigCanonicalizer.retireWithReplacement(oldTempSigID, newClassSigID);
+            }
+        }
         return undefined;
     }
 }

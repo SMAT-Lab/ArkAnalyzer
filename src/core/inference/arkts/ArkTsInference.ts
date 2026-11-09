@@ -98,24 +98,25 @@ export class ArkTsStmtInference extends StmtInference {
             const originalType = stmt.getAliasTypeExpr().getOriginalType();
             if (originalType) {
                 const oldAliasType = stmt.getAliasType();
-                const evolvedAlias = resolveChild(
-                    AliasType.getOrCreate(
-                        oldAliasType.getName(),
-                        internChild(originalType),
-                        oldAliasType.getSignature(),
-                        oldAliasType.getGenericTypeIDs(),
-                        oldAliasType.getRealGenericTypeIDs()
-                    )
-                ) as AliasType;
+                const evolvedAliasID = AliasType.getOrCreate(
+                    oldAliasType.getName(),
+                    internChild(originalType),
+                    oldAliasType.getSignature(),
+                    oldAliasType.getGenericTypeIDs(),
+                    oldAliasType.getRealGenericTypeIDs()
+                );
+                const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
                 evolvedAlias.setModifiers(oldAliasType.getModifiers());
                 stmt.setAliasType(evolvedAlias);
-                method.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
+                method.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
             }
         }
         return super.typeSpread(stmt, method);
     }
 
     public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
+        rightType = TypeInference.upgradeRetiredType(rightType);
+        TypeInference.refreshHolderType(leftOp);
         // An unclear ClassType with fully-resolved real type args still carries information
         // (e.g. IterableIterator<number> stubs) and should propagate to the left operand.
         const realArgs = rightType instanceof ClassType ? rightType.getRealGenericTypes() : undefined;
@@ -158,6 +159,7 @@ export class ArkTsStmtInference extends StmtInference {
 
     public static updateGlobalRef(ref: Value | null, srcType: Type): Stmt[] | undefined {
         if (ref instanceof Local) {
+            TypeInference.refreshHolderType(ref);
             let leftType = ref.getType();
             if (TypeInference.isTypeCanBeOverride(leftType)) {
                 leftType = srcType;

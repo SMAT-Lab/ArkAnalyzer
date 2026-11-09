@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, GenericType, internChild, resolveChild, Type, UnknownType } from '../base/Type';
+import { ClassType, expandHeldTypeIDs, GenericType, internChild, resolveChild, Type, UnclearReferenceType, UnknownType } from '../base/Type';
 import { ViewTree } from '../graph/ViewTree';
 import { ArkField } from './ArkField';
 import { ArkFile, Language } from './ArkFile';
@@ -447,18 +447,37 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         let superClassWithInfo = this.heritageClasses.get(heritageClassName);
         let superClass = superClassWithInfo?.baseClass;
         if (superClass === undefined) {
+            let baseName = heritageClassName;
+            let genericArgsStr: string | undefined;
+            const ltIdx = heritageClassName.indexOf('<');
+            if (ltIdx >= 0) {
+                const gtIdx = heritageClassName.lastIndexOf('>');
+                if (gtIdx > ltIdx) {
+                    baseName = heritageClassName.substring(0, ltIdx) + heritageClassName.substring(gtIdx + 1);
+                    genericArgsStr = heritageClassName.substring(ltIdx + 1, gtIdx);
+                }
+            }
             let typeID =
-                TypeInference.inferUnclearRefName(heritageClassName, this) ??
-                TypeInference.inferUnclearRefName(heritageClassName, this.getDeclaringArkFile().getDefaultClass());
+                TypeInference.inferUnclearRefName(baseName, this) ??
+                TypeInference.inferUnclearRefName(baseName, this.getDeclaringArkFile().getDefaultClass());
             let type = typeID ? resolveChild(typeID) : null;
             if (type) {
                 type = TypeInference.replaceAliasType(type);
             }
             if (type instanceof ClassType && (superClass = this.getDeclaringArkFile().getScene().getClass(type.getClassSignature()))) {
                 superClass.addExtendedClass(this);
-                const realGenericTypeIDs = type.getRealGenericTypeIDs();
-                if (realGenericTypeIDs !== undefined) {
-                    this.realTypeIDs = [...realGenericTypeIDs];
+                if (genericArgsStr) {
+                    const realGenericTypeIDs = genericArgsStr.split(',').map(arg => {
+                        const trimmed = arg.trim();
+                        const argTypeID = TypeInference.inferUnclearRefName(trimmed, this);
+                        return argTypeID ?? UnclearReferenceType.getOrCreate(trimmed);
+                    });
+                    this.realTypeIDs = realGenericTypeIDs;
+                } else {
+                    const realGenericTypeIDs = type.getRealGenericTypeIDs();
+                    if (realGenericTypeIDs !== undefined) {
+                        this.realTypeIDs = [...realGenericTypeIDs];
+                    }
                 }
             }
             superClassWithInfo = {
@@ -668,6 +687,20 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     /** @internal */
     public getGenericsTypeIDs(): number[] | undefined {
         return this.genericsTypeIDs !== undefined ? [...this.genericsTypeIDs] : undefined;
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        const own: number[] = [];
+        if (this.realTypeIDs !== undefined) {
+            own.push(...this.realTypeIDs);
+        }
+        if (this.genericsTypeIDs !== undefined) {
+            own.push(...this.genericsTypeIDs);
+        }
+        if (own.length === 0) {
+            return undefined;
+        }
+        return own.flatMap(expandHeldTypeIDs);
     }
 
     public setGenericsTypes(genericsTypes: GenericType[]): void {

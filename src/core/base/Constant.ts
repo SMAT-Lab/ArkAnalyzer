@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { BigIntType, BooleanType, internChild, NullType, NumberType, resolveChild, StringType, Type, UndefinedType } from './Type';
+import { BigIntType, BooleanType, expandHeldTypeIDs, internChild, NullType, NumberType, resolveChild, StringType, Type, UndefinedType } from './Type';
 import { EMPTY_USES, Value } from './Value';
 import { NULL_KEYWORD, UNDEFINED_KEYWORD } from '../common/TSConst';
 
@@ -57,6 +57,10 @@ export class Constant implements Value {
 
     public getTypeID(): number {
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     /**

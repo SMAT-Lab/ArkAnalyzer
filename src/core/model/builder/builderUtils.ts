@@ -453,6 +453,30 @@ export function tsNode2Type(
     }
 }
 
+function lookupGenericTypeByName(name: string, arkInstance: ArkMethod | ArkClass | ArkField): number | undefined {
+    if (arkInstance instanceof ArkMethod) {
+        const found = arkInstance.getGenericTypes()?.find(t => t.getName() === name);
+        if (found) {
+            return internChild(found);
+        }
+        const classFound = arkInstance.getDeclaringArkClass().getGenericsTypes()?.find(t => t.getName() === name);
+        if (classFound) {
+            return internChild(classFound);
+        }
+    } else if (arkInstance instanceof ArkClass) {
+        const found = arkInstance.getGenericsTypes()?.find(t => t.getName() === name);
+        if (found) {
+            return internChild(found);
+        }
+    } else if (arkInstance instanceof ArkField) {
+        const found = arkInstance.getDeclaringArkClass().getGenericsTypes()?.find(t => t.getName() === name);
+        if (found) {
+            return internChild(found);
+        }
+    }
+    return undefined;
+}
+
 function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     let realGenericTypeIDs: number[] | undefined;
     if (typeNode.typeArguments) {
@@ -469,6 +493,10 @@ function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: 
         let parameterTypeStr = cloneText(referenceNodeName.text);
         if (parameterTypeStr === Builtin.OBJECT) {
             return Builtin.OBJECT_CLASS_TYPE_ID;
+        }
+        let genericID = lookupGenericTypeByName(parameterTypeStr, arkInstance);
+        if (genericID !== undefined) {
+            return genericID;
         }
         return UnclearReferenceType.getOrCreate(parameterTypeStr, realGenericTypeIDs);
     }

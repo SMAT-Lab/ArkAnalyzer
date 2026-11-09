@@ -17,7 +17,19 @@ import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { BaseSignature, ClassSignature, FieldSignature } from '../model/ArkSignature';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { Local } from './Local';
-import { AnyType, ArrayType, ClassType, GenericType, internChild, LexicalEnvType, resolveChild, StringType, Type, UnknownType } from './Type';
+import {
+    AnyType,
+    ArrayType,
+    ClassType,
+    expandHeldTypeIDs,
+    GenericType,
+    internChild,
+    LexicalEnvType,
+    resolveChild,
+    StringType,
+    Type,
+    UnknownType,
+} from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkMethod } from '../model/ArkMethod';
@@ -37,6 +49,10 @@ export abstract class AbstractRef implements Value {
     abstract getType(): Type;
 
     abstract getTypeID(): number;
+
+    public getHeldTypeIDs(): number[] | undefined {
+        return undefined;
+    }
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
         return this;
@@ -137,7 +153,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
     private fieldSigID!: number;
     /**  @internal temp FieldSigID（索引表）。undefined = formal 路径。*/
     private tempFieldSigID?: number;
-    private realFieldTypeIDs?: number[];
+    private realGenericTypeIDs?: number[];
 
     constructor(fieldSignature: FieldSignature) {
         super();
@@ -228,6 +244,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
                 return;
             }
             const oldDeclTempId = tempFieldSig.getDeclaringClassTempSigID();
+            const oldDeclTempSig = oldDeclTempId !== undefined ? reg.tempClassSigCanonicalizer.get(oldDeclTempId) : undefined;
             tempFieldSig.applyFields(fieldName, declaringOrID, type, staticFlag, namespaceDeclared);
             const existingId = reg.fieldSigCanonicalizer.getExistingId(tempFieldSig);
             if (existingId === -1) {
@@ -241,8 +258,17 @@ export abstract class AbstractFieldRef extends AbstractRef {
             this.tempFieldSigID = undefined;
             reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, existingId);
             // declaring 联动：新值 declaring 为 formal class 时同步收敛 temp class 行。
+            // 同名迁移限定：stub 是按名字注册的类型占位（值语义去重下被多个上下文共享），
+            // 跨名迁移（如 stub 'Object' → ObjectConstructor）会偷换替换链的语义，
+            // 使共享该 stub 的其他持有者反查物化到错误的类型——只在同名时收敛。
             const declSig = tempFieldSig.getDeclaringSignature();
-            if (oldDeclTempId !== undefined && declSig instanceof ClassSignature && !declSig.isUnclear()) {
+            if (
+                oldDeclTempId !== undefined &&
+                oldDeclTempSig !== undefined &&
+                declSig instanceof ClassSignature &&
+                !declSig.isUnclear() &&
+                declSig.getClassName() === oldDeclTempSig.getClassName()
+            ) {
                 const declFormalId = tempFieldSig.getDeclaringClassSigID();
                 if (declFormalId !== undefined && declFormalId > 0) {
                     reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
@@ -300,9 +326,18 @@ export abstract class AbstractFieldRef extends AbstractRef {
             if (S !== undefined) {
                 // declaring 联动（毕业的组成部分）：旧 declaring temp 行同步收敛，
                 // 共享该 declaring stub 的持有者经替换记录自动跟随。
+                // 同名迁移限定：与 updateFieldSignature 的联动同款校验——跨名迁移
+                // 会偷换共享 stub 的替换链语义（值/类型上下文混淆），只在同名时收敛。
                 const oldDeclTempId = S.getDeclaringClassTempSigID();
                 const declFormalId = canonical.getDeclaringClassSigID();
-                if (oldDeclTempId !== undefined && declFormalId !== undefined && declFormalId > 0) {
+                const oldDeclTempSig = oldDeclTempId !== undefined ? reg.tempClassSigCanonicalizer.get(oldDeclTempId) : undefined;
+                if (
+                    oldDeclTempId !== undefined &&
+                    oldDeclTempSig !== undefined &&
+                    declFormalId !== undefined &&
+                    declFormalId > 0 &&
+                    reg.classSigCanonicalizer.get(declFormalId)?.getClassName() === oldDeclTempSig.getClassName()
+                ) {
                     reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
                 }
                 reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, formalId);
@@ -336,20 +371,24 @@ export abstract class AbstractFieldRef extends AbstractRef {
         return this.tempFieldSigID;
     }
 
-    /** @internal Get the generic instantiation real types of the field (Expr.realGenericTypes 同构)。 */
-    public getRealFieldTypes(): Type[] | undefined {
-        return this.realFieldTypeIDs?.map(id => resolveChild(id));
+    /** @internal 实例版：泛型实例化的实参列表（AbstractInvokeExpr.realGenericTypes 同构）。 */
+    public getRealGenericTypes(): Type[] | undefined {
+        return this.realGenericTypeIDs?.map(id => resolveChild(id));
     }
 
-    /** @internal Set the generic instantiation real types. */
-    public setRealFieldTypes(realTypes?: number[]): void {
-        this.realFieldTypeIDs = realTypes;
+    /** @internal Set the generic instantiation real type IDs. */
+    public setRealGenericTypeIDs(ids?: number[]): void {
+        this.realGenericTypeIDs = ids;
+    }
+
+    public getHeldTypeIDs(): number[] | undefined {
+        return this.realGenericTypeIDs !== undefined ? this.realGenericTypeIDs.flatMap(expandHeldTypeIDs) : undefined;
     }
 
     public getType(): Type {
         const type = this.getFieldSignature().getType();
-        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realFieldTypeIDs) {
-            return TypeInference.replaceTypeWithReal(type, this.getRealFieldTypes());
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realGenericTypeIDs) {
+            return TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes());
         }
         return type;
     }
@@ -464,6 +503,10 @@ export class ArkParameterRef extends AbstractRef {
         return this.paramTypeID;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.paramTypeID);
+    }
+
     public setType(newType: Type): void {
         this.paramTypeID = internChild(newType);
     }
@@ -507,6 +550,10 @@ export class ArkThisRef extends AbstractRef {
         return this.typeID;
     }
 
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
+    }
+
     public getUses(acc?: Value[]): Value[] {
         return acc ?? EMPTY_USES;
     }
@@ -536,6 +583,10 @@ export class ArkCaughtExceptionRef extends AbstractRef {
 
     public getTypeID(): number {
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public setType(newType: Type): void {
@@ -646,6 +697,10 @@ export class ClosureFieldRef extends AbstractRef {
 
     public getTypeID(): number {
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public setType(type: Type): void {

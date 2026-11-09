@@ -14,7 +14,7 @@
  */
 
 import { Stmt } from './Stmt';
-import { ClassType, FunctionType, Type, internChild, resolveChild } from './Type';
+import { ClassType, expandHeldTypeIDs, FunctionType, Type, internChild, resolveChild } from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkExport, ExportType } from '../model/ArkExport';
@@ -104,6 +104,10 @@ export class Local implements Value, ArkExport {
 
     public setTypeID(id: number): void {
         this.typeID = id;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public getOriginalValue(): Value | null {

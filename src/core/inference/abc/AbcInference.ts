@@ -123,6 +123,7 @@ class AbcStmtInference extends StmtInference {
 
     public static updateGlobalRef(ref: Value | null, srcType: Type): Stmt[] | undefined {
         if (ref instanceof Local) {
+            TypeInference.refreshHolderType(ref);
             let leftType = ref.getType();
             if (TypeInference.isTypeCanBeOverride(leftType)) {
                 leftType = srcType;
@@ -138,6 +139,8 @@ class AbcStmtInference extends StmtInference {
     }
 
     public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
+        rightType = TypeInference.upgradeRetiredType(rightType);
+        TypeInference.refreshHolderType(leftOp);
         const projectName = method.getDeclaringArkFile().getProjectName();
         if (!TypeInference.isUnclearType(rightType) || rightType instanceof GenericType || !TypeInference.isAnonType(rightType, projectName)) {
             let leftType = leftOp.getType();
@@ -154,6 +157,7 @@ class AbcStmtInference extends StmtInference {
     }
 
     public updateValueType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
+        TypeInference.refreshHolderType(target);
         const type = target.getType();
         const projectName = method.getDeclaringArkFile().getProjectName();
         if (type !== srcType && (TypeInference.isUnclearType(type) || !TypeInference.isAnonType(type, projectName))) {

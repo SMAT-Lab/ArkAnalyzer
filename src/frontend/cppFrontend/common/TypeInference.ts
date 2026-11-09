@@ -342,18 +342,17 @@ export class TypeInference {
         if (stmt instanceof ArkAliasTypeDefineStmt && this.isUnclearType(stmt.getAliasType().getOriginalType())) {
             const oldAliasType = stmt.getAliasType();
             const evolvedOriginal = stmt.getAliasTypeExpr().getType();
-            const evolvedAlias = resolveChild(
-                AliasType.getOrCreate(
-                    oldAliasType.getName(),
-                    internChild(evolvedOriginal),
-                    oldAliasType.getSignature(),
-                    oldAliasType.getGenericTypeIDs(),
-                    oldAliasType.getRealGenericTypeIDs()
-                )
-            ) as AliasType;
+            const evolvedAliasID = AliasType.getOrCreate(
+                oldAliasType.getName(),
+                internChild(evolvedOriginal),
+                oldAliasType.getSignature(),
+                oldAliasType.getGenericTypeIDs(),
+                oldAliasType.getRealGenericTypeIDs()
+            );
+            const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
             evolvedAlias.setModifiers(oldAliasType.getModifiers());
             stmt.setAliasType(evolvedAlias);
-            arkMethod.getBody()?.getAliasTypeMap()?.set(evolvedAlias.getName(), [evolvedAlias, stmt]);
+            arkMethod.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
         }
         // 处理ts2cxxFuncMap
         if (stmt instanceof ArkInvokeStmt) {
@@ -463,7 +462,7 @@ export class TypeInference {
         if (arkExport instanceof ArkClass) {
             return resolveChild(ClassType.getOrCreate(arkExport.getSignature(), arkExport.getGenericsTypeIDs()));
         } else if (arkExport instanceof ArkNamespace) {
-            return AnnotationNamespaceType.getInstance(arkExport.getSignature());
+            return resolveChild(AnnotationNamespaceType.getOrCreate(arkExport.getSignature()));
         } else if (arkExport instanceof ArkMethod) {
             return arkExport.getSignature().getFunctionType();
         } else if (arkExport instanceof Local) {
@@ -602,7 +601,7 @@ export class TypeInference {
         } else if (value instanceof AbstractFieldRef) {
             value.getFieldSignature().setType(type);
         } else if (value instanceof ArkNewExpr && type instanceof AliasType && type.getOriginalType() instanceof ClassType) {
-            value.getClassType().setClassSignature((type.getOriginalType() as ClassType).getClassSignature());
+            value.setClassTypeID(ClassType.getOrCreate((type.getOriginalType() as ClassType).getClassSignature()));
         }
     }
 

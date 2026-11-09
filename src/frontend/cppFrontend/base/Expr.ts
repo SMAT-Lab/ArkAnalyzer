@@ -85,9 +85,6 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
 
     private fromLiteral: boolean;
 
-    /** @internal 数组类型（ArrayType(baseTypeID, 1)）的 TypeID 懒缓存；undefined = 未推导。baseType 的两条变异路径（setBaseType/inferType）负责置空。 */
-    private arrayTypeID?: number;
-
     constructor(baseType: Type, size: Value, fromLiteral?: boolean, elementsNumber?: number);
     constructor(baseTypeID: number, size: Value, fromLiteral?: boolean, elementsNumber?: number);
     constructor(baseTypeOrID: Type | number, size: Value, fromLiteral: boolean = false, elementsNumber?: number) {
@@ -121,10 +118,7 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
     }
 
     public getTypeID(): number {
-        if (this.arrayTypeID === undefined) {
-            this.arrayTypeID = ArrayType.getOrCreate(this.baseTypeID, 1);
-        }
-        return this.arrayTypeID;
+        return ArrayType.getOrCreate(this.baseTypeID, 1);
     }
 
     public getType(): ArrayType {
@@ -137,7 +131,6 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
 
     public setBaseType(newType: Type): void {
         this.baseTypeID = internChild(newType);
-        this.arrayTypeID = undefined;
     }
 
     public isFromLiteral(): boolean {
@@ -148,7 +141,6 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
         const typeID = TypeInference.inferUnclearedType(this.getBaseType(), arkMethod.getDeclaringArkClass());
         if (typeID) {
             this.baseTypeID = typeID;
-            this.arrayTypeID = undefined;
         }
         return this;
     }

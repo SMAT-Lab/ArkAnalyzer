@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { Type, UnknownType, internChild, resolveChild } from '../../base/Type';
+import { expandHeldTypeIDs, Type, UnknownType, internChild, resolveChild } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { buildViewTree } from '../../graph/builder/ViewTreeBuilder';
 import { ArkClass, ClassCategory } from '../ArkClass';
@@ -109,7 +109,6 @@ export function buildArkMethodFromArkClass(
     const methodParameters: MethodParameter[] = [];
     let paramsPosition: Map<string, FullPosition> = new Map<string, FullPosition>();
     buildParameters(methodNode.parameters, mtd, sourceFile, paramsPosition).forEach(parameter => {
-        buildGenericType(parameter.getTypeID(), mtd);
         methodParameters.push(parameter);
     });
     let returnTypeID: number = UnknownType.getInstanceID();
@@ -281,6 +280,10 @@ export class MethodParameter implements Value {
 
     public getTypeID(): number {
         return this.typeID;
+    }
+
+    public getHeldTypeIDs(): number[] {
+        return expandHeldTypeIDs(this.typeID);
     }
 
     public setType(type: Type): void {

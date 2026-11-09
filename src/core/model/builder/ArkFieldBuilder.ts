@@ -17,7 +17,7 @@ import ts from 'ohos-typescript';
 import { ArkField, FieldCategory } from '../ArkField';
 import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
 import { ArkClass } from '../ArkClass';
-import { buildDecorators, buildGenericType, buildModifiers, handlePropertyAccessExpression, tsNode2Type } from './builderUtils';
+import { buildDecorators, buildModifiers, handlePropertyAccessExpression, tsNode2Type } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import { FieldSignature } from '../ArkSignature';
 import {  UnknownType } from '../../base/Type';
@@ -67,7 +67,7 @@ export function buildProperty2ArkField(
         field.setQuestionToken(member.questionToken !== undefined);
 
         if (member.type) {
-            fieldTypeID = buildGenericType(tsNode2Type(member.type, sourceFile, cls), field);
+            fieldTypeID = tsNode2Type(member.type, sourceFile, cls);
         }
     }
 
@@ -97,7 +97,7 @@ export function buildIndexSignature2ArkField(member: ts.IndexSignatureDeclaratio
     }
 
     const fieldName = '[' + cloneText(member.parameters[0].getText(sourceFile)) + ']';
-    const fieldTypeID = buildGenericType(tsNode2Type(member.type, sourceFile, field), field);
+    const fieldTypeID = tsNode2Type(member.type, sourceFile, field);
     // staticFlag 与 addField 分流基准（field.isStatic()，读 modifier）保持一致——index-signature 是实例成员（obj[key] 访问）。硬编码 true 会导致
     // 签名 flag 与 isStatic() 分裂（addField 分流进 instance 数组而签名 flag=true），签名值直查（getFieldWithName）下必 miss。
     const fieldSignature = new FieldSignature(fieldName, cls.getClassSigID(), fieldTypeID, field.isStatic());
