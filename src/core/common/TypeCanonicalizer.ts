@@ -152,6 +152,38 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
     }
 
     /**
+     * Sweep the temp table: removeAt every entry whose scan-time use count is 0
+     * (no holder in the scene references it). Tombstone semantics: the ID is never
+     * recycled; get(tombstoneID) returns undefined from now on.
+     *
+     * The formal table is intentionally NOT swept: dead-ID non-reuse guarantees a
+     * same-value candidate never hash-matches a formal row holding dead child IDs,
+     * and count==0 guarantees no resolveChild consumer — such rows are unreachable
+     * orphans that stay resident until dispose, at a steady ~0.3% (evolution
+     * remnants that cannot be eliminated at the source).
+     *
+     * Safety: DEFAULT (temp idx 0) is anchored by resetUseCounts (count >= 1) and
+     * skipped defensively. Clear singletons (1..11) and Builtin stubs live in the
+     * formal table and are untouched by design.
+     *
+     * @returns number of removed rows
+     */
+    public sweepTemp(): number {
+        if (!this.hasUseCounts()) {
+            return 0;
+        }
+        let removed = 0;
+        const total = this.tempInner.size();
+        for (let idx = 1; idx < total; idx++) {
+            if (this.tempCounts![idx] === 0 && this.tempInner.get(idx) !== undefined) {
+                this.tempInner.removeAt(idx);
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /**
      * @internal 仅供 registry dispose 前清空（旧对象整体丢弃；新代经 internDefaults 重建恒定 ID 布局，
      * 单例静态缓存跨代幂等命中）。直接调用后复用时，单例静态缓存指向的行已不存在且不自动失效。
      */

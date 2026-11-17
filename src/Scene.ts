@@ -294,7 +294,7 @@ export class Scene {
         this.releaseSceneBuilder();
         this.stageStatistics?.endStage(StageName.Builder);
         collectTypeUsage();
-        logger.info(getTypeUsageSummary('post-build'));
+        logger.error(getTypeUsageSummary('post-build'));
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
     }
@@ -309,7 +309,7 @@ export class Scene {
         this.releaseSceneBuilder();
         this.stageStatistics?.endStage(StageName.Builder);
         collectTypeUsage();
-        logger.info(getTypeUsageSummary('post-build'));
+        logger.error(getTypeUsageSummary('post-build'));
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
     }
@@ -956,10 +956,13 @@ export class Scene {
         // Type 使用扫描在 dispose 链与 Validator 之前——计数就位后 TY1 的锚定校验（hasUseCounts）
         // 同批生效；dispose 前完成观测记录。
         collectTypeUsage();
-        logger.info(getTypeUsageSummary('post-infer'));
+        logger.error(getTypeUsageSummary('post-infer'));
+        const sweptTempRows = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.sweepTemp();
+        logger.error(`[TypeSweep] removed ${sweptTempRows} temp rows`);
         this.checkTempSignatureCompleteness();
         if (this.getOptions().validateCanonicalizers === true) {
             CanonicalizerValidator.validateAll();
+            this.stageStatistics?.recordTypeValidationStats('post-infer');
         }
         SdkUtils.dispose();
         ModuleUtils.dispose();

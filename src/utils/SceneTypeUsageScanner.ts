@@ -121,8 +121,14 @@ export function getTypeUsageSummary(phase: string): string {
         }
     }
     let tempUsed = 0;
+    let tempTombstones = 0;
     for (let idx = 0; idx < tempTotal; idx++) {
-        if (tc.getUseCount(idx === 0 ? 0 : -idx) > 0) {
+        const typeID = idx === 0 ? 0 : -idx;
+        if (tc.get(typeID) === undefined) {
+            tempTombstones++;
+            continue;
+        }
+        if (tc.getUseCount(typeID) > 0) {
             tempUsed++;
         }
     }
@@ -140,5 +146,5 @@ export function getTypeUsageSummary(phase: string): string {
             }
         }
     }
-    return `[TypeUsage] ${phase}: formal ${formalTotal} (used ${formalUsed}, unused ${formalTotal - formalUsed}), temp ${tempTotal} (used ${tempUsed}, unused ${tempTotal - tempUsed}), orphan-formal-held-temp ${orphanHeldTemp.size}`;
+    return `[TypeUsage] ${phase}: formal ${formalTotal} (used ${formalUsed}, unused ${formalTotal - formalUsed}), temp ${tempTotal} (used ${tempUsed}, unused ${tempTotal - tempUsed - tempTombstones}, tombstones ${tempTombstones}), orphan-formal-held-temp ${orphanHeldTemp.size}`;
 }

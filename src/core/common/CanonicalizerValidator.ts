@@ -42,6 +42,7 @@ import {
     UnionType,
     UnknownType,
     VoidType,
+    expandHeldTypeIDs,
 } from '../base/Type';
 import { AbstractInvokeExpr } from '../base/Expr';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
@@ -956,7 +957,9 @@ export class CanonicalizerValidator {
         }
     }
 
-    /** T3 值遍历：invoke expr / field ref / GlobalRef 的 temp 声明与嵌套遍历。 */
+    /** T3 值遍历：invoke expr / field ref / GlobalRef 的 temp 声明与嵌套遍历。
+     * AbstractFieldRef/GlobalRef 的 getType 在签名 retire 无归宿时抛出（已知终态）——
+     * 其 temp SigID 已由上方 checkTempHolderID 覆盖，类型遍历对这种 ref 跳过。 */
     private static visitValueHolders(
         value: unknown,
         holderDesc: string,
@@ -972,7 +975,11 @@ export class CanonicalizerValidator {
             this.visitTypeHolders(value.getType(), holderDesc, violations, visitedTypes, reg);
         } else if (value instanceof AbstractFieldRef) {
             this.checkTempHolderID(violations, reg, 'field', value.getTempSigID(), `${holderDesc} (field ref)`);
-            this.visitTypeHolders(value.getType(), holderDesc, violations, visitedTypes, reg);
+            try {
+                this.visitTypeHolders(value.getType(), holderDesc, violations, visitedTypes, reg);
+            } catch {
+                // retired without replacement: type unreachable, temp SigID already covered above
+            }
         } else if (value instanceof GlobalRef) {
             this.visitValueHolders(value.getRef(), holderDesc, violations, visitedTypes, reg);
         }
@@ -1027,42 +1034,73 @@ export class CanonicalizerValidator {
      * 校验 Type 空间的结构不变量，规则如下：
      *
      * TY1   DEFAULT 契约（正向断言）：get(0) 必须返回 UnknownType 单例；
-     *       锚定校验仅在计数已初始化时进行（useCount(0) >= 1——锚定在 resetUseCounts
-     *       集中计数入口建立，未扫描态跳过；DEFAULT 恒不满足轮末回收条件）。
+     *       锚定校验 getUseCount(0) >= 1（count 为表内存储数据，校验的是锚定完整性本身）。
      *
-     * TY2   clear 单例组占用 formal ID 1..11：Any/Boolean/Number/BigInt/String/
-     *       Null/Undefined/Void/Never/LiteralType.TRUE/LiteralType.FALSE 每个的
-     *       getOrCreateId 必须落在 [1,11] 且 get(id) 返回同一单例。违反说明
-     *       internDefaults 顺序被改变或单例空间被污染。
+     * TY2   clear 单例组占用 formal ID 1..11（纯读校验）：getExistingId 必须命中且落在
+     *       [1,11]，get(id) 返回同一单例。违反说明 internDefaults 顺序被改变或单例空间被污染。
      *
      * TY3   formal ID 稠密性：[1, formalSize] 内每个 ID 都必须有条目。
+     *       方案 B（temp-only sweep）下 formal 表永不参与删除——稠密从注册事实升级为
+     *       设计保证，本规则是其守护：任何对 formal 表的 removeAt 立即被抓。
      *
-     * TY4   canonical 自反一致性：每个 formal ID 对应的 canonical 实例再次
-     *       getOrCreateId 必须得到同一 ID。违反说明该实例的 hash/equals 与
-     *       注册态脱节（身份字段构造后被变异——批 3.13/3.14 清理完成前的
-     *       已知风险点，Validator 可提前暴露）。
+     * TY4   canonical 自反一致性（纯读校验）：每个 formal ID 对应的 canonical 实例
+     *       再次 getExistingId 必须命中同一 ID。miss 或漂移说明 hash/equals 与注册态脱节。
      *
-     * TY5   单轨不变式：每个 formal 条目的 isUnclear() 必须为 false（违反说明
-     *       registry 构造后 isUnclear 行为改变——工厂路由与缓存脱节）。
-     *       temp 条目因无 dense 对外枚举 API，不参与本规则的逆向检查。
+     * TY5   formal 行组成完整性（候选记录 + TY9 可达性仲裁）：formal 每行树内引用的
+     *       死子 ID 记录为候选；TY9 的 Scene 可达性遍历仲裁——死子被任何持有者树可达
+     *       = 真违规（报警并附归属），不可达 = 孤儿 formal 的内部残缺（方案 B 合法残留，静默）。
      *
-     * TY6   值唯一性：任意两个不同 formal ID 不得持有 equals() 相等的 Type
-     *       实例（对齐 R5/N5/C5/F5/M5 的 hash 分组 + 组内两两比较模式）。
+     * TY6   值唯一性（formal）：任意两个不同 formal ID 不得持有 equals() 相等的 Type。
+     *
+     * TY7   temp 残行：temp 非墓碑行 isUnclear() === false 即残行（注册时刻判 unclear 落
+     *       temp、之后判定语义变化的升级残留）。产生端已根治仅剩个位数已知项。
+     *
+     * TY8   值唯一性（temp，含 DEFAULT 作分组起点）：temp 非墓碑行同 TY6 模式——
+     *       temp 同值双行 = hash/equals 缺陷或注册绕表。
+     *
+     * TY9   Scene 可达性守恒：经 getHeldTypeIDs() 接口枚举全部持有点（模型/签名/方法体，
+     *       与扫描器同覆盖面），持有者类型树内的全部 TypeID 经 get() 必须可解析。
+     *       sweep 误删任何被引用行 → 反查 undefined → 违规。校验介质是持有者本身而非
+     *       count——扫描遗漏/计数错乱均不影响本规则的判定独立性。
+     *
+     * TY10  unused formal 行数（异常指标，不进 validateAll boolean，目标 0）：
+     *       无人引用的 formal 行 = 推导残留或产生端未修复项。仅扫描态统计。
+     *
+     * TY11  used temp 行数（异常指标，不进 validateAll boolean，目标 0）：
+     *       推导完成后仍被场景引用的 unclear 类型 = 推导未解析完全的残留。仅扫描态统计。
      *
      * 执行语义：与 formal 签名空间一致——全量执行、不中断、逐条收集。
+     * 输出契约：每规则一行计数（只输出非零规则），干净 = 空数组。
+     * TY1-TY9 决定 validateAll 的 boolean；TY10/TY11 为异常指标仅报告——
+     * includeIndicators=false（validateAll 路径）时不出现在返回值中（仅入 counts 缓存）。
      *
-     * @returns 全部违规描述（空数组 = 空间干净）。
+     * @param includeIndicators true 时 TY10/TY11 指标行也出现在返回值（独立诊断用）；
+     *                          false（默认）= validateAll 语义，仅 TY1-TY9。
+     * @returns 非零规则的计数行（空数组 = TY1-TY9 全部干净）。
      */
-    public static validateTypeSpace(): string[] {
-        const violations: string[] = [];
-        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
+    public static validateTypeSpace(includeIndicators: boolean = false): string[] {
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const tc = reg.typeCanonicalizer;
+        const counts: Record<string, number> = {
+            TY1: 0,
+            TY2: 0,
+            TY3: 0,
+            TY4: 0,
+            TY5: 0,
+            TY6: 0,
+            TY7: 0,
+            TY8: 0,
+            TY9: 0,
+            TY10: 0,
+            TY11: 0,
+        };
 
         const def = tc.get(0);
         if (def !== UnknownType.getInstance()) {
-            violations.push('[type] TY1: get(0) must hold the DEFAULT (UnknownType singleton)');
+            counts.TY1++;
         }
         if (tc.hasUseCounts() && tc.getUseCount(0) < 1) {
-            violations.push('[type] TY1: DEFAULT anchor (useCount >= 1) is missing — DEFAULT row becomes reclaimable');
+            counts.TY1++;
         }
 
         const knownSingletons: { name: string; type: Type }[] = [
@@ -1079,11 +1117,9 @@ export class CanonicalizerValidator {
             { name: 'LiteralType.FALSE', type: LiteralType.FALSE },
         ];
         for (const singleton of knownSingletons) {
-            const id = tc.getOrCreateId(singleton.type);
-            if (id < 1 || id > 11) {
-                violations.push(`[type] TY2: clear singleton ${singleton.name} got ID ${id}, expected within [1, 11]`);
-            } else if (tc.get(id) !== singleton.type) {
-                violations.push(`[type] TY2: clear singleton ${singleton.name} mapped to ID ${id}, but get(${id}) returns a different instance`);
+            const id = tc.getExistingId(singleton.type);
+            if (id === null || id < 1 || id > 11 || tc.get(id) !== singleton.type) {
+                counts.TY2++;
             }
         }
 
@@ -1091,18 +1127,32 @@ export class CanonicalizerValidator {
         if (def !== undefined) {
             byHash.set(def.getHashCode(), [{ id: 0, type: def }]);
         }
+        const formalDeadChildReferrers = new Map<number, number[]>();
         const formalSize = tc.formalSize();
         for (let id = 1; id <= formalSize; id++) {
             const entry = tc.get(id);
             if (entry === undefined) {
-                violations.push(`[type] TY3: formal ID ${id} has no entry — dense invariant broken`);
+                counts.TY3++;
                 continue;
             }
-            if (tc.getOrCreateId(entry) !== id) {
-                violations.push(`[type] TY4: canonical instance at formal ID ${id} re-registers to a different ID — hash/equals desynced from registration state`);
+            if (tc.getExistingId(entry) !== id) {
+                counts.TY4++;
             }
-            if (entry.isUnclear()) {
-                violations.push(`[type] TY5: formal ID ${id} holds an unclear type (${entry.toString()}) — single-track invariant broken`);
+            const heldIDs = expandHeldTypeIDs(id);
+            if (heldIDs !== undefined) {
+                for (const childID of heldIDs) {
+                    if (tc.get(childID) === undefined) {
+                        const referrers = formalDeadChildReferrers.get(childID);
+                        if (referrers !== undefined) {
+                            referrers.push(id);
+                        } else {
+                            formalDeadChildReferrers.set(childID, [id]);
+                        }
+                    }
+                }
+            }
+            if (tc.hasUseCounts() && tc.getUseCount(id) === 0) {
+                counts.TY10++;
             }
             const group = byHash.get(entry.getHashCode());
             if (group !== undefined) {
@@ -1116,57 +1166,156 @@ export class CanonicalizerValidator {
             for (let i = 0; i < group.length; i++) {
                 for (let j = i + 1; j < group.length; j++) {
                     if (group[i].type.equals(group[j].type)) {
-                        violations.push(
-                            `[type] TY6: formal IDs ${group[i].id} and ${group[j].id} hold equal types ` +
-                                `(${group[i].type.toString()}) — hash/equals contract broken`
-                        );
+                        counts.TY6++;
                     }
                 }
             }
         }
 
-        return violations;
-    }
-
-    /**
-     * TY7   temp 侧单轨不变式（升级残行观测，独立于 validateAll）：
-     *       temp 表中每个条目的 isUnclear() 必须为 true。违反 = 注册时刻判 unclear 落
-     *       temp、之后判定语义变化（身份字段变异升级 / 演进中间态对齐）。表归属是注册
-     *       时刻一次性判定（行不搬家），isUnclear() 动态返回 false 但 ID 仍 <= 0，
-     *       单轨不变式 typeID<=0 ⟺ isUnclear() 被破坏。残行属已知行为非结构错误
-     *       （AliasType 演进中间态等），消除依赖 sweep 回收与完整非变异化改造，
-     *       故不进 validateAll 的硬断言，仅作独立观测入口（真实工程诊断用）。
-     *       输出限制：仅报告前 N 条（大工程可能海量违例）。
-     */
-    public static validateUpgradedRemnants(): string[] {
-        const violations: string[] = [];
-        const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        let ty7Count = 0;
-        const TY7_REPORT_LIMIT = 5;
+        const tempByHash: Map<number, { id: number; type: Type }[]> = new Map();
+        if (def !== undefined) {
+            tempByHash.set(def.getHashCode(), [{ id: 0, type: def }]);
+        }
         const tempSize = tc.tempSize();
         for (let idx = 1; idx < tempSize; idx++) {
             const entry = tc.get(-idx);
             if (entry === undefined) {
                 continue;
             }
+            const tempGroup = tempByHash.get(entry.getHashCode());
+            if (tempGroup !== undefined) {
+                tempGroup.push({ id: -idx, type: entry });
+            } else {
+                tempByHash.set(entry.getHashCode(), [{ id: -idx, type: entry }]);
+            }
             if (!entry.isUnclear()) {
-                ty7Count++;
-                if (ty7Count <= TY7_REPORT_LIMIT) {
-                    violations.push(
-                        `[type] TY7: temp ID -${idx} holds a clear type (${entry.toString().substring(0, 60)}) — upgraded remnant, single-track invariant broken`
-                    );
+                counts.TY7++;
+            }
+            if (tc.hasUseCounts() && tc.getUseCount(-idx) > 0) {
+                counts.TY11++;
+            }
+        }
+        for (const group of tempByHash.values()) {
+            for (let i = 0; i < group.length; i++) {
+                for (let j = i + 1; j < group.length; j++) {
+                    if (group[i].type.equals(group[j].type)) {
+                        counts.TY8++;
+                    }
                 }
             }
         }
-        if (ty7Count > TY7_REPORT_LIMIT) {
-            violations.push(`[type] TY7: ... and ${ty7Count - TY7_REPORT_LIMIT} more upgraded remnants (total ${ty7Count})`);
+
+        const reachableIDs = new Set<number>();
+        this.collectSceneReachableIDs(reg, reachableIDs);
+        for (const id of reachableIDs) {
+            if (tc.get(id) === undefined) {
+                counts.TY9++;
+            }
+            const referrers = formalDeadChildReferrers.get(id);
+            if (referrers !== undefined) {
+                counts.TY5 += referrers.length;
+                formalDeadChildReferrers.delete(id);
+            }
+        }
+
+        this.lastTypeSpaceCounts = counts;
+
+        const semantics: Record<string, string> = {
+            TY1: 'DEFAULT contract violations (identity or anchor)',
+            TY2: 'clear singletons misplaced or missing',
+            TY3: 'formal density broken (formal removeAt detected)',
+            TY4: 'hash/equals desynced from registration state',
+            TY5: 'scene-reachable formal rows reference dead child IDs',
+            TY6: 'duplicate-valued formal rows',
+            TY7: 'upgraded remnants in temp table',
+            TY8: 'duplicate-valued temp rows',
+            TY9: 'holder type trees reference dead type IDs',
+            TY10: 'unused formal rows (anomaly indicator, target 0)',
+            TY11: 'used temp rows (anomaly indicator, target 0)',
+        };
+        const violations: string[] = [];
+        const rules = includeIndicators
+            ? ['TY1', 'TY2', 'TY3', 'TY4', 'TY5', 'TY6', 'TY7', 'TY8', 'TY9', 'TY10', 'TY11']
+            : ['TY1', 'TY2', 'TY3', 'TY4', 'TY5', 'TY6', 'TY7', 'TY8', 'TY9'];
+        for (const rule of rules) {
+            if (counts[rule] > 0) {
+                violations.push(`[type] ${rule}: ${counts[rule]} (${semantics[rule]})`);
+            }
         }
         return violations;
     }
 
     /**
+     * 最近一次 validateTypeSpace 运行的全量规则计数副本（含零计数——执行痕迹全可见）。
+     * statistics 读取此缓存，同一轮不重复执行校验。
+     */
+    public static getTypeSpaceCounts(): Record<string, number> {
+        return { ...this.lastTypeSpaceCounts };
+    }
+
+    private static lastTypeSpaceCounts: Record<string, number> = {};
+
+    /**
+     * TY9 Scene 可达性收集：经 getHeldTypeIDs() 接口枚举全部持有点（模型/签名通道外，
+     * 方法体：locals/aliasTypeMapIDs/usedGlobals/stmts.getDefAndUses），每个持有者树内
+     * 全部 TypeID 累积进 reachableIDs（调用方做死 ID 判定与 TY5 仲裁）。
+     */
+    private static collectSceneReachableIDs(reg: SignatureCanonicalizerRegistry, reachableIDs: Set<number>): void {
+        const addAll = (ids: number[] | undefined): void => {
+            if (ids === undefined) {
+                return;
+            }
+            for (const id of ids) {
+                reachableIDs.add(id);
+            }
+        };
+        for (const cls of reg.classSigCanonicalizer.getModels()) {
+            addAll(cls.getHeldTypeIDs());
+        }
+        const sigTables: [number, (i: number) => object | undefined][] = [
+            [reg.fileSigCanonicalizer.size(), i => reg.fileSigCanonicalizer.get(i)],
+            [reg.classSigCanonicalizer.size(), i => reg.classSigCanonicalizer.get(i)],
+            [reg.namespaceSigCanonicalizer.size(), i => reg.namespaceSigCanonicalizer.get(i)],
+            [reg.fieldSigCanonicalizer.size(), i => reg.fieldSigCanonicalizer.get(i)],
+            [reg.methodSigCanonicalizer.size(), i => reg.methodSigCanonicalizer.get(i)],
+            [reg.tempClassSigCanonicalizer.totalRegistered(), i => reg.tempClassSigCanonicalizer.get(i)],
+            [reg.tempMethodSigCanonicalizer.totalRegistered(), i => reg.tempMethodSigCanonicalizer.get(i)],
+            [reg.tempFieldSigCanonicalizer.totalRegistered(), i => reg.tempFieldSigCanonicalizer.get(i)],
+        ];
+        for (const [rowCount, getRow] of sigTables) {
+            for (let i = 0; i < rowCount; i++) {
+                const row = getRow(i);
+                if (row !== undefined && typeof (row as { getHeldTypeIDs?: () => number[] | undefined }).getHeldTypeIDs === 'function') {
+                    addAll((row as { getHeldTypeIDs(): number[] | undefined }).getHeldTypeIDs());
+                }
+            }
+        }
+        for (const method of reg.methodSigCanonicalizer.getModels()) {
+            addAll(method.getHeldTypeIDs());
+            const body = method.getBody();
+            if (body === undefined) {
+                continue;
+            }
+            body.getLocals().forEach(local => addAll(local.getHeldTypeIDs()));
+            body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
+                addAll(expandHeldTypeIDs(aliasTypeID));
+            });
+            body.getUsedGlobals()?.forEach(value => addAll(value.getHeldTypeIDs()));
+            const cfg = body.getCfg();
+            if (cfg) {
+                for (const stmt of cfg.getStmts()) {
+                    for (const value of stmt.getDefAndUses()) {
+                        addAll(value.getHeldTypeIDs());
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * 校验全部已注册空间，输出一份合并汇总（完整全貌，绝不截断）。
-     * @returns 全部空间干净时返回 true。
+     * Type 空间的 TY10/TY11 为异常指标（仅计数报告），不参与本方法的 boolean 语义。
+     * @returns 全部空间干净（TY1-TY9 及各签名空间规则）时返回 true。
      */
     public static validateAll(): boolean {
         const violations = [

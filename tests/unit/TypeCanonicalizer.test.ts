@@ -153,6 +153,73 @@ describe('TypeCanonicalizer Test', () => {
         const a = ArrayType.getOrCreate(NumberType.getInstanceID(), 3);
         expect(a).toBe(ArrayType.getOrCreate(NumberType.getInstanceID(), 3));
     });
+
+    it('sweepTemp is a no-op before any scan (hasUseCounts false)', () => {
+        UnclearReferenceType.getOrCreate('never-scanned');
+        expect(tc().sweepTemp()).toBe(0);
+        expect(tc().get(-1)).toBeDefined();
+    });
+
+    it('sweepTemp removes count-0 rows and keeps count>0 rows and DEFAULT', () => {
+        const usedID = UnclearReferenceType.getOrCreate('used');
+        const unusedID = UnclearReferenceType.getOrCreate('unused');
+        tc().resetUseCounts();
+        tc().addUse(usedID);
+        const removed = tc().sweepTemp();
+        expect(removed).toBe(1);
+        expect(tc().get(unusedID)).toBeUndefined();
+        expect(tc().get(usedID)).toBeDefined();
+        expect(tc().get(0)).toBe(UnknownType.getInstance());
+    });
+
+    it('sweepTemp cascades orphan parent and child when both count 0', () => {
+        const memberID = UnclearReferenceType.getOrCreate('member');
+        const parentID = UnionType.getOrCreate([memberID]);
+        expect(parentID).toBeLessThanOrEqual(0);
+        tc().resetUseCounts();
+        const removed = tc().sweepTemp();
+        expect(removed).toBe(2);
+        expect(tc().get(memberID)).toBeUndefined();
+        expect(tc().get(parentID)).toBeUndefined();
+    });
+
+    it('sweepTemp removes count-0 parent whose child has an independent live path', () => {
+        const sharedID = UnclearReferenceType.getOrCreate('shared');
+        const holderID = ArrayType.getOrCreate(sharedID, 1);
+        const otherHolderID = ArrayType.getOrCreate(sharedID, 2);
+        expect(otherHolderID).not.toBe(holderID);
+        tc().resetUseCounts();
+        tc().addUse(otherHolderID);
+        tc().addUse(sharedID);
+        const removed = tc().sweepTemp();
+        expect(removed).toBe(1);
+        expect(tc().get(holderID)).toBeUndefined();
+        expect(tc().get(sharedID)).toBeDefined();
+        expect(tc().get(otherHolderID)).toBeDefined();
+    });
+
+    it('sweepTemp is idempotent and re-registration gets a fresh ID', () => {
+        const a = UnclearReferenceType.getOrCreate('idem');
+        tc().resetUseCounts();
+        expect(tc().sweepTemp()).toBe(1);
+        expect(tc().sweepTemp()).toBe(0);
+        expect(tc().get(a)).toBeUndefined();
+        const b = UnclearReferenceType.getOrCreate('idem');
+        expect(b).toBeLessThan(a);
+        expect(b).not.toBe(a);
+        expect(tc().get(b)).toBeDefined();
+    });
+
+    it('sweepTemp leaves formal rows untouched', () => {
+        const classSig = new ClassSignature('Keep', 1, undefined);
+        SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(classSig);
+        const formalID = ClassType.getOrCreate(classSig);
+        expect(formalID).toBeGreaterThan(0);
+        tc().resetUseCounts();
+        const removed = tc().sweepTemp();
+        expect(removed).toBe(0);
+        expect(tc().get(formalID)).toBeDefined();
+    });
 });
 
 describe('TypeCanonicalizerValidator Test', () => {

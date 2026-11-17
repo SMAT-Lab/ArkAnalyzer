@@ -33,6 +33,7 @@ export interface StageStatisticsReport {
     summary: ReportSection;
     stages: ReportSection;
     signatures: ReportSection;
+    typeValidation: ReportSection;
     custom: ReportSection;
 }
 
@@ -83,6 +84,7 @@ export class StageStatisticsReporter {
             summary: this.generateSummarySection(data),
             stages: this.generateStagesSection(data),
             signatures: this.generateSignatureSection(data),
+            typeValidation: this.generateTypeValidationSection(data),
             custom: this.generateCustomSection(data),
         };
     }
@@ -180,6 +182,24 @@ export class StageStatisticsReporter {
         };
     }
 
+    private static generateTypeValidationSection(data: StageStatisticsData): ReportSection {
+        const entries: string[] = [];
+        for (const snap of data.typeValidationSnapshots) {
+            entries.push(`[${snap.label}]`);
+            const rules = Object.keys(snap.counts).sort();
+            const line = rules.map(r => `${r}=${snap.counts[r].toLocaleString()}`).join(' ');
+            entries.push(`  ${line}`);
+        }
+        const dataMap: Record<string, string | number> = {};
+        entries.forEach((line, i) => {
+            dataMap[`line${i}`] = line;
+        });
+        return {
+            title: 'Type Validation Statistics',
+            data: dataMap,
+        };
+    }
+
     private static generateCustomSection(data: StageStatisticsData): ReportSection {
         const dataMap: Record<string, string | number> = {};
         data.customCounters.forEach((value, key) => {
@@ -204,6 +224,9 @@ export class StageStatisticsReporter {
         out += this.formatStageSection(report.stages);
         if (Object.keys(report.signatures.data).length > 0) {
             out += this.formatStageSection(report.signatures);
+        }
+        if (Object.keys(report.typeValidation.data).length > 0) {
+            out += this.formatStageSection(report.typeValidation);
         }
         if (Object.keys(report.custom.data).length > 0) {
             out += this.formatSection(report.custom);

@@ -14,6 +14,7 @@
  */
 
 import { SignatureCanonicalizerRegistry, TempSpaceStats } from '../core/common/SignatureCanonicalizerRegistry';
+import { CanonicalizerValidator } from '../core/common/CanonicalizerValidator';
 
 /**
  * Stage Statistics Module
@@ -83,6 +84,17 @@ export interface SignatureStatsSnapshot {
 }
 
 /**
+ * Type-space validation snapshot at a checkpoint (e.g. post-infer).
+ * `counts` holds per-rule violation counts (TY1..TY11, zero included — full execution trace).
+ * Produced by reading the Validator's cached counts — validation itself runs in the
+ * inferTypes finalize when validateCanonicalizers is enabled.
+ */
+export interface TypeValidationSnapshot {
+    label: string;
+    counts: Record<string, number>;
+}
+
+/**
  * Memory snapshot captured at a point in time (all values in MB).
  */
 export interface MemorySnapshot {
@@ -116,6 +128,8 @@ export interface StageStatisticsData {
     customCounters: Map<string, number>;
     /** Signature-space snapshots at checkpoints (post-build / post-infer), in record order. */
     signatureSnapshots: SignatureStatsSnapshot[];
+    /** Type-space validation snapshots at checkpoints, in record order. */
+    typeValidationSnapshots: TypeValidationSnapshot[];
 }
 
 function emptySnapshot(): MemorySnapshot {
@@ -162,6 +176,7 @@ export class StageStatistics {
     private readonly completedStages: StageStatEntry[] = [];
     private readonly customCounters: Map<string, number> = new Map();
     private readonly signatureSnapshots: SignatureStatsSnapshot[] = [];
+    private readonly typeValidationSnapshots: TypeValidationSnapshot[] = [];
 
     constructor(enabled: boolean = false) {
         this.enabled = enabled;
@@ -321,6 +336,21 @@ export class StageStatistics {
     }
 
     /**
+     * Record a Type-space validation snapshot at a checkpoint. Reads the Validator's
+     * cached counts from its most recent run (validateCanonicalizers=true path) —
+     * does not re-execute validation.
+     */
+    public recordTypeValidationStats(label: string): void {
+        if (!this.enabled) {
+            return;
+        }
+        this.typeValidationSnapshots.push({
+            label,
+            counts: CanonicalizerValidator.getTypeSpaceCounts(),
+        });
+    }
+
+    /**
      * Get the complete statistics data. Auto-finishes if still running.
      */
     public getStatistics(): StageStatisticsData {
@@ -340,6 +370,10 @@ export class StageStatistics {
                 formal: { ...s.formal },
                 temp: { class: { ...s.temp.class }, method: { ...s.temp.method }, field: { ...s.temp.field } },
             })),
+            typeValidationSnapshots: this.typeValidationSnapshots.map(s => ({
+                label: s.label,
+                counts: { ...s.counts },
+            })),
         };
     }
 
@@ -352,6 +386,7 @@ export class StageStatistics {
         this.completedStages.length = 0;
         this.customCounters.clear();
         this.signatureSnapshots.length = 0;
+        this.typeValidationSnapshots.length = 0;
         this.startTime = 0;
         this.endTime = 0;
         this.globalSampledPeak = emptySnapshot();
