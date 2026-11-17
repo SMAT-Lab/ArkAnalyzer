@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, expandHeldTypeIDs, GenericType, internChild, resolveChild, Type, UnclearReferenceType, UnknownType } from '../base/Type';
+import { ClassType, forEachHeldTypeID, GenericType, internChild, resolveChild, Type, UnclearReferenceType, UnknownType } from '../base/Type';
 import { ViewTree } from '../graph/ViewTree';
 import { ArkField } from './ArkField';
 import { ArkFile, Language } from './ArkFile';
@@ -132,7 +132,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     private heritageClasses: Map<string, heritageClassWithInfo | undefined> = new Map<string, heritageClassWithInfo | undefined>();
 
     /** @internal 泛形参声明组与泛型实参组的 TypeID 存储（模型层引用消除，D2-6"引用全部经表"）。实例视图经 {@link getGenericsTypes}/{@link getRealTypes} 反查。 */
-    private genericsTypeIDs?: number[];
+    private genericTypeIDs?: number[];
     private realTypeIDs?: number[];
 
     /**
@@ -460,7 +460,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
             let typeID =
                 TypeInference.inferUnclearRefName(baseName, this) ??
                 TypeInference.inferUnclearRefName(baseName, this.getDeclaringArkFile().getDefaultClass());
-            let type = typeID ? resolveChild(typeID) : null;
+            let type = typeID !== null ? resolveChild(typeID) : null;
             if (type) {
                 type = TypeInference.replaceAliasType(type);
             }
@@ -681,42 +681,50 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public getGenericsTypes(): GenericType[] | undefined {
-        return this.genericsTypeIDs?.map(id => resolveChild(id) as GenericType);
+        return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
+    }
+
+    public getGenericsTypeIDs(): number[] | undefined {
+        return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    public getGenericTypeIDWithName(name: string): number | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        for (const id of this.genericTypeIDs) {
+            const gTypeName = (resolveChild(id) as GenericType).getName();
+            if (gTypeName === name) {
+                return id;
+            }
+        }
+        return undefined;
     }
 
     /** @internal */
-    public getGenericsTypeIDs(): number[] | undefined {
-        return this.genericsTypeIDs !== undefined ? [...this.genericsTypeIDs] : undefined;
-    }
-
-    public getHeldTypeIDs(): number[] | undefined {
-        const own: number[] = [];
-        if (this.realTypeIDs !== undefined) {
-            own.push(...this.realTypeIDs);
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.realTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
         }
-        if (this.genericsTypeIDs !== undefined) {
-            own.push(...this.genericsTypeIDs);
+        for (const id of this.genericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
         }
-        if (own.length === 0) {
-            return undefined;
-        }
-        return own.flatMap(expandHeldTypeIDs);
     }
 
     public setGenericsTypes(genericsTypes: GenericType[]): void {
-        this.genericsTypeIDs = genericsTypes.map(t => internChild(t));
+        this.genericTypeIDs = genericsTypes.map(t => internChild(t));
     }
 
     /** @internal 已持 TypeID 的调用方直通入口。 */
     public setGenericsTypeIDs(genericsTypeIDs: number[]): void {
-        this.genericsTypeIDs = [...genericsTypeIDs];
+        this.genericTypeIDs = [...genericsTypeIDs];
     }
 
     public addGenericType(gType: GenericType): void {
-        if (!this.genericsTypeIDs) {
-            this.genericsTypeIDs = [];
+        if (!this.genericTypeIDs) {
+            this.genericTypeIDs = [];
         }
-        this.genericsTypeIDs.push(internChild(gType));
+        this.genericTypeIDs.push(internChild(gType));
     }
 
     /**

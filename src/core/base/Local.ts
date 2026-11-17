@@ -14,7 +14,7 @@
  */
 
 import { Stmt } from './Stmt';
-import { ClassType, expandHeldTypeIDs, FunctionType, Type, internChild, resolveChild } from './Type';
+import { ClassType, forEachHeldTypeID, FunctionType, Type, internChild, resolveChild } from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkExport, ExportType } from '../model/ArkExport';
@@ -24,6 +24,7 @@ import { ModifierType } from '../model/ArkBaseModel';
 import { ArkMethod } from '../model/ArkMethod';
 import { ModelUtils } from '../common/ModelUtils';
 import { THIS_NAME } from '../common/TSConst';
+import { TypeUtils } from '../../utils/TypeUtils';
 
 /**
  * @category core/base
@@ -58,10 +59,10 @@ export class Local implements Value, ArkExport {
     public inferType(arkMethod: ArkMethod): Local {
         if (this.name === THIS_NAME && this.typeID === 0) {
             const declaringArkClass = arkMethod.getDeclaringArkClass();
-            this.typeID = internChild(new ClassType(declaringArkClass.getSignature(), declaringArkClass.getRealTypes()));
-        } else if (!this.name.startsWith(NAME_PREFIX) && TypeInference.isUnclearType(this.getType())) {
+            this.typeID = ClassType.getOrCreate(declaringArkClass.getSignature(), declaringArkClass.getRealTypeIDs())
+        } else if (!this.name.startsWith(NAME_PREFIX) && TypeUtils.isUnclear(this.getTypeID())) {
             const typeID = TypeInference.inferBaseType(this.name, arkMethod.getDeclaringArkClass()) ?? ModelUtils.findDeclaredLocalType(this.name, arkMethod);
-            if (typeID) {
+            if (typeID != null) {
                 this.typeID = typeID;
             }
         }
@@ -106,8 +107,9 @@ export class Local implements Value, ArkExport {
         this.typeID = id;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.typeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public getOriginalValue(): Value | null {

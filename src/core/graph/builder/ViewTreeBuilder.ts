@@ -962,7 +962,7 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
         node.signature = cls.getSignature();
         node.classSignature = node.signature;
         node.stateValuesTransfer = this.parseObjectLiteralExpr(cls, arg, builder);
-        if (arg instanceof Local && arg.getType()) {
+        if (arg instanceof Local) {
             let stateValues = StateValuesUtils.getInstance(this.getDeclaringArkClass()).parseObjectUsedStateValues(arg.getType());
             stateValues.forEach(field => {
                 node.stateValues.add(field);
@@ -1106,12 +1106,15 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
 
     private parseObjectLiteralExpr(cls: ArkClass, object: Value | undefined, builder: ArkMethod | undefined): Map<ArkField, ArkField | ArkMethod> | undefined {
         let transferMap: Map<ArkField, ArkField | ArkMethod> = new Map();
-        if (object instanceof Local && object.getType() instanceof ClassType) {
-            let anonymousSig = (object.getType() as ClassType).getClassSignature();
-            let anonymous = this.findClass(anonymousSig);
-            anonymous?.getFields().forEach(field => {
-                this.parseFieldInObjectLiteral(field, cls, transferMap);
-            });
+        if (object instanceof Local) {
+            const objectType = object.getType();
+            if (objectType instanceof ClassType) {
+                let anonymousSig = objectType.getClassSignature();
+                let anonymous = this.findClass(anonymousSig);
+                anonymous?.getFields().forEach(field => {
+                    this.parseFieldInObjectLiteral(field, cls, transferMap);
+                });
+            }
         }
         // If the builder exists, there will be a unique BuilderParam
         if (builder) {
@@ -1187,26 +1190,29 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
     private waterFlowCreationParser(name: string, stmt: Stmt, expr: AbstractInvokeExpr): ViewTreeNodeImpl {
         let node = this.addSystemComponentNode(name);
         let object = expr.getArg(0);
-        if (object instanceof Local && object.getType() instanceof ClassType) {
-            let anonymousSig = (object.getType() as ClassType).getClassSignature();
-            let anonymous = this.findClass(anonymousSig);
-            let footer = anonymous?.getFieldWithName('footer');
-            if (!footer) {
-                return node;
-            }
-            let stmts = footer.getInitializer();
-            let assignStmt = stmts[stmts.length - 1];
-            if (!(assignStmt instanceof ArkAssignStmt)) {
-                return node;
-            }
 
-            let value = assignStmt.getRightOp();
-            let method = this.findBuilderMethod(value);
-            if (method?.hasBuilderDecorator()) {
-                return this.addBuilderNode(method);
+        if (object instanceof Local) {
+            const objectType = object.getType();
+            if (objectType instanceof ClassType) {
+                let anonymousSig = objectType.getClassSignature();
+                let anonymous = this.findClass(anonymousSig);
+                let footer = anonymous?.getFieldWithName('footer');
+                if (!footer) {
+                    return node;
+                }
+                let stmts = footer.getInitializer();
+                let assignStmt = stmts[stmts.length - 1];
+                if (!(assignStmt instanceof ArkAssignStmt)) {
+                    return node;
+                }
+
+                let value = assignStmt.getRightOp();
+                let method = this.findBuilderMethod(value);
+                if (method?.hasBuilderDecorator()) {
+                    return this.addBuilderNode(method);
+                }
             }
         }
-
         return node;
     }
 
@@ -1539,8 +1545,8 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
      */
     private bindContextMenuComponentParser(local2Node: Map<Local, ViewTreeNodeImpl>, stmt: Stmt, expr: ArkInstanceInvokeExpr): ViewTreeNodeImpl | undefined {
         const args = expr.getArgs();
-        const firstType = args[0].getType();
-        const argIndex = firstType instanceof BooleanType ? 1 : 0;
+        const firstTypeID = args[0].getTypeID();
+        const argIndex = firstTypeID === BooleanType.getInstanceID() ? 1 : 0;
         return this.parseBehaviorComponent(local2Node, expr, argIndex);
     }
     /**
@@ -1574,13 +1580,14 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
         const args = expr.getArgs();
         const arg = args[argIndex];
         const local = arg as Local;
-        const type = arg.getType();
 
         // Prefer to return existing node
         if (local2Node.has(local)) {
             const node = local2Node.get(local);
             return node;
         }
+
+        const type = arg.getType();
 
         // Normal ‘Builder’ parsing
         if (!builderFieldName) {

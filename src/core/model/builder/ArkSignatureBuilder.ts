@@ -41,7 +41,7 @@ export class ArkSignatureBuilder {
     }
 
     public static buildMethodSubSignatureFromMethodName(methodName: string, staticFlag: boolean = false): MethodSubSignature {
-        return new MethodSubSignature(methodName, [], UnknownType.getInstance(), staticFlag);
+        return new MethodSubSignature(methodName, [], UnknownType.getInstanceID(), staticFlag);
     }
 
     public static buildClassSignatureFromClassName(className: string): ClassSignature {

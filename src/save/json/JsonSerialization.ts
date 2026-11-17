@@ -314,7 +314,7 @@ export function serializeMethodSignature(method: MethodSignature): MethodSignatu
             .getMethodSubSignature()
             .getParameters()
             .map(param => serializeMethodParameter(param)),
-        returnType: serializeType(method.getType()),
+        returnType: serializeType(method.getReturnType()),
     };
 }
 

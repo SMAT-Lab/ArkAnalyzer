@@ -27,6 +27,7 @@ import { ValueInference } from '../../../core/inference/ValueInference';
 import { Value } from '../../../core/base/Value';
 import { ArkAliasTypeDefineStmt, Stmt } from '../../../core/base/Stmt';
 import { AliasType, internChild, resolveChild } from '../../../core/base/Type';
+import { TypeUtils } from '../../../utils/TypeUtils';
 
 export class CxxFileInference extends FileInference {
     private preprocessedProjectName: string = '';
@@ -99,7 +100,7 @@ export class CxxStmtInference extends StmtInference {
     }
 
     public typeSpread(stmt: Stmt, method: ArkMethod): Stmt[] | undefined {
-        if (stmt instanceof ArkAliasTypeDefineStmt && CxxTypeInference.isUnclearType(stmt.getAliasType().getOriginalType())) {
+        if (stmt instanceof ArkAliasTypeDefineStmt && TypeUtils.isUnclear(stmt.getAliasType().getOriginalTypeID())) {
             const originalType = stmt.getAliasTypeExpr().getOriginalType();
             if (originalType) {
                 const oldAliasType = stmt.getAliasType();
@@ -112,7 +113,7 @@ export class CxxStmtInference extends StmtInference {
                 );
                 const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
                 evolvedAlias.setModifiers(oldAliasType.getModifiers());
-                stmt.setAliasType(evolvedAlias);
+                stmt.setAliasTypeID(evolvedAliasID);
                 method.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
             }
         }

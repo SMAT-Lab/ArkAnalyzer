@@ -377,7 +377,7 @@ function assertMethodSignatureEqual(method: ArkMethod, expectMethod?: any): void
                 continue;
             }
             if (expectDeclareSubSignatures.returnType !== undefined) {
-                assert.equal(signature.getType().toString(), expectDeclareSubSignatures.returnType);
+                assert.equal(signature.getReturnType().toString(), expectDeclareSubSignatures.returnType);
             }
             if (expectDeclareSubSignatures.parameters !== undefined) {
                 assertParamsEqual(signature.getMethodSubSignature().getParameters(), expectDeclareSubSignatures.parameters);
@@ -393,7 +393,7 @@ function assertMethodSignatureEqual(method: ArkMethod, expectMethod?: any): void
         const expectImplSubSignature = expectImplSignature.methodSubSignature;
         if (expectImplSubSignature !== undefined) {
             if (expectImplSubSignature.returnType !== undefined) {
-                assert.equal(implementationSignature!.getType().toString(), expectImplSubSignature.returnType);
+                assert.equal(implementationSignature!.getReturnType().toString(), expectImplSubSignature.returnType);
             }
             if (expectImplSubSignature.parameters !== undefined) {
                 assertParamsEqual(implementationSignature!.getMethodSubSignature().getParameters(), expectImplSubSignature.parameters);

@@ -25,7 +25,7 @@ import { ImportInfo } from '../model/ArkImport';
 import { NamespaceSignature } from '../model/ArkSignature';
 import { findArkExport, findExportInfoInfile, ModelUtils } from '../common/ModelUtils';
 import { ArkMethod } from '../model/ArkMethod';
-import { ClassType, FunctionType, GenericType, NullType, Type, UndefinedType, VoidType } from '../base/Type';
+import { ClassType, FunctionType, GenericType, NullType, resolveChild, Type, UndefinedType, VoidType } from '../base/Type';
 import { TypeInference } from '../common/TypeInference';
 import { AbstractFieldRef, ArkParameterRef, ArkStaticFieldRef, GlobalRef } from '../base/Ref';
 import { CONSTRUCTOR_NAME, GLOBAL_THIS_NAME, PROMISE } from '../common/TSConst';
@@ -37,6 +37,7 @@ import { ArkClass } from '../model/ArkClass';
 import { ValueInference } from './ValueInference';
 import { AbstractTypeExpr } from '../base/TypeExpr';
 import { AbstractInvokeExpr } from '../base/Expr';
+import { TypeUtils } from '../../utils/TypeUtils';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ModelInference');
 
@@ -128,6 +129,7 @@ function mergeGlobalUsedStmts(global: Local, incoming: Stmt[]): void {
  * a complete inference workflow with pre/post processing capabilities
  */
 abstract class ArkModelInference implements Inference, InferenceFlow {
+
     /**
      * Performs the core inference operation on the provided model
      * @abstract
@@ -450,13 +452,13 @@ export class MethodInference extends ArkModelInference {
         if (!method.getBody() || method.getName() === CONSTRUCTOR_NAME || method.getAsteriskToken()) {
             return;
         }
-        const rt = method.getImplementationSignature()?.getMethodSubSignature().getReturnType();
-        if (!TypeInference.isUnclearType(rt) || rt instanceof GenericType) {
+        let returnTypeID: number | null | undefined = method.getImplementationSignature()?.getMethodSubSignature().getReturnTypeID();
+        if (returnTypeID && (!TypeUtils.isUnclear(returnTypeID) || resolveChild(returnTypeID) instanceof GenericType)) {
             return;
         }
-        const returnType = TypeInference.inferReturnType(method);
-        if (returnType) {
-            method.getImplementationSignature()?.getMethodSubSignature().setReturnType(returnType);
+        returnTypeID = TypeInference.inferReturnType(method);
+        if (returnTypeID) {
+            method.getImplementationSignature()?.getMethodSubSignature().setReturnTypeID(returnTypeID);
         }
     }
 }
@@ -640,7 +642,7 @@ export class StmtInference extends ArkModelInference {
             impactedStmts = this.transferTypeBidirectional(stmt, method, impactedStmts);
         } else if (stmt instanceof ArkReturnStmt) {
             // Handle return statements with async type resolution
-            let returnType = method.getSignature().getType();
+            let returnType = method.getSignature().getReturnType();
             if (method.containsModifier(ModifierType.ASYNC) && returnType instanceof ClassType && returnType.getClassSignature().getClassName() === PROMISE) {
                 const realGenericType = returnType.getRealGenericTypes()?.[0];
                 if (realGenericType) {
@@ -675,13 +677,11 @@ export class StmtInference extends ArkModelInference {
      * @param {Stmt[] | undefined} impactedStmts - Statements collected so far, if any
      */
     private transferTypeBidirectional(stmt: ArkAssignStmt, method: ArkMethod, impactedStmts: Stmt[] | undefined): Stmt[] | undefined {
-        const rightType = stmt.getRightOp().getType();
         const leftOp = stmt.getLeftOp();
-        let leftType = leftOp.getType();
         // Transfer type from left to right operand
-        impactedStmts = this.mergeImpactedStmts(impactedStmts, this.transferLeft2Right(stmt.getRightOp(), leftType, method));
+        impactedStmts = this.mergeImpactedStmts(impactedStmts, this.transferLeft2Right(stmt.getRightOp(), leftOp.getTypeID(), method));
         // Transfer type from right to left operand
-        impactedStmts = this.mergeImpactedStmts(impactedStmts, this.transferRight2Left(leftOp, rightType, method));
+        impactedStmts = this.mergeImpactedStmts(impactedStmts, this.transferRight2Left(leftOp, stmt.getRightOp().getTypeID(), method));
         // Handle global this references
         if (leftOp instanceof ArkStaticFieldRef) {
             const declaringSignature = leftOp.getFieldSignature().getDeclaringSignature();
@@ -692,45 +692,51 @@ export class StmtInference extends ArkModelInference {
         return impactedStmts;
     }
 
-    public transferLeft2Right(rightOp: Value, leftType: Type, method: ArkMethod): Stmt[] | undefined {
-        leftType = TypeInference.upgradeRetiredType(leftType);
-        if (TypeInference.isUnclearType(leftType)) {
+    public transferLeft2Right(rightOp: Value, leftTypeID: number, method: ArkMethod): Stmt[] | undefined {
+        const refreshedLeftTypeID = TypeInference.upgradeRetiredType(leftTypeID);
+        if (TypeUtils.isUnclear(refreshedLeftTypeID)) {
             return undefined;
         }
+        const leftType = resolveChild(refreshedLeftTypeID)
         if (TypeInference.isAnonType(leftType, method.getDeclaringArkFile().getProjectName())) {
             return undefined;
         }
         const rightType = rightOp.getType();
         IRInference.inferRightWithSdkType(leftType, rightType, method.getDeclaringArkClass());
-        return this.updateValueType(rightOp, leftType, method);
+        return this.updateValueType(rightOp, refreshedLeftTypeID, method);
     }
 
-    public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
-        rightType = TypeInference.upgradeRetiredType(rightType);
-        if (TypeInference.isUnclearType(rightType) || rightType instanceof UndefinedType || rightType instanceof NullType) {
+    public transferRight2Left(leftOp: Value, rightTypeID: number, method: ArkMethod): Stmt[] | undefined {
+        const refreshedRightTypeID = TypeInference.upgradeRetiredType(rightTypeID);
+        if (
+            TypeUtils.isUnclear(refreshedRightTypeID) ||
+            refreshedRightTypeID === UndefinedType.getInstanceID() ||
+            refreshedRightTypeID === NullType.getInstanceID()
+        ) {
             return undefined;
         }
-        return this.updateValueType(leftOp, rightType, method);
+        return this.updateValueType(leftOp, refreshedRightTypeID, method);
     }
 
     /**
      * Updates the type of a target value and returns impacted statements
      * @param {Value} target - The target value to update
-     * @param {Type} srcType - The source type to apply
-     * @param {ArkMethod} method - The containing method
+     * @param srcTypeID
+     * @param method
      * @returns {Stmt[] | undefined} Array of statements impacted by the type update
      */
-    public updateValueType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
+    public updateValueType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
         TypeInference.refreshHolderType(target);
-        const type = target.getType();
-        if (type !== srcType && (TypeInference.isUnclearType(type) || type instanceof UndefinedType || type instanceof NullType)) {
+        const targetTypeID = target.getTypeID();
+        if (targetTypeID !== srcTypeID && (TypeUtils.isUnclear(targetTypeID) || targetTypeID === UndefinedType.getInstanceID() || targetTypeID === NullType.getInstanceID())) {
             if (target instanceof Local) {
-                target.setType(srcType);
+                target.setTypeID(srcTypeID);
                 return target.getUsedStmts();
-            } else if (target instanceof AbstractFieldRef) {
-                target.getFieldSignature().setType(srcType);
+            }
+            if (target instanceof AbstractFieldRef) {
+                target.getFieldSignature().setTypeID(srcTypeID);
             } else if (target instanceof ArkParameterRef) {
-                target.setType(srcType);
+                target.setTypeID(srcTypeID);
             }
         }
         return undefined;
@@ -760,8 +766,8 @@ export class StmtInference extends ArkModelInference {
             if (index >= parameters.length) {
                 break;
             }
-            const paramType = parameters[index].getType();
-            result = this.mergeImpactedStmts(result, this.mapArgWithParam(arg, paramType, invokeExpr, method, realTypes));
+            const paramTypeID = parameters[index].getTypeID();
+            result = this.mergeImpactedStmts(result, this.mapArgWithParam(arg, paramTypeID, invokeExpr, method, realTypes));
         }
         // Set real generic types for the invocation
         if (realTypes.length > 0 && !invokeExpr.getRealGenericTypes()) {
@@ -773,9 +779,10 @@ export class StmtInference extends ArkModelInference {
     /**
      * Maps argument types to parameter types and handles callback inference
      */
-    private mapArgWithParam(arg: Value, paramType: Type, invokeExpr: AbstractInvokeExpr, method: ArkMethod, realTypes: Type[]): Stmt[] | undefined {
+    private mapArgWithParam(arg: Value, paramTypeID: number, invokeExpr: AbstractInvokeExpr, method: ArkMethod, realTypes: Type[]): Stmt[] | undefined {
         const argType = arg.getType();
         const scene = method.getDeclaringArkFile().getScene();
+        const paramType = resolveChild(paramTypeID);
         // Infer argument with parameter type
         IRInference.inferArg(invokeExpr, argType, paramType, scene, realTypes);
         // Handle callback function inference
@@ -793,19 +800,20 @@ export class StmtInference extends ArkModelInference {
                 }
             }
             // Infer map function return type for generic resolution
-            const returnType = argType.getMethodSignature().getMethodSubSignature().getReturnType();
-            if (!TypeInference.isUnclearType(returnType) && !(returnType instanceof VoidType) && paramType instanceof FunctionType) {
-                const declareReturnType = paramType.getMethodSignature().getMethodSubSignature().getReturnType();
-                const realGenericTypes = invokeExpr.getRealGenericTypes();
-                if (declareReturnType instanceof GenericType && realGenericTypes && !realGenericTypes[declareReturnType.getIndex()]) {
-                    realGenericTypes[declareReturnType.getIndex()] = returnType;
-                    invokeExpr.setRealGenericTypes(realGenericTypes);
+            const returnTypeID = argType.getMethodSignature().getMethodSubSignature().getReturnTypeID();
+            if (!TypeUtils.isUnclear(returnTypeID) && returnTypeID !== VoidType.getInstanceID() && paramType instanceof FunctionType) {
+                const declareReturnTypeID = paramType.getMethodSignature().getMethodSubSignature().getReturnTypeID();
+                const declareReturnType = resolveChild(declareReturnTypeID);
+                const realGenericTypeIDs = invokeExpr.getRealGenericTypeIDs();
+                if (declareReturnType instanceof GenericType && realGenericTypeIDs && realGenericTypeIDs[declareReturnType.getIndex()] === undefined) {
+                    realGenericTypeIDs[declareReturnType.getIndex()] = returnTypeID;
+                    invokeExpr.setRealGenericTypeIDs(realGenericTypeIDs);
                 }
             }
         }
         // Update argument type if parameter type is clear
-        if (!TypeInference.isUnclearType(paramType) && !TypeInference.isAnonType(paramType, scene.getProjectName())) {
-            return this.updateValueType(arg, paramType, method);
+        if (!TypeUtils.isUnclear(paramTypeID) && !TypeInference.isAnonType(paramType, scene.getProjectName())) {
+            return this.updateValueType(arg, paramTypeID, method);
         }
         return undefined;
     }

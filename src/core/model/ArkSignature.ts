@@ -14,7 +14,7 @@
  */
 
 import { transfer2UnixPath } from '../../utils/pathTransfer';
-import { ClassType, expandHeldTypeIDs, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
+import { ClassType, forEachHeldTypeID, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
 import { MethodParameter } from './builder/ArkMethodBuilder';
 import {
     ANONYMOUS_CLASS_PREFIX,
@@ -43,9 +43,8 @@ export class FileSignature {
     private fileName: string;
     private readonly hashCode: number;
 
-    public getHeldTypeIDs(): number[] | undefined {
-        return undefined;
-    }
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): FileSignature {
@@ -107,9 +106,8 @@ export class NamespaceSignature {
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
 
-    public getHeldTypeIDs(): number[] | undefined {
-        return undefined;
-    }
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
     private declaringNamespaceSigID?: number;
     private readonly hashCode: number;
@@ -279,9 +277,12 @@ export class ClassSignature {
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
 
-    /** classTypeID 是懒缓存，若其存在则返回，不存在则返回 undefined。 */
-    public getHeldTypeIDs(): number[] | undefined {
-        return this.classTypeID !== undefined ? [this.classTypeID] : undefined;
+    /** classTypeID 是懒缓存，若其存在则回调。 */
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.classTypeID !== undefined) {
+            fn(this.classTypeID);
+        }
     }
 
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
@@ -459,18 +460,18 @@ export class ClassSignature {
 
     public getClassTypeID(): number {
         if (this.classTypeID === undefined) {
-            this.classTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(new ClassType(this));
+            this.classTypeID = ClassType.getOrCreate(this);
         }
         return this.classTypeID;
     }
 
     public getClassType(): ClassType {
-        return SignatureCanonicalizerRegistry.getInstance().getTypeById(this.getClassTypeID()) as ClassType;
+        return resolveChild(this.getClassTypeID()) as ClassType;
     }
 
     /** @deprecated 请改用 {@link getClassType}。 */
     public getType(): ClassType {
-        return this.getClassType();
+        return resolveChild(this.getClassTypeID()) as ClassType;
     }
 
     public toString(): string {
@@ -645,6 +646,7 @@ export class FieldSignature {
      * @deprecated Pass formal SigIDs (plus optional temp ClassSigID) instead.
      */
     constructor(fieldName: string, declaringSignature: BaseSignature, type: Type, staticFlag?: boolean);
+    constructor(fieldName: string, declaringSignature: BaseSignature, type: number, staticFlag?: boolean);
     /**
      * Build from SigIDs. Formal: `(name, classSigID, type, staticFlag?)` with classSigID >= 0.
      * Temp: `(name, -1, type, staticFlag, false, tempClassSigID)` — classSigID = -1 marks unclear.
@@ -846,8 +848,9 @@ export class FieldSignature {
         return this.typeID;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.typeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public isStatic(): boolean {
@@ -973,12 +976,12 @@ export class MethodSubSignature {
         return this.returnTypeID;
     }
 
-    public getHeldTypeIDs(): number[] {
-        const ids: number[] = expandHeldTypeIDs(this.returnTypeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.returnTypeID, fn);
         for (const parameter of this.parameters) {
-            ids.push(...parameter.getHeldTypeIDs());
+            parameter.forEachHeldTypeID(fn);
         }
-        return ids;
     }
 
     public setReturnType(returnType: Type): void {
@@ -1026,22 +1029,19 @@ function methodSubSignatureValueEquals(a: MethodSubSignature, b: MethodSubSignat
     if (a.getMethodName() !== b.getMethodName()) {
         return false;
     }
-    const ap = a.getParameters();
-    const bp = b.getParameters();
-    if (ap.length !== bp.length) {
+    const aParam = a.getParameters();
+    const bParam = b.getParameters();
+    if (aParam.length !== bParam.length) {
         return false;
     }
-    for (let i = 0; i < ap.length; i++) {
-        const at = ap[i]?.getType();
-        const bt = bp[i]?.getType();
-        if (at === bt) {
-            continue;
-        }
-        if ((at?.toString() ?? UnknownType.getInstance().toString()) !== (bt?.toString() ?? UnknownType.getInstance().toString())) {
+    for (let i = 0; i < aParam.length; i++) {
+        const aTypeID = aParam[i].getTypeID();
+        const bTypeID = bParam[i].getTypeID();
+        if (aTypeID !== bTypeID) {
             return false;
         }
     }
-    return a.getReturnType().toString() === b.getReturnType().toString();
+    return a.getReturnTypeID() === b.getReturnTypeID();
 }
 
 /**
@@ -1172,12 +1172,12 @@ export class MethodSignature {
     }
 
     /** functionTypeID 是懒缓存，若其存在则需要加入结果。 */
-    public getHeldTypeIDs(): number[] {
-        const subIDs = this.methodSubSignature.getHeldTypeIDs();
-        if (this.functionTypeID === undefined) {
-            return subIDs;
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.functionTypeID !== undefined) {
+            forEachHeldTypeID(this.functionTypeID, fn);
         }
-        return [this.functionTypeID, ...subIDs];
+        this.methodSubSignature.forEachHeldTypeID(fn);
     }
 
     public getFunctionType(): FunctionType {
@@ -1185,7 +1185,7 @@ export class MethodSignature {
     }
 
     public getReturnType(): Type {
-        return this.methodSubSignature.getReturnType();
+        return resolveChild(this.getReturnTypeID());
     }
 
     public getReturnTypeID(): number {

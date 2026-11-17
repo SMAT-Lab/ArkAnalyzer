@@ -43,12 +43,11 @@ import {
     ClassType,
     EnumValueType,
     FunctionType,
-    LiteralType,
+    LiteralType, resolveChild,
     Type,
     UnclearReferenceType,
     UnionType,
     UnknownType,
-    resolveChild,
 } from '../base/Type';
 import { Scene } from '../../Scene';
 import { ANONYMOUS_CLASS_PREFIX, DEFAULT_ARK_METHOD_NAME, GETTER_PREFIX, LEXICAL_ENV_NAME_PREFIX, TEMP_LOCAL_PREFIX } from './Const';
@@ -389,7 +388,7 @@ export class ModelUtils {
         const parameters = arkMethod.getParameters();
         for (let i = 0; i < parameters.length; i++) {
             if (parameters[i].getName() === name) {
-                return new Local(parameters[i].getName(), parameters[i].getType());
+                return new Local(parameters[i].getName(), parameters[i].getTypeID());
             }
         }
         if (times > 0) {
@@ -592,18 +591,19 @@ export class ModelUtils {
         return initValue ?? value;
     }
 
-    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): Type | null {
+    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): number | null {
         if (arkBaseModel instanceof ArkClass) {
-            return resolveChild(ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs()));
+            return ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs());
         } else if (arkBaseModel instanceof ArkNamespace) {
-            return resolveChild(AnnotationNamespaceType.getOrCreate(arkBaseModel.getSignature()));
+            return AnnotationNamespaceType.getOrCreate(arkBaseModel.getSignature());
         } else if (arkBaseModel instanceof ArkMethod) {
-            return arkBaseModel.getSignature().getFunctionType();
+            return arkBaseModel.getSignature().getFunctionTypeID();
         } else if (arkBaseModel instanceof ArkField) {
-            if (arkBaseModel.getType() instanceof UnknownType || arkBaseModel.getType() instanceof UnclearReferenceType) {
+            const baseModelTypeID = arkBaseModel.getTypeID();
+            if (baseModelTypeID === UnknownType.getInstanceID() || resolveChild(baseModelTypeID) instanceof UnclearReferenceType) {
                 return null;
             }
-            return arkBaseModel.getType();
+            return baseModelTypeID;
         }
         return null;
     }

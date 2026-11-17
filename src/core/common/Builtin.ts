@@ -14,7 +14,7 @@
  */
 
 import { ClassSignature, MethodSignature, MethodSubSignature } from '../model/ArkSignature';
-import { ClassType, GenericType, StringType, UnknownType, internChild, resolveChild } from '../base/Type';
+import { ClassType, GenericType, StringType, UnknownType, resolveChild } from '../base/Type';
 import { Scene } from '../../Scene';
 import { ArkClass } from '../model/ArkClass';
 import { SdkUtils } from './SdkUtils';
@@ -141,7 +141,7 @@ export class Builtin {
 
     private static ensureIteratorClassTypeID(): number {
         if (Builtin.iteratorClassTypeID === undefined) {
-            Builtin.iteratorClassTypeID = ClassType.getOrCreate(Builtin.ITERATOR_CLASS_SIGNATURE, [internChild(new GenericType('T'))]);
+            Builtin.iteratorClassTypeID = ClassType.getOrCreate(Builtin.ITERATOR_CLASS_SIGNATURE, [GenericType.getOrCreate('T')]);
         }
         return Builtin.iteratorClassTypeID;
     }
@@ -156,7 +156,7 @@ export class Builtin {
 
     private static ensureIteratorResultClassTypeID(): number {
         if (Builtin.iteratorResultClassTypeID === undefined) {
-            Builtin.iteratorResultClassTypeID = ClassType.getOrCreate(Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, [internChild(new GenericType('T'))]);
+            Builtin.iteratorResultClassTypeID = ClassType.getOrCreate(Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, [GenericType.getOrCreate('T')]);
         }
         return Builtin.iteratorResultClassTypeID;
     }
@@ -176,7 +176,7 @@ export class Builtin {
      * 教训存档，勿再尝试单例化
      */
     public static get TO_STRING_METHOD_SIGNATURE(): MethodSignature {
-        return new MethodSignature(this.OBJECT_CLASS_SIGNATURE, new MethodSubSignature(this.TO_STRING, [], StringType.getInstance(), false));
+        return new MethodSignature(this.OBJECT_CLASS_SIGNATURE, new MethodSubSignature(this.TO_STRING, [], StringType.getInstanceID(), false));
     }
 
     public static clear(): void {
@@ -193,7 +193,7 @@ export class Builtin {
     public static getOrCreateArrayStubMethodSignature(methodName: string): MethodSignature {
         let sig = this.arrayStubMethodSignatures.get(methodName);
         if (sig === undefined) {
-            sig = new MethodSignature(Builtin.ARRAY_CLASS_SIGNATURE, new MethodSubSignature(methodName, [], UnknownType.getInstance(), false));
+            sig = new MethodSignature(Builtin.ARRAY_CLASS_SIGNATURE, new MethodSubSignature(methodName, [], UnknownType.getInstanceID(), false));
             this.arrayStubMethodSignatures.set(methodName, sig);
         }
         return sig;

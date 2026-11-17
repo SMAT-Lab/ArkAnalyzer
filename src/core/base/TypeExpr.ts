@@ -15,7 +15,7 @@
 
 import { Value } from './Value';
 import { ArkMethod } from '../model/ArkMethod';
-import { IntersectionType, Type, UnclearVisited, UnionType, UnknownType, expandHeldTypeIDs, internChild, resolveChild, typeIDArrayEquals } from './Type';
+import { IntersectionType, Type, UnclearVisited, UnionType, UnknownType, forEachHeldTypeID, internChild, resolveChild, typeIDArrayEquals } from './Type';
 import { IRInference } from '../common/IRInference';
 import { ArkBaseModel } from '../model/ArkBaseModel';
 import { ModelUtils } from '../common/ModelUtils';
@@ -55,8 +55,8 @@ export abstract class AbstractTypeExpr extends Type {
      * 推导该类型表达式的类型，返回演进后的 Type（无演进时返回 this 自身）。
      * 演进经构造新值 + 持有点写回（非变异——身份字段不可后置变异）。
      */
-    public inferType(arkMethod: ArkMethod): Type {
-        return this;
+    public inferType(arkMethod: ArkMethod): number {
+        return this.getTypeID();
     }
 }
 
@@ -79,11 +79,14 @@ export class TypeQueryExpr extends AbstractTypeExpr {
     /** opValue 的类别化数值投影（构造期缓存，equals/hash 的身份分量；构造器经 recomputeIdentity 确定赋值）。 */
     private identityProjection!: number;
 
-    public getHeldTypeIDs(): number[] | undefined {
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.genericTypeIDs === undefined) {
-            return undefined;
+            return;
         }
-        return this.genericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.genericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     /**
@@ -210,15 +213,15 @@ export class TypeQueryExpr extends AbstractTypeExpr {
     }
 
     public getType(): Type {
-        const opValue = this.getOpValue();
-        if (opValue instanceof ArkBaseModel) {
-            return ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstance();
-        }
-        return this.genericTypeIDs ? TypeInference.replaceTypeWithReal(opValue.getType(), this.getGenerateTypes()) : opValue.getType();
+        return resolveChild(this.getTypeID());
     }
 
     public getTypeID(): number {
-        return internChild(this.getType());
+        const opValue = this.getOpValue();
+        if (opValue instanceof ArkBaseModel) {
+            return ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstanceID();
+        }
+        return this.genericTypeIDs ? internChild(TypeInference.replaceTypeWithReal(opValue.getType(), this.getGenerateTypes())) : opValue.getTypeID();
     }
 
     /** @internal */
@@ -243,7 +246,7 @@ export class TypeQueryExpr extends AbstractTypeExpr {
         return `typeof ${opValue.toString()}${genericStr}`;
     }
 
-    public inferType(arkMethod: ArkMethod): Type {
+    public inferType(arkMethod: ArkMethod): number {
         return IRInference.inferTypeQueryExpr(this, arkMethod);
     }
 }
@@ -266,8 +269,9 @@ export class TypeQueryExpr extends AbstractTypeExpr {
 export class KeyofTypeExpr extends AbstractTypeExpr {
     private opTypeID: number;
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.opTypeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.opTypeID, fn);
     }
 
     /**
@@ -289,6 +293,10 @@ export class KeyofTypeExpr extends AbstractTypeExpr {
 
     public getOpType(): Type {
         return resolveChild(this.opTypeID);
+    }
+
+    public getOpTypeID(): number {
+        return this.opTypeID;
     }
 
     /**
@@ -319,8 +327,9 @@ export class KeyofTypeExpr extends AbstractTypeExpr {
     }
 
     public getUses(acc: Value[] = []): Value[] {
-        if (this.getOpType() instanceof TypeQueryExpr) {
-            (this.getOpType() as TypeQueryExpr).getUses(acc);
+        const opType = this.getOpType();
+        if (opType instanceof TypeQueryExpr) {
+            opType.getUses(acc);
         }
         return acc;
     }
@@ -334,13 +343,18 @@ export class KeyofTypeExpr extends AbstractTypeExpr {
     }
 
     public getTypeString(): string {
-        if (this.getOpType() instanceof UnionType || this.getOpType() instanceof IntersectionType) {
-            return `keyof (${this.getOpType().toString()})`;
+        const opType = this.getOpType();
+        if (opType instanceof UnionType || opType instanceof IntersectionType) {
+            return `keyof (${opType.toString()})`;
         }
-        return `keyof ${this.getOpType().toString()}`;
+        return `keyof ${opType.toString()}`;
     }
 
-    public inferType(arkMethod: ArkMethod): Type {
-        return IRInference.inferKeyofTypeExpr(this, arkMethod);
+    public inferType(arkMethod: ArkMethod): number {
+        const newTypeID = IRInference.inferKeyofTypeExpr(this, arkMethod);
+        if (newTypeID === null) {
+            return this.getTypeID();
+        }
+        return newTypeID;
     }
 }

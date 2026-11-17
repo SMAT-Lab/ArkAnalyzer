@@ -223,10 +223,8 @@ export abstract class ArkBaseModel {
     protected decorators?: Set<Decorator>;
     protected metadata?: ArkMetadata;
 
-    /** 该模型直接持有的 TypeID 及其整树；无持有返回 undefined。 */
-    public getHeldTypeIDs(): number[] | undefined {
-        return undefined;
-    }
+    /** @internal 该模型直接持有的 TypeID 及其整树的零分配遍历（无持有则空遍历）。 */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
         return this.metadata?.getMetadata(kind);

@@ -17,7 +17,7 @@ import { FullPosition, LineColPosition } from '../base/Position';
 import { Stmt } from '../base/Stmt';
 import { ArkClass, ClassCategory } from './ArkClass';
 import { FieldSignature } from './ArkSignature';
-import { Type } from '../base/Type';
+import { resolveChild, Type } from '../base/Type';
 import { ArkBaseModel, BaseModelTag, CLASS_SPECIFIC_TAG_SHIFT, ModifierType } from './ArkBaseModel';
 import { ArkError } from '../common/ArkError';
 import { Language } from './ArkFile';
@@ -157,7 +157,7 @@ export class ArkField extends ArkBaseModel {
     }
 
     public getType(): Type {
-        return this.getSignature().getType();
+        return resolveChild(this.getTypeID());
     }
 
     public getTypeID(): number {

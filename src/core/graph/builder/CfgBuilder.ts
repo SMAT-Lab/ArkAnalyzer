@@ -25,7 +25,7 @@ import { ArkMethod } from '../../model/ArkMethod';
 import { ArkIRTransformer, ValueAndStmts } from '../../common/ArkIRTransformer';
 import { ModelUtils } from '../../common/ModelUtils';
 import { IRUtils } from '../../common/IRUtils';
-import { AliasType, UnclearReferenceType, UnknownType, VoidType, internChild } from '../../base/Type';
+import { AliasType, UnclearReferenceType, UnknownType, VoidType } from '../../base/Type';
 import { Trap } from '../../base/Trap';
 import { GlobalRef } from '../../base/Ref';
 import { LoopBuilder } from './LoopBuilder';
@@ -1373,20 +1373,21 @@ export class CfgBuilder {
     }
 
     private generateReturnStmt(arkIRTransformer: ArkIRTransformer): Stmt {
+        const subSig = this.declaringMethod.getSubSignature();
         if (this.name === CONSTRUCTOR_NAME) {
-            this.declaringMethod.getSubSignature().setReturnType(arkIRTransformer.getThisLocal().getType());
+            subSig.setReturnTypeID(arkIRTransformer.getThisLocal().getTypeID());
             return new ArkReturnStmt(arkIRTransformer.getThisLocal());
         }
-        if (this.declaringMethod.getSubSignature().getReturnType() instanceof UnknownType && !this.declaringMethod.getAsteriskToken()) {
+        if (subSig.getReturnTypeID() === UnknownType.getInstanceID() && !this.declaringMethod.getAsteriskToken()) {
             if (this.declaringMethod.containsModifier(ModifierType.ASYNC)) {
                 const promise = SdkUtils.getSdkGlobal(PROMISE);
                 if (promise instanceof ArkClass) {
-                    this.declaringMethod.getSubSignature().setReturnTypeID(promise.getSignature().getClassTypeID());
+                    subSig.setReturnTypeID(promise.getSignature().getClassTypeID());
                 } else {
-                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [internChild(VoidType.getInstance())]));
+                    subSig.setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [VoidType.getInstanceID()]));
                 }
             } else {
-                this.declaringMethod.getSubSignature().setReturnTypeID(VoidType.getInstanceID());
+                subSig.setReturnTypeID(VoidType.getInstanceID());
             }
         }
         return new ArkReturnVoidStmt();

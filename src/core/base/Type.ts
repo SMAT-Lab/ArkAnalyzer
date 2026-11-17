@@ -117,17 +117,13 @@ function resolveChildren(typeIDs: number[] | undefined): Type[] | undefined {
     if (typeIDs === undefined) {
         return undefined;
     }
-    const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-    return typeIDs.map(id => tc.get(id) ?? UnknownType.getInstance());
+    return typeIDs.map(id => resolveChild(id));
 }
 
-/** 单个 TypeID 连同其全部树内子孙（含自身）——递归由 Type 层 getHeldTypeIDs 多态覆写承担（树内严格 DAG 保证终止）。 */
-export function expandHeldTypeIDs(typeID: number): number[] {
-    const childIDs = resolveChild(typeID).getHeldTypeIDs();
-    if (childIDs === undefined) {
-        return [typeID];
-    }
-    return [typeID, ...childIDs];
+/** @internal 单个 TypeID 连同其全部树内子孙（含自身）的零分配遍历——递归由 Type 层 forEachHeldTypeID 多态覆写承担（树内严格 DAG 保证终止）。 */
+export function forEachHeldTypeID(typeID: number, fn: (id: number) => void): void {
+    fn(typeID);
+    resolveChild(typeID).forEachHeldTypeID(fn);
 }
 
 export function typeIDArrayEquals(a: number[] | undefined, b: number[] | undefined): boolean {
@@ -154,10 +150,8 @@ export abstract class Type {
         return false;
     }
 
-    /** 全部树内子孙 TypeID（不含自身——实例不持有自身 ID；调用方自行补首元素），无子返回 undefined（零分配）。 */
-    public getHeldTypeIDs(): number[] | undefined {
-        return undefined;
-    }
+    /** @internal 全部树内子孙 TypeID 的零分配遍历（不含自身——实例不持有自身 ID；调用方经 forEachHeldTypeID 补根）。基类默认无子。 */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     /**
      * Returns a short display name for this type when used as a cycle back-reference.
@@ -244,7 +238,7 @@ export abstract class Type {
 export class AnyType extends Type {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super();
     }
@@ -280,7 +274,7 @@ export class AnyType extends Type {
 export class UnknownType extends Type {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super();
     }
@@ -317,11 +311,14 @@ export class UnclearReferenceType extends Type {
     private name: string;
     private realGenericTypeIDs?: number[];
 
-    public getHeldTypeIDs(): number[] | undefined {
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.realGenericTypeIDs === undefined) {
-            return undefined;
+            return;
         }
-        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     protected canParticipateInCycle(): boolean {
@@ -330,6 +327,29 @@ export class UnclearReferenceType extends Type {
 
     protected getDisplayNameForCycle(): string {
         return this.name;
+    }
+
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { name: '', ids: undefined as number[] | undefined };
+
+    /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
+    private static computeHash(seed: number, name: string, realGenericTypeIDs?: number[]): number {
+        let h = hashCombineU32(seed, hashString32(name));
+        if (realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, realGenericTypeIDs.length);
+            for (const id of realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        return h;
+    }
+
+    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集。 */
+    private static probeMatches(stored: Type, probe: { name: string; ids?: number[] }): boolean {
+        if (!(stored instanceof UnclearReferenceType)) {
+            return false;
+        }
+        return stored.name === probe.name && typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
     }
 
     /**
@@ -345,21 +365,33 @@ export class UnclearReferenceType extends Type {
         } else {
             this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
         }
-        let h = hashCombineU32(this.hashCode, hashString32(this.name));
-        if (this.realGenericTypeIDs !== undefined) {
-            h = hashCombineU32(h, this.realGenericTypeIDs.length);
-            for (const id of this.realGenericTypeIDs) {
-                h = hashCombineU32(h, id);
-            }
-        }
-        this.hashCode = h;
+        this.hashCode = UnclearReferenceType.computeHash(this.hashCode, this.name, this.realGenericTypeIDs);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。 */
+    private static readonly SEED = hashString32('UnclearReferenceType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { name: '', ids: undefined as number[] | undefined };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): UnclearReferenceType {
+        return new UnclearReferenceType(UnclearReferenceType.stage.name, UnclearReferenceType.stage.ids);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe）。 */
     public static getOrCreate(name: string, realGenericTypeIDs?: number[]): number {
-        const candidate = new UnclearReferenceType(name, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        UnclearReferenceType.probe.name = name;
+        UnclearReferenceType.probe.ids = realGenericTypeIDs;
+        UnclearReferenceType.stage.name = name;
+        UnclearReferenceType.stage.ids = realGenericTypeIDs;
+        return tc.getOrCreateIdByKey(
+            true,
+            UnclearReferenceType.computeHash(UnclearReferenceType.SEED, name, realGenericTypeIDs),
+            UnclearReferenceType.probe,
+            UnclearReferenceType.probeMatches,
+            UnclearReferenceType.makeStaged
+        );
     }
 
     public getName(): string {
@@ -438,7 +470,7 @@ export abstract class PrimitiveType extends Type {
 export class BooleanType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(BOOLEAN_KEYWORD);
     }
@@ -462,7 +494,7 @@ export class BooleanType extends PrimitiveType {
 export class NumberType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(NUMBER_KEYWORD);
     }
@@ -490,7 +522,7 @@ export class NumberType extends PrimitiveType {
 export class BigIntType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(BIGINT_KEYWORD);
     }
@@ -518,7 +550,7 @@ export class BigIntType extends PrimitiveType {
 export class StringType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(STRING_KEYWORD);
     }
@@ -546,7 +578,7 @@ export class StringType extends PrimitiveType {
 export class NullType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(NULL_KEYWORD);
     }
@@ -579,7 +611,7 @@ export class NullType extends PrimitiveType {
 export class UndefinedType extends PrimitiveType {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super(UNDEFINED_KEYWORD);
     }
@@ -700,8 +732,21 @@ export class UnionType extends Type {
         return true;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return [...this.typeIDs, this.currTypeID].flatMap(expandHeldTypeIDs);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.typeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
+        forEachHeldTypeID(this.currTypeID, fn);
+    }
+
+    /** @internal 身份 hash 公式（构造器单一来源；入参须为排序后的成员）。 */
+    private static computeHash(seed: number, sortedTypeIDs: number[], currTypeID: number): number {
+        let h = hashCombineU32(seed, sortedTypeIDs.length);
+        for (const id of sortedTypeIDs) {
+            h = hashCombineU32(h, id);
+        }
+        return hashCombineU32(h, currTypeID);
     }
 
     /**
@@ -724,18 +769,58 @@ export class UnionType extends Type {
         } else {
             this.currTypeID = internChild(currType as Type);
         }
-        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
-        for (const id of this.typeIDs) {
-            h = hashCombineU32(h, id);
-        }
-        this.hashCode = hashCombineU32(h, this.currTypeID);
+        this.hashCode = UnionType.computeHash(this.hashCode, this.typeIDs, this.currTypeID);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。 */
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[], curr: 0 };
+
+    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（排序成员 + currTypeID）。 */
+    private static probeMatches(stored: Type, probe: { ids: number[]; curr: number }): boolean {
+        if (!(stored instanceof UnionType)) {
+            return false;
+        }
+        if (stored.currTypeID !== probe.curr) {
+            return false;
+        }
+        const storedIDs = stored.getTypeIDs();
+        if (storedIDs.length !== probe.ids.length) {
+            return false;
+        }
+        for (let i = 0; i < storedIDs.length; i++) {
+            if (storedIDs[i] !== probe.ids[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static readonly SEED = hashString32('UnionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[], curr: 0 };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): UnionType {
+        return new UnionType(UnionType.stage.ids, UnionType.stage.curr);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
     public static getOrCreate(typeIDs: number[], currTypeID: number = 0): number {
-        const candidate = new UnionType(typeIDs, currTypeID);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        const sorted = [...typeIDs].sort((a, b) => a - b);
+        UnionType.probe.ids = sorted;
+        UnionType.probe.curr = currTypeID;
+        UnionType.stage.ids = sorted;
+        UnionType.stage.curr = currTypeID;
+        const unclear = sorted.some(id => id <= 0);
+        return tc.getOrCreateIdByKey(
+            unclear,
+            UnionType.computeHash(UnionType.SEED, sorted, currTypeID),
+            UnionType.probe,
+            UnionType.probeMatches,
+            UnionType.makeStaged
+        );
     }
 
     public getTypes(): Type[] {
@@ -770,12 +855,8 @@ export class UnionType extends Type {
         return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return this.typeIDs.some(id => id <= 0);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -802,6 +883,20 @@ export class UnionType extends Type {
         });
         return result;
     }
+
+    /** @internal flatType 的 ID 形态——嵌套 union 成员递归展开为扁平 TypeID 数组（非 union 成员零反查，消费方免 intern 桥接）。 */
+    public flatTypeIDs(): number[] {
+        const result: number[] = [];
+        for (const memberID of this.typeIDs) {
+            const member = resolveChild(memberID);
+            if (member instanceof UnionType) {
+                result.push(...member.flatTypeIDs());
+            } else {
+                result.push(memberID);
+            }
+        }
+        return result;
+    }
 }
 
 /**
@@ -815,8 +910,20 @@ export class IntersectionType extends Type {
         return true;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return [...this.typeIDs].flatMap(expandHeldTypeIDs);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.typeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
+    }
+
+    /** @internal 身份 hash 公式（构造器单一来源；入参须为排序后的成员）。 */
+    private static computeHash(seed: number, sortedTypeIDs: number[]): number {
+        let h = hashCombineU32(seed, sortedTypeIDs.length);
+        for (const id of sortedTypeIDs) {
+            h = hashCombineU32(h, id);
+        }
+        return h;
     }
 
     /**
@@ -831,18 +938,53 @@ export class IntersectionType extends Type {
         } else {
             this.typeIDs = (types as Type[]).map(t => internChild(t)).sort((a, b) => a - b);
         }
-        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
-        for (const id of this.typeIDs) {
-            h = hashCombineU32(h, id);
-        }
-        this.hashCode = h;
+        this.hashCode = IntersectionType.computeHash(this.hashCode, this.typeIDs);
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。 */
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[] };
+
+    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（排序成员）。 */
+    private static probeMatches(stored: Type, probe: { ids: number[] }): boolean {
+        if (!(stored instanceof IntersectionType)) {
+            return false;
+        }
+        const storedIDs = stored.getTypeIDs();
+        if (storedIDs.length !== probe.ids.length) {
+            return false;
+        }
+        for (let i = 0; i < storedIDs.length; i++) {
+            if (storedIDs[i] !== probe.ids[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static readonly SEED = hashString32('IntersectionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[] };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): IntersectionType {
+        return new IntersectionType(IntersectionType.stage.ids);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
     public static getOrCreate(typeIDs: number[]): number {
-        const candidate = new IntersectionType(typeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        const sorted = [...typeIDs].sort((a, b) => a - b);
+        IntersectionType.probe.ids = sorted;
+        IntersectionType.stage.ids = sorted;
+        const unclear = sorted.some(id => id <= 0);
+        return tc.getOrCreateIdByKey(
+            unclear,
+            IntersectionType.computeHash(IntersectionType.SEED, sorted),
+            IntersectionType.probe,
+            IntersectionType.probeMatches,
+            IntersectionType.makeStaged
+        );
     }
 
     public getTypes(): Type[] {
@@ -861,12 +1003,8 @@ export class IntersectionType extends Type {
         return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return this.typeIDs.some(id => id <= 0);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -889,7 +1027,7 @@ export class IntersectionType extends Type {
 export class VoidType extends Type {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super();
     }
@@ -925,7 +1063,7 @@ export class VoidType extends Type {
 export class NeverType extends Type {
     private static id?: number;
 
-    /** @internal 构造产物非 canonical——单实例经 {@link getInstance} 由 registry 值语义去重保证。 */
+    /** @internal 构造产物非 canonical——单实例经 {@link getInstanceID} 由 registry 值语义去重保证。 */
     constructor() {
         super();
     }
@@ -970,11 +1108,14 @@ export class FunctionType extends Type {
         return true;
     }
 
-    public getHeldTypeIDs(): number[] | undefined {
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.realGenericTypeIDs === undefined) {
-            return undefined;
+            return;
         }
-        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     /**
@@ -982,12 +1123,24 @@ export class FunctionType extends Type {
      */
     constructor(methodSignature: MethodSignature, realGenericTypes?: Type[]);
     constructor(methodSignature: MethodSignature, realGenericTypeIDs?: number[]);
-    constructor(methodSignature: MethodSignature, realGenericArgs?: Type[] | number[]) {
+    /** @internal probe miss 直通——签名路由结果预解析（probe 已算好，避免重复注册）。 */
+    constructor(methodSignature: MethodSignature, realGenericArgs: Type[] | number[] | undefined, preRoutedKey: number, preRoutedUnclear: boolean);
+    constructor(methodSignature: MethodSignature, realGenericArgs?: Type[] | number[], preRoutedKey?: number, preRoutedUnclear?: boolean) {
         super();
         const reg = SignatureCanonicalizerRegistry.getInstance();
-        if (methodSignature.isUnclear()) {
+        if (preRoutedKey !== undefined) {
+            this.identitySigKey = preRoutedKey;
+            if (preRoutedUnclear) {
+                this.methodSigID = -1;
+                this.tempSigID = -preRoutedKey - 1;
+            } else {
+                this.methodSigID = preRoutedKey;
+                this.tempSigID = undefined;
+            }
+        } else if (methodSignature.isUnclear()) {
             this.methodSigID = -1;
             this.tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
+            this.identitySigKey = -this.tempSigID - 1;
         } else {
             const existingId = reg.methodSigCanonicalizer.getExistingId(methodSignature);
             if (existingId !== -1) {
@@ -998,28 +1151,99 @@ export class FunctionType extends Type {
                 this.methodSigID = -1;
                 this.tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
             }
+            this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.methodSigID;
         }
         if (typeof realGenericArgs?.[0] === 'number') {
             this.realGenericTypeIDs = [...(realGenericArgs as number[])];
         } else {
             this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
         }
-        this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.methodSigID;
-        let h = hashCombineU32(this.hashCode, this.identitySigKey);
-        if (this.realGenericTypeIDs !== undefined) {
-            h = hashCombineU32(h, this.realGenericTypeIDs.length);
-            for (const id of this.realGenericTypeIDs) {
+        this.hashCode = FunctionType.computeHash(this.hashCode, this.identitySigKey, this.realGenericTypeIDs);
+    }
+
+    /** @internal probe 比较载体（flyweight）。 */
+    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
+
+    /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
+    private static computeHash(seed: number, identitySigKey: number, realGenericTypeIDs?: number[]): number {
+        let h = hashCombineU32(seed, identitySigKey);
+        if (realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, realGenericTypeIDs.length);
+            for (const id of realGenericTypeIDs) {
                 h = hashCombineU32(h, id);
             }
         }
-        this.hashCode = h;
+        return h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
+    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
+    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
+    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
+
+    /**
+     * @internal 签名预路由（probe 与构造器共用）。temp 侧经预注册取得身份 key（-tempSigID-1，
+     * register 幂等——同实例复用同一 ID，与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
+     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。FunctionType 的 isUnclear 恒
+     * false（结构类型无残缺形态），unclear 签名的行仍落 formal 表（身份 key 为负）。
+     */
+    private static preRoute(methodSignature: MethodSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        if (methodSignature.isUnclear()) {
+            const tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
+            FunctionType.routeTempHit.sigKey = -tempSigID - 1;
+            return FunctionType.routeTempHit;
+        }
+        const existingId = reg.methodSigCanonicalizer.getExistingId(methodSignature);
+        if (existingId !== -1) {
+            FunctionType.routeHit.sigKey = existingId;
+            return FunctionType.routeHit;
+        }
+        return FunctionType.ROUTE_MISS;
+    }
+
+    /** @internal probe matches——与 equals 同字段集。 */
+    private static probeMatches(stored: Type, probe: { sigKey: number; ids?: number[] }): boolean {
+        if (!(stored instanceof FunctionType)) {
+            return false;
+        }
+        if (stored.identitySigKey !== probe.sigKey) {
+            return false;
+        }
+        return typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
+    }
+
+    private static readonly SEED = hashString32('FunctionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { sig: undefined as MethodSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
+    private static makeStaged(): FunctionType {
+        return new FunctionType(FunctionType.stage.sig!, FunctionType.stage.ids, FunctionType.stage.sigKey, FunctionType.stage.unclear);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。命中路径零分配（flyweight probe）；仅 clear 签名 formal 表 miss 的防御路由回 candidate。 */
     public static getOrCreate(methodSignature: MethodSignature, realGenericTypeIDs?: number[]): number {
-        const candidate = new FunctionType(methodSignature, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        const route = FunctionType.preRoute(methodSignature);
+        if (!route.probeable) {
+            const candidate = new FunctionType(methodSignature, realGenericTypeIDs);
+            return tc.getOrCreateId(candidate);
+        }
+        FunctionType.probe.sigKey = route.sigKey;
+        FunctionType.probe.ids = realGenericTypeIDs;
+        FunctionType.stage.sig = methodSignature;
+        FunctionType.stage.ids = realGenericTypeIDs;
+        FunctionType.stage.sigKey = route.sigKey;
+        FunctionType.stage.unclear = route.unclear;
+        return tc.getOrCreateIdByKey(
+            false,
+            FunctionType.computeHash(FunctionType.SEED, route.sigKey, realGenericTypeIDs),
+            FunctionType.probe,
+            FunctionType.probeMatches,
+            FunctionType.makeStaged
+        );
     }
 
     public getMethodSignature(): MethodSignature {
@@ -1114,12 +1338,10 @@ export class ClosureType extends FunctionType {
         this.hashCode = hashCombineU32(this.hashCode, this.lexicalEnvID);
     }
 
-    public getHeldTypeIDs(): number[] {
-        const ids = super.getHeldTypeIDs();
-        if (ids === undefined) {
-            return expandHeldTypeIDs(this.lexicalEnvID);
-        }
-        return [...ids, ...expandHeldTypeIDs(this.lexicalEnvID)];
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        super.forEachHeldTypeID(fn);
+        forEachHeldTypeID(this.lexicalEnvID, fn);
     }
 
     /**
@@ -1173,11 +1395,14 @@ export class ClassType extends Type {
         return this.getClassSignature().toString();
     }
 
-    public getHeldTypeIDs(): number[] | undefined {
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.realGenericTypeIDs === undefined) {
-            return undefined;
+            return;
         }
-        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     /**
@@ -1185,12 +1410,25 @@ export class ClassType extends Type {
      */
     constructor(classSignature: ClassSignature, realGenericTypes?: Type[]);
     constructor(classSignature: ClassSignature, realGenericTypeIDs?: number[]);
-    constructor(classSignature: ClassSignature, realGenericArgs?: Type[] | number[]) {
+    constructor(classSignature: ClassSignature, realGenericArgs?: Type[] | number[]);
+    /** @internal probe miss 直通——签名路由结果预解析（probe 已算好，避免重复注册）。 */
+    constructor(classSignature: ClassSignature, realGenericArgs: Type[] | number[] | undefined, preRoutedKey: number, preRoutedUnclear: boolean);
+    constructor(classSignature: ClassSignature, realGenericArgs?: Type[] | number[], preRoutedKey?: number, preRoutedUnclear?: boolean) {
         super();
         const reg = SignatureCanonicalizerRegistry.getInstance();
-        if (classSignature.isUnclear()) {
+        if (preRoutedKey !== undefined) {
+            this.identitySigKey = preRoutedKey;
+            if (preRoutedUnclear) {
+                this.classSigID = -1;
+                this.tempSigID = -preRoutedKey - 1;
+            } else {
+                this.classSigID = preRoutedKey;
+                this.tempSigID = undefined;
+            }
+        } else if (classSignature.isUnclear()) {
             this.classSigID = -1;
             this.tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
+            this.identitySigKey = -this.tempSigID - 1;
         } else {
             const existingId = reg.classSigCanonicalizer.getExistingId(classSignature);
             if (existingId !== -1) {
@@ -1200,28 +1438,104 @@ export class ClassType extends Type {
                 this.classSigID = -1;
                 this.tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
             }
+            this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.classSigID;
         }
         if (typeof realGenericArgs?.[0] === 'number') {
             this.realGenericTypeIDs = [...(realGenericArgs as number[])];
         } else {
             this.realGenericTypeIDs = internChildren(realGenericArgs as Type[] | undefined);
         }
-        this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.classSigID;
-        let h = hashCombineU32(this.hashCode, this.identitySigKey);
-        if (this.realGenericTypeIDs !== undefined) {
-            h = hashCombineU32(h, this.realGenericTypeIDs.length);
-            for (const id of this.realGenericTypeIDs) {
+        this.hashCode = ClassType.computeHash(this.hashCode, this.identitySigKey, this.realGenericTypeIDs);
+    }
+
+    /** @internal probe 比较载体（flyweight）。 */
+    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
+
+    /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
+    private static computeHash(seed: number, identitySigKey: number, realGenericTypeIDs?: number[]): number {
+        let h = hashCombineU32(seed, identitySigKey);
+        if (realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, realGenericTypeIDs.length);
+            for (const id of realGenericTypeIDs) {
                 h = hashCombineU32(h, id);
             }
         }
-        this.hashCode = h;
+        return h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
+    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
+    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
+    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
+
+    /**
+     * @internal 签名预路由（probe 与构造器共用）：返回 [identitySigKey, unclear]。
+     * temp 侧经预注册取得身份 key（-tempSigID-1，register 幂等——同实例复用同一 ID，
+     * 与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
+     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。
+     */
+    private static preRoute(classSignature: ClassSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        if (classSignature.isUnclear()) {
+            const tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
+            ClassType.routeTempHit.sigKey = -tempSigID - 1;
+            return ClassType.routeTempHit;
+        }
+        const existingId = reg.classSigCanonicalizer.getExistingId(classSignature);
+        if (existingId !== -1) {
+            ClassType.routeHit.sigKey = existingId;
+            return ClassType.routeHit;
+        }
+        return ClassType.ROUTE_MISS;
+    }
+
+    /** @internal probe matches——与 equals 同字段集（identitySigKey + realGenericTypeIDs）。 */
+    private static probeMatches(stored: Type, probe: { sigKey: number; ids?: number[] }): boolean {
+        if (!(stored instanceof ClassType)) {
+            return false;
+        }
+        if (stored.identitySigKey !== probe.sigKey) {
+            return false;
+        }
+        return typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
+    }
+
+    private static readonly SEED = hashString32('ClassType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { sig: undefined as ClassSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
+    private static makeStaged(): ClassType {
+        return new ClassType(ClassType.stage.sig!, ClassType.stage.ids, ClassType.stage.sigKey, ClassType.stage.unclear);
+    }
+
+    /**
+     * 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。
+     * 命中路径零分配（flyweight probe）；仅 clear 签名 formal 表 miss 的防御路由回 candidate。
+     * bare-Promise 按 isUnclear 契约路由 temp 表（身份 key 仍为 formal 签名 ID，与既有行为一致）。
+     */
     public static getOrCreate(classSignature: ClassSignature, realGenericTypeIDs?: number[]): number {
-        const candidate = new ClassType(classSignature, realGenericTypeIDs);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        const route = ClassType.preRoute(classSignature);
+        const barePromise = classSignature.getClassName() === PROMISE && realGenericTypeIDs === undefined;
+        if (!route.probeable) {
+            const candidate = new ClassType(classSignature, realGenericTypeIDs);
+            return tc.getOrCreateId(candidate);
+        }
+        ClassType.probe.sigKey = route.sigKey;
+        ClassType.probe.ids = realGenericTypeIDs;
+        ClassType.stage.sig = classSignature;
+        ClassType.stage.ids = realGenericTypeIDs;
+        ClassType.stage.sigKey = route.sigKey;
+        ClassType.stage.unclear = route.unclear;
+        return tc.getOrCreateIdByKey(
+            route.unclear || barePromise,
+            ClassType.computeHash(ClassType.SEED, route.sigKey, realGenericTypeIDs),
+            ClassType.probe,
+            ClassType.probeMatches,
+            ClassType.makeStaged
+        );
     }
 
     public getClassSignature(): ClassSignature {
@@ -1353,8 +1667,9 @@ export class ArrayType extends Type {
         return true;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.baseTypeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.baseTypeID, fn);
     }
 
     /**
@@ -1367,19 +1682,60 @@ export class ArrayType extends Type {
         this.baseTypeID = typeof baseTypeOrID === 'number' ? baseTypeOrID : internChild(baseTypeOrID);
         this.dimension = dimension;
         this.readonlyFlag = readonlyFlag;
-        let h = hashCombineU32(this.hashCode, this.baseTypeID);
-        h = hashCombineU32(h, this.dimension);
-        if (this.readonlyFlag === true) {
+        this.hashCode = ArrayType.computeHash(this.hashCode, this.baseTypeID, this.dimension, this.readonlyFlag);
+    }
+
+    /** @internal 身份 hash 公式（构造器单一来源）。 */
+    private static computeHash(seed: number, baseTypeID: number, dimension: number, readonlyFlag?: boolean): number {
+        let h = hashCombineU32(seed, baseTypeID);
+        h = hashCombineU32(h, dimension);
+        if (readonlyFlag === true) {
             h = hashCombineU32(h, 1);
         }
-        this.hashCode = h;
+        return h;
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { base: 0, dimension: 0, readonly: false };
+
+    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集。 */
+    private static probeMatches(stored: Type, probe: { base: number; dimension: number; readonly: boolean }): boolean {
+        if (!(stored instanceof ArrayType)) {
+            return false;
+        }
+        if (stored.dimension !== probe.dimension || (stored.readonlyFlag === true) !== probe.readonly) {
+            return false;
+        }
+        return stored.baseTypeID === probe.base;
+    }
+
+    private static readonly SEED = hashString32('ArrayType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { base: 0, dimension: 0, readonly: undefined as boolean | undefined };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): ArrayType {
+        return new ArrayType(ArrayType.stage.base, ArrayType.stage.dimension, ArrayType.stage.readonly);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
     public static getOrCreate(baseTypeID: number, dimension: number, readonlyFlag?: boolean): number {
-        const candidate = new ArrayType(baseTypeID, dimension, readonlyFlag);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        ArrayType.probe.base = baseTypeID;
+        ArrayType.probe.dimension = dimension;
+        ArrayType.probe.readonly = readonlyFlag === true;
+        ArrayType.stage.base = baseTypeID;
+        ArrayType.stage.dimension = dimension;
+        ArrayType.stage.readonly = readonlyFlag;
+        return tc.getOrCreateIdByKey(
+            baseTypeID <= 0,
+            ArrayType.computeHash(ArrayType.SEED, baseTypeID, dimension, readonlyFlag),
+            ArrayType.probe,
+            ArrayType.probeMatches,
+            ArrayType.makeStaged
+        );
     }
 
     /**
@@ -1428,15 +1784,11 @@ export class ArrayType extends Type {
         return this.baseTypeID === other.baseTypeID;
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        return this.baseTypeID > 0 ? false : resolveChild(this.baseTypeID).isUnclearWithVisited(visited);
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return this.baseTypeID <= 0;
     }
 
-    protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
+    protected getTypeString(visited: Set<Type> = new Set<Type>): string {
         const baseType = this.getBaseType();
         const strs: string[] = [];
         if (this.getReadonlyFlag()) {
@@ -1477,8 +1829,11 @@ export class TupleType extends Type {
         return true;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return [...this.typeIDs].flatMap(expandHeldTypeIDs);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.typeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     /**
@@ -1494,21 +1849,71 @@ export class TupleType extends Type {
             this.typeIDs = (types as Type[]).map(t => internChild(t));
         }
         this.readonlyFlag = readonlyFlag;
-        let h = hashCombineU32(this.hashCode, this.typeIDs.length);
-        for (const id of this.typeIDs) {
+        this.hashCode = TupleType.computeHash(this.hashCode, this.typeIDs, this.readonlyFlag);
+    }
+
+    /** @internal 身份 hash 公式（构造器单一来源）。 */
+    private static computeHash(seed: number, typeIDs: number[], readonlyFlag?: boolean): number {
+        let h = hashCombineU32(seed, typeIDs.length);
+        for (const id of typeIDs) {
             h = hashCombineU32(h, id);
         }
-        if (this.readonlyFlag === true) {
+        if (readonlyFlag === true) {
             h = hashCombineU32(h, 1);
         }
-        this.hashCode = h;
+        return h;
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。元组成员保序存储（位置语义）。 */
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[], readonly: false };
+
+    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（保序成员 + readonly）。 */
+    private static probeMatches(stored: Type, probe: { ids: number[]; readonly: boolean }): boolean {
+        if (!(stored instanceof TupleType)) {
+            return false;
+        }
+        if ((stored.readonlyFlag === true) !== probe.readonly) {
+            return false;
+        }
+        const storedIDs = stored.getTypeIDs();
+        if (storedIDs.length !== probe.ids.length) {
+            return false;
+        }
+        for (let i = 0; i < storedIDs.length; i++) {
+            if (storedIDs[i] !== probe.ids[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static readonly SEED = hashString32('TupleType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[], readonly: undefined as boolean | undefined };
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): TupleType {
+        return new TupleType(TupleType.stage.ids, TupleType.stage.readonly);
+    }
+
+    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。元组成员保序存储（位置语义）。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
     public static getOrCreate(typeIDs: number[], readonlyFlag?: boolean): number {
-        const candidate = new TupleType(typeIDs, readonlyFlag);
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        return tc.getOrCreateId(candidate);
+        const ids = [...typeIDs];
+        TupleType.probe.ids = ids;
+        TupleType.probe.readonly = readonlyFlag === true;
+        TupleType.stage.ids = ids;
+        TupleType.stage.readonly = readonlyFlag;
+        const unclear = ids.some(id => id <= 0);
+        return tc.getOrCreateIdByKey(
+            unclear,
+            TupleType.computeHash(TupleType.SEED, ids, readonlyFlag),
+            TupleType.probe,
+            TupleType.probeMatches,
+            TupleType.makeStaged
+        );
     }
 
     public getTypes(): Type[] {
@@ -1541,12 +1946,8 @@ export class TupleType extends Type {
         return typeIDArrayEquals(this.typeIDs, other.typeIDs);
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        return this.typeIDs.some(id => id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited));
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return this.typeIDs.some(id => id <= 0);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -1584,15 +1985,15 @@ export class AliasType extends Type implements ArkExport {
     private genericTypeIDs?: number[];
     private realGenericTypeIDs?: number[];
 
-    public getHeldTypeIDs(): number[] {
-        const own: number[] = [this.originalTypeID];
-        if (this.genericTypeIDs !== undefined) {
-            own.push(...this.genericTypeIDs);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        fn(this.originalTypeID);
+        for (const id of this.genericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
         }
-        if (this.realGenericTypeIDs !== undefined) {
-            own.push(...this.realGenericTypeIDs);
+        for (const id of this.realGenericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
         }
-        return own.flatMap(expandHeldTypeIDs);
     }
 
     protected canParticipateInCycle(): boolean {
@@ -1690,15 +2091,8 @@ export class AliasType extends Type implements ArkExport {
         return this.originalTypeID;
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        if (this.originalTypeID > 0) {
-            return false;
-        }
-        return resolveChild(this.originalTypeID).isUnclearWithVisited(visited);
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return this.originalTypeID <= 0;
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -1763,9 +2157,21 @@ export class AliasType extends Type implements ArkExport {
         return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
     }
 
-    /** @internal */
     public getGenericTypeIDs(): number[] | undefined {
         return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    public getGenericTypeIDWithName(name: string): number | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        for (const id of this.genericTypeIDs) {
+            const gTypeName = (resolveChild(id) as GenericType).getName();
+            if (gTypeName === name) {
+                return id;
+            }
+        }
+        return undefined;
     }
 
     /** @deprecated 身份字段不可后置变异——构造参数传入。 */
@@ -1802,18 +2208,14 @@ export class GenericType extends Type {
     private constraintID?: number;
     private index: number = 0;
 
-    public getHeldTypeIDs(): number[] | undefined {
-        const own: number[] = [];
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.defaultTypeID !== undefined) {
-            own.push(this.defaultTypeID);
+            forEachHeldTypeID(this.defaultTypeID, fn);
         }
         if (this.constraintID !== undefined) {
-            own.push(this.constraintID);
+            forEachHeldTypeID(this.constraintID, fn);
         }
-        if (own.length === 0) {
-            return undefined;
-        }
-        return own.flatMap(expandHeldTypeIDs);
     }
 
     protected canParticipateInCycle(): boolean {

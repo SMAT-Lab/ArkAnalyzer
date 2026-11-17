@@ -322,7 +322,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
     basicBlock.addStmt(new ArkAssignStmt(thisLocal, new ArkThisRef(arkClass.getSignature().getClassTypeID())));
 
     if (superConstructor) {
-        const superMethodSubSignature = new MethodSubSignature(SUPER_NAME, parameters, superConstructor.getReturnType());
+        const superMethodSubSignature = new MethodSubSignature(SUPER_NAME, parameters, superConstructor.getReturnTypeID());
         const superMethodSignature = new MethodSignature(arkClass.getClassSigID(), superMethodSubSignature);
         const superInvokeExpr = new ArkStaticInvokeExpr(superMethodSignature, parameterArgs);
         basicBlock.addStmt(new ArkInvokeStmt(superInvokeExpr));

@@ -319,6 +319,56 @@ export class Canonicalizer<T> {
         return this.appendNumberBucket(slot, key, item);
     }
 
+    /**
+     * Probe-and-miss registration (numberWithEquality only): walk the hash chain
+     * matching stored rows against a flyweight matcher — zero allocation on the hit
+     * path. Only a miss invokes `make` to allocate the item for table insertion.
+     *
+     * `matcher` is a caller-owned comparison carrier (flyweight); `matches` must be a
+     * static (non-capturing) function so the hit path performs no closure allocation.
+     * The `make` product MUST hash to `key` (same formula the caller computes it from).
+     */
+    public getIdByKey<M>(
+        key: number,
+        matcher: M,
+        matches: (stored: T, matcher: M) => boolean,
+        make: () => T
+    ): number {
+        if (this.strategy === 'uninitialized') {
+            const probe = make();
+            return this.getId(probe);
+        }
+        if (this.strategy !== 'numberWithEquality' || !Number.isInteger(key)) {
+            const probe = make();
+            return this.getId(probe);
+        }
+        const slot = this.findNumberSlot(key);
+        if (this.numberOccupied[slot] !== 0) {
+            let chainLength = 0;
+            let id = this.numberHeads[slot];
+            while (id !== -1) {
+                const stored = this.list[id];
+                if (stored === undefined) {
+                    id = this.nextById[id];
+                    continue;
+                }
+                chainLength++;
+                if (matches(stored, matcher)) {
+                    this.updateMaxChainLength(chainLength);
+                    return id;
+                }
+                id = this.nextById[id];
+            }
+            this.collisionCount++;
+            this.updateMaxChainLength(chainLength + 1);
+            const item = make();
+            return this.appendNumberId(slot, key, item);
+        }
+
+        const item = make();
+        return this.appendNumberBucket(slot, key, item);
+    }
+
     private getExistingNumberKeyId(key: number, item: T): number {
         if (!Number.isInteger(key)) {
             return this.failUnsupportedKey(key);

@@ -170,7 +170,7 @@ export function buildTypeParameters(
     const genericTypes: GenericType[] = [];
     let index = 0;
     if (arkInstance instanceof ArkMethod) {
-        const len = arkInstance.getDeclaringArkClass().getGenericsTypes()?.length;
+        const len = arkInstance.getDeclaringArkClass().getGenericsTypeIDs()?.length;
         if (len) {
             index = len;
         }
@@ -328,22 +328,19 @@ export function buildGenericType(typeID: number, arkInstance: ArkMethod | ArkFie
     const type = resolveChild(typeID);
     function replace(urType: UnclearReferenceType): number {
         const typeName = urType.getName();
-        let gType: Type | undefined;
+        let gTypeID: number | undefined;
         if (arkInstance instanceof AliasType) {
-            gType = arkInstance.getGenericTypes()?.find(f => f.getName() === typeName);
+            gTypeID = arkInstance.getGenericTypeIDWithName(typeName);
         } else {
             if (arkInstance instanceof ArkMethod) {
-                gType = arkInstance.getGenericTypes()?.find(f => f.getName() === typeName);
+                gTypeID = arkInstance.getGenericTypeIDWithName(typeName);
             }
-            if (!gType) {
-                gType = arkInstance
-                    .getDeclaringArkClass()
-                    .getGenericsTypes()
-                    ?.find(f => f.getName() === typeName);
+            if (!gTypeID) {
+                gTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(typeName);
             }
         }
-        if (gType) {
-            return internChild(gType);
+        if (gTypeID) {
+            return gTypeID;
         }
         const realGenericTypes = urType.getRealGenericTypes();
         const realGenericTypeIDs = urType.getRealGenericTypeIDs();
@@ -455,23 +452,23 @@ export function tsNode2Type(
 
 function lookupGenericTypeByName(name: string, arkInstance: ArkMethod | ArkClass | ArkField): number | undefined {
     if (arkInstance instanceof ArkMethod) {
-        const found = arkInstance.getGenericTypes()?.find(t => t.getName() === name);
+        const found = arkInstance.getGenericTypeIDWithName(name);
         if (found) {
-            return internChild(found);
+            return found;
         }
-        const classFound = arkInstance.getDeclaringArkClass().getGenericsTypes()?.find(t => t.getName() === name);
-        if (classFound) {
-            return internChild(classFound);
+        const targetGenericTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
         }
     } else if (arkInstance instanceof ArkClass) {
-        const found = arkInstance.getGenericsTypes()?.find(t => t.getName() === name);
-        if (found) {
-            return internChild(found);
+        const targetGenericTypeID = arkInstance.getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
         }
     } else if (arkInstance instanceof ArkField) {
-        const found = arkInstance.getDeclaringArkClass().getGenericsTypes()?.find(t => t.getName() === name);
-        if (found) {
-            return internChild(found);
+        const targetGenericTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
         }
     }
     return undefined;
@@ -620,10 +617,10 @@ export function buildTypeFromPreStr(preStr: string): number {
 function buildTypeFromTypeOperator(typeOperatorNode: ts.TypeOperatorNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     const typeNode = typeOperatorNode.type;
     const typeID = tsNode2Type(typeNode, sourceFile, arkInstance);
-    const type = resolveChild(typeID);
 
     switch (typeOperatorNode.operator) {
         case ts.SyntaxKind.ReadonlyKeyword: {
+            const type = resolveChild(typeID);
             if (type instanceof ArrayType) {
                 return ArrayType.getOrCreate(type.getBaseTypeID(), type.getDimension(), true);
             }
@@ -666,11 +663,11 @@ function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.
             opValue = new ArkInstanceFieldRef(baseLocal, fieldSignature);
         } else {
             const exprName = cloneText(exprNameNode.getText(sourceFile));
-            opValue = new Local(exprName, UnknownType.getInstance());
+            opValue = new Local(exprName, UnknownType.getInstanceID());
         }
     } else {
         const exprName = cloneText(exprNameNode.escapedText.toString());
-        opValue = new Local(exprName, UnknownType.getInstance());
+        opValue = new Local(exprName, UnknownType.getInstanceID());
     }
 
     const declaringKey = arkInstance.getSignature().getHashCode();
@@ -692,18 +689,18 @@ function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.
  * 按 dimension 一致做元素级递归；其余组合一律声明优先（零行为变化）。统一产物仍是 unclear
  * （stub declaring 为 %unk），不影响后续推断路径。
  */
-export function unifyDeclaredTypeWithInitializer(declared: Type, initializer: Type): Type {
+export function unifyDeclaredTypeWithInitializer(declared: Type, initializer: Type): number {
     if (declared instanceof ArrayType && initializer instanceof ArrayType && declared.getDimension() === initializer.getDimension()) {
-        const unified = unifyDeclaredTypeWithInitializer(declared.getBaseType(), initializer.getBaseType());
-        return unified !== declared.getBaseType() ? resolveChild(ArrayType.getOrCreate(internChild(unified), declared.getDimension())) : declared;
+        const unifiedID = unifyDeclaredTypeWithInitializer(declared.getBaseType(), initializer.getBaseType());
+        return unifiedID !== declared.getBaseTypeID() ? ArrayType.getOrCreate(unifiedID, declared.getDimension()) : internChild(declared);
     }
     if (
         initializer instanceof ClassType &&
         declared instanceof UnclearReferenceType &&
-        (declared.getRealGenericTypes()?.length ?? 0) === 0 &&
+        (declared.getRealGenericTypeIDs()?.length ?? 0) === 0 &&
         initializer.getClassSignature().getClassName() === declared.getName()
     ) {
-        return initializer;
+        return internChild(initializer);
     }
-    return declared;
+    return internChild(declared);
 }

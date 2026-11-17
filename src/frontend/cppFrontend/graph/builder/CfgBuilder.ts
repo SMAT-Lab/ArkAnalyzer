@@ -22,7 +22,7 @@ import { ArkClass } from '../../../../core/model/ArkClass';
 import { ArkMethod } from '../../../../core/model/ArkMethod';
 import { ArkCxxIRTransformer, ValueAndStmts } from '../../common/ArkIRTransformer';
 import { IRUtils } from '../../common/IRUtils';
-import { AliasType, UnclearReferenceType, UnknownType, VoidType, internChild } from '../../../../core/base/Type';
+import { AliasType, UnclearReferenceType, UnknownType, VoidType } from '../../../../core/base/Type';
 import { CxxTrap } from '../../base/Trap';
 import { GlobalRef } from '../../../../core/base/Ref';
 import { CxxSwitchBuilder } from './SwitchBuilder';
@@ -1532,15 +1532,15 @@ export class CfgBuilder {
                 if (promise instanceof ArkClass) {
                     this.declaringMethod.getSubSignature().setReturnTypeID(promise.getSignature().getClassTypeID());
                 } else {
-                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [internChild(VoidType.getInstance())]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [VoidType.getInstanceID()]));
                 }
             } else {
-                this.declaringMethod.getSubSignature().setReturnType(VoidType.getInstance());
+                this.declaringMethod.getSubSignature().setReturnTypeID(VoidType.getInstanceID());
             }
         }
-        if (!(this.declaringMethod.getSubSignature().getReturnType() instanceof VoidType)) {
+        if (!(this.declaringMethod.getSubSignature().getReturnTypeID() === VoidType.getInstanceID())) {
             const methodName = this.declaringMethod.getSubSignature().getMethodName();
-            return new ArkReturnStmt(new Local((methodName === 'main' ? '0' : 'undefinedValue'), this.declaringMethod.getSubSignature().getReturnType()));
+            return new ArkReturnStmt(new Local((methodName === 'main' ? '0' : 'undefinedValue'), this.declaringMethod.getSubSignature().getReturnTypeID()));
         }
         return new ArkReturnVoidStmt();
     }

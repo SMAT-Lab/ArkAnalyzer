@@ -14,7 +14,7 @@
  */
 
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
-import { expandHeldTypeIDs } from '../core/base/Type';
+import { forEachHeldTypeID } from '../core/base/Type';
 import type { ArkBody } from '../core/model/ArkBody';
 import type { ArkMethod } from '../core/model/ArkMethod';
 
@@ -27,10 +27,10 @@ import type { ArkMethod } from '../core/model/ArkMethod';
  *   namespace/匿名/局部/SDK/default/dummyMain 一网打尽），收集模型层持有
  *   （realTypeIDs/genericsTypeIDs）；
  * - ② 签名通道：8 个签名表全行统一循环（formal 五表 + temp 三表——stub 签名的
- *   唯一到达路径），无特判零分支，无 Type 持有的签名行经 getHeldTypeIDs 返回
+ *   唯一到达路径），无特判零分支，无 Type 持有的签名行经 forEachHeldTypeID 空遍历
  *   undefined 自然零贡献；
  * - ③ Value 通道：methodSigCanonicalizer.getModels() 枚举全部 ArkMethod，方法体
- *   内 locals/usedGlobals/stmts 的 Value 经统一的 getHeldTypeIDs() 收集
+ *   内 locals/usedGlobals/stmts 的 Value 经统一的 forEachHeldTypeID() 收集
  *   （Value 层不感知类型嵌套——整树由 Type 层接口展开）；aliasTypeMap 值持
  *   Type 实例，经 getExistingId 值查询收集。
  *
@@ -41,66 +41,65 @@ export function collectTypeUsage(): void {
     const registry = SignatureCanonicalizerRegistry.getInstance();
     const tc = registry.typeCanonicalizer;
     tc.resetUseCounts();
-    const addAll = (ids: number[] | undefined): void => {
-        if (ids !== undefined) {
-            for (const id of ids) {
-                tc.addUse(id);
-            }
-        }
+    const addUse = (id: number): void => {
+        tc.addUse(id);
     };
-    collectFromSigRows(registry.fileSigCanonicalizer.size(), i => registry.fileSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.classSigCanonicalizer.size(), i => registry.classSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.namespaceSigCanonicalizer.size(), i => registry.namespaceSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.fieldSigCanonicalizer.size(), i => registry.fieldSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.methodSigCanonicalizer.size(), i => registry.methodSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.tempClassSigCanonicalizer.totalRegistered(), i => registry.tempClassSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.tempMethodSigCanonicalizer.totalRegistered(), i => registry.tempMethodSigCanonicalizer.get(i), addAll);
-    collectFromSigRows(registry.tempFieldSigCanonicalizer.totalRegistered(), i => registry.tempFieldSigCanonicalizer.get(i), addAll);
+    const collectHeld = (holder: { forEachHeldTypeID(fn: (id: number) => void): void }): void => {
+        holder.forEachHeldTypeID(addUse);
+    };
+    collectFromSigRows(registry.fileSigCanonicalizer.size(), i => registry.fileSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.classSigCanonicalizer.size(), i => registry.classSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.namespaceSigCanonicalizer.size(), i => registry.namespaceSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.fieldSigCanonicalizer.size(), i => registry.fieldSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.methodSigCanonicalizer.size(), i => registry.methodSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.tempClassSigCanonicalizer.totalRegistered(), i => registry.tempClassSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.tempMethodSigCanonicalizer.totalRegistered(), i => registry.tempMethodSigCanonicalizer.get(i), collectHeld);
+    collectFromSigRows(registry.tempFieldSigCanonicalizer.totalRegistered(), i => registry.tempFieldSigCanonicalizer.get(i), collectHeld);
 
     for (const arkClass of registry.classSigCanonicalizer.getModels()) {
-        addAll(arkClass.getHeldTypeIDs());
+        collectHeld(arkClass);
     }
 
     for (const method of registry.methodSigCanonicalizer.getModels()) {
-        collectFromMethod(method, addAll);
+        collectFromMethod(method, addUse, collectHeld);
     }
 }
 
-function collectFromMethod(method: ArkMethod, addAll: (ids: number[] | undefined) => void): void {
-    addAll(method.getHeldTypeIDs());
+function collectFromMethod(method: ArkMethod, addUse: (id: number) => void, collectHeld: (holder: { forEachHeldTypeID(fn: (id: number) => void): void }) => void): void {
+    collectHeld(method);
     const body = method.getBody();
     if (!body) {
         return;
     }
-    collectFromBody(body, addAll);
+    collectFromBody(body, addUse, collectHeld);
 }
 
-function collectFromBody(body: ArkBody, addAll: (ids: number[] | undefined) => void): void {
-    body.getLocals().forEach(local => addAll(local.getHeldTypeIDs()));
+function collectFromBody(body: ArkBody, addUse: (id: number) => void, collectHeld: (holder: { forEachHeldTypeID(fn: (id: number) => void): void }) => void): void {
+    body.getLocals().forEach(local => collectHeld(local));
     body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
-        addAll(expandHeldTypeIDs(aliasTypeID));
+        forEachHeldTypeID(aliasTypeID, addUse);
     });
-    body.getUsedGlobals()?.forEach(value => addAll(value.getHeldTypeIDs()));
+    body.getUsedGlobals()?.forEach(value => collectHeld(value));
     const cfg = body.getCfg();
     if (!cfg) {
         return;
     }
     for (const stmt of cfg.getStmts()) {
         for (const value of stmt.getDefAndUses()) {
-            addAll(value.getHeldTypeIDs());
+            collectHeld(value);
         }
     }
 }
 
 interface TypeIDHoldingRow {
-    getHeldTypeIDs(): number[] | undefined;
+    forEachHeldTypeID(fn: (id: number) => void): void;
 }
 
-function collectFromSigRows(rowCount: number, getRow: (index: number) => TypeIDHoldingRow | undefined, addAll: (ids: number[] | undefined) => void): void {
+function collectFromSigRows(rowCount: number, getRow: (index: number) => TypeIDHoldingRow | undefined, collectHeld: (holder: TypeIDHoldingRow) => void): void {
     for (let i = 0; i < rowCount; i++) {
         const row = getRow(i);
         if (row !== undefined) {
-            addAll(row.getHeldTypeIDs());
+            collectHeld(row);
         }
     }
 }
@@ -137,13 +136,13 @@ export function getTypeUsageSummary(phase: string): string {
         if (tc.getUseCount(id) > 0) {
             continue;
         }
-        const held = tc.get(id)?.getHeldTypeIDs();
+        const held = tc.get(id);
         if (held !== undefined) {
-            for (const childID of held) {
+            held.forEachHeldTypeID(childID => {
                 if (childID <= 0 && tc.getUseCount(childID) === 0) {
                     orphanHeldTemp.add(childID);
                 }
-            }
+            });
         }
     }
     return `[TypeUsage] ${phase}: formal ${formalTotal} (used ${formalUsed}, unused ${formalTotal - formalUsed}), temp ${tempTotal} (used ${tempUsed}, unused ${tempTotal - tempUsed - tempTombstones}, tombstones ${tempTombstones}), orphan-formal-held-temp ${orphanHeldTemp.size}`;

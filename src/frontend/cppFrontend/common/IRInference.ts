@@ -86,6 +86,7 @@ import { ArkNamespace } from '../../../core/model/ArkNamespace';
 import { ArkExport } from '../../../core/model/ArkExport';
 import { CxxModelUtils } from './ModelUtils';
 import { BuiltinCxx } from './Builtin';
+import { TypeUtils } from '../../../utils/TypeUtils';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'IRInference');
 
@@ -252,7 +253,10 @@ export class IRInference {
 
     public static inferInstanceInvokeExpr(expr: ArkInstanceInvokeExpr, arkMethod: ArkMethod): AbstractInvokeExpr {
         const arkClass = arkMethod.getDeclaringArkClass();
-        TypeInference.inferRealGenericTypes(expr.getRealGenericTypes(), arkClass);
+        const evolvedRealTypes = TypeInference.inferRealGenericTypes(expr.getRealGenericTypes(), arkClass);
+        if (evolvedRealTypes !== undefined) {
+            expr.setRealGenericTypes(evolvedRealTypes);
+        }
         this.inferBase(expr, arkMethod);
 
         const baseType: Type = TypeInference.replaceAliasType(expr.getBase().getType());
@@ -407,7 +411,7 @@ export class IRInference {
         } else if (paramType instanceof GenericType || paramType instanceof AnyType) {
             realTypes.push(argType);
         } else if (paramType instanceof FunctionType && argType instanceof FunctionType) {
-            const returnType = paramType.getMethodSignature().getType();
+            const returnType = paramType.getMethodSignature().getReturnType();
             if (paramType.getMethodSignature().getParamLength() > 0 && returnType instanceof GenericType) {
                 const paramMethod = scene.getMethod(expr.getMethodSignature());
                 const argMethod = scene.getMethod(argType.getMethodSignature());
@@ -504,7 +508,7 @@ export class IRInference {
                 scene
             );
         } else if (methodName === Builtin.ITERATOR_FUNCTION) {
-            expr.getMethodSignature().getMethodSubSignature().setReturnType(Builtin.ITERATOR_CLASS_TYPE);
+            expr.getMethodSignature().getMethodSubSignature().setReturnTypeID(Builtin.ITERATOR_CLASS_TYPE_ID);
             expr.setRealGenericTypes([baseType.getBaseType()]);
             return expr;
         }
@@ -573,7 +577,7 @@ export class IRInference {
             baseType.getClassSignature().getClassName() === Builtin.ITERATOR
         ) {
             // Fires only on the UNRESOLVED iterator stub (old: virtual 'CXX/std' project check).
-            expr.getMethodSignature().getMethodSubSignature().setReturnType(Builtin.ITERATOR_RESULT_CLASS_TYPE);
+            expr.getMethodSignature().getMethodSubSignature().setReturnTypeID(Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
             expr.setRealGenericTypes(baseType.getRealGenericTypes());
             return expr;
         }
@@ -604,7 +608,7 @@ export class IRInference {
     private static getRealTypes(expr: AbstractInvokeExpr, declaredClass: ArkClass | null, baseType: ClassType, method: ArkMethod): Type[] | undefined {
         let realTypes;
         const tmp: Type[] = [];
-        if (method.getGenericTypes()) {
+        if (method.getGenericTypeIDs()) {
             expr.getMethodSignature()
                 .getMethodSubSignature()
                 .getParameters()
@@ -828,7 +832,7 @@ export class IRInference {
             }
         }
         // 类型对齐而非签名过户（同 core 侧 assignAnonField，防 model 顶替写穿）。
-        anonField.getSignature().setType(property.getSignature().getType());
+        anonField.getSignature().setTypeID(property.getSignature().getTypeID());
     }
 
     public static inferAliasTypeExpr(expr: AliasTypeExpr, arkMethod: ArkMethod): AbstractExpr {
@@ -890,14 +894,14 @@ export class IRInference {
             }
         }
 
-        let opValueType;
+        let opValueTypeID: number;
         if (opValue instanceof ArkBaseModel) {
-            opValueType = ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstance();
+            opValueTypeID = ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstanceID();
         } else {
-            opValueType = opValue.getType();
+            opValueTypeID = opValue.getTypeID();
         }
 
-        if (TypeInference.isUnclearType(opValueType)) {
+        if (TypeUtils.isUnclear(opValueTypeID)) {
             if (opValue instanceof Local) {
                 const newOpValueType = TypeInference.inferBaseType(opValue.getName(), arkMethod.getDeclaringArkClass());
                 const scene = arkMethod.getDeclaringArkFile().getScene();

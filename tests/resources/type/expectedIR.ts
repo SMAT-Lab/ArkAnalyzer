@@ -371,7 +371,7 @@ export const AliasTypeOfQueryOfLiteralType = {
         name: 'XYZ',
         signature: `@type/test.ts: ${DEFAULT_ARK_CLASS_NAME}.aliasTypeWithLiteralType()#XYZ`,
         modifiers: 0,
-        originalType: '@type/test.ts: %dflt.aliasTypeWithLiteralType()#ABC'
+        originalType: 'typeof @type/test.ts: %dflt.aliasTypeWithLiteralType()#ABC'
     },
     stmt: {
         instanceof: ArkAliasTypeDefineStmt,

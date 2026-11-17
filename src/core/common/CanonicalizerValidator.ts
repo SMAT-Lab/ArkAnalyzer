@@ -42,7 +42,7 @@ import {
     UnionType,
     UnknownType,
     VoidType,
-    expandHeldTypeIDs,
+    forEachHeldTypeID,
 } from '../base/Type';
 import { AbstractInvokeExpr } from '../base/Expr';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
@@ -1058,7 +1058,7 @@ export class CanonicalizerValidator {
      * TY8   值唯一性（temp，含 DEFAULT 作分组起点）：temp 非墓碑行同 TY6 模式——
      *       temp 同值双行 = hash/equals 缺陷或注册绕表。
      *
-     * TY9   Scene 可达性守恒：经 getHeldTypeIDs() 接口枚举全部持有点（模型/签名/方法体，
+     * TY9   Scene 可达性守恒：经 forEachHeldTypeID() 接口枚举全部持有点（模型/签名/方法体，
      *       与扫描器同覆盖面），持有者类型树内的全部 TypeID 经 get() 必须可解析。
      *       sweep 误删任何被引用行 → 反查 undefined → 违规。校验介质是持有者本身而非
      *       count——扫描遗漏/计数错乱均不影响本规则的判定独立性。
@@ -1138,19 +1138,16 @@ export class CanonicalizerValidator {
             if (tc.getExistingId(entry) !== id) {
                 counts.TY4++;
             }
-            const heldIDs = expandHeldTypeIDs(id);
-            if (heldIDs !== undefined) {
-                for (const childID of heldIDs) {
-                    if (tc.get(childID) === undefined) {
-                        const referrers = formalDeadChildReferrers.get(childID);
-                        if (referrers !== undefined) {
-                            referrers.push(id);
-                        } else {
-                            formalDeadChildReferrers.set(childID, [id]);
-                        }
+            forEachHeldTypeID(id, childID => {
+                if (tc.get(childID) === undefined) {
+                    const referrers = formalDeadChildReferrers.get(childID);
+                    if (referrers !== undefined) {
+                        referrers.push(id);
+                    } else {
+                        formalDeadChildReferrers.set(childID, [id]);
                     }
                 }
-            }
+            });
             if (tc.hasUseCounts() && tc.getUseCount(id) === 0) {
                 counts.TY10++;
             }
@@ -1256,21 +1253,18 @@ export class CanonicalizerValidator {
     private static lastTypeSpaceCounts: Record<string, number> = {};
 
     /**
-     * TY9 Scene 可达性收集：经 getHeldTypeIDs() 接口枚举全部持有点（模型/签名通道外，
+     * TY9 Scene 可达性收集：经 forEachHeldTypeID() 接口枚举全部持有点（模型/签名通道外，
      * 方法体：locals/aliasTypeMapIDs/usedGlobals/stmts.getDefAndUses），每个持有者树内
      * 全部 TypeID 累积进 reachableIDs（调用方做死 ID 判定与 TY5 仲裁）。
      */
     private static collectSceneReachableIDs(reg: SignatureCanonicalizerRegistry, reachableIDs: Set<number>): void {
-        const addAll = (ids: number[] | undefined): void => {
-            if (ids === undefined) {
-                return;
-            }
-            for (const id of ids) {
-                reachableIDs.add(id);
+        const addHeld = (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }): void => {
+            if (typeof holder.forEachHeldTypeID === 'function') {
+                holder.forEachHeldTypeID(id => reachableIDs.add(id));
             }
         };
         for (const cls of reg.classSigCanonicalizer.getModels()) {
-            addAll(cls.getHeldTypeIDs());
+            addHeld(cls);
         }
         const sigTables: [number, (i: number) => object | undefined][] = [
             [reg.fileSigCanonicalizer.size(), i => reg.fileSigCanonicalizer.get(i)],
@@ -1285,27 +1279,27 @@ export class CanonicalizerValidator {
         for (const [rowCount, getRow] of sigTables) {
             for (let i = 0; i < rowCount; i++) {
                 const row = getRow(i);
-                if (row !== undefined && typeof (row as { getHeldTypeIDs?: () => number[] | undefined }).getHeldTypeIDs === 'function') {
-                    addAll((row as { getHeldTypeIDs(): number[] | undefined }).getHeldTypeIDs());
+                if (row !== undefined) {
+                    addHeld(row as { forEachHeldTypeID?: (fn: (id: number) => void) => void });
                 }
             }
         }
         for (const method of reg.methodSigCanonicalizer.getModels()) {
-            addAll(method.getHeldTypeIDs());
+            addHeld(method);
             const body = method.getBody();
             if (body === undefined) {
                 continue;
             }
-            body.getLocals().forEach(local => addAll(local.getHeldTypeIDs()));
+            body.getLocals().forEach(local => addHeld(local));
             body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
-                addAll(expandHeldTypeIDs(aliasTypeID));
+                forEachHeldTypeID(aliasTypeID, id => reachableIDs.add(id));
             });
-            body.getUsedGlobals()?.forEach(value => addAll(value.getHeldTypeIDs()));
+            body.getUsedGlobals()?.forEach(value => addHeld(value));
             const cfg = body.getCfg();
             if (cfg) {
                 for (const stmt of cfg.getStmts()) {
                     for (const value of stmt.getDefAndUses()) {
-                        addAll(value.getHeldTypeIDs());
+                        addHeld(value);
                     }
                 }
             }

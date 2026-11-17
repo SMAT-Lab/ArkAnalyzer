@@ -69,6 +69,6 @@ export interface Value {
 
     getTypeID(): number;
 
-    /** 该 Value 直接持有的 TypeID 及其全部树内子孙。 */
-    getHeldTypeIDs(): number[] | undefined;
+    /** @internal 该 Value 直接持有的 TypeID 及其全部树内子孙的零分配遍历（不含根——根由持有结构自身计数）。 */
+    forEachHeldTypeID(fn: (id: number) => void): void;
 }

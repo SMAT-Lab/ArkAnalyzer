@@ -462,7 +462,7 @@ export class SignatureCanonicalizerRegistry {
         this.classSigCanonicalizer.getOrCreateId(new ClassSignature(UNKNOWN_CLASS_NAME, 0, undefined));
         this.namespaceSigCanonicalizer.getOrCreateId(new NamespaceSignature(UNKNOWN_NAMESPACE_NAME, 0, undefined));
         this.fieldSigCanonicalizer.getOrCreateId(new FieldSignature(UNKNOWN_FIELD_NAME, 0, UnknownType.getInstanceID(), false));
-        this.methodSigCanonicalizer.getOrCreateId(new MethodSignature(0, new MethodSubSignature(UNKNOWN_METHOD_NAME, [], UnknownType.getInstance(), false)));
+        this.methodSigCanonicalizer.getOrCreateId(new MethodSignature(0, new MethodSubSignature(UNKNOWN_METHOD_NAME, [], UnknownType.getInstanceID(), false)));
         this.typeCanonicalizer.getOrCreateId(new AnyType());
         this.typeCanonicalizer.getOrCreateId(new BooleanType());
         this.typeCanonicalizer.getOrCreateId(new NumberType());

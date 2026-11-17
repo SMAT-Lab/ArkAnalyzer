@@ -71,7 +71,7 @@ import {
 import { ArkSignatureBuilder } from '../model/builder/ArkSignatureBuilder';
 import { unifyDeclaredTypeWithInitializer } from '../model/builder/builderUtils';
 import { cloneText } from './StringUtils';
-import { CONSTRUCTOR_NAME, SUPER_NAME, THIS_NAME } from './TSConst';
+import { CONSTRUCTOR_NAME, SUPER_NAME, THIS_NAME, UNDEFINED_KEYWORD } from './TSConst';
 import { AliasClassSignature, ClassSignature, FieldSignature, internAliasMethodSignature, MethodSignature } from '../model/ArkSignature';
 import { Value } from '../base/Value';
 import {
@@ -476,8 +476,8 @@ export class ArkValueTransformer {
             }
         }
         field.setInitializer(fieldInitStmts);
-        if (field.getType() instanceof UnknownType) {
-            field.getSignature().setType(initValue.getType());
+        if (field.getTypeID() === UnknownType.getInstanceID()) {
+            field.getSignature().setTypeID(initValue.getTypeID());
         }
     }
 
@@ -784,7 +784,7 @@ export class ArkValueTransformer {
         const { stmts, stringTextValues, placeholderValues, stringTextPositions, placeholderPositions } = this.collectTemplateValues(
             taggedTemplateExpression.template
         );
-        const stringTextBaseType = StringType.getInstance();
+        const stringTextBaseTypeID = StringType.getInstanceID();
         const stringTextArrayLen = stringTextValues.length;
         const stringTextArrayLenValue = ValueUtil.getOrCreateNumberConst(stringTextArrayLen);
         const stringTextArrayLenPosition = FullPosition.DEFAULT;
@@ -793,7 +793,7 @@ export class ArkValueTransformer {
             valueOriginalPositions: templateObjectLocalPositions,
             stmts: templateObjectStmts,
         } = this.generateArrayExprAndStmts(
-            stringTextBaseType,
+            stringTextBaseTypeID,
             stringTextArrayLenValue,
             stringTextArrayLenPosition,
             stringTextArrayLen,
@@ -804,7 +804,7 @@ export class ArkValueTransformer {
             true
         );
 
-        const placeholderBaseType = AnyType.getInstance();
+        const placeholderBaseTypeID = AnyType.getInstanceID();
         const placeholdersArrayLen = placeholderValues.length;
         const placeholdersArrayLenValue = ValueUtil.getOrCreateNumberConst(placeholdersArrayLen);
         const placeholdersArrayLenPosition = FullPosition.DEFAULT;
@@ -813,7 +813,7 @@ export class ArkValueTransformer {
             valueOriginalPositions: placeholdersLocalPositions,
             stmts: placeholdersStmts,
         } = this.generateArrayExprAndStmts(
-            placeholderBaseType,
+            placeholderBaseTypeID,
             placeholdersArrayLenValue,
             placeholdersArrayLenPosition,
             placeholdersArrayLen,
@@ -883,7 +883,7 @@ export class ArkValueTransformer {
     private identifierToValueAndStmts(identifier: ts.Identifier, variableDefFlag: boolean = false): ValueAndStmts {
         let identifierValue: Value;
         let identifierPositions = [FullPosition.buildFromNode(identifier, this.sourceFile)];
-        if (identifier.text === UndefinedType.getInstance().getName()) {
+        if (identifier.text === UNDEFINED_KEYWORD) {
             identifierValue = ValueUtil.getUndefinedConst();
         } else {
             if (variableDefFlag) {
@@ -929,30 +929,34 @@ export class ArkValueTransformer {
             const fieldSignature = new FieldSignature(
                 cloneText(propertyAccessExpression.name.getText(this.sourceFile)),
                 Builtin.OBJECT_CLASS_SIGNATURE,
-                UnknownType.getInstance(),
+                UnknownType.getInstanceID(),
                 true,
             );
             const fieldRef = new ArkStaticFieldRef(fieldSignature);
             return { value: fieldRef, valueOriginalPositions: fieldRefPositions, stmts: stmts };
         }
 
-        let fieldSignature: FieldSignature;
-        if (value instanceof Local && value.getType() instanceof ClassType) {
-            const baseType = value.getType() as ClassType;
-            const fieldName = cloneText(propertyAccessExpression.name.getText(this.sourceFile));
-            // Model-level direct lookup: resolve the base type's class and probe its field
-            // by name — a hit (the field really is declared on this class) reuses its formal
-            // signature directly (route hits formal, zero probe). A miss (field on a base
-            // class / static / actually a method / not yet registered due to build order —
-            // buildArkClassMembers builds method bodies before fields) builds a %unk stub
-            // (declaring 0, unclear semantics) routed to temp without the clear+miss error;
-            // inference is base-driven and corrects it via updateFieldSignature (formal hit
-            // retires the temp row) once the field is registered / resolved along the base
-            // type + heritage chain.
-            const baseClass = SignatureCanonicalizerRegistry.getInstance().getClassById(baseType.getClassSigID());
-            const field = baseClass?.getFieldWithName(fieldName);
-            fieldSignature = field?.getSignature() ?? new FieldSignature(fieldName, 0, UnknownType.getInstanceID());
-        } else {
+        let fieldSignature: FieldSignature | null = null;
+        if (value instanceof Local) {
+            const baseType = value.getType();
+            if (baseType instanceof ClassType) {
+                const fieldName = cloneText(propertyAccessExpression.name.getText(this.sourceFile));
+                // Model-level direct lookup: resolve the base type's class and probe its field
+                // by name — a hit (the field really is declared on this class) reuses its formal
+                // signature directly (route hits formal, zero probe). A miss (field on a base
+                // class / static / actually a method / not yet registered due to build order —
+                // buildArkClassMembers builds method bodies before fields) builds a %unk stub
+                // (declaring 0, unclear semantics) routed to temp without the clear+miss error;
+                // inference is base-driven and corrects it via updateFieldSignature (formal hit
+                // retires the temp row) once the field is registered / resolved along the base
+                // type + heritage chain.
+                const baseClass = SignatureCanonicalizerRegistry.getInstance().getClassById(baseType.getClassSigID());
+                const field = baseClass?.getFieldWithName(fieldName);
+                fieldSignature = field?.getSignature() ?? new FieldSignature(fieldName, 0, UnknownType.getInstanceID());
+            }
+        }
+
+        if (fieldSignature === null) {
             fieldSignature = ArkSignatureBuilder.buildFieldSignatureFromFieldName(cloneText(propertyAccessExpression.name.getText(this.sourceFile)));
         }
         const fieldRef = new ArkInstanceFieldRef(value as Local, fieldSignature);
@@ -1118,13 +1122,15 @@ export class ArkValueTransformer {
             invokeExprPositions[0] = invokeExprPosition;
         } else {
             methodSignature = new MethodSignature(0, ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(methodName));
-            if (baseValue instanceof Local && baseValue.getType() instanceof ClassType) {
-                const baseType = baseValue.getType() as ClassType;
-                const sameClass = baseType.getClassSigID() === this.declaringClass.getClassSigID();
-                const sameNameMethods = sameClass ? this.declaringClass.getMethodsWithName(methodName) : [];
-                const declared = sameNameMethods.length === 1 && sameNameMethods[0].getDeclareSigIDs() === undefined;
-                if (declared && sameNameMethods[0].getImplementationSignature() !== null) {
-                    methodSignature = sameNameMethods[0].getSignature();
+            if (baseValue instanceof Local) {
+                const baseType = baseValue.getType();
+                if (baseType instanceof ClassType) {
+                    const sameClass = baseType.getClassSigID() === this.declaringClass.getClassSigID();
+                    const sameNameMethods = sameClass ? this.declaringClass.getMethodsWithName(methodName) : [];
+                    const declared = sameNameMethods.length === 1 && sameNameMethods[0].getDeclareSigIDs() === undefined;
+                    if (declared && sameNameMethods[0].getImplementationSignature() !== null) {
+                        methodSignature = sameNameMethods[0].getSignature();
+                    }
                 }
             }
             invokeExpr = new ArkInstanceInvokeExpr(baseValue as Local, methodSignature, args.argValues, args.realGenericTypeIDs, args.spreadFlags);
@@ -1175,7 +1181,8 @@ export class ArkValueTransformer {
         let methodSignature: MethodSignature;
         const argPositions = args.argPositions;
         let invokeExprPositions: FullPosition[];
-        if (baseValue.getType() instanceof ArrayType || baseValue.getType() instanceof StringType) {
+        const baseType = baseValue.getType();
+        if (baseType instanceof ArrayType || baseType instanceof StringType) {
             // Array/String 分支——复刻 handleArrayRefInvoke（含 stmts.pop() quirk：
             // 方法名用源码文本，argument 物化 stmt 丢弃）。
             const indexText = cloneText(elementAccessExpression.argumentExpression.getText(this.sourceFile));
@@ -1425,36 +1432,42 @@ export class ArkValueTransformer {
     }
 
     private newArrayExpressionToValueAndStmts(newArrayExpression: ts.NewExpression): ValueAndStmts {
-        let baseType: Type = UnknownType.getInstance();
+        let baseTypeID: number = UnknownType.getInstanceID();
         if (newArrayExpression.typeArguments && newArrayExpression.typeArguments.length > 0) {
-            const argumentType = resolveChild(this.resolveTypeNode(newArrayExpression.typeArguments[0]));
-            if (!(argumentType instanceof AnyType || argumentType instanceof UnknownType)) {
-                baseType = argumentType;
+            const argumentTypeID = this.resolveTypeNode(newArrayExpression.typeArguments[0]);
+            if (argumentTypeID !== AnyType.getInstanceID() && argumentTypeID !== UnknownType.getInstanceID()) {
+                baseTypeID = argumentTypeID;
             }
         }
         const stmts: Stmt[] = [];
         const { argValues, argPositions } = this.parseArguments(stmts, newArrayExpression.arguments);
-        let argumentsLength = newArrayExpression.arguments ? newArrayExpression.arguments.length : 0;
-        let arrayLengthValue: Value;
-        let arrayLength = -1;
+        let argumentsLength = argValues.length;
+        let arrayLengthValue: Value = ValueUtil.getOrCreateNumberConst(argumentsLength);
+        let arrayLength = argumentsLength;
         let arrayLengthPosition = FullPosition.DEFAULT;
-        if (argumentsLength === 1 && (argValues[0].getType() instanceof NumberType || argValues[0].getType() instanceof UnknownType)) {
-            arrayLengthValue = argValues[0];
-            arrayLengthPosition = argPositions[0];
-        } else {
-            arrayLengthValue = ValueUtil.getOrCreateNumberConst(argumentsLength);
-            arrayLength = argumentsLength;
+
+        if (argumentsLength === 1) {
+            const firstArgTypeID = argValues[0].getTypeID();
+            if (firstArgTypeID === NumberType.getInstanceID() || firstArgTypeID === UnknownType.getInstanceID()) {
+                arrayLengthValue = argValues[0];
+                arrayLengthPosition = argPositions[0];
+                arrayLength = -1;
+            }
         }
-        if (baseType instanceof UnknownType) {
-            if (argumentsLength > 1 && !(argValues[0].getType() instanceof UnknownType)) {
-                baseType = argValues[0].getType();
+
+        if (baseTypeID === UnknownType.getInstanceID()) {
+            if (argumentsLength > 1) {
+                const firstArgTypeID = argValues[0].getTypeID();
+                if (firstArgTypeID !== UnknownType.getInstanceID()) {
+                    baseTypeID = argValues[0].getTypeID();
+                }
             } else {
-                baseType = AnyType.getInstance();
+                baseTypeID = AnyType.getInstanceID();
             }
         }
         const newArrayExprPosition = FullPosition.buildFromNode(newArrayExpression, this.sourceFile);
         return this.generateArrayExprAndStmts(
-            baseType,
+            baseTypeID,
             arrayLengthValue,
             arrayLengthPosition,
             arrayLength,
@@ -1522,18 +1535,18 @@ export class ArkValueTransformer {
 
     private generateArrayExprFromLiteral(elementValues: Value[], elementTypes: Type[], elementPositions: FullPosition[],
         wholePosition: FullPosition, start: number, end: number, currStmts: Stmt[]): ValueAndStmts {
-        const elementTypesSet = new Set(elementTypes.slice(start, end));
-        let baseType: Type = AnyType.getInstance();
+        const elementTypesSet: Set<Type> = new Set(elementTypes.slice(start, end));
+        let baseTypeID: number = AnyType.getInstanceID();
         if (elementTypesSet.size === 1) {
-            baseType = elementTypes[start];
+            baseTypeID = internChild(elementTypes[start]);
         } else if (elementTypesSet.size > 1) {
-            baseType = resolveChild(UnionType.getOrCreate(Array.from(elementTypesSet).map(t => internChild(t))));
+            baseTypeID = UnionType.getOrCreate(Array.from(elementTypesSet).map(t => internChild(t)));
         }
 
         const newArrayExprPosition =
             start === end || end - start === elementPositions.length ? wholePosition : FullPosition.merge(elementPositions[start], elementPositions[end - 1]);
         return this.generateArrayExprAndStmts(
-            baseType,
+            baseTypeID,
             ValueUtil.getOrCreateNumberConst(end - start),
             FullPosition.DEFAULT,
             end - start,
@@ -1546,7 +1559,7 @@ export class ArkValueTransformer {
     }
 
     private generateArrayExprAndStmts(
-        baseType: Type,
+        baseTypeID: number,
         arrayLengthValue: Value,
         arrayLengthPosition: FullPosition,
         arrayLength: number,
@@ -1557,7 +1570,7 @@ export class ArkValueTransformer {
         fromLiteral: boolean
     ): ValueAndStmts {
         const stmts: Stmt[] = [...currStmts];
-        const newArrayExpr = new ArkNewArrayExpr(baseType, arrayLengthValue, fromLiteral);
+        const newArrayExpr = new ArkNewArrayExpr(baseTypeID, arrayLengthValue, fromLiteral);
         const newArrayExprPositions = [newArrayExprPosition, arrayLengthPosition];
         const {
             value: arrayLocal,
@@ -1844,16 +1857,15 @@ export class ArkValueTransformer {
         };
     }
 
-    public variableDeclarationToValueAndStmts(variableDeclaration: ts.VariableDeclaration, isConst: boolean,
-        needRightOp: boolean = true): ValueAndStmts {
+    public variableDeclarationToValueAndStmts(variableDeclaration: ts.VariableDeclaration, isConst: boolean, needRightOp: boolean = true): ValueAndStmts {
         const leftOpNode = variableDeclaration.name;
         const rightOpNode = variableDeclaration.initializer;
-        const declarationType = variableDeclaration.type ? resolveChild(this.resolveTypeNode(variableDeclaration.type)) : UnknownType.getInstance();
-        return this.assignmentToValueAndStmts(leftOpNode, rightOpNode, true, isConst, declarationType, needRightOp);
+        const declarationTypeID = variableDeclaration.type ? this.resolveTypeNode(variableDeclaration.type) : UnknownType.getInstanceID();
+        return this.assignmentToValueAndStmts(leftOpNode, rightOpNode, true, isConst, declarationTypeID, needRightOp);
     }
 
     private assignmentToValueAndStmts(leftOpNode: ts.Node, rightOpNode: ts.Node | undefined, variableDefFlag: boolean,
-        isConst: boolean, declarationType: Type, needRightOp: boolean = true): ValueAndStmts {
+        isConst: boolean, declarationTypeID: number, needRightOp: boolean = true): ValueAndStmts {
         const isArrayDestructuring = ts.isArrayBindingPattern(leftOpNode) || ts.isArrayLiteralExpression(leftOpNode);
         const isObjectDestructuring = ts.isObjectBindingPattern(leftOpNode) || ts.isObjectLiteralExpression(leftOpNode);
         // In declarations the destructuring target is a binding pattern, in assignments an array/object literal.
@@ -1872,15 +1884,16 @@ export class ArkValueTransformer {
         if (leftResult.value instanceof Local) {
             if (variableDefFlag) {
                 leftResult.value.setConstFlag(isConst);
-                leftResult.value.setType(declarationType);
+                leftResult.value.setTypeID(declarationTypeID);
             }
-            const rightType = rightResult.value.getType();
-            if (leftResult.value.getType() instanceof UnknownType && !(rightType instanceof UnknownType) && !(rightType instanceof UndefinedType)) {
-                leftResult.value.setType(rightType);
+            const leftTypeID = leftResult.value.getTypeID();
+            const rightTypeID = rightResult.value.getTypeID();
+            if (leftTypeID === UnknownType.getInstanceID() && rightTypeID !== UnknownType.getInstanceID() && rightTypeID !== UndefinedType.getInstanceID()) {
+                leftResult.value.setTypeID(rightTypeID);
             }
-            const unifiedType = unifyDeclaredTypeWithInitializer(leftResult.value.getType(), rightType);
-            if (unifiedType !== leftResult.value.getType()) {
-                leftResult.value.setType(unifiedType);
+            const unifiedTypeID = unifyDeclaredTypeWithInitializer(resolveChild(leftTypeID), resolveChild(rightTypeID));
+            if (unifiedTypeID !== leftTypeID) {
+                leftResult.value.setTypeID(unifiedTypeID);
             }
         }
         const assignStmt = new ArkAssignStmt(leftResult.value, rightResult.value);
@@ -2029,8 +2042,7 @@ export class ArkValueTransformer {
         if (operatorToken.kind === ts.SyntaxKind.FirstAssignment) {
             const leftOpNode = binaryExpression.left;
             const rightOpNode = binaryExpression.right;
-            const declarationType = UnknownType.getInstance();
-            return this.assignmentToValueAndStmts(leftOpNode, rightOpNode, false, false, declarationType, true);
+            return this.assignmentToValueAndStmts(leftOpNode, rightOpNode, false, false, UnknownType.getInstanceID(), true);
         } else if (ArkValueTransformer.isCompoundAssignmentOperator(operatorToken.kind)) {
             return this.compoundAssignmentToValueAndStmts(binaryExpression);
         }
@@ -2198,7 +2210,7 @@ export class ArkValueTransformer {
                 constant = ValueUtil.createStringConst(cloneText((literalNode as ts.StringLiteral).text));
                 break;
             case ts.SyntaxKind.RegularExpressionLiteral:
-                constant = new Constant(cloneText((literalNode as ts.RegularExpressionLiteral).text), Builtin.REGEXP_CLASS_TYPE);
+                constant = new Constant(cloneText((literalNode as ts.RegularExpressionLiteral).text), Builtin.REGEXP_CLASS_TYPE_ID);
                 break;
             case ts.SyntaxKind.NoSubstitutionTemplateLiteral:
                 constant = ValueUtil.createStringConst(cloneText((literalNode as ts.NoSubstitutionTemplateLiteral).text));
@@ -2357,11 +2369,11 @@ export class ArkValueTransformer {
                 opValue = new ArkInstanceFieldRef(baseLocal, fieldSignature);
             } else {
                 const exprName = cloneText(exprNameNode.getText(this.sourceFile));
-                opValue = new Local(exprName, UnknownType.getInstance());
+                opValue = new Local(exprName, UnknownType.getInstanceID());
             }
         } else {
             const exprName = cloneText(exprNameNode.escapedText.toString());
-            opValue = this.locals.get(exprName) ?? this.globals?.get(exprName) ?? new Local(exprName, UnknownType.getInstance());
+            opValue = this.locals.get(exprName) ?? this.globals?.get(exprName) ?? new Local(exprName, UnknownType.getInstanceID());
         }
 
         const declaringKey = this.declaringMethod.getSignature().getHashCode();
@@ -2370,10 +2382,10 @@ export class ArkValueTransformer {
 
     private resolveTypeOperatorNode(typeOperatorNode: ts.TypeOperatorNode): number {
         const typeID = this.resolveTypeNode(typeOperatorNode.type);
-        const type = resolveChild(typeID);
 
         switch (typeOperatorNode.operator) {
             case ts.SyntaxKind.ReadonlyKeyword: {
+                const type = resolveChild(typeID);
                 if (type instanceof ArrayType) {
                     return ArrayType.getOrCreate(type.getBaseTypeID(), type.getDimension(), true);
                 }

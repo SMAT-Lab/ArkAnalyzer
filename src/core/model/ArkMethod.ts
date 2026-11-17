@@ -15,7 +15,7 @@
 
 import { ArkParameterRef, ArkThisRef } from '../base/Ref';
 import { ArkAssignStmt, ArkReturnStmt, ArkReturnVoidStmt, Stmt } from '../base/Stmt';
-import { expandHeldTypeIDs, FunctionType, GenericType, Type, internChild, resolveChild } from '../base/Type';
+import { forEachHeldTypeID, FunctionType, GenericType, Type, internChild, resolveChild } from '../base/Type';
 import { Value } from '../base/Value';
 import { Cfg } from '../graph/Cfg';
 import { ViewTree } from '../graph/ViewTree';
@@ -413,7 +413,11 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     }
 
     public getReturnType(): Type {
-        return this.getSignature().getType();
+        return resolveChild(this.getReturnTypeID());
+    }
+
+    public getReturnTypeID(): number {
+        return this.getSignature().getReturnTypeID();
     }
 
     /**
@@ -645,16 +649,31 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
     }
 
-    /** @internal */
     public getGenericTypeIDs(): number[] | undefined {
         return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
     }
 
-    public getHeldTypeIDs(): number[] | undefined {
+    public getGenericTypeIDWithName(name: string): number | undefined {
         if (this.genericTypeIDs === undefined) {
             return undefined;
         }
-        return this.genericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.genericTypeIDs) {
+            const gTypeName = (resolveChild(id) as GenericType).getName();
+            if (gTypeName === name) {
+                return id;
+            }
+        }
+        return undefined;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.genericTypeIDs === undefined) {
+            return;
+        }
+        for (const id of this.genericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public isGenericsMethod(): boolean {

@@ -40,7 +40,7 @@ import { IRUtils } from '../../common/IRUtils';
 import { ClassSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkSignatureBuilder } from './ArkSignatureBuilder';
 import { FullPosition } from '../../base/Position';
-import { UnknownType, VoidType } from '../../base/Type';
+import { resolveChild, UnknownType, VoidType } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { ArkNormalBinopExpr, ArkStaticInvokeExpr, NormalBinaryOperator } from '../../base/Expr';
 import { ModifierType } from '../ArkBaseModel';
@@ -198,7 +198,7 @@ export function buildNormalArkClass(clsNode: ClassLikeNode, cls: ArkClass, sourc
 
 export function init4InstanceInitMethod(cls: ArkClass): void {
     const methodSubSignature = ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(INSTANCE_INIT_METHOD_NAME);
-    methodSubSignature.setReturnType(VoidType.getInstance());
+    methodSubSignature.setReturnTypeID(VoidType.getInstanceID());
     const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
     const instanceInit = new ArkMethod(cls.getClassSigID(), methodSignature);
     instanceInit.setIsGeneratedFlag(true);
@@ -211,7 +211,7 @@ export function init4InstanceInitMethod(cls: ArkClass): void {
 
 export function init4StaticInitMethod(cls: ArkClass): void {
     const methodSubSignature = ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(STATIC_INIT_METHOD_NAME);
-    methodSubSignature.setReturnType(VoidType.getInstance());
+    methodSubSignature.setReturnTypeID(VoidType.getInstanceID());
     const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
     const staticInit = new ArkMethod(cls.getClassSigID(), methodSignature);
     staticInit.setIsGeneratedFlag(true);
@@ -555,7 +555,7 @@ function buildStaticBlocksForClass(clsNode: ClassLikeNodeWithMethod, cls: ArkCla
         if (ts.isClassStaticBlockDeclaration(member)) {
 
             const methodName = STATIC_BLOCK_METHOD_NAME_PREFIX + staticInitBlockId++;
-            const methodSubSignature = new MethodSubSignature(methodName, [], VoidType.getInstance(), true);
+            const methodSubSignature = new MethodSubSignature(methodName, [], VoidType.getInstanceID(), true);
             const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
             staticBlockMethodSignatures.push(methodSignature);
             const staticBlockMethod = new ArkMethod(cls.getClassSigID(), methodSignature);
@@ -593,10 +593,10 @@ function getInitStmts(
     assignStmt.setOperandOriginalPositions([...fieldRefPositions, ...initPositions]);
     stmts.push(assignStmt);
 
-    const declaredType = field.getSignature().getType();
-    const unifiedType = unifyDeclaredTypeWithInitializer(declaredType, initValue.getType());
-    if (unifiedType !== declaredType) {
-        field.getSignature().setType(unifiedType);
+    const declaredTypeID = field.getSignature().getTypeID();
+    const unifiedTypeID = unifyDeclaredTypeWithInitializer(resolveChild(declaredTypeID), initValue.getType());
+    if (unifiedTypeID !== declaredTypeID) {
+        field.getSignature().setTypeID(unifiedTypeID);
     }
 
     setFieldInitPositionInfo(field, stmts, initValue);
@@ -671,7 +671,7 @@ function setFieldInitPositionInfo(field: ArkField, stmts: Stmt[], initValue: Val
         }
     }
     field.setInitializer(fieldInitStmts);
-    if (field.getType() instanceof UnknownType) {
-        field.getSignature().setType(initValue.getType());
+    if (field.getTypeID() === UnknownType.getInstanceID()) {
+        field.getSignature().setTypeID(initValue.getTypeID());
     }
 }

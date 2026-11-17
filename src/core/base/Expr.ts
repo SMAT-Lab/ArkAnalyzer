@@ -37,7 +37,7 @@ import {
     UndefinedType,
     UnionType,
     UnknownType,
-    expandHeldTypeIDs,
+    forEachHeldTypeID,
     internChild,
     resolveChild,
     getExistingID,
@@ -57,6 +57,7 @@ import { getCxxSourceFileExtensionSet } from '../../frontend/cppFrontend/utils/c
 import { ArkAssignStmt } from './Stmt';
 import { FullPosition } from './Position';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
+import { TypeUtils } from '../../utils/TypeUtils';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'Expr');
 
@@ -86,9 +87,8 @@ export abstract class AbstractExpr implements Value {
 
     abstract toString(): string;
 
-    public getHeldTypeIDs(): number[] | undefined {
-        return undefined;
-    }
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     public inferType(arkMethod: ArkMethod): AbstractExpr {
         return this;
@@ -102,6 +102,8 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     private tempMethodSigID?: number;
     private args: Value[];
     private realGenericTypeIDs?: number[];
+    /** @internal 物化的泛型实例化结果 ID（签名返回类型 + 调用点实参的合成终值）。undefined = 未物化，读取回退动态合成。*/
+    private instantiatedTypeID?: number;
     private spreadFlags?: boolean[]; // flags to indicate whether the argument is spread, which is undefined  when no spread argument exists.
     /** Absolute `name(...)` span captured from the CallExpression AST at IR construction. */
     private invokeFullPosition?: FullPosition;
@@ -127,6 +129,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
         if (methodSignature.isUnclear()) {
             this.methodSigID = -1;
             this.tempMethodSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
+            this.refreshInstantiation();
             return;
         }
         const existingId = reg.methodSigCanonicalizer.getExistingId(methodSignature);
@@ -136,10 +139,12 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
             }
             this.methodSigID = existingId;
             this.tempMethodSigID = undefined;
+            this.refreshInstantiation();
         } else {
             logger.error(`AbstractInvokeExpr: clear MethodSignature not interned (route) — routing to temp defensively: ${methodSignature.toString()}`);
             this.methodSigID = -1;
             this.tempMethodSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
+            this.refreshInstantiation();
         }
     }
 
@@ -252,15 +257,43 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     }
 
     public getType(): Type {
-        const type = this.getMethodSignature().getType();
-        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realGenericTypeIDs) {
-            return TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes());
-        }
-        return type;
+        return resolveChild(this.getTypeID());
     }
 
     public getTypeID(): number {
-        return internChild(this.getType());
+        if (this.instantiatedTypeID !== undefined) {
+            return this.instantiatedTypeID;
+        }
+        return this.computeInstantiatedTypeID();
+    }
+
+    /**
+     * 未物化回退（ID 形态）：无实参时直读签名返回类型 ID（动态视图恒等于签名返回类型，
+     * intern 往返与签名内已 intern 的 ID 必然同值——零表操作）；泛型条件成立才现场合成。
+     */
+    private computeInstantiatedTypeID(): number {
+        if (this.realGenericTypeIDs === undefined) {
+            return this.getMethodSignature().getReturnTypeID();
+        }
+        const type = this.getMethodSignature().getReturnType();
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY)) {
+            return internChild(TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes()));
+        }
+        return this.getMethodSignature().getReturnTypeID();
+    }
+
+    /** 签名就位/实参挂载时同步物化；无实参直接清除（免 getMethodSignature/checkType 全链）；签名返回类型不含泛形参时清除（读取回退动态视图）。 */
+    private refreshInstantiation(): void {
+        if (this.realGenericTypeIDs === undefined) {
+            this.instantiatedTypeID = undefined;
+            return;
+        }
+        const type = this.getMethodSignature().getReturnType();
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY)) {
+            this.instantiatedTypeID = internChild(TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes()));
+        } else {
+            this.instantiatedTypeID = undefined;
+        }
     }
 
     public getRealGenericTypes(): Type[] | undefined {
@@ -271,22 +304,28 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
         return this.realGenericTypeIDs ? [...this.realGenericTypeIDs] : undefined;
     }
 
-    public getHeldTypeIDs(): number[] | undefined {
-        if (this.realGenericTypeIDs === undefined) {
-            return undefined;
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.instantiatedTypeID !== undefined) {
+            forEachHeldTypeID(this.instantiatedTypeID, fn);
+            return;
         }
-        return this.realGenericTypeIDs.flatMap(expandHeldTypeIDs);
+        for (const id of this.realGenericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public setRealGenericTypes(realTypes: Type[] | undefined): void {
         if (realTypes) {
             this.realGenericTypeIDs = realTypes.map(t => internChild(t));
+            this.refreshInstantiation();
         }
     }
 
     public setRealGenericTypeIDs(ids: number[] | undefined): void {
         if (ids) {
             this.realGenericTypeIDs = [...ids];
+            this.refreshInstantiation();
         }
     }
 
@@ -554,8 +593,9 @@ export class ArkNewExpr extends AbstractExpr {
         this.classTypeID = id;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.classTypeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.classTypeID, fn);
     }
 
     public toString(): string {
@@ -573,22 +613,22 @@ export class ArkNewExpr extends AbstractExpr {
             return this;
         }
         const className = classSignature.getClassName();
-        const typeID: number | undefined = ModelUtils.findDeclaredLocalType(className, arkMethod, 1);
-        let type: Type | undefined | null = typeID ? resolveChild(typeID) : undefined;
-        if (TypeInference.isUnclearType(type)) {
+        let typeID: number | undefined = ModelUtils.findDeclaredLocalType(className, arkMethod, 1);
+        if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
             // Deterministic local-class resolution along the method scope chain before
             // the file-level fuzzy name search.
             const localClass = ModelUtils.findLocalClassInMethodChain(className, arkMethod);
             if (localClass) {
-                type = localClass.getSignature().getClassType();
+                typeID = localClass.getSignature().getClassTypeID();
             }
         }
-        if (TypeInference.isUnclearType(type)) {
+        if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
             const evolvedTypeID = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass(), arkMethod);
             if (evolvedTypeID) {
-                type = resolveChild(evolvedTypeID);
+                typeID = evolvedTypeID;
             }
         }
+        let type: Type | undefined = typeID !== undefined ? resolveChild(typeID) : undefined;
         // If the type is an alias type, replace with the original type
         if (type instanceof AliasType) {
             const originalType = TypeInference.replaceAliasType(type);
@@ -657,8 +697,9 @@ export class ArkNewArrayExpr extends AbstractExpr {
         return ArrayType.getOrCreate(this.baseTypeID, 1);
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.baseTypeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.baseTypeID, fn);
     }
 
     public getType(): ArrayType {
@@ -667,6 +708,10 @@ export class ArkNewArrayExpr extends AbstractExpr {
 
     public getBaseType(): Type {
         return resolveChild(this.baseTypeID);
+    }
+
+    public getBaseTypeID(): number {
+        return this.baseTypeID;
     }
 
     public setBaseType(newType: Type): void {
@@ -932,8 +977,9 @@ export abstract class AbstractBinopExpr extends AbstractExpr {
         return this.typeID;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.typeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public getUses(acc: Value[] = []): Value[] {
@@ -952,29 +998,32 @@ export abstract class AbstractBinopExpr extends AbstractExpr {
         TypeInference.inferValueType(op, arkMethod);
     }
 
-    private parseType(op: Type): Type {
-        if (op instanceof UnionType) {
-            return op.getCurrType();
-        } else if (op instanceof EnumValueType) {
-            return op.getConstant()?.getType() || op;
+    private parseType(op: Value): number {
+        const typeID = op.getTypeID();
+        const t = resolveChild(typeID);
+        if (t instanceof UnionType) {
+            return t.getCurrTypeID();
         }
-        return op;
+        if (t instanceof EnumValueType) {
+            return t.getConstant()?.getTypeID() ?? typeID;
+        }
+        return typeID;
     }
 
     public setType(): void {
-        let op1Type = this.parseType(this.op1.getType());
-        let op2Type = this.parseType(this.op2.getType());
-        let type: Type = UnknownType.getInstance();
+        let op1TypeID = this.parseType(this.op1);
+        let op2TypeID = this.parseType(this.op2);
+        let typeID: number = UnknownType.getInstanceID();
         switch (this.operator) {
             case '+':
-                if (op1Type === StringType.getInstance() || op2Type === StringType.getInstance()) {
-                    type = StringType.getInstance();
+                if (op1TypeID === StringType.getInstanceID() || op2TypeID === StringType.getInstanceID()) {
+                    typeID = StringType.getInstanceID();
                 }
-                if (op1Type === NumberType.getInstance() && op2Type === NumberType.getInstance()) {
-                    type = NumberType.getInstance();
+                if (op1TypeID === NumberType.getInstanceID() && op2TypeID === NumberType.getInstanceID()) {
+                    typeID = NumberType.getInstanceID();
                 }
-                if (op1Type === BigIntType.getInstance() && op2Type === BigIntType.getInstance()) {
-                    type = BigIntType.getInstance();
+                if (op1TypeID === BigIntType.getInstanceID() && op2TypeID === BigIntType.getInstanceID()) {
+                    typeID = BigIntType.getInstanceID();
                 }
                 break;
             case '-':
@@ -982,10 +1031,10 @@ export abstract class AbstractBinopExpr extends AbstractExpr {
             case '/':
             case '%':
             case '**':
-                if (op1Type === BigIntType.getInstance() || op2Type === BigIntType.getInstance()) {
-                    type = BigIntType.getInstance();
+                if (op1TypeID === BigIntType.getInstanceID() || op2TypeID === BigIntType.getInstanceID()) {
+                    typeID = BigIntType.getInstanceID();
                 } else {
-                    type = NumberType.getInstance();
+                    typeID = NumberType.getInstanceID();
                 }
                 break;
             case '!=':
@@ -999,35 +1048,35 @@ export abstract class AbstractBinopExpr extends AbstractExpr {
             case '==':
             case '===':
             case 'in':
-                type = BooleanType.getInstance();
+                typeID = BooleanType.getInstanceID();
                 break;
             case '&':
             case '|':
             case '^':
             case '<<':
             case '>>':
-                if (op1Type === NumberType.getInstance() && op2Type === NumberType.getInstance()) {
-                    type = NumberType.getInstance();
+                if (op1TypeID === NumberType.getInstanceID() && op2TypeID === NumberType.getInstanceID()) {
+                    typeID = NumberType.getInstanceID();
                 }
-                if (op1Type === BigIntType.getInstance() && op2Type === BigIntType.getInstance()) {
-                    type = BigIntType.getInstance();
+                if (op1TypeID === BigIntType.getInstanceID() && op2TypeID === BigIntType.getInstanceID()) {
+                    typeID = BigIntType.getInstanceID();
                 }
                 break;
             case '>>>':
-                if (op1Type === NumberType.getInstance() && op2Type === NumberType.getInstance()) {
-                    type = NumberType.getInstance();
+                if (op1TypeID === NumberType.getInstanceID() && op2TypeID === NumberType.getInstanceID()) {
+                    typeID = NumberType.getInstanceID();
                 }
                 break;
             case '??':
-                if (op1Type === UnknownType.getInstance() || op1Type === UndefinedType.getInstance() || op1Type === NullType.getInstance()) {
-                    type = op2Type;
+                if (op1TypeID === UnknownType.getInstanceID() || op1TypeID === UndefinedType.getInstanceID() || op1TypeID === NullType.getInstanceID()) {
+                    typeID = op2TypeID;
                 } else {
-                    type = op1Type;
+                    typeID = op1TypeID;
                 }
                 break;
             default:
         }
-        this.typeID = internChild(type);
+        this.typeID = typeID;
     }
 
     public setOperator(operator: BinaryOperator): void {
@@ -1050,7 +1099,7 @@ export class ArkConditionExpr extends AbstractBinopExpr {
     public inferType(arkMethod: ArkMethod): ArkConditionExpr {
         this.inferOpType(this.op1, arkMethod);
         const op1Type = this.op1.getType();
-        this.typeID = internChild(BooleanType.getInstance());
+        this.typeID = BooleanType.getInstanceID();
         if (this.operator !== RelationalBinaryOperator.InEquality || this.op2 !== ValueUtil.getOrCreateNumberConst(0)) {
             this.inferOpType(this.getOp2(), arkMethod);
             return this;
@@ -1080,7 +1129,7 @@ export class ArkConditionExpr extends AbstractBinopExpr {
     }
 
     public fillType(): void {
-        this.typeID = internChild(BooleanType.getInstance());
+        this.typeID = BooleanType.getInstanceID();
     }
 
     private isValueAssignWithLogicalNotExpr(op: Value): Value | null {
@@ -1194,8 +1243,13 @@ export class ArkInstanceOfExpr extends AbstractExpr {
         return resolveChild(this.checkTypeID);
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.checkTypeID);
+    public getCheckTypeID(): number {
+        return this.checkTypeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.checkTypeID, fn);
     }
 
     public setCheckType(type: Type): void {
@@ -1226,9 +1280,9 @@ export class ArkInstanceOfExpr extends AbstractExpr {
 
     public inferType(arkMethod: ArkMethod): AbstractExpr {
         TypeInference.inferValueType(this.op, arkMethod);
-        if (TypeInference.isUnclearType(this.getCheckType())) {
+        if (TypeUtils.isUnclear(this.getCheckTypeID())) {
             const newTypeID = TypeInference.inferUnclearedType(this.getCheckType(), arkMethod.getDeclaringArkClass());
-            if (newTypeID) {
+            if (newTypeID !== null) {
                 this.checkTypeID = newTypeID;
             }
         }
@@ -1275,8 +1329,9 @@ export class ArkCastExpr extends AbstractExpr {
         return this.typeID;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.typeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public setType(type: Type): void {
@@ -1288,9 +1343,9 @@ export class ArkCastExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): AbstractExpr {
-        if (TypeInference.isUnclearType(this.getType())) {
+        if (TypeUtils.isUnclear(this.getTypeID())) {
             const typeID = TypeInference.inferUnclearedType(this.getType(), arkMethod.getDeclaringArkClass()) ?? this.op.getTypeID();
-            if (typeID > 0) {
+            if (TypeUtils.isUnclear(typeID)) {
                 this.typeID = typeID;
                 IRInference.inferRightWithSdkType(resolveChild(typeID), this.op.getType(), arkMethod.getDeclaringArkClass());
             }
@@ -1479,24 +1534,24 @@ export class AliasTypeExpr extends AbstractExpr {
         return this.originalTypeID !== undefined ? resolveChild(this.originalTypeID) : undefined;
     }
 
-    public getHeldTypeIDs(): number[] | undefined {
-        const own: number[] = [];
+    public getOriginalTypeID(): number | undefined {
+        return this.originalTypeID !== undefined ? this.originalTypeID : undefined;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
         if (this.originalTypeID !== undefined) {
-            own.push(this.originalTypeID);
+            forEachHeldTypeID(this.originalTypeID, fn);
         }
-        if (this.realGenericTypeIDs !== undefined) {
-            own.push(...this.realGenericTypeIDs);
+        for (const id of this.realGenericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
         }
         if (this.originalObject instanceof Type) {
             const id = getExistingID(this.originalObject);
             if (id !== null) {
-                own.push(id);
+                forEachHeldTypeID(id, fn);
             }
         }
-        if (own.length === 0) {
-            return undefined;
-        }
-        return own.flatMap(expandHeldTypeIDs);
     }
 
     public setOriginalType(type: Type): Type {

@@ -87,9 +87,10 @@ export class ImportInfo extends ArkBaseModel implements FromInfo {
      * @param importClauseName - The import clause name
      * @param importTypeTag - The import type tag (ImportType.IDENTIFIER_IMPORT, ImportType.NAMED_IMPORTS_IMPORT, etc.)
      * @param importFrom - The import source path
-     * @param originTsPosition - The original TypeScript position
+     * @param originFullPosition
      * @param modifiers - The modifiers value
      * @param nameBeforeAs - The name before 'as' keyword (optional)
+     * @param itemOriginFullPosition
      */
     public build(
         importClauseName: string,

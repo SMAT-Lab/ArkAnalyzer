@@ -68,6 +68,7 @@ import { ClassSignature } from '../model/ArkSignature';
 import { Builtin } from '../common/Builtin';
 import { Language } from '../model/ArkFile';
 import { IRInference as CxxIRInference } from '../../frontend/cppFrontend/common/IRInference';
+import { TypeUtils } from '../../utils/TypeUtils';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ValueInference');
 
@@ -207,8 +208,7 @@ export class ClosureFieldRefInference extends ValueInference<ClosureFieldRef> {
      * @returns {boolean} True if pre-inference should be performed, false otherwise
      */
     public preInfer(value: ClosureFieldRef): boolean {
-        const type = value.getType();
-        return TypeInference.isUnclearType(type);
+        return TypeUtils.isUnclear(value.getTypeID());
     }
 
     /**
@@ -220,12 +220,12 @@ export class ClosureFieldRefInference extends ValueInference<ClosureFieldRef> {
     public infer(value: ClosureFieldRef): Value | undefined {
         const type = value.getBase().getType();
         if (type instanceof LexicalEnvType) {
-            let newType = type
+            const newTypeID = type
                 .getClosures()
                 .find(c => c.getName() === value.getFieldName())
-                ?.getType();
-            if (newType && !TypeInference.isUnclearType(newType)) {
-                value.setType(newType);
+                ?.getTypeID();
+            if (newTypeID && !TypeUtils.isUnclear(newTypeID)) {
+                value.setTypeID(newTypeID);
             }
         }
         return undefined;
@@ -248,7 +248,7 @@ export class FieldRefInference extends ValueInference<ArkInstanceFieldRef> {
     public preInfer(value: ArkInstanceFieldRef, stmt?: Stmt): boolean {
         return (
             IRInference.needInfer(value.getFieldSignature().getDeclaringSignature().getDeclaringFileSignature()) ||
-            TypeInference.isUnclearType(value.getType()) ||
+            TypeUtils.isUnclear(value.getTypeID()) ||
             value.getFieldSignature().isStatic()
         );
     }
@@ -285,7 +285,7 @@ export class StaticFieldRefInference extends ValueInference<ArkStaticFieldRef> {
      */
     public preInfer(value: ArkStaticFieldRef, stmt?: Stmt): boolean {
         return (
-            IRInference.needInfer(value.getFieldSignature().getDeclaringSignature().getDeclaringFileSignature()) || TypeInference.isUnclearType(value.getType())
+            IRInference.needInfer(value.getFieldSignature().getDeclaringSignature().getDeclaringFileSignature()) || TypeUtils.isUnclear(value.getTypeID())
         );
     }
 
@@ -327,7 +327,7 @@ export class InstanceInvokeExprInference extends ValueInference<ArkInstanceInvok
     public preInfer(value: ArkInstanceInvokeExpr, stmt: Stmt | undefined): boolean {
         return (
             IRInference.needInfer(value.getMethodSignature().getDeclaringClassSignature().getDeclaringFileSignature()) ||
-            TypeInference.isUnclearType(value.getType())
+            TypeUtils.isUnclear(value.getTypeID())
         );
     }
 
@@ -377,7 +377,7 @@ export class InstanceInvokeExprInference extends ValueInference<ArkInstanceInvok
             if (arrayInterface instanceof ArkClass) {
                 baseType = resolveChild(ClassType.getOrCreate(arrayInterface.getSignature(), realTypeIDs));
             } else if (methodName === Builtin.ITERATOR_FUNCTION) {
-                expr.getMethodSignature().getMethodSubSignature().setReturnType(Builtin.ITERATOR_CLASS_TYPE);
+                expr.getMethodSignature().getMethodSubSignature().setReturnTypeID(Builtin.ITERATOR_CLASS_TYPE_ID);
                 expr.setRealGenericTypeIDs(realTypeIDs ?? expr.getRealGenericTypeIDs());
                 return expr;
             }
@@ -514,20 +514,22 @@ export class ArkNewExprInference extends ValueInference<ArkNewExpr> {
     public infer(value: ArkNewExpr, stmt: Stmt): Value | undefined {
         const className = value.getClassType().getClassSignature().getClassName();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        const typeID = ModelUtils.findDeclaredLocalType(className, arkMethod, 1);
-        let type: Type | undefined | null = typeID ? resolveChild(typeID) : undefined;
-        if (TypeInference.isUnclearType(type)) {
+        let typeID = ModelUtils.findDeclaredLocalType(className, arkMethod, 1);
+        if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
             // Deterministic local-class resolution along the method scope chain before
             // the file-level fuzzy name search.
             const localClass = ModelUtils.findLocalClassInMethodChain(className, arkMethod);
             if (localClass) {
-                type = resolveChild(localClass.getSignature().getClassTypeID());
+                typeID = localClass.getSignature().getClassTypeID();
             }
         }
-        if (TypeInference.isUnclearType(type)) {
+        if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
             const evolvedTypeID = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass(), arkMethod);
-            type = evolvedTypeID ? resolveChild(evolvedTypeID) : null;
+            if (evolvedTypeID) {
+                typeID = evolvedTypeID;
+            }
         }
+        let type: Type | undefined = typeID !== undefined ? resolveChild(typeID) : undefined;
         if (type instanceof AliasType) {
             const originType = TypeInference.replaceAliasType(type);
             if (originType instanceof FunctionType) {
@@ -581,12 +583,12 @@ export class ArkNewArrayExprInference extends ValueInference<ArkNewArrayExpr> {
     }
 
     public preInfer(value: ArkNewArrayExpr): boolean {
-        return TypeInference.isUnclearType(value.getBaseType());
+        return TypeUtils.isUnclear(value.getBaseTypeID());
     }
 
     public infer(value: ArkNewArrayExpr, stmt: Stmt): Value | undefined {
         const typeID = TypeInference.inferUnclearedType(value.getBaseType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
-        if (typeID) {
+        if (typeID !== null) {
             value.setBaseTypeID(typeID);
         }
         return undefined;
@@ -600,7 +602,7 @@ export class ArkNormalBinOpExprInference extends ValueInference<ArkNormalBinopEx
     }
 
     public preInfer(value: ArkNormalBinopExpr): boolean {
-        return TypeInference.isUnclearType(value.getType());
+        return TypeUtils.isUnclear(value.getTypeID());
     }
 
     public infer(value: ArkNormalBinopExpr): Value | undefined {
@@ -693,12 +695,12 @@ export class ArkInstanceOfExprInference extends ValueInference<ArkInstanceOfExpr
     }
 
     public preInfer(value: ArkInstanceOfExpr): boolean {
-        return TypeInference.isUnclearType(value.getCheckType());
+        return TypeUtils.isUnclear(value.getCheckTypeID());
     }
 
     public infer(value: ArkInstanceOfExpr, stmt: Stmt): Value | undefined {
         const typeID = TypeInference.inferUnclearedType(value.getCheckType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
-        if (typeID) {
+        if (typeID !== null) {
             value.setCheckTypeID(typeID);
         }
         return undefined;
@@ -712,17 +714,20 @@ export class ArkCastExprInference extends ValueInference<ArkCastExpr> {
     }
 
     public preInfer(value: ArkCastExpr): boolean {
-        return TypeInference.isUnclearType(value.getType());
+        return TypeUtils.isUnclear(value.getTypeID());
     }
 
     public infer(value: ArkCastExpr, stmt: Stmt): Value | undefined {
         const arkClass = stmt.getCfg().getDeclaringMethod().getDeclaringArkClass();
         const typeID = TypeInference.inferUnclearedType(value.getType(), arkClass);
-        if (typeID && typeID > 0) {
+        if (typeID !== null && typeID > 0) {
             IRInference.inferRightWithSdkType(resolveChild(typeID), value.getOp().getType(), arkClass);
             value.setTypeID(typeID);
-        } else if (!TypeInference.isUnclearType(value.getOp().getType())) {
-            value.setType(value.getOp().getType());
+        } else {
+            const valueTypeID = value.getOp().getTypeID();
+            if (!TypeUtils.isUnclear(valueTypeID)) {
+                value.setTypeID(valueTypeID);
+            }
         }
         return undefined;
     }
@@ -735,8 +740,7 @@ export class LocalInference extends ValueInference<Local> {
     }
 
     public preInfer(value: Local): boolean {
-        const type = value.getType();
-        return TypeInference.isUnclearType(type) || type instanceof UndefinedType || type instanceof NullType;
+        return TypeUtils.isUnclear(value.getTypeID());
     }
 
     public infer(value: Local, stmt: Stmt): Value | undefined {
@@ -753,7 +757,7 @@ export class LocalInference extends ValueInference<Local> {
         if (!name.startsWith(NAME_PREFIX)) {
             newTypeID = ModelUtils.findDeclaredLocalType(name, arkMethod, 1) ?? TypeInference.inferBaseType(name, arkClass);
         }
-        if (newTypeID) {
+        if (newTypeID != null) {
             value.setTypeID(newTypeID);
         }
         return undefined;

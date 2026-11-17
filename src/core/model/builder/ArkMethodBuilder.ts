@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { expandHeldTypeIDs, Type, UnknownType, internChild, resolveChild } from '../../base/Type';
+import { forEachHeldTypeID, Type, UnknownType, internChild, resolveChild } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { buildViewTree } from '../../graph/builder/ViewTreeBuilder';
 import { ArkClass, ClassCategory } from '../ArkClass';
@@ -282,8 +282,9 @@ export class MethodParameter implements Value {
         return this.typeID;
     }
 
-    public getHeldTypeIDs(): number[] {
-        return expandHeldTypeIDs(this.typeID);
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public setType(type: Type): void {
@@ -406,8 +407,8 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
         parameters = superConstructor.getParameters();
 
         for (let index = 0; index < parameters.length; index++) {
-            const parameterRef = new ArkParameterRef(index, parameters[index].getType());
-            const parameterLocal = new Local(parameters[index].getName(), parameterRef.getType());
+            const parameterRef = new ArkParameterRef(index, parameters[index].getTypeID());
+            const parameterLocal = new Local(parameters[index].getName(), parameterRef.getTypeID());
             locals.add(parameterLocal);
             parameterArgs.push(parameterLocal);
             basicBlock.addStmt(new ArkAssignStmt(parameterLocal, parameterRef));
@@ -421,7 +422,7 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
         basicBlock.addStmt(new ArkInvokeStmt(superInvokeExpr));
     }
 
-    const methodSubSignature = new MethodSubSignature(CONSTRUCTOR_NAME, parameters, thisLocal.getType());
+    const methodSubSignature = new MethodSubSignature(CONSTRUCTOR_NAME, parameters, thisLocal.getTypeID());
 
     const defaultConstructor: ArkMethod = new ArkMethod(arkClass.getClassSigID(), new MethodSignature(arkClass.getClassSigID(), methodSubSignature));
     defaultConstructor.setIsGeneratedFlag(true);

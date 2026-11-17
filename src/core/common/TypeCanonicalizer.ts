@@ -101,6 +101,26 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
         return id === -1 ? null : id + 1;
     }
 
+    /**
+     * Probe-and-miss registration with flyweight matching (hit path zero allocation).
+     * `unclear` routes the target table (caller's isUnclear result); `hashCode` must
+     * equal the hash of the value the matcher represents AND of the `make` product
+     * (same formula, single source of truth per Type class).
+     */
+    public getOrCreateIdByKey<M>(
+        unclear: boolean,
+        hashCode: number,
+        matcher: M,
+        matches: (stored: T, matcher: M) => boolean,
+        make: () => T
+    ): number {
+        if (unclear) {
+            const idx = this.tempInner.getIdByKey(hashCode, matcher, matches, make);
+            return idx === 0 ? 0 : -idx;
+        }
+        return this.formalInner.getIdByKey(hashCode, matcher, matches, make) + 1;
+    }
+
     /** Resolve a TypeID back to its canonical instance. */
     public get(typeID: number): T | undefined {
         if (typeID > 0) {
