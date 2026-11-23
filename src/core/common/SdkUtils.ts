@@ -270,11 +270,22 @@ export class SdkUtils {
     }
 
     public static copyMembers(from: ArkClass, to: ArkClass): void {
+        // Merging a class into itself will make distSignatures and ths source signatures
+        // the same array (see grtDeclareSignatures), and push() would then append into the
+        // array being traversed, doubling it on every merge until V8 reports
+        // *Invalid array length* / OOM. Duplicated namespace/class declarations in
+        // generated files (e.g. *_pb.ts) hit this path repeatedly.
+        if (from === to) {
+            return;
+        }
         from.getMethods().forEach(method => {
             const dist = method.isStatic() ? to.getStaticMethodWithName(method.getName()) : to.getMethodWithName(method.getName());
             const distSignatures = dist?.getDeclareSignatures();
+            const srcSignatures = method.getDeclareSignatures();
             if (distSignatures) {
-                method.getDeclareSignatures()?.forEach(x => distSignatures.push(x));
+                if (srcSignatures && srcSignatures !== distSignatures) {
+                    srcSignatures.forEach(x => distSignatures.push(x));
+                }
             } else if (method.getName() === DEFAULT_ARK_METHOD_NAME && dist) {
                 method.getBody()?.getLocals().forEach(local => dist.getBody()?.getLocals().set(local.getName(), local));
                 method.getBody()?.getAliasTypeMap()?.forEach(type => dist.getBody()?.getAliasTypeMap()?.set(type[0].getName(), type));

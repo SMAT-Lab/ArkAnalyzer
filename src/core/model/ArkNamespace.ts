@@ -64,8 +64,14 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     }
 
     public addNamespace(namespace: ArkNamespace): void {
+        if (namespace === this) {
+            return;
+        }
         const existing = this.namespaces.get(namespace.getName());
         if (existing) {
+            if (existing === namespace) {
+                return;
+            }
             // Merge content of namespaces with the same name
             namespace.getClasses().forEach(cls => existing.addArkClass(cls));
             namespace.getNamespaces().forEach(ns => existing.addNamespace(ns));
@@ -274,7 +280,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         const cls = this.classes.get(name);
         if (!cls) {
             this.classes.set(name, arkClass);
-        } else {
+        } else if (cls !== arkClass) {
             SdkUtils.copyMembers(arkClass, cls);
         }
         if (!originName && !arkClass.isAnonymousClass()) {
