@@ -687,7 +687,6 @@ export class ArkAliasTypeDefineStmt extends Stmt {
     private aliasTypeExpr: AliasTypeExpr;
 
     constructor(aliasType: AliasType, typeAliasExpr: AliasTypeExpr);
-    /** @internal ID 直通——入参已持 TypeID 的调用方使用（canonical 产物，免 intern 往返）。 */
     constructor(aliasTypeID: number, typeAliasExpr: AliasTypeExpr);
     constructor(aliasTypeOrID: AliasType | number, typeAliasExpr: AliasTypeExpr) {
         super();

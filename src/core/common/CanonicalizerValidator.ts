@@ -20,6 +20,7 @@ import { ArkNamespace } from '../model/ArkNamespace';
 import { ArkClass } from '../model/ArkClass';
 import { ArkMethod } from '../model/ArkMethod';
 import { ArkField } from '../model/ArkField';
+import { Stmt } from '../base/Stmt';
 import {
     AliasType,
     AnyType,
@@ -47,10 +48,28 @@ import {
 import { AbstractInvokeExpr } from '../base/Expr';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
+import { TEMP_TYPE_BASE } from './Const';
 import { Canonicalizable } from './SignatureCanonicalizer';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'CanonicalizerValidator');
+
+const TYPE_SPACE_SEMANTICS: Record<string, string> = {
+    TY1: 'DEFAULT contract violations (identity or anchor)',
+    TY2: 'clear singletons misplaced or missing',
+    TY3: 'formal density broken (formal removeAt detected)',
+    TY4: 'hash/equals desynced from registration state',
+    TY5: 'scene-reachable formal rows reference dead child IDs',
+    TY6: 'duplicate-valued formal rows',
+    TY7: 'upgraded remnants in temp table',
+    TY8: 'duplicate-valued temp rows',
+    TY9: 'holder type trees reference dead type IDs',
+    TY10: 'unused formal rows (anomaly indicator, target 0)',
+    TY11: 'used temp rows (anomaly indicator, target 0)',
+};
+
+const TYPE_SPACE_RULES: string[] = ['TY1', 'TY2', 'TY3', 'TY4', 'TY5', 'TY6', 'TY7', 'TY8', 'TY9'];
+const TYPE_SPACE_RULES_WITH_INDICATORS: string[] = [...TYPE_SPACE_RULES, 'TY10', 'TY11'];
 
 /**
  * 签名 canonicalizer 的内部结构校验器（仅开发调试用）。
@@ -1052,10 +1071,10 @@ export class CanonicalizerValidator {
      *
      * TY6   值唯一性（formal）：任意两个不同 formal ID 不得持有 equals() 相等的 Type。
      *
-     * TY7   temp 残行：temp 非墓碑行 isUnclear() === false 即残行（注册时刻判 unclear 落
+     * TY7   temp 残行：temp 非已删除槽位行 isUnclear() === false 即残行（注册时刻判 unclear 落
      *       temp、之后判定语义变化的升级残留）。产生端已根治仅剩个位数已知项。
      *
-     * TY8   值唯一性（temp，含 DEFAULT 作分组起点）：temp 非墓碑行同 TY6 模式——
+     * TY8   值唯一性（temp，含 DEFAULT 作分组起点）：temp 非已删除槽位行同 TY6 模式——
      *       temp 同值双行 = hash/equals 缺陷或注册绕表。
      *
      * TY9   Scene 可达性守恒：经 forEachHeldTypeID() 接口枚举全部持有点（模型/签名/方法体，
@@ -1081,20 +1100,26 @@ export class CanonicalizerValidator {
     public static validateTypeSpace(includeIndicators: boolean = false): string[] {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         const tc = reg.typeCanonicalizer;
-        const counts: Record<string, number> = {
-            TY1: 0,
-            TY2: 0,
-            TY3: 0,
-            TY4: 0,
-            TY5: 0,
-            TY6: 0,
-            TY7: 0,
-            TY8: 0,
-            TY9: 0,
-            TY10: 0,
-            TY11: 0,
-        };
+        const counts = CanonicalizerValidator.createTypeSpaceCounts();
+        const formalDeadChildReferrers = new Map<number, number[]>();
 
+        this.checkDefaultContract(tc, counts);
+        this.checkKnownSingletons(tc, counts);
+        const formalByHash = this.scanFormalTypeSpace(tc, counts, formalDeadChildReferrers);
+        counts.TY6 += this.countDuplicateGroups(formalByHash);
+        const tempByHash = this.scanTempTypeSpace(tc, counts);
+        counts.TY8 += this.countDuplicateGroups(tempByHash);
+        this.checkSceneReachableTypeSpace(reg, tc, counts, formalDeadChildReferrers);
+
+        this.lastTypeSpaceCounts = counts;
+        return this.formatTypeSpaceViolations(counts, includeIndicators);
+    }
+
+    private static createTypeSpaceCounts(): Record<string, number> {
+        return { TY1: 0, TY2: 0, TY3: 0, TY4: 0, TY5: 0, TY6: 0, TY7: 0, TY8: 0, TY9: 0, TY10: 0, TY11: 0 };
+    }
+
+    private static checkDefaultContract(tc: SignatureCanonicalizerRegistry['typeCanonicalizer'], counts: Record<string, number>): void {
         const def = tc.get(0);
         if (def !== UnknownType.getInstance()) {
             counts.TY1++;
@@ -1102,8 +1127,10 @@ export class CanonicalizerValidator {
         if (tc.hasUseCounts() && tc.getUseCount(0) < 1) {
             counts.TY1++;
         }
+    }
 
-        const knownSingletons: { name: string; type: Type }[] = [
+    private static knownSingletonTypes(): { name: string; type: Type }[] {
+        return [
             { name: 'AnyType', type: AnyType.getInstance() },
             { name: 'BooleanType', type: BooleanType.getInstance() },
             { name: 'NumberType', type: NumberType.getInstance() },
@@ -1116,18 +1143,50 @@ export class CanonicalizerValidator {
             { name: 'LiteralType.TRUE', type: LiteralType.TRUE },
             { name: 'LiteralType.FALSE', type: LiteralType.FALSE },
         ];
-        for (const singleton of knownSingletons) {
+    }
+
+    private static checkKnownSingletons(tc: SignatureCanonicalizerRegistry['typeCanonicalizer'], counts: Record<string, number>): void {
+        for (const singleton of CanonicalizerValidator.knownSingletonTypes()) {
             const id = tc.getExistingId(singleton.type);
             if (id === null || id < 1 || id > 11 || tc.get(id) !== singleton.type) {
                 counts.TY2++;
             }
         }
+    }
 
-        const byHash: Map<number, { id: number; type: Type }[]> = new Map();
+    private static addToHashGroup(
+        groupMap: Map<number, { id: number; type: Type }[]>,
+        hash: number,
+        id: number,
+        type: Type
+    ): void {
+        const group = groupMap.get(hash);
+        if (group !== undefined) {
+            group.push({ id, type });
+        } else {
+            groupMap.set(hash, [{ id, type }]);
+        }
+    }
+
+    private static addDeadChildReferrer(referrers: Map<number, number[]>, childID: number, parentID: number): void {
+        const existing = referrers.get(childID);
+        if (existing !== undefined) {
+            existing.push(parentID);
+        } else {
+            referrers.set(childID, [parentID]);
+        }
+    }
+
+    private static scanFormalTypeSpace(
+        tc: SignatureCanonicalizerRegistry['typeCanonicalizer'],
+        counts: Record<string, number>,
+        formalDeadChildReferrers: Map<number, number[]>
+    ): Map<number, { id: number; type: Type }[]> {
+        const def = tc.get(0);
+        const byHash = new Map<number, { id: number; type: Type }[]>();
         if (def !== undefined) {
             byHash.set(def.getHashCode(), [{ id: 0, type: def }]);
         }
-        const formalDeadChildReferrers = new Map<number, number[]>();
         const formalSize = tc.formalSize();
         for (let id = 1; id <= formalSize; id++) {
             const entry = tc.get(id);
@@ -1140,68 +1199,64 @@ export class CanonicalizerValidator {
             }
             forEachHeldTypeID(id, childID => {
                 if (tc.get(childID) === undefined) {
-                    const referrers = formalDeadChildReferrers.get(childID);
-                    if (referrers !== undefined) {
-                        referrers.push(id);
-                    } else {
-                        formalDeadChildReferrers.set(childID, [id]);
-                    }
+                    CanonicalizerValidator.addDeadChildReferrer(formalDeadChildReferrers, childID, id);
                 }
             });
             if (tc.hasUseCounts() && tc.getUseCount(id) === 0) {
                 counts.TY10++;
             }
-            const group = byHash.get(entry.getHashCode());
-            if (group !== undefined) {
-                group.push({ id, type: entry });
-            } else {
-                byHash.set(entry.getHashCode(), [{ id, type: entry }]);
-            }
+            CanonicalizerValidator.addToHashGroup(byHash, entry.getHashCode(), id, entry);
         }
+        return byHash;
+    }
 
-        for (const group of byHash.values()) {
-            for (let i = 0; i < group.length; i++) {
-                for (let j = i + 1; j < group.length; j++) {
-                    if (group[i].type.equals(group[j].type)) {
-                        counts.TY6++;
-                    }
-                }
-            }
-        }
-
-        const tempByHash: Map<number, { id: number; type: Type }[]> = new Map();
+    private static scanTempTypeSpace(
+        tc: SignatureCanonicalizerRegistry['typeCanonicalizer'],
+        counts: Record<string, number>
+    ): Map<number, { id: number; type: Type }[]> {
+        const def = tc.get(0);
+        const tempByHash = new Map<number, { id: number; type: Type }[]>();
         if (def !== undefined) {
             tempByHash.set(def.getHashCode(), [{ id: 0, type: def }]);
         }
         const tempSize = tc.tempSize();
         for (let idx = 1; idx < tempSize; idx++) {
-            const entry = tc.get(-idx);
+            const typeID = TEMP_TYPE_BASE + idx;
+            const entry = tc.get(typeID);
             if (entry === undefined) {
                 continue;
             }
-            const tempGroup = tempByHash.get(entry.getHashCode());
-            if (tempGroup !== undefined) {
-                tempGroup.push({ id: -idx, type: entry });
-            } else {
-                tempByHash.set(entry.getHashCode(), [{ id: -idx, type: entry }]);
-            }
+            CanonicalizerValidator.addToHashGroup(tempByHash, entry.getHashCode(), typeID, entry);
             if (!entry.isUnclear()) {
                 counts.TY7++;
             }
-            if (tc.hasUseCounts() && tc.getUseCount(-idx) > 0) {
+            if (tc.hasUseCounts() && tc.getUseCount(typeID) > 0) {
                 counts.TY11++;
             }
         }
-        for (const group of tempByHash.values()) {
+        return tempByHash;
+    }
+
+    private static countDuplicateGroups(groupMap: Map<number, { id: number; type: Type }[]>): number {
+        let duplicates = 0;
+        for (const group of groupMap.values()) {
             for (let i = 0; i < group.length; i++) {
                 for (let j = i + 1; j < group.length; j++) {
                     if (group[i].type.equals(group[j].type)) {
-                        counts.TY8++;
+                        duplicates++;
                     }
                 }
             }
         }
+        return duplicates;
+    }
 
+    private static checkSceneReachableTypeSpace(
+        reg: SignatureCanonicalizerRegistry,
+        tc: SignatureCanonicalizerRegistry['typeCanonicalizer'],
+        counts: Record<string, number>,
+        formalDeadChildReferrers: Map<number, number[]>
+    ): void {
         const reachableIDs = new Set<number>();
         this.collectSceneReachableIDs(reg, reachableIDs);
         for (const id of reachableIDs) {
@@ -1214,29 +1269,14 @@ export class CanonicalizerValidator {
                 formalDeadChildReferrers.delete(id);
             }
         }
+    }
 
-        this.lastTypeSpaceCounts = counts;
-
-        const semantics: Record<string, string> = {
-            TY1: 'DEFAULT contract violations (identity or anchor)',
-            TY2: 'clear singletons misplaced or missing',
-            TY3: 'formal density broken (formal removeAt detected)',
-            TY4: 'hash/equals desynced from registration state',
-            TY5: 'scene-reachable formal rows reference dead child IDs',
-            TY6: 'duplicate-valued formal rows',
-            TY7: 'upgraded remnants in temp table',
-            TY8: 'duplicate-valued temp rows',
-            TY9: 'holder type trees reference dead type IDs',
-            TY10: 'unused formal rows (anomaly indicator, target 0)',
-            TY11: 'used temp rows (anomaly indicator, target 0)',
-        };
+    private static formatTypeSpaceViolations(counts: Record<string, number>, includeIndicators: boolean): string[] {
         const violations: string[] = [];
-        const rules = includeIndicators
-            ? ['TY1', 'TY2', 'TY3', 'TY4', 'TY5', 'TY6', 'TY7', 'TY8', 'TY9', 'TY10', 'TY11']
-            : ['TY1', 'TY2', 'TY3', 'TY4', 'TY5', 'TY6', 'TY7', 'TY8', 'TY9'];
+        const rules = includeIndicators ? TYPE_SPACE_RULES_WITH_INDICATORS : TYPE_SPACE_RULES;
         for (const rule of rules) {
             if (counts[rule] > 0) {
-                violations.push(`[type] ${rule}: ${counts[rule]} (${semantics[rule]})`);
+                violations.push(`[type] ${rule}: ${counts[rule]} (${TYPE_SPACE_SEMANTICS[rule]})`);
             }
         }
         return violations;
@@ -1259,9 +1299,7 @@ export class CanonicalizerValidator {
      */
     private static collectSceneReachableIDs(reg: SignatureCanonicalizerRegistry, reachableIDs: Set<number>): void {
         const addHeld = (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }): void => {
-            if (typeof holder.forEachHeldTypeID === 'function') {
-                holder.forEachHeldTypeID(id => reachableIDs.add(id));
-            }
+            holder.forEachHeldTypeID?.(id => reachableIDs.add(id));
         };
         for (const cls of reg.classSigCanonicalizer.getModels()) {
             addHeld(cls);
@@ -1286,22 +1324,38 @@ export class CanonicalizerValidator {
         }
         for (const method of reg.methodSigCanonicalizer.getModels()) {
             addHeld(method);
-            const body = method.getBody();
-            if (body === undefined) {
-                continue;
-            }
-            body.getLocals().forEach(local => addHeld(local));
-            body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
-                forEachHeldTypeID(aliasTypeID, id => reachableIDs.add(id));
-            });
-            body.getUsedGlobals()?.forEach(value => addHeld(value));
-            const cfg = body.getCfg();
-            if (cfg) {
-                for (const stmt of cfg.getStmts()) {
-                    for (const value of stmt.getDefAndUses()) {
-                        addHeld(value);
-                    }
-                }
+            CanonicalizerValidator.collectMethodBodyHolders(method, addHeld, reachableIDs);
+        }
+    }
+
+    private static collectMethodBodyHolders(
+        method: ArkMethod,
+        addHeld: (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }) => void,
+        reachableIDs: Set<number>
+    ): void {
+        const body = method.getBody();
+        if (body === undefined) {
+            return;
+        }
+        for (const local of body.getLocals().values()) {
+            addHeld(local);
+        }
+        for (const [aliasTypeID] of body.getAliasTypeMapIDs()?.values() ?? []) {
+            forEachHeldTypeID(aliasTypeID, id => reachableIDs.add(id));
+        }
+        for (const value of body.getUsedGlobals()?.values() ?? []) {
+            addHeld(value);
+        }
+        CanonicalizerValidator.collectStmtHolders(body.getCfg().getStmts(), addHeld);
+    }
+
+    private static collectStmtHolders(
+        stmts: Stmt[],
+        addHeld: (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }) => void
+    ): void {
+        for (const stmt of stmts) {
+            for (const value of stmt.getDefAndUses()) {
+                addHeld(value);
             }
         }
     }

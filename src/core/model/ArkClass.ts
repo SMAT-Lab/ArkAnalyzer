@@ -446,48 +446,57 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
         let superClassWithInfo = this.heritageClasses.get(heritageClassName);
         let superClass = superClassWithInfo?.baseClass;
-        if (superClass === undefined) {
-            let baseName = heritageClassName;
-            let genericArgsStr: string | undefined;
-            const ltIdx = heritageClassName.indexOf('<');
-            if (ltIdx >= 0) {
-                const gtIdx = heritageClassName.lastIndexOf('>');
-                if (gtIdx > ltIdx) {
-                    baseName = heritageClassName.substring(0, ltIdx) + heritageClassName.substring(gtIdx + 1);
-                    genericArgsStr = heritageClassName.substring(ltIdx + 1, gtIdx);
-                }
-            }
-            let typeID =
-                TypeInference.inferUnclearRefName(baseName, this) ??
-                TypeInference.inferUnclearRefName(baseName, this.getDeclaringArkFile().getDefaultClass());
-            let type = typeID !== null ? resolveChild(typeID) : null;
-            if (type) {
-                type = TypeInference.replaceAliasType(type);
-            }
-            if (type instanceof ClassType && (superClass = this.getDeclaringArkFile().getScene().getClass(type.getClassSignature()))) {
-                superClass.addExtendedClass(this);
-                if (genericArgsStr) {
-                    const realGenericTypeIDs = genericArgsStr.split(',').map(arg => {
-                        const trimmed = arg.trim();
-                        const argTypeID = TypeInference.inferUnclearRefName(trimmed, this);
-                        return argTypeID ?? UnclearReferenceType.getOrCreate(trimmed);
-                    });
-                    this.realTypeIDs = realGenericTypeIDs;
-                } else {
-                    const realGenericTypeIDs = type.getRealGenericTypeIDs();
-                    if (realGenericTypeIDs !== undefined) {
-                        this.realTypeIDs = [...realGenericTypeIDs];
-                    }
-                }
-            }
-            superClassWithInfo = {
-                baseClass: superClass,
-                isVirtual: superClassWithInfo?.isVirtual ?? false,
-                access: superClassWithInfo?.access ?? 'private',
-            };
-            this.heritageClasses.set(heritageClassName, superClassWithInfo);
+        if (superClass !== undefined) {
+            return superClassWithInfo?.baseClass || null;
         }
+
+        const { baseName, genericArgsStr } = ArkClass.splitHeritageName(heritageClassName);
+        const typeID =
+            TypeInference.inferUnclearRefTypeIDByName(baseName, this) ??
+            TypeInference.inferUnclearRefTypeIDByName(baseName, this.getDeclaringArkFile().getDefaultClass());
+        const type = typeID !== null ? TypeInference.replaceAliasType(resolveChild(typeID)) : null;
+        if (type instanceof ClassType && (superClass = this.getDeclaringArkFile().getScene().getClass(type.getClassSignature()))) {
+            superClass.addExtendedClass(this);
+            this.resolveHeritageRealTypeIDs(type, genericArgsStr);
+        }
+        superClassWithInfo = {
+            baseClass: superClass,
+            isVirtual: superClassWithInfo?.isVirtual ?? false,
+            access: superClassWithInfo?.access ?? 'private',
+        };
+        this.heritageClasses.set(heritageClassName, superClassWithInfo);
         return superClassWithInfo?.baseClass || null;
+    }
+
+    /** 拆分 heritage 名字为基名与泛型实参串（无合法 `<...>` 时整串为基名）。 */
+    private static splitHeritageName(heritageClassName: string): { baseName: string; genericArgsStr?: string } {
+        const ltIdx = heritageClassName.indexOf('<');
+        if (ltIdx < 0) {
+            return { baseName: heritageClassName };
+        }
+        const gtIdx = heritageClassName.lastIndexOf('>');
+        if (gtIdx <= ltIdx) {
+            return { baseName: heritageClassName };
+        }
+        return {
+            baseName: heritageClassName.substring(0, ltIdx) + heritageClassName.substring(gtIdx + 1),
+            genericArgsStr: heritageClassName.substring(ltIdx + 1, gtIdx),
+        };
+    }
+
+    /** 记录 heritage 的泛型实参：显式实参串优先，否则沿用类型自身的实参 ID。 */
+    private resolveHeritageRealTypeIDs(type: ClassType, genericArgsStr?: string): void {
+        if (genericArgsStr) {
+            this.realTypeIDs = genericArgsStr.split(',').map(arg => {
+                const trimmed = arg.trim();
+                return TypeInference.inferUnclearRefTypeIDByName(trimmed, this) ?? UnclearReferenceType.getOrCreate(trimmed);
+            });
+            return;
+        }
+        const realGenericTypeIDs = type.getRealGenericTypeIDs();
+        if (realGenericTypeIDs !== undefined) {
+            this.realTypeIDs = [...realGenericTypeIDs];
+        }
     }
 
     public getAllHeritageClasses(): ArkClass[] {
@@ -601,7 +610,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public getFieldWithName(fieldName: string): ArkField | null {
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstanceID(), false));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(
+            FieldSignature.probeByTypeID(fieldName, this.classSigID, UnknownType.getInstanceID(), false)
+        );
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }
@@ -610,7 +621,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
 
     public getStaticFieldWithName(fieldName: string): ArkField | null {
         // 同 getFieldWithName，staticFlag = true。
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstanceID(), true));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(
+            FieldSignature.probeByTypeID(fieldName, this.classSigID, UnknownType.getInstanceID(), true)
+        );
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }

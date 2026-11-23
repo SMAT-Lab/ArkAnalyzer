@@ -33,9 +33,26 @@ import { Local } from './Local';
 import { Constant } from './Constant';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { hashCombineOptionalU32, hashCombineU32, hashString32 } from '../../utils/HashUtils';
+import { TypeUtils } from '../../utils/TypeUtils';
+import { TEMP_TYPE_BASE } from '../common/Const';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'Type');
+
+/**
+ * @internal 容器成员排序键：恢复旧编码的排序语义——temp 成员按注册逆序排前（key 为负），formal 成员按注册序排后（key 为正）。
+ * sort 与 computeHash/equals 共用同一排序结果，canonical 不变式保持。
+ */
+function containerSortKey(typeID: number): number {
+    return typeID < TEMP_TYPE_BASE ? typeID : -(typeID - TEMP_TYPE_BASE);
+}
+
+/**
+ * @internal 容器成员排序比较器（Union/Intersection 升序规范化用）。
+ */
+function containerSortCompare(a: number, b: number): number {
+    return containerSortKey(a) - containerSortKey(b);
+}
 
 /**
  * @category core/base/type
@@ -211,7 +228,6 @@ export abstract class Type {
 
     /**
      * @internal 值语义结构判等，供 TypeCanonicalizer 查表时的 hash 碰撞终审使用（Canonicalizable 契约）。
-     * 面向使用者的值判等请用 {@link isSameWith}。
      *
      * 基类承担严格同类守卫（this.constructor === other.constructor——多态语义，运行时解析到实例真实类）。
      * 子类覆写 equals 时使用 super.equals 早退，再做子类自身身份字段比较，新增子类时父类 equals 可做到零改动。
@@ -223,11 +239,6 @@ export abstract class Type {
     /** @internal 32 位 hash（Canonicalizable 契约：判等的两者 hash 必相等），供 TypeCanonicalizer 查表。 */
     public getHashCode(): number {
         return this.hashCode;
-    }
-
-    /** 公共值判等：任意两个 Type 实例（canonical/new/cpp 子类）可直接比较。 */
-    public isSameWith(other: Type): boolean {
-        return this === other || (this.getHashCode() === other.getHashCode() && this.equals(other));
     }
 }
 
@@ -311,46 +322,13 @@ export class UnclearReferenceType extends Type {
     private name: string;
     private realGenericTypeIDs?: number[];
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        if (this.realGenericTypeIDs === undefined) {
-            return;
-        }
-        for (const id of this.realGenericTypeIDs) {
-            forEachHeldTypeID(id, fn);
-        }
-    }
-
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
-
-    protected getDisplayNameForCycle(): string {
-        return this.name;
-    }
-
     /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
     private static readonly probe = { name: '', ids: undefined as number[] | undefined };
 
-    /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
-    private static computeHash(seed: number, name: string, realGenericTypeIDs?: number[]): number {
-        let h = hashCombineU32(seed, hashString32(name));
-        if (realGenericTypeIDs !== undefined) {
-            h = hashCombineU32(h, realGenericTypeIDs.length);
-            for (const id of realGenericTypeIDs) {
-                h = hashCombineU32(h, id);
-            }
-        }
-        return h;
-    }
+    private static readonly SEED = hashString32('UnclearReferenceType');
 
-    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集。 */
-    private static probeMatches(stored: Type, probe: { name: string; ids?: number[] }): boolean {
-        if (!(stored instanceof UnclearReferenceType)) {
-            return false;
-        }
-        return stored.name === probe.name && typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
-    }
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { name: '', ids: undefined as number[] | undefined };
 
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
@@ -368,14 +346,35 @@ export class UnclearReferenceType extends Type {
         this.hashCode = UnclearReferenceType.computeHash(this.hashCode, this.name, this.realGenericTypeIDs);
     }
 
-    private static readonly SEED = hashString32('UnclearReferenceType');
+    /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
+    private static computeHash(seed: number, name: string, realGenericTypeIDs?: number[]): number {
+        let h = hashCombineU32(seed, hashString32(name));
+        if (realGenericTypeIDs !== undefined) {
+            h = hashCombineU32(h, realGenericTypeIDs.length);
+            for (const id of realGenericTypeIDs) {
+                h = hashCombineU32(h, id);
+            }
+        }
+        return h;
+    }
 
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { name: '', ids: undefined as number[] | undefined };
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(name: string, ids: number[] | undefined, otherName: string, otherIDs: number[] | undefined): boolean {
+        return name === otherName && typeIDArrayEquals(ids, otherIDs);
+    }
 
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
-    private static makeStaged(): UnclearReferenceType {
-        return new UnclearReferenceType(UnclearReferenceType.stage.name, UnclearReferenceType.stage.ids);
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集）。 */
+    private static probeMatches(stored: Type, probe: { name: string; ids?: number[] }): boolean {
+        return stored instanceof UnclearReferenceType && UnclearReferenceType.identityMatches(stored.name, stored.realGenericTypeIDs, probe.name, probe.ids);
+    }
+
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof UnclearReferenceType &&
+            super.equals(other) &&
+            UnclearReferenceType.identityMatches(this.name, this.realGenericTypeIDs, other.name, other.realGenericTypeIDs)
+        );
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe）。 */
@@ -392,6 +391,29 @@ export class UnclearReferenceType extends Type {
             UnclearReferenceType.probeMatches,
             UnclearReferenceType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): UnclearReferenceType {
+        return new UnclearReferenceType(UnclearReferenceType.stage.name, UnclearReferenceType.stage.ids);
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.realGenericTypeIDs === undefined) {
+            return;
+        }
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    protected getDisplayNameForCycle(): string {
+        return this.name;
     }
 
     public getName(): string {
@@ -413,17 +435,6 @@ export class UnclearReferenceType extends Type {
     /** @deprecated 命名歧义（返回的是泛型实参而非形参）；请改用 {@link getRealGenericTypes}。 */
     public getGenericTypes(): Type[] {
         return this.getRealGenericTypes() ?? [];
-    }
-
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof UnclearReferenceType) || !super.equals(other)) {
-            return false;
-        }
-        if (this.name !== other.name) {
-            return false;
-        }
-        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -726,7 +737,15 @@ export class LiteralType extends PrimitiveType {
  */
 export class UnionType extends Type {
     private typeIDs: number[];
-    private currTypeID: number = 0;
+    private currTypeID: number = UnknownType.getInstanceID();
+
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[], curr: 0 };
+
+    private static readonly SEED = hashString32('UnionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[], curr: 0 };
 
     protected canParticipateInCycle(): boolean {
         return true;
@@ -740,15 +759,6 @@ export class UnionType extends Type {
         forEachHeldTypeID(this.currTypeID, fn);
     }
 
-    /** @internal 身份 hash 公式（构造器单一来源；入参须为排序后的成员）。 */
-    private static computeHash(seed: number, sortedTypeIDs: number[], currTypeID: number): number {
-        let h = hashCombineU32(seed, sortedTypeIDs.length);
-        for (const id of sortedTypeIDs) {
-            h = hashCombineU32(h, id);
-        }
-        return hashCombineU32(h, currTypeID);
-    }
-
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
      */
@@ -758,12 +768,12 @@ export class UnionType extends Type {
         super();
         const isIDForm = typeof (types as number[])[0] === 'number';
         if (isIDForm) {
-            this.typeIDs = [...(types as number[])].sort((a, b) => a - b);
+            this.typeIDs = [...(types as number[])].sort(containerSortCompare);
         } else {
-            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort((a, b) => a - b);
+            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort(containerSortCompare);
         }
         if (currType === undefined) {
-            this.currTypeID = 0;
+            this.currTypeID = UnknownType.getInstanceID();
         } else if (isIDForm) {
             this.currTypeID = currType as number;
         } else {
@@ -772,48 +782,43 @@ export class UnionType extends Type {
         this.hashCode = UnionType.computeHash(this.hashCode, this.typeIDs, this.currTypeID);
     }
 
-    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
-    private static readonly probe = { ids: [] as number[], curr: 0 };
-
-    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（排序成员 + currTypeID）。 */
-    private static probeMatches(stored: Type, probe: { ids: number[]; curr: number }): boolean {
-        if (!(stored instanceof UnionType)) {
-            return false;
+    /** @internal 身份 hash 公式（构造器单一来源；入参须为排序后的成员）。 */
+    private static computeHash(seed: number, sortedTypeIDs: number[], currTypeID: number): number {
+        let h = hashCombineU32(seed, sortedTypeIDs.length);
+        for (const id of sortedTypeIDs) {
+            h = hashCombineU32(h, id);
         }
-        if (stored.currTypeID !== probe.curr) {
-            return false;
-        }
-        const storedIDs = stored.getTypeIDs();
-        if (storedIDs.length !== probe.ids.length) {
-            return false;
-        }
-        for (let i = 0; i < storedIDs.length; i++) {
-            if (storedIDs[i] !== probe.ids[i]) {
-                return false;
-            }
-        }
-        return true;
+        return hashCombineU32(h, currTypeID);
     }
 
-    private static readonly SEED = hashString32('UnionType');
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(currTypeID: number, ids: number[], otherCurrTypeID: number, otherIDs: number[]): boolean {
+        return currTypeID === otherCurrTypeID && typeIDArrayEquals(ids, otherIDs);
+    }
 
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { ids: [] as number[], curr: 0 };
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集）。 */
+    private static probeMatches(stored: Type, probe: { ids: number[]; curr: number }): boolean {
+        return stored instanceof UnionType && UnionType.identityMatches(stored.currTypeID, stored.typeIDs, probe.curr, probe.ids);
+    }
 
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
-    private static makeStaged(): UnionType {
-        return new UnionType(UnionType.stage.ids, UnionType.stage.curr);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof UnionType &&
+            super.equals(other) &&
+            UnionType.identityMatches(this.currTypeID, this.typeIDs, other.currTypeID, other.typeIDs)
+        );
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
-    public static getOrCreate(typeIDs: number[], currTypeID: number = 0): number {
+    public static getOrCreate(typeIDs: number[], currTypeID: number = UnknownType.getInstanceID()): number {
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const sorted = [...typeIDs].sort((a, b) => a - b);
+        const sorted = [...typeIDs].sort(containerSortCompare);
         UnionType.probe.ids = sorted;
         UnionType.probe.curr = currTypeID;
         UnionType.stage.ids = sorted;
         UnionType.stage.curr = currTypeID;
-        const unclear = sorted.some(id => id <= 0);
+        const unclear = sorted.some(id => TypeUtils.isUnclear(id));
         return tc.getOrCreateIdByKey(
             unclear,
             UnionType.computeHash(UnionType.SEED, sorted, currTypeID),
@@ -821,6 +826,11 @@ export class UnionType extends Type {
             UnionType.probeMatches,
             UnionType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): UnionType {
+        return new UnionType(UnionType.stage.ids, UnionType.stage.curr);
     }
 
     public getTypes(): Type[] {
@@ -844,19 +854,8 @@ export class UnionType extends Type {
         this.currTypeID = internChild(newType);
     }
 
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof UnionType) || !super.equals(other)) {
-            return false;
-        }
-        if (this.currTypeID !== other.currTypeID) {
-            return false;
-        }
-        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
-    }
-
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        return this.typeIDs.some(id => id <= 0);
+        return this.typeIDs.some(id => TypeUtils.isUnclear(id));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -906,15 +905,27 @@ export class UnionType extends Type {
 export class IntersectionType extends Type {
     private typeIDs: number[];
 
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[] };
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        for (const id of this.typeIDs) {
-            forEachHeldTypeID(id, fn);
+    private static readonly SEED = hashString32('IntersectionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[] };
+
+    /**
+     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
+     */
+    constructor(types: Type[]);
+    constructor(typeIDs: number[]);
+    constructor(types: Type[] | number[]) {
+        super();
+        if (typeof (types as number[])[0] === 'number') {
+            this.typeIDs = [...(types as number[])].sort(containerSortCompare);
+        } else {
+            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort(containerSortCompare);
         }
+        this.hashCode = IntersectionType.computeHash(this.hashCode, this.typeIDs);
     }
 
     /** @internal 身份 hash 公式（构造器单一来源；入参须为排序后的成员）。 */
@@ -926,58 +937,28 @@ export class IntersectionType extends Type {
         return h;
     }
 
-    /**
-     * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
-     */
-    constructor(types: Type[]);
-    constructor(typeIDs: number[]);
-    constructor(types: Type[] | number[]) {
-        super();
-        if (typeof (types as number[])[0] === 'number') {
-            this.typeIDs = [...(types as number[])].sort((a, b) => a - b);
-        } else {
-            this.typeIDs = (types as Type[]).map(t => internChild(t)).sort((a, b) => a - b);
-        }
-        this.hashCode = IntersectionType.computeHash(this.hashCode, this.typeIDs);
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(ids: number[], otherIDs: number[]): boolean {
+        return typeIDArrayEquals(ids, otherIDs);
     }
 
-    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
-    private static readonly probe = { ids: [] as number[] };
-
-    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（排序成员）。 */
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集，排序成员）。 */
     private static probeMatches(stored: Type, probe: { ids: number[] }): boolean {
-        if (!(stored instanceof IntersectionType)) {
-            return false;
-        }
-        const storedIDs = stored.getTypeIDs();
-        if (storedIDs.length !== probe.ids.length) {
-            return false;
-        }
-        for (let i = 0; i < storedIDs.length; i++) {
-            if (storedIDs[i] !== probe.ids[i]) {
-                return false;
-            }
-        }
-        return true;
+        return stored instanceof IntersectionType && IntersectionType.identityMatches(stored.typeIDs, probe.ids);
     }
 
-    private static readonly SEED = hashString32('IntersectionType');
-
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { ids: [] as number[] };
-
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
-    private static makeStaged(): IntersectionType {
-        return new IntersectionType(IntersectionType.stage.ids);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return other instanceof IntersectionType && super.equals(other) && IntersectionType.identityMatches(this.typeIDs, other.typeIDs);
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。成员按 TypeID 升序规范化存储。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
     public static getOrCreate(typeIDs: number[]): number {
         const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
-        const sorted = [...typeIDs].sort((a, b) => a - b);
+        const sorted = [...typeIDs].sort(containerSortCompare);
         IntersectionType.probe.ids = sorted;
         IntersectionType.stage.ids = sorted;
-        const unclear = sorted.some(id => id <= 0);
+        const unclear = sorted.some(id => TypeUtils.isUnclear(id));
         return tc.getOrCreateIdByKey(
             unclear,
             IntersectionType.computeHash(IntersectionType.SEED, sorted),
@@ -985,6 +966,22 @@ export class IntersectionType extends Type {
             IntersectionType.probeMatches,
             IntersectionType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): IntersectionType {
+        return new IntersectionType(IntersectionType.stage.ids);
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.typeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public getTypes(): Type[] {
@@ -995,16 +992,8 @@ export class IntersectionType extends Type {
         return [...this.typeIDs];
     }
 
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof IntersectionType) || !super.equals(other)) {
-            return false;
-        }
-        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
-    }
-
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        return this.typeIDs.some(id => id <= 0);
+        return this.typeIDs.some(id => TypeUtils.isUnclear(id));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -1104,19 +1093,18 @@ export class FunctionType extends Type {
 
     private readonly identitySigKey: number;
 
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
+    /** @internal probe 比较载体（flyweight）。 */
+    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        if (this.realGenericTypeIDs === undefined) {
-            return;
-        }
-        for (const id of this.realGenericTypeIDs) {
-            forEachHeldTypeID(id, fn);
-        }
-    }
+    private static readonly SEED = hashString32('FunctionType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { sig: undefined as MethodSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
+
+    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
+    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
+    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
+    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
 
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
@@ -1161,9 +1149,6 @@ export class FunctionType extends Type {
         this.hashCode = FunctionType.computeHash(this.hashCode, this.identitySigKey, this.realGenericTypeIDs);
     }
 
-    /** @internal probe 比较载体（flyweight）。 */
-    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
-
     /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
     private static computeHash(seed: number, identitySigKey: number, realGenericTypeIDs?: number[]): number {
         let h = hashCombineU32(seed, identitySigKey);
@@ -1176,51 +1161,23 @@ export class FunctionType extends Type {
         return h;
     }
 
-    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
-    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
-    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
-    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
-
-    /**
-     * @internal 签名预路由（probe 与构造器共用）。temp 侧经预注册取得身份 key（-tempSigID-1，
-     * register 幂等——同实例复用同一 ID，与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
-     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。FunctionType 的 isUnclear 恒
-     * false（结构类型无残缺形态），unclear 签名的行仍落 formal 表（身份 key 为负）。
-     */
-    private static preRoute(methodSignature: MethodSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
-        if (methodSignature.isUnclear()) {
-            const tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
-            FunctionType.routeTempHit.sigKey = -tempSigID - 1;
-            return FunctionType.routeTempHit;
-        }
-        const existingId = reg.methodSigCanonicalizer.getExistingId(methodSignature);
-        if (existingId !== -1) {
-            FunctionType.routeHit.sigKey = existingId;
-            return FunctionType.routeHit;
-        }
-        return FunctionType.ROUTE_MISS;
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(sigKey: number, ids: number[] | undefined, otherSigKey: number, otherIDs: number[] | undefined): boolean {
+        return sigKey === otherSigKey && typeIDArrayEquals(ids, otherIDs);
     }
 
-    /** @internal probe matches——与 equals 同字段集。 */
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集）。 */
     private static probeMatches(stored: Type, probe: { sigKey: number; ids?: number[] }): boolean {
-        if (!(stored instanceof FunctionType)) {
-            return false;
-        }
-        if (stored.identitySigKey !== probe.sigKey) {
-            return false;
-        }
-        return typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
+        return stored instanceof FunctionType && FunctionType.identityMatches(stored.identitySigKey, stored.realGenericTypeIDs, probe.sigKey, probe.ids);
     }
 
-    private static readonly SEED = hashString32('FunctionType');
-
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { sig: undefined as MethodSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
-
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
-    private static makeStaged(): FunctionType {
-        return new FunctionType(FunctionType.stage.sig!, FunctionType.stage.ids, FunctionType.stage.sigKey, FunctionType.stage.unclear);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof FunctionType &&
+            super.equals(other) &&
+            FunctionType.identityMatches(this.identitySigKey, this.realGenericTypeIDs, other.identitySigKey, other.realGenericTypeIDs)
+        );
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。命中路径零分配（flyweight probe）；仅 clear 签名 formal 表 miss 的防御路由回 candidate。 */
@@ -1244,6 +1201,46 @@ export class FunctionType extends Type {
             FunctionType.probeMatches,
             FunctionType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
+    private static makeStaged(): FunctionType {
+        return new FunctionType(FunctionType.stage.sig!, FunctionType.stage.ids, FunctionType.stage.sigKey, FunctionType.stage.unclear);
+    }
+
+    /**
+     * @internal 签名预路由（probe 与构造器共用）。temp 侧经预注册取得身份 key（-tempSigID-1，
+     * register 幂等——同实例复用同一 ID，与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
+     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。FunctionType 的 isUnclear 恒
+     * false（结构类型无残缺形态），unclear 签名的行仍落 formal 表（身份 key 为负）。
+     */
+    private static preRoute(methodSignature: MethodSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        if (methodSignature.isUnclear()) {
+            const tempSigID = reg.tempMethodSigCanonicalizer.register(methodSignature);
+            FunctionType.routeTempHit.sigKey = -tempSigID - 1;
+            return FunctionType.routeTempHit;
+        }
+        const existingId = reg.methodSigCanonicalizer.getExistingId(methodSignature);
+        if (existingId !== -1) {
+            FunctionType.routeHit.sigKey = existingId;
+            return FunctionType.routeHit;
+        }
+        return FunctionType.ROUTE_MISS;
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.realGenericTypeIDs === undefined) {
+            return;
+        }
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public getMethodSignature(): MethodSignature {
@@ -1284,17 +1281,6 @@ export class FunctionType extends Type {
 
     public getRealGenericTypeIDs(): number[] | undefined {
         return this.realGenericTypeIDs ? [...this.realGenericTypeIDs] : undefined;
-    }
-
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof FunctionType) || !super.equals(other)) {
-            return false;
-        }
-        if (this.identitySigKey !== other.identitySigKey) {
-            return false;
-        }
-        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
@@ -1387,23 +1373,18 @@ export class ClassType extends Type {
 
     private readonly identitySigKey: number;
 
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
+    /** @internal probe 比较载体（flyweight）。 */
+    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
 
-    protected getDisplayNameForCycle(): string {
-        return this.getClassSignature().toString();
-    }
+    private static readonly SEED = hashString32('ClassType');
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        if (this.realGenericTypeIDs === undefined) {
-            return;
-        }
-        for (const id of this.realGenericTypeIDs) {
-            forEachHeldTypeID(id, fn);
-        }
-    }
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { sig: undefined as ClassSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
+
+    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
+    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
+    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
+    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
 
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
@@ -1448,9 +1429,6 @@ export class ClassType extends Type {
         this.hashCode = ClassType.computeHash(this.hashCode, this.identitySigKey, this.realGenericTypeIDs);
     }
 
-    /** @internal probe 比较载体（flyweight）。 */
-    private static readonly probe = { sigKey: 0, ids: undefined as number[] | undefined };
-
     /** @internal 身份 hash 公式（构造器与 probe 的单一来源）。 */
     private static computeHash(seed: number, identitySigKey: number, realGenericTypeIDs?: number[]): number {
         let h = hashCombineU32(seed, identitySigKey);
@@ -1463,51 +1441,23 @@ export class ClassType extends Type {
         return h;
     }
 
-    /** @internal preRoute 复用哨兵（flyweight）——恒值结果静态复用，命中结果可变复用（单线程，随取随用）。 */
-    private static readonly ROUTE_MISS = { sigKey: -1, unclear: false, probeable: false };
-    private static readonly routeHit = { sigKey: -1, unclear: false, probeable: true };
-    private static readonly routeTempHit = { sigKey: -1, unclear: true, probeable: true };
-
-    /**
-     * @internal 签名预路由（probe 与构造器共用）：返回 [identitySigKey, unclear]。
-     * temp 侧经预注册取得身份 key（-tempSigID-1，register 幂等——同实例复用同一 ID，
-     * 与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
-     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。
-     */
-    private static preRoute(classSignature: ClassSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
-        if (classSignature.isUnclear()) {
-            const tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
-            ClassType.routeTempHit.sigKey = -tempSigID - 1;
-            return ClassType.routeTempHit;
-        }
-        const existingId = reg.classSigCanonicalizer.getExistingId(classSignature);
-        if (existingId !== -1) {
-            ClassType.routeHit.sigKey = existingId;
-            return ClassType.routeHit;
-        }
-        return ClassType.ROUTE_MISS;
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(sigKey: number, ids: number[] | undefined, otherSigKey: number, otherIDs: number[] | undefined): boolean {
+        return sigKey === otherSigKey && typeIDArrayEquals(ids, otherIDs);
     }
 
-    /** @internal probe matches——与 equals 同字段集（identitySigKey + realGenericTypeIDs）。 */
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集）。 */
     private static probeMatches(stored: Type, probe: { sigKey: number; ids?: number[] }): boolean {
-        if (!(stored instanceof ClassType)) {
-            return false;
-        }
-        if (stored.identitySigKey !== probe.sigKey) {
-            return false;
-        }
-        return typeIDArrayEquals(stored.realGenericTypeIDs, probe.ids);
+        return stored instanceof ClassType && ClassType.identityMatches(stored.identitySigKey, stored.realGenericTypeIDs, probe.sigKey, probe.ids);
     }
 
-    private static readonly SEED = hashString32('ClassType');
-
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { sig: undefined as ClassSignature | undefined, ids: undefined as number[] | undefined, sigKey: 0, unclear: false };
-
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
-    private static makeStaged(): ClassType {
-        return new ClassType(ClassType.stage.sig!, ClassType.stage.ids, ClassType.stage.sigKey, ClassType.stage.unclear);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof ClassType &&
+            super.equals(other) &&
+            ClassType.identityMatches(this.identitySigKey, this.realGenericTypeIDs, other.identitySigKey, other.realGenericTypeIDs)
+        );
     }
 
     /**
@@ -1536,6 +1486,50 @@ export class ClassType extends Type {
             ClassType.probeMatches,
             ClassType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配；直通重载消费 preRoute 结果（unclear 分支反解 tempSigID，零注册）。 */
+    private static makeStaged(): ClassType {
+        return new ClassType(ClassType.stage.sig!, ClassType.stage.ids, ClassType.stage.sigKey, ClassType.stage.unclear);
+    }
+
+    /**
+     * @internal 签名预路由（probe 与构造器共用）：返回 [identitySigKey, unclear]。
+     * temp 侧经预注册取得身份 key（-tempSigID-1，register 幂等——同实例复用同一 ID，
+     * 与 candidate 构造器的注册行为等价），temp 侧同样可 probe；
+     * 仅 clear 签名 formal 表 miss（防御路由意外态）回 candidate。
+     */
+    private static preRoute(classSignature: ClassSignature): { sigKey: number; unclear: boolean; probeable: boolean } {
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        if (classSignature.isUnclear()) {
+            const tempSigID = reg.tempClassSigCanonicalizer.register(classSignature);
+            ClassType.routeTempHit.sigKey = -tempSigID - 1;
+            return ClassType.routeTempHit;
+        }
+        const existingId = reg.classSigCanonicalizer.getExistingId(classSignature);
+        if (existingId !== -1) {
+            ClassType.routeHit.sigKey = existingId;
+            return ClassType.routeHit;
+        }
+        return ClassType.ROUTE_MISS;
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    protected getDisplayNameForCycle(): string {
+        return this.getClassSignature().toString();
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.realGenericTypeIDs === undefined) {
+            return;
+        }
+        for (const id of this.realGenericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public getClassSignature(): ClassSignature {
@@ -1616,17 +1610,6 @@ export class ClassType extends Type {
         this.realGenericTypeIDs = internChildren(types);
     }
 
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof ClassType) || !super.equals(other)) {
-            return false;
-        }
-        if (this.identitySigKey !== other.identitySigKey) {
-            return false;
-        }
-        return typeIDArrayEquals(this.realGenericTypeIDs, other.realGenericTypeIDs);
-    }
-
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
         if (this.tempSigID !== undefined || this.classSigID === 0) {
             return true;
@@ -1663,14 +1646,13 @@ export class ArrayType extends Type {
     private dimension: number;
     private readonlyFlag?: boolean;
 
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { base: 0, dimension: 0, readonly: false };
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        forEachHeldTypeID(this.baseTypeID, fn);
-    }
+    private static readonly SEED = hashString32('ArrayType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { base: 0, dimension: 0, readonly: undefined as boolean | undefined };
 
     /**
      * @deprecated Type 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；实参已持 TypeID 的调用方请用 number 重载或 {@link getOrCreate}。
@@ -1695,29 +1677,40 @@ export class ArrayType extends Type {
         return h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。 */
-    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
-    private static readonly probe = { base: 0, dimension: 0, readonly: false };
-
-    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集。 */
-    private static probeMatches(stored: Type, probe: { base: number; dimension: number; readonly: boolean }): boolean {
-        if (!(stored instanceof ArrayType)) {
-            return false;
-        }
-        if (stored.dimension !== probe.dimension || (stored.readonlyFlag === true) !== probe.readonly) {
-            return false;
-        }
-        return stored.baseTypeID === probe.base;
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(
+        baseTypeID: number,
+        dimension: number,
+        readonly: boolean,
+        otherBaseTypeID: number,
+        otherDimension: number,
+        otherReadonly: boolean
+    ): boolean {
+        return baseTypeID === otherBaseTypeID && dimension === otherDimension && readonly === otherReadonly;
     }
 
-    private static readonly SEED = hashString32('ArrayType');
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集）。 */
+    private static probeMatches(stored: Type, probe: { base: number; dimension: number; readonly: boolean }): boolean {
+        return (
+            stored instanceof ArrayType &&
+            ArrayType.identityMatches(stored.baseTypeID, stored.dimension, stored.readonlyFlag === true, probe.base, probe.dimension, probe.readonly)
+        );
+    }
 
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { base: 0, dimension: 0, readonly: undefined as boolean | undefined };
-
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
-    private static makeStaged(): ArrayType {
-        return new ArrayType(ArrayType.stage.base, ArrayType.stage.dimension, ArrayType.stage.readonly);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof ArrayType &&
+            super.equals(other) &&
+            ArrayType.identityMatches(
+                this.baseTypeID,
+                this.dimension,
+                this.readonlyFlag === true,
+                other.baseTypeID,
+                other.dimension,
+                other.readonlyFlag === true
+            )
+        );
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
@@ -1730,12 +1723,26 @@ export class ArrayType extends Type {
         ArrayType.stage.dimension = dimension;
         ArrayType.stage.readonly = readonlyFlag;
         return tc.getOrCreateIdByKey(
-            baseTypeID <= 0,
+            TypeUtils.isUnclear(baseTypeID),
             ArrayType.computeHash(ArrayType.SEED, baseTypeID, dimension, readonlyFlag),
             ArrayType.probe,
             ArrayType.probeMatches,
             ArrayType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): ArrayType {
+        return new ArrayType(ArrayType.stage.base, ArrayType.stage.dimension, ArrayType.stage.readonly);
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.baseTypeID, fn);
     }
 
     /**
@@ -1768,24 +1775,8 @@ export class ArrayType extends Type {
         return this.readonlyFlag;
     }
 
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof ArrayType) || !super.equals(other)) {
-            return false;
-        }
-        if (this.dimension !== other.dimension) {
-            return false;
-        }
-        const aReadonly = this.readonlyFlag === true;
-        const bReadonly = other.readonlyFlag === true;
-        if (aReadonly !== bReadonly) {
-            return false;
-        }
-        return this.baseTypeID === other.baseTypeID;
-    }
-
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        return this.baseTypeID <= 0;
+        return TypeUtils.isUnclear(this.baseTypeID);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>): string {
@@ -1825,16 +1816,13 @@ export class TupleType extends Type {
     private typeIDs: number[];
     private readonlyFlag?: boolean;
 
-    protected canParticipateInCycle(): boolean {
-        return true;
-    }
+    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
+    private static readonly probe = { ids: [] as number[], readonly: false };
 
-    /** @internal */
-    public forEachHeldTypeID(fn: (id: number) => void): void {
-        for (const id of this.typeIDs) {
-            forEachHeldTypeID(id, fn);
-        }
-    }
+    private static readonly SEED = hashString32('TupleType');
+
+    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
+    private static readonly stage = { ids: [] as number[], readonly: undefined as boolean | undefined };
 
     /**
      * @deprecated Type[] 入参形式仅兼容期保留——构造产物非 canonical（不占表行）；成员已持 TypeID 的调用方请用 number[] 重载或 {@link getOrCreate}。
@@ -1864,38 +1852,23 @@ export class TupleType extends Type {
         return h;
     }
 
-    /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID；canonical 实例经 resolveChild(id) 反查。元组成员保序存储（位置语义）。 */
-    /** @internal probe 比较载体（flyweight——模块级单例复用，命中路径零分配）。 */
-    private static readonly probe = { ids: [] as number[], readonly: false };
-
-    /** @internal probe matches——静态函数（非闭包），与 equals 同字段集（保序成员 + readonly）。 */
-    private static probeMatches(stored: Type, probe: { ids: number[]; readonly: boolean }): boolean {
-        if (!(stored instanceof TupleType)) {
-            return false;
-        }
-        if ((stored.readonlyFlag === true) !== probe.readonly) {
-            return false;
-        }
-        const storedIDs = stored.getTypeIDs();
-        if (storedIDs.length !== probe.ids.length) {
-            return false;
-        }
-        for (let i = 0; i < storedIDs.length; i++) {
-            if (storedIDs[i] !== probe.ids[i]) {
-                return false;
-            }
-        }
-        return true;
+    /** @internal 身份字段比较唯一来源：equals 与 probeMatches 共用。 */
+    private static identityMatches(ids: number[], readonly: boolean, otherIDs: number[], otherReadonly: boolean): boolean {
+        return readonly === otherReadonly && typeIDArrayEquals(ids, otherIDs);
     }
 
-    private static readonly SEED = hashString32('TupleType');
+    /** @internal probe matches——委托 identityMatches（与 equals 同字段集，保序成员 + readonly）。 */
+    private static probeMatches(stored: Type, probe: { ids: number[]; readonly: boolean }): boolean {
+        return stored instanceof TupleType && TupleType.identityMatches(stored.typeIDs, stored.readonlyFlag === true, probe.ids, probe.readonly);
+    }
 
-    /** @internal make 暂存（flyweight）——静态工厂的参数载体，仅 probe miss 消费。 */
-    private static readonly stage = { ids: [] as number[], readonly: undefined as boolean | undefined };
-
-    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
-    private static makeStaged(): TupleType {
-        return new TupleType(TupleType.stage.ids, TupleType.stage.readonly);
+    /** @internal */
+    public equals(other: Type): boolean {
+        return (
+            other instanceof TupleType &&
+            super.equals(other) &&
+            TupleType.identityMatches(this.typeIDs, this.readonlyFlag === true, other.typeIDs, other.readonlyFlag === true)
+        );
     }
 
     /** 构造并注册为 canonical 单实例（同值幂等），返回其 TypeID。元组成员保序存储（位置语义）。命中路径零分配（flyweight probe——3.1 后判定与归属同源）。 */
@@ -1906,7 +1879,7 @@ export class TupleType extends Type {
         TupleType.probe.readonly = readonlyFlag === true;
         TupleType.stage.ids = ids;
         TupleType.stage.readonly = readonlyFlag;
-        const unclear = ids.some(id => id <= 0);
+        const unclear = ids.some(id => TypeUtils.isUnclear(id));
         return tc.getOrCreateIdByKey(
             unclear,
             TupleType.computeHash(TupleType.SEED, ids, readonlyFlag),
@@ -1914,6 +1887,22 @@ export class TupleType extends Type {
             TupleType.probeMatches,
             TupleType.makeStaged
         );
+    }
+
+    /** @internal 静态工厂（非闭包）——每次 getOrCreate 零闭包分配。 */
+    private static makeStaged(): TupleType {
+        return new TupleType(TupleType.stage.ids, TupleType.stage.readonly);
+    }
+
+    protected canParticipateInCycle(): boolean {
+        return true;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.typeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public getTypes(): Type[] {
@@ -1933,21 +1922,8 @@ export class TupleType extends Type {
         return this.readonlyFlag;
     }
 
-    /** @internal */
-    public equals(other: Type): boolean {
-        if (!(other instanceof TupleType) || !super.equals(other)) {
-            return false;
-        }
-        const aReadonly = this.readonlyFlag === true;
-        const bReadonly = other.readonlyFlag === true;
-        if (aReadonly !== bReadonly) {
-            return false;
-        }
-        return typeIDArrayEquals(this.typeIDs, other.typeIDs);
-    }
-
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        return this.typeIDs.some(id => id <= 0);
+        return this.typeIDs.some(id => TypeUtils.isUnclear(id));
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {
@@ -2077,7 +2053,7 @@ export class AliasType extends Type implements ArkExport {
     }
 
     public getOriginalType(): Type {
-        if (this.originalTypeID <= 0) {
+        if (TypeUtils.isUnclear(this.originalTypeID)) {
             const latest = this.getLatestFromDeclaration();
             if (latest !== this) {
                 return latest.getOriginalType();
@@ -2092,7 +2068,7 @@ export class AliasType extends Type implements ArkExport {
     }
 
     public isUnclearWithVisited(_visited: UnclearVisited): boolean {
-        return this.originalTypeID <= 0;
+        return TypeUtils.isUnclear(this.originalTypeID);
     }
 
     protected getTypeString(visited: Set<Type> = new Set<Type>()): string {

@@ -456,7 +456,7 @@ export class MethodInference extends ArkModelInference {
         if (returnTypeID && (!TypeUtils.isUnclear(returnTypeID) || resolveChild(returnTypeID) instanceof GenericType)) {
             return;
         }
-        returnTypeID = TypeInference.inferReturnType(method);
+        returnTypeID = TypeInference.inferReturnTypeID(method);
         if (returnTypeID) {
             method.getImplementationSignature()?.getMethodSubSignature().setReturnTypeID(returnTypeID);
         }
@@ -697,7 +697,7 @@ export class StmtInference extends ArkModelInference {
         if (TypeUtils.isUnclear(refreshedLeftTypeID)) {
             return undefined;
         }
-        const leftType = resolveChild(refreshedLeftTypeID)
+        const leftType = resolveChild(refreshedLeftTypeID);
         if (TypeInference.isAnonType(leftType, method.getDeclaringArkFile().getProjectName())) {
             return undefined;
         }
@@ -728,7 +728,8 @@ export class StmtInference extends ArkModelInference {
     public updateValueType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
         TypeInference.refreshHolderType(target);
         const targetTypeID = target.getTypeID();
-        if (targetTypeID !== srcTypeID && (TypeUtils.isUnclear(targetTypeID) || targetTypeID === UndefinedType.getInstanceID() || targetTypeID === NullType.getInstanceID())) {
+        if (targetTypeID !== srcTypeID &&
+            (TypeUtils.isUnclear(targetTypeID) || targetTypeID === UndefinedType.getInstanceID() || targetTypeID === NullType.getInstanceID())) {
             if (target instanceof Local) {
                 target.setTypeID(srcTypeID);
                 return target.getUsedStmts();

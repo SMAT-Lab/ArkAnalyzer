@@ -368,7 +368,8 @@ describe('Temp ID Mechanism Test', () => {
         const arkClass = new ArkClass(fileID);
         arkClass.setSignature(new ClassSignature(className, fileSig, null));
         const arkField = new ArkField(arkClass.getClassSigID());
-        arkField.setSignature(new FieldSignature(fieldName, arkClass.getClassSigID(), SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(type), false));
+        arkField.setSignature(new FieldSignature(fieldName, arkClass.getClassSigID(),
+            SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(type), false));
         arkClass.addField(arkField);
         return { arkClass, arkField };
     }

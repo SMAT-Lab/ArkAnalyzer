@@ -20,7 +20,7 @@ import { ArkClass } from '../ArkClass';
 import { buildDecorators, buildModifiers, handlePropertyAccessExpression, tsNode2Type } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import { FieldSignature } from '../ArkSignature';
-import {  UnknownType } from '../../base/Type';
+import { UnknownType } from '../../base/Type';
 import { FullPosition } from '../../base/Position';
 import { ModifierType } from '../ArkBaseModel';
 import { IRUtils } from '../../common/IRUtils';

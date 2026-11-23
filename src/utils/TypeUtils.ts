@@ -13,25 +13,25 @@
  * limitations under the License.
  */
 
+import { TEMP_TYPE_MASK } from '../core/common/Const';
+
 /**
  * Type 层的类型推导工具集。
  *
  * 职责边界：本类只承载 Type 值的直接判定/比较，推导流程留在 TypeInference 等处。
  */
+
 export class TypeUtils {
-    /** @internal ID 形态的 unclear 判定。 */
+    /** @internal ID 形态的 unclear 判定：0（DEFAULT）或 bit30 置位（temp）⟺ unclear。 */
     public static isUnclear(typeID: number): boolean {
-        return typeID <= 0;
+        return typeID === 0 || (typeID & TEMP_TYPE_MASK) !== 0;
     }
 
     /** @internal ID 形态的更新判定。 */
     public static shouldBeReplaced(currTypeID: number, newTypeID: number): boolean {
-        if (currTypeID > 0) {
+        if (!TypeUtils.isUnclear(currTypeID)) {
             return false;
         }
-        if (newTypeID > 0) {
-            return true;
-        }
-        return false;
+        return !TypeUtils.isUnclear(newTypeID);
     }
 }

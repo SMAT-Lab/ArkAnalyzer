@@ -14,7 +14,7 @@
  */
 
 import { Stmt } from './Stmt';
-import { ClassType, forEachHeldTypeID, FunctionType, Type, internChild, resolveChild } from './Type';
+import { ClassType, forEachHeldTypeID, FunctionType, Type, internChild, resolveChild, UnknownType } from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkExport, ExportType } from '../model/ArkExport';
@@ -31,7 +31,7 @@ import { TypeUtils } from '../../utils/TypeUtils';
  */
 export class Local implements Value, ArkExport {
     private name: string;
-    private typeID: number = 0;
+    private typeID: number = UnknownType.getInstanceID();
 
     private originalValue: Value | null;
 
@@ -57,11 +57,12 @@ export class Local implements Value, ArkExport {
     }
 
     public inferType(arkMethod: ArkMethod): Local {
-        if (this.name === THIS_NAME && this.typeID === 0) {
+        if (this.name === THIS_NAME && this.typeID === UnknownType.getInstanceID()) {
             const declaringArkClass = arkMethod.getDeclaringArkClass();
-            this.typeID = ClassType.getOrCreate(declaringArkClass.getSignature(), declaringArkClass.getRealTypeIDs())
+            this.typeID = ClassType.getOrCreate(declaringArkClass.getSignature(), declaringArkClass.getRealTypeIDs());
         } else if (!this.name.startsWith(NAME_PREFIX) && TypeUtils.isUnclear(this.getTypeID())) {
-            const typeID = TypeInference.inferBaseType(this.name, arkMethod.getDeclaringArkClass()) ?? ModelUtils.findDeclaredLocalType(this.name, arkMethod);
+            const typeID = TypeInference.inferBaseTypeID(this.name, arkMethod.getDeclaringArkClass()) ??
+                ModelUtils.findDeclaredLocalTypeID(this.name, arkMethod);
             if (typeID != null) {
                 this.typeID = typeID;
             }

@@ -651,7 +651,7 @@ export class FieldSignature {
      * Build from SigIDs. Formal: `(name, classSigID, type, staticFlag?)` with classSigID >= 0.
      * Temp: `(name, -1, type, staticFlag, false, tempClassSigID)` — classSigID = -1 marks unclear.
      */
-    constructor(fieldName: string, declaringClassSigID: number, type: number, staticFlag?: boolean, namespaceDeclared?: false, declaringClassTempSigID?: number);
+    constructor(fieldName: string, declareClassSigID: number, type: number, staticFlag?: boolean, namespaceDeclared?: false, declaringClassTempSigID?: number);
     /**
      * Build directly from the declaring namespace's formal NamespaceSigID (must already be
      * interned). The trailing literal `true` disambiguates the namespace ID space from the
@@ -742,10 +742,10 @@ export class FieldSignature {
     private static probeInstance: FieldSignature | undefined;
 
     /**
-     * @internal Shared mutable probe for existence-check lookups (getFieldWithName and
+     * @internal Shared mutable TypeID probe for existence-check lookups (getFieldWithName and
      * friends). Consume the result in a single expression; never store or intern it.
      */
-    public static probe(fieldName: string, declaringClassSigID: number, type: number, staticFlag: boolean): FieldSignature {
+    public static probeByTypeID(fieldName: string, declaringClassSigID: number, type: number, staticFlag: boolean): FieldSignature {
         let p = FieldSignature.probeInstance;
         if (p === undefined) {
             p = new FieldSignature(fieldName, declaringClassSigID, type, staticFlag);
@@ -754,6 +754,11 @@ export class FieldSignature {
         }
         p.applyFields(fieldName, declaringClassSigID, type, staticFlag, false);
         return p;
+    }
+
+    /** @deprecated Use {@link probeByTypeID}; retained for downstream API compatibility. */
+    public static probe(fieldName: string, declaringClassSigID: number, type: Type, staticFlag: boolean): FieldSignature {
+        return this.probeByTypeID(fieldName, declaringClassSigID, internChild(type), staticFlag);
     }
 
     /** @internal 按当前字段值重算 hash（applyFields 就地演进后调用，值与 hash 保持一致）。 */
@@ -771,7 +776,13 @@ export class FieldSignature {
      * @internal 参数式就地演进原语——不经过中间实例 N，直接按参数赋值字段 + 解析 declaring + 重算 hash（编号不变）。供持有者更新入口的参数式路径
      * （决策表"未毕业抄写"分支的零分配版）使用。
      */
-    public applyFields(fieldName: string, declaringOrID: BaseSignature | number, type: Type | number, staticFlag: boolean, namespaceDeclared: boolean = false): void {
+    public applyFields(
+        fieldName: string,
+        declaringOrID: BaseSignature | number,
+        type: Type | number,
+        staticFlag: boolean,
+        namespaceDeclared: boolean = false
+    ): void {
         this.fieldName = fieldName;
         if (typeof type === 'number') {
             this.typeID = type;
@@ -936,7 +947,7 @@ export class MethodSubSignature {
     constructor(methodName: string, parameters: MethodParameter[], returnTypeOrID: Type | number, staticFlag: boolean = false) {
         this.methodName = methodName;
         this.parameters = parameters;
-        this.returnTypeID = typeof returnTypeOrID === "number" ? returnTypeOrID : internChild(returnTypeOrID);
+        this.returnTypeID = typeof returnTypeOrID === 'number' ? returnTypeOrID : internChild(returnTypeOrID);
         this.staticFlag = staticFlag;
     }
 
@@ -1166,7 +1177,7 @@ export class MethodSignature {
 
     public getFunctionTypeID(): number {
         if (this.functionTypeID === undefined) {
-            this.functionTypeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(new FunctionType(this));
+            this.functionTypeID = FunctionType.getOrCreate(this);
         }
         return this.functionTypeID;
     }

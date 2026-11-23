@@ -58,24 +58,26 @@ export class CxxFieldRefInference extends FieldRefInference {
         }
         const params = resolution;
         value.updateFieldSignature(params.fieldName, params.declaringOrID, params.type, params.staticFlag, params.namespaceDeclared);
-        if (params.staticFlag) {
-            let staticSig: FieldSignature;
-            if (typeof params.declaringOrID === 'number') {
-                staticSig = params.namespaceDeclared
-                    ? new FieldSignature(params.fieldName, params.declaringOrID, SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(params.type), params.staticFlag, true)
-                    : new FieldSignature(params.fieldName, params.declaringOrID, SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(params.type), params.staticFlag);
-            } else {
-                staticSig = new FieldSignature(params.fieldName, params.declaringOrID, params.type, params.staticFlag);
-            }
-            // probe：miss 时 params 携带值空间成员（ns 导出的 class/enum 等，字段
-            // 空间无 formal 归宿）——转换会走 clear+miss error 路由并多占一个
-            // slot；miss 保持 update 就地演进后的 value（不 retire、不转换）。
-            const existingId = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.getExistingId(staticSig);
-            if (existingId !== -1) {
-                // 替换埋葬：static params 形态——value 的 temp 行已被 update（就地演进保持），但 value 即将被返回的 static ref 替换（IR 层替换）——埋葬带 formal 归宿。
-                value.retireTempTo(existingId);
-                return new ArkStaticFieldRef(staticSig);
-            }
+        if (!params.staticFlag) {
+            return undefined;
+        }
+        let staticSig: FieldSignature;
+        const typeID = internChild(params.type);
+        if (typeof params.declaringOrID === 'number') {
+            staticSig = params.namespaceDeclared
+                ? new FieldSignature(params.fieldName, params.declaringOrID, typeID, params.staticFlag, true)
+                : new FieldSignature(params.fieldName, params.declaringOrID, typeID, params.staticFlag);
+        } else {
+            staticSig = new FieldSignature(params.fieldName, params.declaringOrID, typeID, params.staticFlag);
+        }
+        // probe：miss 时 params 携带值空间成员（ns 导出的 class/enum 等，字段
+        // 空间无 formal 归宿）——转换会走 clear+miss error 路由并多占一个
+        // slot；miss 保持 update 就地演进后的 value（不 retire、不转换）。
+        const existingId = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.getExistingId(staticSig);
+        if (existingId !== -1) {
+            // 替换埋葬：static params 形态——value 的 temp 行已被 update（就地演进保持），但 value 即将被返回的 static ref 替换（IR 层替换）——埋葬带 formal 归宿。
+            value.retireTempTo(existingId);
+            return new ArkStaticFieldRef(staticSig);
         }
         return undefined;
     }

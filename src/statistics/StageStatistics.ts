@@ -15,6 +15,7 @@
 
 import { SignatureCanonicalizerRegistry, TempSpaceStats } from '../core/common/SignatureCanonicalizerRegistry';
 import { CanonicalizerValidator } from '../core/common/CanonicalizerValidator';
+import { getTypeUsageCounts } from '../utils/SceneTypeUsageScanner';
 
 /**
  * Stage Statistics Module
@@ -95,6 +96,19 @@ export interface TypeValidationSnapshot {
 }
 
 /**
+ * Type 空间使用与回收快照（post-infer 等检查点）：两表 total/used + 本轮 sweep 移除数。
+ * unused = total - used（sweep 已删除槽位行的计数值恒为 0，不计入 used）。
+ */
+export interface TypeUsageSnapshot {
+    label: string;
+    formalTotal: number;
+    formalUsed: number;
+    tempTotal: number;
+    tempUsed: number;
+    sweepRemovedTempRows: number;
+}
+
+/**
  * Memory snapshot captured at a point in time (all values in MB).
  */
 export interface MemorySnapshot {
@@ -130,6 +144,8 @@ export interface StageStatisticsData {
     signatureSnapshots: SignatureStatsSnapshot[];
     /** Type-space validation snapshots at checkpoints, in record order. */
     typeValidationSnapshots: TypeValidationSnapshot[];
+    /** Type 空间使用与回收快照（post-infer），按记录顺序。 */
+    typeUsageSnapshots: TypeUsageSnapshot[];
 }
 
 function emptySnapshot(): MemorySnapshot {
@@ -177,6 +193,7 @@ export class StageStatistics {
     private readonly customCounters: Map<string, number> = new Map();
     private readonly signatureSnapshots: SignatureStatsSnapshot[] = [];
     private readonly typeValidationSnapshots: TypeValidationSnapshot[] = [];
+    private readonly typeUsageSnapshots: TypeUsageSnapshot[] = [];
 
     constructor(enabled: boolean = false) {
         this.enabled = enabled;
@@ -351,6 +368,18 @@ export class StageStatistics {
     }
 
     /**
+     * 记录 Type 空间使用与回收快照（须在 collectTypeUsage 之后调用；sweep 前后计数不变——
+     * removeAt 不收缩表长、不动计数表，仅置空槽位）。
+     */
+    public recordTypeUsageStats(label: string, sweepRemovedTempRows: number): void {
+        if (!this.enabled) {
+            return;
+        }
+        const { formalTotal, formalUsed, tempTotal, tempUsed } = getTypeUsageCounts();
+        this.typeUsageSnapshots.push({ label, formalTotal, formalUsed, tempTotal, tempUsed, sweepRemovedTempRows });
+    }
+
+    /**
      * Get the complete statistics data. Auto-finishes if still running.
      */
     public getStatistics(): StageStatisticsData {
@@ -374,6 +403,7 @@ export class StageStatistics {
                 label: s.label,
                 counts: { ...s.counts },
             })),
+            typeUsageSnapshots: this.typeUsageSnapshots.map(s => ({ ...s })),
         };
     }
 
@@ -387,6 +417,7 @@ export class StageStatistics {
         this.customCounters.clear();
         this.signatureSnapshots.length = 0;
         this.typeValidationSnapshots.length = 0;
+        this.typeUsageSnapshots.length = 0;
         this.startTime = 0;
         this.endTime = 0;
         this.globalSampledPeak = emptySnapshot();

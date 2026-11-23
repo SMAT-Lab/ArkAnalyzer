@@ -301,7 +301,7 @@ export class StaticFieldRefInference extends ValueInference<ArkStaticFieldRef> {
         const baseName = baseSignature instanceof ClassSignature ? baseSignature.getClassName() : baseSignature.getNamespaceName();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
         // Multi-candidate probing: same-name global entities are probed in order until the member resolves.
-        for (const baseType of TypeInference.inferBaseTypes(baseName, arkMethod.getDeclaringArkClass())) {
+        for (const baseType of TypeInference.inferBaseTypeIDs(baseName, arkMethod.getDeclaringArkClass())) {
             const result = IRInference.inferInstanceMember(resolveChild(baseType), value, arkMethod, IRInference.updateRefSignature);
             if (result) {
                 return result === value ? undefined : result;
@@ -451,7 +451,7 @@ export class StaticInvokeExprInference extends InstanceInvokeExprInference {
     protected getBaseType(expr: ArkStaticInvokeExpr, arkMethod: ArkMethod): number | null {
         const className = expr.getMethodSignature().getDeclaringClassSignature().getClassName();
         if (className && className !== UNKNOWN_CLASS_NAME) {
-            return TypeInference.inferBaseType(className, arkMethod.getDeclaringArkClass());
+            return TypeInference.inferBaseTypeID(className, arkMethod.getDeclaringArkClass());
         }
         return null;
     }
@@ -460,7 +460,7 @@ export class StaticInvokeExprInference extends InstanceInvokeExprInference {
     protected getBaseTypes(expr: ArkStaticInvokeExpr, arkMethod: ArkMethod): number[] {
         const className = expr.getMethodSignature().getDeclaringClassSignature().getClassName();
         if (className && className !== UNKNOWN_CLASS_NAME) {
-            return TypeInference.inferBaseTypes(className, arkMethod.getDeclaringArkClass());
+            return TypeInference.inferBaseTypeIDs(className, arkMethod.getDeclaringArkClass());
         }
         return [];
     }
@@ -514,29 +514,19 @@ export class ArkNewExprInference extends ValueInference<ArkNewExpr> {
     public infer(value: ArkNewExpr, stmt: Stmt): Value | undefined {
         const className = value.getClassType().getClassSignature().getClassName();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        let typeID = ModelUtils.findDeclaredLocalType(className, arkMethod, 1);
+        let typeID = ModelUtils.findDeclaredLocalTypeID(className, arkMethod, 1);
         if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
             // Deterministic local-class resolution along the method scope chain before
             // the file-level fuzzy name search.
-            const localClass = ModelUtils.findLocalClassInMethodChain(className, arkMethod);
-            if (localClass) {
-                typeID = localClass.getSignature().getClassTypeID();
-            }
+            typeID = ModelUtils.findLocalClassInMethodChain(className, arkMethod)?.getSignature().getClassTypeID() ?? typeID;
         }
         if (typeID === undefined || TypeUtils.isUnclear(typeID)) {
-            const evolvedTypeID = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass(), arkMethod);
-            if (evolvedTypeID) {
-                typeID = evolvedTypeID;
-            }
+            typeID = TypeInference.inferUnclearRefTypeIDByName(className, arkMethod.getDeclaringArkClass(), arkMethod) ?? typeID;
         }
         let type: Type | undefined = typeID !== undefined ? resolveChild(typeID) : undefined;
         if (type instanceof AliasType) {
             const originType = TypeInference.replaceAliasType(type);
-            if (originType instanceof FunctionType) {
-                type = originType.getMethodSignature().getMethodSubSignature().getReturnType();
-            } else {
-                type = originType;
-            }
+            type = originType instanceof FunctionType ? originType.getMethodSignature().getMethodSubSignature().getReturnType() : originType;
         }
         if (!(type instanceof ClassType)) {
             return undefined;
@@ -545,32 +535,21 @@ export class ArkNewExprInference extends ValueInference<ArkNewExpr> {
         // `new` 的实例类型 = construct-signature（或 call）返回类型——对齐 Expr.ArkNewExpr.inferType 的 constructorSignature 升级链。
         // 顶层场景原靠后续赋值传播兜底（%0 初始 unclear 可覆盖）；
         // ns 内 %AC 场景类型构建期已明确，narrowing 哲学下传播不覆盖，必须在此显式升级。
-        const scene = arkMethod.getDeclaringArkFile().getScene();
-        let instanceType: ClassType = type;
-        const typeClass = scene.getClass(type.getClassSignature());
-        if (typeClass) {
-            const ctorReturn =
-                typeClass.getMethodWithName(CONSTRUCT_SIGNATURE_NAME)?.getReturnType() ?? typeClass.getMethodWithName(CALL_SIGNATURE_NAME)?.getReturnType();
-            if (ctorReturn) {
-                const replaced = TypeInference.replaceAliasType(ctorReturn);
-                if (replaced instanceof ClassType) {
-                    instanceType = replaced;
-                }
-            }
-        }
+        const typeClass = arkMethod.getDeclaringArkFile().getScene().getClass(type.getClassSignature());
+        const ctorReturn =
+            typeClass?.getMethodWithName(CONSTRUCT_SIGNATURE_NAME)?.getReturnType() ?? typeClass?.getMethodWithName(CALL_SIGNATURE_NAME)?.getReturnType();
+        const ctorType = ctorReturn !== undefined ? TypeInference.replaceAliasType(ctorReturn) : undefined;
+        const instanceType = ctorType instanceof ClassType ? ctorType : type;
         const currentRealTypes = value.getClassType().getRealGenericTypes();
         const evolvedTypes = TypeInference.inferRealGenericTypes(currentRealTypes, arkMethod.getDeclaringArkClass());
-        const realTypeIDs = evolvedTypes !== undefined ? evolvedTypes.map(t => internChild(t)) : undefined;
+        const realTypeIDs = evolvedTypes?.map(t => internChild(t));
         const oldClassType = value.getClassType();
-        const oldTempSigID = oldClassType instanceof ClassType ? oldClassType.getTempSigID() : undefined;
+        const oldTempSigID = oldClassType.getTempSigID();
         const newClassTypeID = ClassType.getOrCreate(instanceType.getClassSignature(), realTypeIDs);
         value.setClassTypeID(newClassTypeID);
-        if (oldTempSigID !== undefined) {
-            const newClassType = resolveChild(newClassTypeID);
-            const newClassSigID = newClassType instanceof ClassType ? newClassType.getClassSigID() : -1;
-            if (newClassSigID > 0) {
-                SignatureCanonicalizerRegistry.getInstance().tempClassSigCanonicalizer.retireWithReplacement(oldTempSigID, newClassSigID);
-            }
+        const newClassSigID = (resolveChild(newClassTypeID) as ClassType).getClassSigID();
+        if (oldTempSigID !== undefined && newClassSigID > 0) {
+            SignatureCanonicalizerRegistry.getInstance().tempClassSigCanonicalizer.retireWithReplacement(oldTempSigID, newClassSigID);
         }
         return undefined;
     }
@@ -587,7 +566,7 @@ export class ArkNewArrayExprInference extends ValueInference<ArkNewArrayExpr> {
     }
 
     public infer(value: ArkNewArrayExpr, stmt: Stmt): Value | undefined {
-        const typeID = TypeInference.inferUnclearedType(value.getBaseType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
+        const typeID = TypeInference.inferUnclearedTypeID(value.getBaseType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
         if (typeID !== null) {
             value.setBaseTypeID(typeID);
         }
@@ -699,7 +678,7 @@ export class ArkInstanceOfExprInference extends ValueInference<ArkInstanceOfExpr
     }
 
     public infer(value: ArkInstanceOfExpr, stmt: Stmt): Value | undefined {
-        const typeID = TypeInference.inferUnclearedType(value.getCheckType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
+        const typeID = TypeInference.inferUnclearedTypeID(value.getCheckType(), stmt.getCfg().getDeclaringMethod().getDeclaringArkClass());
         if (typeID !== null) {
             value.setCheckTypeID(typeID);
         }
@@ -719,8 +698,8 @@ export class ArkCastExprInference extends ValueInference<ArkCastExpr> {
 
     public infer(value: ArkCastExpr, stmt: Stmt): Value | undefined {
         const arkClass = stmt.getCfg().getDeclaringMethod().getDeclaringArkClass();
-        const typeID = TypeInference.inferUnclearedType(value.getType(), arkClass);
-        if (typeID !== null && typeID > 0) {
+        const typeID = TypeInference.inferUnclearedTypeID(value.getType(), arkClass);
+        if (typeID !== null && !TypeUtils.isUnclear(typeID)) {
             IRInference.inferRightWithSdkType(resolveChild(typeID), value.getOp().getType(), arkClass);
             value.setTypeID(typeID);
         } else {
@@ -755,7 +734,7 @@ export class LocalInference extends ValueInference<Local> {
         let newTypeID;
         // Skip temporary variables (those with name prefix) and look for declared locals
         if (!name.startsWith(NAME_PREFIX)) {
-            newTypeID = ModelUtils.findDeclaredLocalType(name, arkMethod, 1) ?? TypeInference.inferBaseType(name, arkClass);
+            newTypeID = ModelUtils.findDeclaredLocalTypeID(name, arkMethod, 1) ?? TypeInference.inferBaseTypeID(name, arkClass);
         }
         if (newTypeID != null) {
             value.setTypeID(newTypeID);

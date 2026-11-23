@@ -850,7 +850,7 @@ export class TypeInference {
             return;
         }
         const currReturnTypeID = oldSignature.getReturnTypeID();
-        const currReturnType = resolveChild(currReturnTypeID)
+        const currReturnType = resolveChild(currReturnTypeID);
         let retTypeWithoutPtrOrRef = currReturnType;
         // If it is a Cxx pointer or reference type, it is necessary to obtain its baseType and determine whether type inference is required.
         if (retTypeWithoutPtrOrRef instanceof PointerType || retTypeWithoutPtrOrRef instanceof ReferenceType) {
@@ -941,30 +941,36 @@ export class TypeInference {
         if (!types) {
             return undefined;
         }
+
+        const inferType = (unclearTypeID: number): number | null => {
+            const unclearType = resolveChild(unclearTypeID);
+            const newDefaultType = TypeInference.inferUnclearedType(unclearType, arkClass);
+            if (newDefaultType) {
+                const replacedID = internChild(this.replaceTypeWithReal(newDefaultType));
+                if (replacedID !== unclearTypeID) {
+                    return replacedID;
+                }
+            }
+            return null;
+        };
+
         let changed = false;
+
         const evolved = types.map(type => {
             let defaultTypeID = type.getDefaultTypeID();
-            const defaultType = type.getDefaultType();
-            if (defaultType && this.isUnclearType(defaultType)) {
-                const newDefaultType = TypeInference.inferUnclearedType(defaultType, arkClass);
-                if (newDefaultType) {
-                    const replacedID = internChild(this.replaceTypeWithReal(newDefaultType));
-                    if (replacedID !== defaultTypeID) {
-                        defaultTypeID = replacedID;
-                        changed = true;
-                    }
+            if (defaultTypeID && TypeUtils.isUnclear(defaultTypeID)) {
+                const newDefaultTypeID = inferType(defaultTypeID);
+                if (newDefaultTypeID) {
+                    defaultTypeID = newDefaultTypeID;
+                    changed = true;
                 }
             }
             let constraintID = type.getConstraintID();
-            const constraint = type.getConstraint();
-            if (constraint && this.isUnclearType(constraint)) {
-                const newConstraint = TypeInference.inferUnclearedType(constraint, arkClass);
-                if (newConstraint) {
-                    const replacedID = internChild(this.replaceTypeWithReal(newConstraint));
-                    if (replacedID !== constraintID) {
-                        constraintID = replacedID;
-                        changed = true;
-                    }
+            if (constraintID && TypeUtils.isUnclear(constraintID)) {
+                const newConstraintID = inferType(constraintID);
+                if (newConstraintID) {
+                    constraintID = newConstraintID;
+                    changed = true;
                 }
             }
             if (defaultTypeID === type.getDefaultTypeID() && constraintID === type.getConstraintID()) {
@@ -1026,19 +1032,17 @@ export class TypeInference {
             if (!type) {
                 return null;
             }
-            if (genericName) {
-                const realTypeIDs = genericName.split(',').map(generic => {
-                    const realType = this.inferUnclearRefName(generic, arkClass);
-                    if (realType) {
-                        return internChild(realType);
-                    }
-                    return UnclearReferenceType.getOrCreate(generic);
-                });
-                if (type instanceof ClassType) {
-                    type = resolveChild(ClassType.getOrCreate(type.getClassSignature(), realTypeIDs));
-                } else if (type instanceof FunctionType) {
-                    type = resolveChild(FunctionType.getOrCreate(type.getMethodSignature(), realTypeIDs));
-                }
+            if (genericName === EMPTY_STRING) {
+                continue;
+            }
+            const realTypeIDs = genericName.split(',').map(generic => {
+                const realType = this.inferUnclearRefName(generic, arkClass);
+                return realType ? internChild(realType) : UnclearReferenceType.getOrCreate(generic);
+            });
+            if (type instanceof ClassType) {
+                type = resolveChild(ClassType.getOrCreate(type.getClassSignature(), realTypeIDs));
+            } else if (type instanceof FunctionType) {
+                type = resolveChild(FunctionType.getOrCreate(type.getMethodSignature(), realTypeIDs));
             }
         }
         return type;
@@ -1302,23 +1306,15 @@ export class TypeInference {
             const newObjectType = this.replaceTypeWithReal(type.getOriginalType(), realTypes, visited);
             const replacedTypes = type.getRealGenericTypes()?.map(g => this.replaceTypeWithReal(g, realTypes, visited)) ?? realTypes;
             if (replacedTypes.length > 0) {
-                return resolveChild(
-                    AliasType.getOrCreate(
-                        type.getName(),
-                        internChild(newObjectType),
-                        type.getSignature(),
-                        type.getGenericTypeIDs(),
-                        replacedTypes.map(t => internChild(t))
-                    )
-                );
+                return resolveChild(AliasType.getOrCreate(type.getName(), internChild(newObjectType), type.getSignature(), type.getGenericTypeIDs(),
+                        replacedTypes.map(t => internChild(t))));
             }
         }
         if (type instanceof UnionType) {
             const types: Type[] = [];
             type.flatType().forEach(t => types.push(this.replaceTypeWithReal(t, realTypes, visited)));
             return resolveChild(
-                UnionType.getOrCreate(types.map(t => internChild(t)), internChild(this.replaceTypeWithReal(type.getCurrType(), realTypes, visited)))
-            );
+                UnionType.getOrCreate(types.map(t => internChild(t)), internChild(this.replaceTypeWithReal(type.getCurrType(), realTypes, visited))));
         }
         if (type instanceof IntersectionType) {
             const types: Type[] = [];

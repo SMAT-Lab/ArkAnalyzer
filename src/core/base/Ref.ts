@@ -234,17 +234,6 @@ export abstract class AbstractFieldRef extends AbstractRef {
         staticFlag: boolean,
         namespaceDeclared: boolean = false
     ): void {
-        this.updateFieldSignatureImpl(fieldName, declaringOrID, type, staticFlag, namespaceDeclared);
-        this.refreshInstantiation();
-    }
-
-    private updateFieldSignatureImpl(
-        fieldName: string,
-        declaringOrID: BaseSignature | number,
-        type: Type,
-        staticFlag: boolean,
-        namespaceDeclared: boolean = false
-    ): void {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         // a. 未毕业分支。
         if (this.fieldSigID === -1 && this.tempFieldSigID !== undefined) {
@@ -275,27 +264,11 @@ export abstract class AbstractFieldRef extends AbstractRef {
             this.fieldSigID = existingId;
             this.tempFieldSigID = undefined;
             reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, existingId);
-            // declaring 联动：新值 declaring 为 formal class 时同步收敛 temp class 行。
-            // 同名迁移限定：stub 是按名字注册的类型占位（值语义去重下被多个上下文共享），
-            // 跨名迁移（如 stub 'Object' → ObjectConstructor）会偷换替换链的语义，
-            // 使共享该 stub 的其他持有者反查物化到错误的类型——只在同名时收敛。
-            const declSig = tempFieldSig.getDeclaringSignature();
-            if (
-                oldDeclTempId !== undefined &&
-                oldDeclTempSig !== undefined &&
-                declSig instanceof ClassSignature &&
-                !declSig.isUnclear() &&
-                declSig.getClassName() === oldDeclTempSig.getClassName()
-            ) {
-                const declFormalId = tempFieldSig.getDeclaringClassSigID();
-                if (declFormalId !== undefined && declFormalId > 0) {
-                    reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
-                }
-            }
+            AbstractFieldRef.linkDeclaringClassTemp(reg, tempFieldSig, oldDeclTempId, oldDeclTempSig);
             return;
         }
-        // b. 已毕业分支：只查不降级（低频路径——多轮推导的精化；probe 为值查载体，短命实例可接受）。
         if (this.fieldSigID >= 0) {
+            // b. 已毕业分支：只查不降级（低频路径——多轮推导的精化；probe 为值查载体，短命实例可接受）。
             const probe = AbstractFieldRef.buildFallbackSignature(fieldName, declaringOrID, type, staticFlag, namespaceDeclared);
             const existingId = reg.fieldSigCanonicalizer.getExistingId(probe);
             if (existingId !== -1) {
@@ -309,6 +282,34 @@ export abstract class AbstractFieldRef extends AbstractRef {
         }
         // 防御兜底（理论不可达）。
         this.route(AbstractFieldRef.buildFallbackSignature(fieldName, declaringOrID, type, staticFlag, namespaceDeclared));
+
+        this.refreshInstantiation();
+    }
+
+    /**
+     * declaring 联动：新值 declaring 为 formal class 时同步收敛 temp class 行。
+     * 同名迁移限定：stub 是按名字共享的类型占位，跨名迁移（如 Object → ObjectConstructor）会偷换替换链语义，只在同名时收敛。
+     */
+    private static linkDeclaringClassTemp(
+        reg: SignatureCanonicalizerRegistry,
+        fieldSig: FieldSignature,
+        oldDeclTempId: number | undefined,
+        oldDeclTempSig: ClassSignature | undefined
+    ): void {
+        const declSig = fieldSig.getDeclaringSignature();
+        if (
+            oldDeclTempId === undefined ||
+            oldDeclTempSig === undefined ||
+            !(declSig instanceof ClassSignature) ||
+            declSig.isUnclear() ||
+            declSig.getClassName() !== oldDeclTempSig.getClassName()
+        ) {
+            return;
+        }
+        const declFormalId = fieldSig.getDeclaringClassSigID();
+        if (declFormalId !== undefined && declFormalId > 0) {
+            reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
+        }
     }
 
     /** @internal 兜底/probe 构造（联合类型按重载收窄分发；低频路径）。 */
@@ -320,7 +321,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
         namespaceDeclared: boolean
     ): FieldSignature {
         if (typeof declaringOrID === 'number') {
-            const typeID = SignatureCanonicalizerRegistry.getInstance().getOrCreateTypeId(type);
+            const typeID = internChild(type);
             return namespaceDeclared
                 ? new FieldSignature(fieldName, declaringOrID, typeID, staticFlag, true)
                 : new FieldSignature(fieldName, declaringOrID, typeID, staticFlag);
@@ -342,22 +343,9 @@ export abstract class AbstractFieldRef extends AbstractRef {
             const tempId = this.tempFieldSigID;
             const S = reg.tempFieldSigCanonicalizer.get(tempId);
             if (S !== undefined) {
-                // declaring 联动（毕业的组成部分）：旧 declaring temp 行同步收敛，
-                // 共享该 declaring stub 的持有者经替换记录自动跟随。
-                // 同名迁移限定：与 updateFieldSignature 的联动同款校验——跨名迁移
-                // 会偷换共享 stub 的替换链语义（值/类型上下文混淆），只在同名时收敛。
                 const oldDeclTempId = S.getDeclaringClassTempSigID();
-                const declFormalId = canonical.getDeclaringClassSigID();
                 const oldDeclTempSig = oldDeclTempId !== undefined ? reg.tempClassSigCanonicalizer.get(oldDeclTempId) : undefined;
-                if (
-                    oldDeclTempId !== undefined &&
-                    oldDeclTempSig !== undefined &&
-                    declFormalId !== undefined &&
-                    declFormalId > 0 &&
-                    reg.classSigCanonicalizer.get(declFormalId)?.getClassName() === oldDeclTempSig.getClassName()
-                ) {
-                    reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
-                }
+                AbstractFieldRef.linkDeclaringClassTemp(reg, canonical, oldDeclTempId, oldDeclTempSig);
                 reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, formalId);
             }
             // 行已划（共享链已被首毕业者收敛）：仅换编号（替换记录已登记）。

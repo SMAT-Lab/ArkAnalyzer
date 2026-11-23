@@ -15,6 +15,7 @@
 
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { forEachHeldTypeID } from '../core/base/Type';
+import { TEMP_TYPE_BASE } from '../core/common/Const';
 import type { ArkBody } from '../core/model/ArkBody';
 import type { ArkMethod } from '../core/model/ArkMethod';
 
@@ -44,8 +45,8 @@ export function collectTypeUsage(): void {
     const addUse = (id: number): void => {
         tc.addUse(id);
     };
-    const collectHeld = (holder: { forEachHeldTypeID(fn: (id: number) => void): void }): void => {
-        holder.forEachHeldTypeID(addUse);
+    const collectHeld = (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }): void => {
+        holder.forEachHeldTypeID?.(addUse);
     };
     collectFromSigRows(registry.fileSigCanonicalizer.size(), i => registry.fileSigCanonicalizer.get(i), collectHeld);
     collectFromSigRows(registry.classSigCanonicalizer.size(), i => registry.classSigCanonicalizer.get(i), collectHeld);
@@ -65,7 +66,11 @@ export function collectTypeUsage(): void {
     }
 }
 
-function collectFromMethod(method: ArkMethod, addUse: (id: number) => void, collectHeld: (holder: { forEachHeldTypeID(fn: (id: number) => void): void }) => void): void {
+function collectFromMethod(
+    method: ArkMethod,
+    addUse: (id: number) => void,
+    collectHeld: (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }) => void
+): void {
     collectHeld(method);
     const body = method.getBody();
     if (!body) {
@@ -74,7 +79,11 @@ function collectFromMethod(method: ArkMethod, addUse: (id: number) => void, coll
     collectFromBody(body, addUse, collectHeld);
 }
 
-function collectFromBody(body: ArkBody, addUse: (id: number) => void, collectHeld: (holder: { forEachHeldTypeID(fn: (id: number) => void): void }) => void): void {
+function collectFromBody(
+    body: ArkBody,
+    addUse: (id: number) => void,
+    collectHeld: (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }) => void
+): void {
     body.getLocals().forEach(local => collectHeld(local));
     body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
         forEachHeldTypeID(aliasTypeID, addUse);
@@ -92,7 +101,7 @@ function collectFromBody(body: ArkBody, addUse: (id: number) => void, collectHel
 }
 
 interface TypeIDHoldingRow {
-    forEachHeldTypeID(fn: (id: number) => void): void;
+    forEachHeldTypeID?: (fn: (id: number) => void) => void;
 }
 
 function collectFromSigRows(rowCount: number, getRow: (index: number) => TypeIDHoldingRow | undefined, collectHeld: (holder: TypeIDHoldingRow) => void): void {
@@ -104,12 +113,19 @@ function collectFromSigRows(rowCount: number, getRow: (index: number) => TypeIDH
     }
 }
 
+/** Type 空间使用计数快照（collectTypeUsage 回填后读取）：formal/temp 两表的总量与实际使用量。 */
+export interface TypeUsageCounts {
+    formalTotal: number;
+    formalUsed: number;
+    tempTotal: number;
+    tempUsed: number;
+}
+
 /**
- * 消费当前计数表生成一行观测摘要（须在 collectTypeUsage 之后调用）：
- * 两表 used/unused + orphan-formal-held-temp（计数 0 的 formal 行树内引用的、
- * 计数 0 的 temp 子数——被孤儿 formal 牵连的钉活量，4.4b 后随父一起释放）。
+ * 读取当前计数表的结构化使用统计（须在 collectTypeUsage 之后调用）。
+ * 已删除槽位（sweep 移除）的计数值恒为 0，天然不计入 used——temp 的 unused = total - used 算术自明。
  */
-export function getTypeUsageSummary(phase: string): string {
+export function getTypeUsageCounts(): TypeUsageCounts {
     const tc = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer;
     const formalTotal = tc.formalSize();
     const tempTotal = tc.tempSize();
@@ -120,30 +136,20 @@ export function getTypeUsageSummary(phase: string): string {
         }
     }
     let tempUsed = 0;
-    let tempTombstones = 0;
     for (let idx = 0; idx < tempTotal; idx++) {
-        const typeID = idx === 0 ? 0 : -idx;
-        if (tc.get(typeID) === undefined) {
-            tempTombstones++;
-            continue;
-        }
+        const typeID = idx === 0 ? 0 : TEMP_TYPE_BASE + idx;
         if (tc.getUseCount(typeID) > 0) {
             tempUsed++;
         }
     }
-    const orphanHeldTemp = new Set<number>();
-    for (let id = 1; id <= formalTotal; id++) {
-        if (tc.getUseCount(id) > 0) {
-            continue;
-        }
-        const held = tc.get(id);
-        if (held !== undefined) {
-            held.forEachHeldTypeID(childID => {
-                if (childID <= 0 && tc.getUseCount(childID) === 0) {
-                    orphanHeldTemp.add(childID);
-                }
-            });
-        }
-    }
-    return `[TypeUsage] ${phase}: formal ${formalTotal} (used ${formalUsed}, unused ${formalTotal - formalUsed}), temp ${tempTotal} (used ${tempUsed}, unused ${tempTotal - tempUsed - tempTombstones}, tombstones ${tempTombstones}), orphan-formal-held-temp ${orphanHeldTemp.size}`;
+    return { formalTotal, formalUsed, tempTotal, tempUsed };
+}
+
+/**
+ * 消费当前计数表生成一行观测摘要（须在 collectTypeUsage 之后调用）：
+ * 两表 used/unused。
+ */
+export function getTypeUsageSummary(phase: string): string {
+    const { formalTotal, formalUsed, tempTotal, tempUsed } = getTypeUsageCounts();
+    return `[TypeUsage] ${phase}: formal ${formalTotal} (used ${formalUsed}, unused ${formalTotal - formalUsed}), temp ${tempTotal} (used ${tempUsed}, unused ${tempTotal - tempUsed})`;
 }

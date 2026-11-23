@@ -15,6 +15,7 @@
 
 import { Type, NumberType, UnionType, GenericType } from '../../../core/base/Type';
 import { Value } from '../../../core/base/Value';
+import { hashCombineU32, hashString32 } from '../../../utils/HashUtils';
 
 /** Enum representing the bitWidth of Cxx types. */
 export enum CxxTypeBitWidth {
@@ -93,6 +94,20 @@ export class CxxIntegralType extends NumberType {
 
     public getOriTypeName(): CxxStdTypeName | undefined {
         return this.oriTypeName;
+    }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof CxxIntegralType) || !super.equals(other)) {
+            return false;
+        }
+        return this.signType === other.signType && this.bitWidth === other.bitWidth && this.oriTypeName === other.oriTypeName;
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, this.signType);
+        h = hashCombineU32(h, this.bitWidth);
+        return hashCombineU32(h, this.oriTypeName ?? 0);
     }
 }
 
@@ -296,6 +311,20 @@ export class CxxCharType extends Type {
         const bitStr = this.bitWidth === CxxTypeBitWidth.UNKNOWN ? '' : this.bitWidth.toString() + '_t';
         return signStr + 'char' + bitStr;
     }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof CxxCharType) || !super.equals(other)) {
+            return false;
+        }
+        return this.signType === other.signType && this.bitWidth === other.bitWidth && this.oriTypeName === other.oriTypeName;
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, this.signType);
+        h = hashCombineU32(h, this.bitWidth);
+        return hashCombineU32(h, this.oriTypeName ?? 0);
+    }
 }
 
 /**
@@ -448,6 +477,30 @@ export class PointerType extends Type {
     public setIsPointerToVolatileType(isPointerToVolatileType: boolean): void {
         this.isPointerToVolatileType = isPointerToVolatileType;
     }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof PointerType) || !super.equals(other)) {
+            return false;
+        }
+        return (
+            this.level === other.level &&
+            this.isConstPointer === other.isConstPointer &&
+            this.isPointerToConst === other.isPointerToConst &&
+            this.isVolatilePointer === other.isVolatilePointer &&
+            this.isPointerToVolatileType === other.isPointerToVolatileType &&
+            this.baseType.equals(other.baseType)
+        );
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, this.baseType.getHashCode());
+        h = hashCombineU32(h, this.level);
+        h = hashCombineU32(h, this.isConstPointer ? 1 : 0);
+        h = hashCombineU32(h, this.isPointerToConst ? 1 : 0);
+        h = hashCombineU32(h, this.isVolatilePointer ? 1 : 0);
+        return hashCombineU32(h, this.isPointerToVolatileType ? 1 : 0);
+    }
 }
 
 export enum SmartPointerCategory {
@@ -492,6 +545,14 @@ export class SmartPointerType extends PointerType {
             default:
                 return `smart_ptr<${baseTypeStr}>`;
         }
+    }
+
+    public equals(other: Type): boolean {
+        return super.equals(other) && this.category === (other as SmartPointerType).category;
+    }
+
+    public getHashCode(): number {
+        return hashCombineU32(super.getHashCode(), this.category);
     }
 }
 
@@ -562,6 +623,19 @@ export class ReferenceType extends Type {
         }
         return strs.join('');
     }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof ReferenceType) || !super.equals(other)) {
+            return false;
+        }
+        return this.category === other.category && this.baseType.equals(other.baseType);
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, this.baseType.getHashCode());
+        return hashCombineU32(h, this.category);
+    }
 }
 
 /**
@@ -607,6 +681,19 @@ export class TypeInfo extends Type {
 
     public getTypeString(): string {
         return this.name;
+    }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof TypeInfo) || !super.equals(other)) {
+            return false;
+        }
+        return this.name === other.name && this.type.equals(other.type);
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, hashString32(this.name));
+        return hashCombineU32(h, this.type.getHashCode());
     }
 }
 
@@ -688,6 +775,32 @@ export class CxxArrayType extends Type {
             }
         }
         return strs.join('');
+    }
+
+    public equals(other: Type): boolean {
+        if (!(other instanceof CxxArrayType) || !super.equals(other)) {
+            return false;
+        }
+        if (this.dimension !== other.dimension || this.dimensionSizes.length !== other.dimensionSizes.length) {
+            return false;
+        }
+        for (let i = 0; i < this.dimensionSizes.length; i++) {
+            if (this.dimensionSizes[i] !== other.dimensionSizes[i]) {
+                return false;
+            }
+        }
+        return this.baseType.equals(other.baseType);
+    }
+
+    public getHashCode(): number {
+        let h = hashString32(this.constructor.name);
+        h = hashCombineU32(h, this.baseType.getHashCode());
+        h = hashCombineU32(h, this.dimension);
+        h = hashCombineU32(h, this.dimensionSizes.length);
+        for (const size of this.dimensionSizes) {
+            h = hashCombineU32(h, size);
+        }
+        return h;
     }
 }
 

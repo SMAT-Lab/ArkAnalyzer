@@ -418,10 +418,10 @@ export class ModelUtils {
 
     /**
      * @internal Same walk as {@link findDeclaredLocal} for callers that only read the resolved
-     * type: matches `findDeclaredLocal(...)?.getType()` exactly (undefined when not found) but
+     * TypeID: matches `findDeclaredLocal(...)?.getTypeID()` exactly (undefined when not found) but
      * neither wraps the name into a throwaway Local nor allocates a parameter Local on hits.
      */
-    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): number | undefined {
+    public static findDeclaredLocalTypeID(name: string, arkMethod: ArkMethod, times: number = 0): number | undefined {
         if (name === THIS_NAME || name.startsWith(TEMP_LOCAL_PREFIX)) {
             return undefined;
         }
@@ -450,7 +450,13 @@ export class ModelUtils {
             const symbol = this.findSymbolInFileWithName(name, arkMethod.getDeclaringArkClass(), true);
             return symbol instanceof Local ? symbol.getTypeID() : undefined;
         }
-        return this.findDeclaredLocalType(name, invokeMethod, times + 1);
+        return this.findDeclaredLocalTypeID(name, invokeMethod, times + 1);
+    }
+
+    /** @deprecated Use {@link findDeclaredLocalTypeID}; retained for downstream API compatibility. */
+    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): Type | undefined {
+        const typeID = this.findDeclaredLocalTypeID(name, arkMethod, times);
+        return typeID === undefined ? undefined : resolveChild(typeID);
     }
 
     /**
@@ -591,7 +597,7 @@ export class ModelUtils {
         return initValue ?? value;
     }
 
-    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): number | null {
+    public static parseArkBaseModel2TypeID(arkBaseModel: ArkBaseModel): number | null {
         if (arkBaseModel instanceof ArkClass) {
             return ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs());
         } else if (arkBaseModel instanceof ArkNamespace) {
@@ -606,6 +612,12 @@ export class ModelUtils {
             return baseModelTypeID;
         }
         return null;
+    }
+
+    /** @deprecated Use {@link parseArkBaseModel2TypeID}; retained for downstream API compatibility. */
+    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): Type | null {
+        const typeID = this.parseArkBaseModel2TypeID(arkBaseModel);
+        return typeID === null ? null : resolveChild(typeID);
     }
 
     public static isMatched(parameters: MethodParameter[], args: Value[], scene: Scene, isArrowFunc: boolean = false): boolean {

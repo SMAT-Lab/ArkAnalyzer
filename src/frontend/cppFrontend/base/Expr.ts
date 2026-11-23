@@ -25,6 +25,7 @@ import {
     ArrayType,
     BooleanType, ClassType, FunctionType,
     Type,
+    UnknownType,
     internChild, resolveChild,
 } from '../../../core/base/Type';
 import { ArkMethod } from '../../../core/model/ArkMethod';
@@ -138,7 +139,7 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): ArkCxxNewArrayExpr {
-        const typeID = TypeInference.inferUnclearedType(this.getBaseType(), arkMethod.getDeclaringArkClass());
+        const typeID = TypeInference.inferUnclearedTypeID(this.getBaseType(), arkMethod.getDeclaringArkClass());
         if (typeID !== null) {
             this.baseTypeID = typeID;
         }
@@ -520,7 +521,7 @@ export class ArkCxxNormalBinOpExpr extends AbstractBinopExpr {
     }
 
     public getType(): Type {
-        if (this.typeID === 0) {
+        if (this.typeID === UnknownType.getInstanceID()) {
             this.setType();
         }
         return resolveChild(this.typeID);
@@ -577,7 +578,7 @@ export class ArkAllocExpr extends AbstractExpr {
             const className = classSignature.getClassName();
             let type: Type | null | undefined = ModelUtils.findDeclaredLocal(new Local(className), arkMethod, 1)?.getType();
             if (TypeInference.isUnclearType(type)) {
-                const evolvedTypeID = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass());
+                const evolvedTypeID = TypeInference.inferUnclearRefTypeIDByName(className, arkMethod.getDeclaringArkClass());
                 type = evolvedTypeID !== null ? resolveChild(evolvedTypeID) : null;
             }
             // If the type is an alias type, replace with the original type
@@ -661,7 +662,7 @@ export class ArkAggregateExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): ArkAggregateExpr {
-        const trueTypeID = TypeInference.inferUnclearedType(this.getType(), arkMethod.getDeclaringArkClass());
+        const trueTypeID = TypeInference.inferUnclearedTypeID(this.getType(), arkMethod.getDeclaringArkClass());
         if (trueTypeID) {
             this.typeID = trueTypeID;
         }

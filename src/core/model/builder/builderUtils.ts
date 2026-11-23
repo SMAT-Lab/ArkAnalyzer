@@ -324,78 +324,69 @@ export function buildParameters(
     return parameters;
 }
 
+function resolveGenericTypeID(arkInstance: ArkMethod | ArkField | AliasType, typeName: string): number | undefined {
+    if (arkInstance instanceof AliasType) {
+        return arkInstance.getGenericTypeIDWithName(typeName);
+    }
+    let gTypeID = arkInstance instanceof ArkMethod ? arkInstance.getGenericTypeIDWithName(typeName) : undefined;
+    if (!gTypeID) {
+        gTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(typeName);
+    }
+    return gTypeID;
+}
+
+function replaceUnclearGenericType(urType: UnclearReferenceType, arkInstance: ArkMethod | ArkField | AliasType): number {
+    const typeName = urType.getName();
+    const gTypeID = resolveGenericTypeID(arkInstance, typeName);
+    if (gTypeID) {
+        return gTypeID;
+    }
+    const realGenericTypes = urType.getRealGenericTypes();
+    const realGenericTypeIDs = urType.getRealGenericTypeIDs();
+    if (realGenericTypes === undefined || realGenericTypeIDs === undefined || realGenericTypes.length !== realGenericTypeIDs.length) {
+        return internChild(urType);
+    }
+    for (let i = 0; i < realGenericTypes.length; i++) {
+        const mayType = realGenericTypes[i];
+        if (mayType instanceof UnclearReferenceType) {
+            realGenericTypeIDs[i] = replaceUnclearGenericType(mayType, arkInstance);
+        }
+    }
+    return UnclearReferenceType.getOrCreate(typeName, realGenericTypeIDs);
+}
+
 export function buildGenericType(typeID: number, arkInstance: ArkMethod | ArkField | AliasType): number {
     const type = resolveChild(typeID);
-    function replace(urType: UnclearReferenceType): number {
-        const typeName = urType.getName();
-        let gTypeID: number | undefined;
-        if (arkInstance instanceof AliasType) {
-            gTypeID = arkInstance.getGenericTypeIDWithName(typeName);
-        } else {
-            if (arkInstance instanceof ArkMethod) {
-                gTypeID = arkInstance.getGenericTypeIDWithName(typeName);
-            }
-            if (!gTypeID) {
-                gTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(typeName);
-            }
-        }
-        if (gTypeID) {
-            return gTypeID;
-        }
-        const realGenericTypes = urType.getRealGenericTypes();
-        const realGenericTypeIDs = urType.getRealGenericTypeIDs();
-        if (realGenericTypes === undefined || realGenericTypeIDs === undefined || realGenericTypes.length !== realGenericTypeIDs.length) {
-            return internChild(urType);
-        }
-
-        for (let i = 0; i < realGenericTypes.length; i++) {
-            const mayType = realGenericTypes[i];
-            if (mayType instanceof UnclearReferenceType) {
-                realGenericTypeIDs[i] = replace(mayType);
-            }
-        }
-        return UnclearReferenceType.getOrCreate(typeName, realGenericTypeIDs);
-    }
-
     if (type instanceof UnclearReferenceType) {
-        return replace(type);
+        return replaceUnclearGenericType(type, arkInstance);
     }
     if (type instanceof ClassType && arkInstance instanceof AliasType) {
         return ClassType.getOrCreate(type.getClassSignature(), arkInstance.getGenericTypeIDs());
     }
-    if (type instanceof UnionType) {
+    if (type instanceof UnionType || type instanceof TupleType) {
         const members = type.getTypes();
         const memberIDs: number[] = type.getTypeIDs();
         for (let i = 0; i < members.length; i++) {
             const mayType = members[i];
             if (mayType instanceof UnclearReferenceType) {
-                memberIDs[i] = replace(mayType);
+                memberIDs[i] = replaceUnclearGenericType(mayType, arkInstance);
             }
         }
-        return UnionType.getOrCreate(memberIDs, type.getCurrTypeID());
-    }
-    if (type instanceof TupleType) {
-        const members = type.getTypes();
-        const memberIDs = type.getTypeIDs();
-        for (let i = 0; i < members.length; i++) {
-            const mayType = members[i];
-            if (mayType instanceof UnclearReferenceType) {
-                memberIDs[i] = replace(mayType);
-            }
-        }
-        return TupleType.getOrCreate(memberIDs, type.getReadonlyFlag());
+        return type instanceof UnionType
+            ? UnionType.getOrCreate(memberIDs, type.getCurrTypeID())
+            : TupleType.getOrCreate(memberIDs, type.getReadonlyFlag());
     }
     if (type instanceof ArrayType) {
         const baseType = type.getBaseType();
         if (baseType instanceof UnclearReferenceType) {
-            return ArrayType.getOrCreate(replace(baseType), type.getDimension(), type.getReadonlyFlag());
+            return ArrayType.getOrCreate(replaceUnclearGenericType(baseType, arkInstance), type.getDimension(), type.getReadonlyFlag());
         }
         return typeID;
     }
     if (type instanceof FunctionType) {
         const returnType = type.getMethodSignature().getReturnType();
         if (returnType instanceof UnclearReferenceType) {
-            type.getMethodSignature().getMethodSubSignature().setReturnTypeID(replace(returnType));
+            type.getMethodSignature().getMethodSubSignature().setReturnTypeID(replaceUnclearGenericType(returnType, arkInstance));
         }
         return typeID;
     }
@@ -611,7 +602,7 @@ export function buildTypeFromPreStr(preStr: string): number {
         default:
             postStr = preStr;
     }
-    return TypeInference.buildTypeFromStr(postStr);
+    return TypeInference.buildTypeIDFromStr(postStr);
 }
 
 function buildTypeFromTypeOperator(typeOperatorNode: ts.TypeOperatorNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {

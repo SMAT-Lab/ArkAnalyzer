@@ -215,7 +215,7 @@ describe('Canonicalizer Test', () => {
         expect(c.getStats().bucketCount).toBeGreaterThan(0);
     });
 
-    it('numberWithEquality chain walk skips a tombstone at the chain head', () => {
+    it('numberWithEquality chain walk skips a removed slot at the chain head', () => {
         interface Named {
             name: string;
         }
@@ -229,17 +229,17 @@ describe('Canonicalizer Test', () => {
         const idSecond = c.getId(second);
         expect(idSecond).not.toBe(idFirst);
 
-        c.removeAt(idFirst); // tombstone the chain head
+        c.removeAt(idFirst); // remove the chain head slot
 
-        expect(c.getExistingId(second)).toBe(idSecond); // live row still hit through the tombstone
-        expect(c.getExistingId({ name: 'first' })).toBe(-1); // tombstone value must not match
+        expect(c.getExistingId(second)).toBe(idSecond); // live row still hit through the removed slot
+        expect(c.getExistingId({ name: 'first' })).toBe(-1); // removed value must not match
         const reId = c.getId({ name: 'first' }); // re-register equal value => fresh ID
         expect(reId).not.toBe(idFirst);
         expect(reId).toBeGreaterThan(idSecond);
         expect(c.get(reId)!.name).toBe('first');
     });
 
-    it('numberWithEquality chain walk skips a tombstone in the middle of the chain', () => {
+    it('numberWithEquality chain walk skips a removed slot in the middle of the chain', () => {
         interface Named {
             name: string;
         }
@@ -256,15 +256,15 @@ describe('Canonicalizer Test', () => {
         expect(idC).toBeGreaterThan(idB);
         expect(idB).toBeGreaterThan(idA);
 
-        c.removeAt(idB); // tombstone the middle link
+        c.removeAt(idB); // remove the middle link
 
-        expect(c.getExistingId(c1)).toBe(idC); // tail reached through the tombstoned middle
+        expect(c.getExistingId(c1)).toBe(idC); // tail reached through the removed middle
         expect(c.getExistingId(a1)).toBe(idA); // head still reachable
         expect(c.getExistingId({ name: 'b1' })).toBe(-1);
         expect(c.getId({ name: 'b1' })).not.toBe(idB); // fresh ID on re-register
     });
 
-    it('numberWithEquality registers new values after the whole chain is tombstoned', () => {
+    it('numberWithEquality registers new values after the whole chain is removed', () => {
         interface Named {
             name: string;
         }
@@ -278,7 +278,7 @@ describe('Canonicalizer Test', () => {
         c.removeAt(id2);
 
         const fresh: Named = { name: 'fresh' };
-        const idFresh = c.getId(fresh); // chain walk passes two tombstones, appends
+        const idFresh = c.getId(fresh); // chain walk passes two removed slots, appends
         expect(idFresh).toBeGreaterThan(id2);
         expect(c.getExistingId(fresh)).toBe(idFresh);
         expect(c.get(idFresh)).toBe(fresh);

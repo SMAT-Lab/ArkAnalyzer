@@ -126,7 +126,7 @@ class AbcStmtInference extends StmtInference {
         if (ref instanceof Local) {
             TypeInference.refreshHolderType(ref);
             let leftTypeID = ref.getTypeID();
-            if (TypeInference.isTypeCanBeOverride(leftTypeID)) {
+            if (TypeInference.isTypeIDCanBeOverride(leftTypeID)) {
                 leftTypeID = srcTypeID;
             } else {
                 leftTypeID = internChild(TypeInference.union(resolveChild(leftTypeID), resolveChild(srcTypeID)));
@@ -147,7 +147,7 @@ class AbcStmtInference extends StmtInference {
             TypeInference.refreshHolderType(leftOp);
             let leftTypeID = leftOp.getTypeID();
             let newLeftTypeID: number;
-            if (TypeInference.isTypeCanBeOverride(leftTypeID)) {
+            if (TypeInference.isTypeIDCanBeOverride(leftTypeID)) {
                 newLeftTypeID = newRightTypeID;
             } else {
                 newLeftTypeID = internChild(TypeInference.union(resolveChild(leftTypeID), rightType));

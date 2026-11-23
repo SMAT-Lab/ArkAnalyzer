@@ -171,10 +171,10 @@ export class Canonicalizer<T> {
      * Remove the item at the given ID by setting the slot to undefined.
      * The ID is NOT recycled — subsequent registrations still get fresh dense IDs.
      *
-     * Strategy semantics of the tombstone (removed slot):
+     * Strategy semantics of a removed slot:
      * - numberWithEquality: the ID remains on the hash chain (numberHeads/nextById);
-     *   chain walks skip tombstones, so equals() never receives undefined.
-     *   Re-registering an equal value allocates a fresh ID — the tombstone ID is never reused.
+     *   chain walks skip removed slots, so equals() never receives undefined.
+     *   Re-registering an equal value allocates a fresh ID — the removed slot's ID is never reused.
      * - objectIdentity: does NOT remove the Symbol property from the object;
      *   the Symbol remains for audit traceability. Consequently the removed instance
      *   must not be passed to getId()/register again (it would resolve to the dead ID

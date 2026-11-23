@@ -17,6 +17,7 @@ import { UnknownType } from '../base/Type';
 import type { Type } from '../base/Type';
 import { Canonicalizer } from '../../utils/Canonicalizer';
 import { Canonicalizable } from './SignatureCanonicalizer';
+import { TEMP_TYPE_BASE } from './Const';
 
 /**
  * Type 规范化器：为 Type 实例提供值语义去重与稠密 TypeID 分配。
@@ -74,13 +75,13 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
 
     /**
      * Get (or create) the TypeID for a type, routed by its `isUnclear()` result:
-     * clear → formal positive ID, unclear → temp non-positive ID.
+     * clear → formal ID in [1, 2^30)（idx + 1）；unclear → temp ID in (2^30, 2^31)（TEMP_BASE + idx，idx ≥ 1）；
+     * DEFAULT（temp idx 0）恒为 0。
      */
     public getOrCreateId(type: T): number {
         if (type.isUnclear()) {
             const idx = this.tempInner.getId(type);
-            // idx 0 (DEFAULT row) must yield +0, not -0.
-            return idx === 0 ? 0 : -idx;
+            return idx === 0 ? 0 : TEMP_TYPE_BASE + idx;
         }
         return this.formalInner.getId(type) + 1;
     }
@@ -95,7 +96,7 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
             if (idx === -1) {
                 return null;
             }
-            return idx === 0 ? 0 : -idx;
+            return idx === 0 ? 0 : TEMP_TYPE_BASE + idx;
         }
         const id = this.formalInner.getExistingId(type);
         return id === -1 ? null : id + 1;
@@ -116,17 +117,20 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
     ): number {
         if (unclear) {
             const idx = this.tempInner.getIdByKey(hashCode, matcher, matches, make);
-            return idx === 0 ? 0 : -idx;
+            return idx === 0 ? 0 : TEMP_TYPE_BASE + idx;
         }
         return this.formalInner.getIdByKey(hashCode, matcher, matches, make) + 1;
     }
 
     /** Resolve a TypeID back to its canonical instance. */
     public get(typeID: number): T | undefined {
-        if (typeID > 0) {
+        if (typeID === 0) {
+            return this.tempInner.get(0);
+        }
+        if (typeID < TEMP_TYPE_BASE) {
             return this.formalInner.get(typeID - 1);
         }
-        return this.tempInner.get(-typeID);
+        return this.tempInner.get(typeID - TEMP_TYPE_BASE);
     }
 
     /** Total registered entries across both tables. */
@@ -142,12 +146,16 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
         return this.tempInner.size();
     }
 
-    /** 扫描回填的实际使用计数 +1（formal 正 ID / temp 非正 ID 双侧）。 */
+    /** 扫描回填的实际使用计数 +1（DEFAULT/temp 双侧）。 */
     public addUse(typeID: number): void {
-        if (typeID > 0) {
+        if (typeID === 0) {
+            this.tempCounts![0]++;
+            return;
+        }
+        if (typeID < TEMP_TYPE_BASE) {
             this.formalCounts![typeID - 1]++;
         } else {
-            this.tempCounts![-typeID]++;
+            this.tempCounts![typeID - TEMP_TYPE_BASE]++;
         }
     }
 
@@ -160,10 +168,13 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
 
     /** Read the scan-time use count of an entry. */
     public getUseCount(typeID: number): number {
-        if (typeID > 0) {
+        if (typeID === 0) {
+            return this.tempCounts !== undefined ? this.tempCounts[0] : 0;
+        }
+        if (typeID < TEMP_TYPE_BASE) {
             return this.formalCounts !== undefined ? this.formalCounts[typeID - 1] : 0;
         }
-        return this.tempCounts !== undefined ? this.tempCounts[-typeID] : 0;
+        return this.tempCounts !== undefined ? this.tempCounts[typeID - TEMP_TYPE_BASE] : 0;
     }
 
     /** 计数是否已初始化（resetUseCounts 是否已运行过）——Validator 的锚定校验据此条件化。 */
@@ -172,19 +183,10 @@ export class TypeCanonicalizer<T extends Type & Canonicalizable> {
     }
 
     /**
-     * Sweep the temp table: removeAt every entry whose scan-time use count is 0
-     * (no holder in the scene references it). Tombstone semantics: the ID is never
-     * recycled; get(tombstoneID) returns undefined from now on.
+     * Sweep the temp table: removeAt every entry whose scan-time use count is 0 (no holder in the scene references it).
+     * Removed-slot semantics: the ID is never recycled; get(removedID) returns undefined from now on.
      *
-     * The formal table is intentionally NOT swept: dead-ID non-reuse guarantees a
-     * same-value candidate never hash-matches a formal row holding dead child IDs,
-     * and count==0 guarantees no resolveChild consumer — such rows are unreachable
-     * orphans that stay resident until dispose, at a steady ~0.3% (evolution
-     * remnants that cannot be eliminated at the source).
-     *
-     * Safety: DEFAULT (temp idx 0) is anchored by resetUseCounts (count >= 1) and
-     * skipped defensively. Clear singletons (1..11) and Builtin stubs live in the
-     * formal table and are untouched by design.
+     * The formal table is intentionally NOT swept.
      *
      * @returns number of removed rows
      */

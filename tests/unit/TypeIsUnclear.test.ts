@@ -123,7 +123,7 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         expect(defensive.getTempSigID()).toBeDefined();
         expect(defensive.isUnclear()).toBe(true);
         const id = ClassType.getOrCreate(new ClassSignature('Bar', clearFileSig, null));
-        expect(id).toBeLessThanOrEqual(0);
+        expect(id).greaterThanOrEqual(0x40000000);
     });
 
     it('Union propagates the unified full semantics of its members', () => {
@@ -184,7 +184,7 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         expect(new TypeQueryExpr(numberLocal, 0).isUnclear()).toBe(false);
         // generateTypes carrying an unclear reference makes the query unclear (core semantics,
         // unified from the cpp twin that historically skipped generateTypes)
-        expect(new TypeQueryExpr(numberLocal, 0, [new UnclearReferenceType('X')]).isUnclear()).toBe(true);
+        expect(new TypeQueryExpr(numberLocal, 0, [UnclearReferenceType.getOrCreate('X')]).isUnclear()).toBe(true);
 
         expect(new KeyofTypeExpr(UnknownType.getInstance()).isUnclear()).toBe(true);
         expect(new KeyofTypeExpr(NumberType.getInstance()).isUnclear()).toBe(false);

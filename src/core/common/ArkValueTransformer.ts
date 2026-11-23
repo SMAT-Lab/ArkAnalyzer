@@ -108,7 +108,7 @@ type ArgType = {
     argValues: Value[];
     argPositions: FullPosition[];
     spreadFlags?: boolean[];
-}
+};
 
 export class ArkValueTransformer {
     public conditionalOperatorNo: number = 0;
@@ -1100,11 +1100,13 @@ export class ArkValueTransformer {
         for (let i = 0; i < baseInner.stmts.length; i++) {
             stmts.push(baseInner.stmts[i]);
         }
-        let baseValue = baseInner.value;
+        let baseLocal: Local;
         let basePositions = baseInner.valueOriginalPositions;
-        if (IRUtils.moreThanOneAddress(baseValue) || !(baseValue instanceof Local)) {
-            const temp = this.arkIRTransformer.generateAssignStmtForValueInto(baseValue, basePositions, stmts);
-            baseValue = temp.value;
+        if (baseInner.value instanceof Local && !IRUtils.moreThanOneAddress(baseInner.value)) {
+            baseLocal = baseInner.value;
+        } else {
+            const temp = this.arkIRTransformer.generateAssignStmtForValueInto(baseInner.value, basePositions, stmts);
+            baseLocal = temp.value;
             basePositions = temp.positions;
         }
         const methodName = cloneText(propertyAccessExpression.name.getText(this.sourceFile));
@@ -1113,27 +1115,25 @@ export class ArkValueTransformer {
         let invokeExpr: Value;
         let invokeExprPositions: FullPosition[];
         const argPositions = args.argPositions;
-        if (baseValue instanceof Local && baseValue.getName() === Builtin.OBJECT) {
+        if (baseLocal.getName() === Builtin.OBJECT) {
             // Object.xxx() 特判（照搬 propertyAccessExpressionToValue：含 locals.delete 副作用）。
-            this.locals.delete(baseValue.getName());
+            this.locals.delete(baseLocal.getName());
             methodSignature = new MethodSignature(Builtin.OBJECT_CLASS_SIGNATURE, ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(methodName));
             invokeExpr = new ArkStaticInvokeExpr(methodSignature, args.argValues, args.realGenericTypeIDs, args.spreadFlags);
             invokeExprPositions = new Array<FullPosition>(1 + argPositions.length);
             invokeExprPositions[0] = invokeExprPosition;
         } else {
             methodSignature = new MethodSignature(0, ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(methodName));
-            if (baseValue instanceof Local) {
-                const baseType = baseValue.getType();
-                if (baseType instanceof ClassType) {
-                    const sameClass = baseType.getClassSigID() === this.declaringClass.getClassSigID();
-                    const sameNameMethods = sameClass ? this.declaringClass.getMethodsWithName(methodName) : [];
-                    const declared = sameNameMethods.length === 1 && sameNameMethods[0].getDeclareSigIDs() === undefined;
-                    if (declared && sameNameMethods[0].getImplementationSignature() !== null) {
-                        methodSignature = sameNameMethods[0].getSignature();
-                    }
+            const baseType = baseLocal.getType();
+            if (baseType instanceof ClassType) {
+                const sameClass = baseType.getClassSigID() === this.declaringClass.getClassSigID();
+                const sameNameMethods = sameClass ? this.declaringClass.getMethodsWithName(methodName) : [];
+                const declared = sameNameMethods.length === 1 && sameNameMethods[0].getDeclareSigIDs() === undefined;
+                if (declared && sameNameMethods[0].getImplementationSignature() !== null) {
+                    methodSignature = sameNameMethods[0].getSignature();
                 }
             }
-            invokeExpr = new ArkInstanceInvokeExpr(baseValue as Local, methodSignature, args.argValues, args.realGenericTypeIDs, args.spreadFlags);
+            invokeExpr = new ArkInstanceInvokeExpr(baseLocal, methodSignature, args.argValues, args.realGenericTypeIDs, args.spreadFlags);
             invokeExprPositions = new Array<FullPosition>(1 + basePositions.length + argPositions.length);
             invokeExprPositions[0] = invokeExprPosition;
             for (let i = 0; i < basePositions.length; i++) {
@@ -1869,13 +1869,7 @@ export class ArkValueTransformer {
         const isArrayDestructuring = ts.isArrayBindingPattern(leftOpNode) || ts.isArrayLiteralExpression(leftOpNode);
         const isObjectDestructuring = ts.isObjectBindingPattern(leftOpNode) || ts.isObjectLiteralExpression(leftOpNode);
         // In declarations the destructuring target is a binding pattern, in assignments an array/object literal.
-        const leftResult = ts.isIdentifier(leftOpNode)
-            ? this.identifierToValueAndStmts(leftOpNode, variableDefFlag)
-            : isArrayDestructuring
-              ? this.arrayDestructuringToValueAndStmts(leftOpNode, isConst)
-              : isObjectDestructuring
-                ? this.objectDestructuringToValueAndStmts(leftOpNode, isConst)
-                : this.tsNodeToValueAndStmts(leftOpNode);
+        const leftResult = this.leftOpToValueAndStmts(leftOpNode, variableDefFlag, isConst);
         if (!needRightOp) {
             return { value: leftResult.value, valueOriginalPositions: leftResult.valueOriginalPositions, stmts: leftResult.stmts };
         }
@@ -1888,10 +1882,11 @@ export class ArkValueTransformer {
             }
             const leftTypeID = leftResult.value.getTypeID();
             const rightTypeID = rightResult.value.getTypeID();
-            if (leftTypeID === UnknownType.getInstanceID() && rightTypeID !== UnknownType.getInstanceID() && rightTypeID !== UndefinedType.getInstanceID()) {
-                leftResult.value.setTypeID(rightTypeID);
-            }
-            const unifiedTypeID = unifyDeclaredTypeWithInitializer(resolveChild(leftTypeID), resolveChild(rightTypeID));
+            const declaredTypeID =
+                leftTypeID === UnknownType.getInstanceID() && rightTypeID !== UnknownType.getInstanceID() && rightTypeID !== UndefinedType.getInstanceID()
+                    ? rightTypeID
+                    : leftTypeID;
+            const unifiedTypeID = unifyDeclaredTypeWithInitializer(resolveChild(declaredTypeID), resolveChild(rightTypeID));
             if (unifiedTypeID !== leftTypeID) {
                 leftResult.value.setTypeID(unifiedTypeID);
             }
@@ -1918,6 +1913,20 @@ export class ArkValueTransformer {
             rightResult.stmts.push(assignStmt);
         }
         return { value: leftResult.value, valueOriginalPositions: leftResult.valueOriginalPositions, stmts: rightResult.stmts };
+    }
+
+    /** 左值形态分派：标识符 / 数组解构 / 对象解构 / 普通节点（分支互斥，按优先级早退）。 */
+    private leftOpToValueAndStmts(leftOpNode: ts.Node, variableDefFlag: boolean, isConst: boolean): ValueAndStmts {
+        if (ts.isIdentifier(leftOpNode)) {
+            return this.identifierToValueAndStmts(leftOpNode, variableDefFlag);
+        }
+        if (ts.isArrayBindingPattern(leftOpNode) || ts.isArrayLiteralExpression(leftOpNode)) {
+            return this.arrayDestructuringToValueAndStmts(leftOpNode, isConst);
+        }
+        if (ts.isObjectBindingPattern(leftOpNode) || ts.isObjectLiteralExpression(leftOpNode)) {
+            return this.objectDestructuringToValueAndStmts(leftOpNode, isConst);
+        }
+        return this.tsNodeToValueAndStmts(leftOpNode);
     }
 
     private assignmentRightOpToValueAndStmts(rightOpNode: ts.Node | undefined, leftValue: Value): ValueAndStmts {

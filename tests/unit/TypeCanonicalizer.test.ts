@@ -83,12 +83,12 @@ describe('TypeCanonicalizer Test', () => {
         expect(tc().get(0)).toBe(UnknownType.getInstance());
     });
 
-    it('get routes by sign: positive to formal, non-positive to temp', () => {
+    it('get routes by bit30: formal in [1, 2^30), temp in (2^30, 2^31), DEFAULT = 0', () => {
         const clearId = ArrayType.getOrCreate(NumberType.getInstanceID(), 2);
         expect(clearId).toBeGreaterThan(0);
 
         const unclearId = UnclearReferenceType.getOrCreate('Foo');
-        expect(unclearId).toBeLessThanOrEqual(0);
+        expect(unclearId).toBeGreaterThan(1073741824);
     });
 
     it('equals decides when hashes collide in the same bucket', () => {
@@ -111,33 +111,33 @@ describe('TypeCanonicalizer Test', () => {
         expect(a).not.toBe(b);
     });
 
-    it('single-track invariant: typeID <= 0 iff isUnclear()', () => {
+    it('single-track invariant: bit30 set (or 0) iff isUnclear()', () => {
         const clearId = ArrayType.getOrCreate(NumberType.getInstanceID(), 1);
         expect(clearId).toBeGreaterThan(0);
 
         const unclearId = UnclearReferenceType.getOrCreate('X');
-        expect(unclearId).toBeLessThanOrEqual(0);
+        expect(unclearId).toBeGreaterThan(1073741824);
 
         expect(tc().getOrCreateId(UnknownType.getInstance())).toBe(0);
         expect(UnknownType.getInstance().isUnclear()).toBe(true);
     });
 
-    it('formal entries may hold negative-ID members (ClassType with unclear arg)', () => {
+    it('formal entries may hold temp-ID members (ClassType with unclear arg)', () => {
         const sig = new ClassSignature('List', 1, undefined);
         SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(sig);
         const argId = UnclearReferenceType.getOrCreate('T');
-        expect(argId).toBeLessThanOrEqual(0);
+        expect(argId).toBeGreaterThan(1073741824);
 
         const listId = ClassType.getOrCreate(sig, [argId]);
         expect(listId).toBeGreaterThan(0);
     });
 
-    it('isSameWith compares across instances: canonical vs new, same vs different', () => {
+    it('compares across instances: canonical vs new, same vs different', () => {
         const canonical = LiteralType.getOrCreate(true);
         const fresh = tc().getExistingId(new LiteralType(true));
         expect(canonical).toBe(fresh);
 
-        expect(NumberType.getInstance().isSameWith(StringType.getInstance())).toBe(false);
+        expect(NumberType.getInstance().equals(StringType.getInstance())).toBe(false);
         expect(LiteralType.getOrCreate('1')).not.toBe(LiteralType.getOrCreate(1));
         const other = new TupleType([NumberType.getInstance()]);
         expect(TupleType.getOrCreate([NumberType.getInstanceID()])).toBe(tc().getOrCreateId(other));
@@ -157,7 +157,7 @@ describe('TypeCanonicalizer Test', () => {
     it('sweepTemp is a no-op before any scan (hasUseCounts false)', () => {
         UnclearReferenceType.getOrCreate('never-scanned');
         expect(tc().sweepTemp()).toBe(0);
-        expect(tc().get(-1)).toBeDefined();
+        expect(tc().get(1073741825)).toBeDefined();
     });
 
     it('sweepTemp removes count-0 rows and keeps count>0 rows and DEFAULT', () => {
@@ -175,7 +175,7 @@ describe('TypeCanonicalizer Test', () => {
     it('sweepTemp cascades orphan parent and child when both count 0', () => {
         const memberID = UnclearReferenceType.getOrCreate('member');
         const parentID = UnionType.getOrCreate([memberID]);
-        expect(parentID).toBeLessThanOrEqual(0);
+        expect(parentID).toBeGreaterThan(1073741824);
         tc().resetUseCounts();
         const removed = tc().sweepTemp();
         expect(removed).toBe(2);
@@ -205,7 +205,7 @@ describe('TypeCanonicalizer Test', () => {
         expect(tc().sweepTemp()).toBe(0);
         expect(tc().get(a)).toBeUndefined();
         const b = UnclearReferenceType.getOrCreate('idem');
-        expect(b).toBeLessThan(a);
+        expect(b).toBeGreaterThan(a);
         expect(b).not.toBe(a);
         expect(tc().get(b)).toBeDefined();
     });

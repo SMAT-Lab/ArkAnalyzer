@@ -629,7 +629,8 @@ export class ArkIRTransformer {
         (iteratorResult as Local).setTypeID(Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
         // Object path: the IteratorResult stub is unclear and is routed to the temp
         // canonicalizer inside the constructor — no formal interning without a model.
-        const doneFieldSignature = new FieldSignature(Builtin.ITERATOR_RESULT_DONE, Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, BooleanType.getInstanceID(), false);
+        const doneFieldSignature = new FieldSignature(
+            Builtin.ITERATOR_RESULT_DONE, Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, BooleanType.getInstanceID(), false);
         const doneFieldRef = new ArkInstanceFieldRef(iteratorResult as Local, doneFieldSignature);
         const doneFieldRefPositions = [iteratorResultPositions[0], ...iteratorResultPositions];
         const {
@@ -929,7 +930,7 @@ export class ArkIRTransformer {
      * returns the temp local with its position, skipping the ValueAndStmts wrapper and its
      * single-element stmts array that generateAssignStmtForValue allocates per call.
      */
-    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Value; positions: FullPosition[] } {
+    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Local; positions: FullPosition[] } {
         const leftOp = this.arkValueTransformer.generateTempLocal(value.getTypeID());
         if (valueOriginalPositions.length === 0) {
             return { value: leftOp, positions: [] };

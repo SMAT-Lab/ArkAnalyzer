@@ -34,6 +34,7 @@ export interface StageStatisticsReport {
     stages: ReportSection;
     signatures: ReportSection;
     typeValidation: ReportSection;
+    typeUsage: ReportSection;
     custom: ReportSection;
 }
 
@@ -85,6 +86,7 @@ export class StageStatisticsReporter {
             stages: this.generateStagesSection(data),
             signatures: this.generateSignatureSection(data),
             typeValidation: this.generateTypeValidationSection(data),
+            typeUsage: this.generateTypeUsageSection(data),
             custom: this.generateCustomSection(data),
         };
     }
@@ -146,6 +148,28 @@ export class StageStatisticsReporter {
         });
         return {
             title: 'Stage Statistics',
+            data: dataMap,
+        };
+    }
+
+    private static generateTypeUsageSection(data: StageStatisticsData): ReportSection {
+        const entries: string[] = [];
+        for (const snap of data.typeUsageSnapshots) {
+            entries.push(`[${snap.label}]`);
+            entries.push(
+                `  Formal: total=${snap.formalTotal.toLocaleString()} used=${snap.formalUsed.toLocaleString()} unused=${(snap.formalTotal - snap.formalUsed).toLocaleString()}`
+            );
+            entries.push(
+                `  Temp: total=${snap.tempTotal.toLocaleString()} used=${snap.tempUsed.toLocaleString()} unused=${(snap.tempTotal - snap.tempUsed).toLocaleString()}`
+            );
+            entries.push(`  Sweep removed temp rows: ${snap.sweepRemovedTempRows.toLocaleString()}`);
+        }
+        const dataMap: Record<string, string | number> = {};
+        entries.forEach((line, i) => {
+            dataMap[`line${i}`] = line;
+        });
+        return {
+            title: 'Type Usage Statistics',
             data: dataMap,
         };
     }
@@ -227,6 +251,9 @@ export class StageStatisticsReporter {
         }
         if (Object.keys(report.typeValidation.data).length > 0) {
             out += this.formatStageSection(report.typeValidation);
+        }
+        if (Object.keys(report.typeUsage.data).length > 0) {
+            out += this.formatStageSection(report.typeUsage);
         }
         if (Object.keys(report.custom.data).length > 0) {
             out += this.formatSection(report.custom);

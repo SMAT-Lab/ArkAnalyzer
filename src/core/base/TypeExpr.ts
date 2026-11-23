@@ -16,6 +16,7 @@
 import { Value } from './Value';
 import { ArkMethod } from '../model/ArkMethod';
 import { IntersectionType, Type, UnclearVisited, UnionType, UnknownType, forEachHeldTypeID, internChild, resolveChild, typeIDArrayEquals } from './Type';
+import { TypeUtils } from '../../utils/TypeUtils';
 import { IRInference } from '../common/IRInference';
 import { ArkBaseModel } from '../model/ArkBaseModel';
 import { ModelUtils } from '../common/ModelUtils';
@@ -189,7 +190,7 @@ export class TypeQueryExpr extends AbstractTypeExpr {
             return false;
         }
         for (const id of this.genericTypeIDs) {
-            if (id > 0 ? false : resolveChild(id).isUnclearWithVisited(visited)) {
+            if (TypeUtils.isUnclear(id)) {
                 return true;
             }
         }
@@ -219,7 +220,7 @@ export class TypeQueryExpr extends AbstractTypeExpr {
     public getTypeID(): number {
         const opValue = this.getOpValue();
         if (opValue instanceof ArkBaseModel) {
-            return ModelUtils.parseArkBaseModel2Type(opValue) ?? UnknownType.getInstanceID();
+            return ModelUtils.parseArkBaseModel2TypeID(opValue) ?? UnknownType.getInstanceID();
         }
         return this.genericTypeIDs ? internChild(TypeInference.replaceTypeWithReal(opValue.getType(), this.getGenerateTypes())) : opValue.getTypeID();
     }
@@ -318,12 +319,8 @@ export class KeyofTypeExpr extends AbstractTypeExpr {
         return other instanceof KeyofTypeExpr && this.opTypeID === other.opTypeID;
     }
 
-    public isUnclearWithVisited(visited: UnclearVisited): boolean {
-        if (visited.has(this)) {
-            return false;
-        }
-        visited.add(this);
-        return this.opTypeID > 0 ? false : resolveChild(this.opTypeID).isUnclearWithVisited(visited);
+    public isUnclearWithVisited(_visited: UnclearVisited): boolean {
+        return TypeUtils.isUnclear(this.opTypeID);
     }
 
     public getUses(acc: Value[] = []): Value[] {
