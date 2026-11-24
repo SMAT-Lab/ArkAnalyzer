@@ -442,6 +442,11 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         return this.declareSigIDs;
     }
 
+    /** @internal Set the formal MethodSigIDs of the declaration signatures directly. IDs must already be interned. */
+    public setDeclareSigIDs(sigIDs: number[]): void {
+        this.declareSigIDs = sigIDs.length > 0 ? [...sigIDs] : undefined;
+    }
+
     /**
      * Get the index of the matched method declare signature among all declare signatures.
      * The index will be -1 if there is no matched signature found.

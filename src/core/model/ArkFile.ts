@@ -275,7 +275,9 @@ export class ArkFile {
     public addArkClass(arkClass: ArkClass): void {
         const existing = this.getTopClassByID(arkClass.getClassSigID());
         if (existing) {
-            SdkUtils.copyMembers(arkClass, existing);
+            if (existing !== arkClass) {
+                SdkUtils.copyMembers(arkClass, existing);
+            }
         } else {
             if (!this.topClassSigIDSet) {
                 this.topClassSigIDSet = new Set<number>();
@@ -513,6 +515,9 @@ export class ArkFile {
     public addNamespace(namespace: ArkNamespace): void {
         const existing = this.getNamespace(namespace.getSignature());
         if (existing) {
+            if (existing === namespace) {
+                return;
+            }
             // Merge content of namespaces with the same name
             namespace.getClasses().forEach(cls => existing.addArkClass(cls));
             namespace.getNamespaces().forEach(ns => existing.addNamespace(ns));
