@@ -100,8 +100,14 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     }
 
     public addNamespace(namespace: ArkNamespace): void {
+        if (namespace === this) {
+            return;
+        }
         const existing = this.getNamespace(namespace.getSignature());
         if (existing) {
+            if (existing === namespace) {
+                return;
+            }
             // Merge content of namespaces with the same name
             namespace.getClasses().forEach(cls => existing.addArkClass(cls));
             namespace.getNamespaces().forEach(ns => existing.addNamespace(ns));
@@ -528,7 +534,9 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     public addArkClass(arkClass: ArkClass): void {
         const existing = this.getTopClassByID(arkClass.getClassSigID());
         if (existing) {
-            SdkUtils.copyMembers(arkClass, existing);
+            if (existing !== arkClass) {
+                SdkUtils.copyMembers(arkClass, existing);
+            }
         } else {
             this.addTopClassSigID(arkClass.getClassSigID());
         }

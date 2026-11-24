@@ -29,6 +29,7 @@ import { DEFAULT_ARK_METHOD_NAME, TEMP_LOCAL_PREFIX } from './Const';
 import { ArkClass, ClassCategory } from '../model/ArkClass';
 import { LocalSignature, MethodSignature, MethodSubSignature } from '../model/ArkSignature';
 import { Local } from '../base/Local';
+import { FullPosition } from '../base/Position';
 import { ArkMethod } from '../model/ArkMethod';
 import path from 'path';
 import { ClassType, VoidType } from '../base/Type';
@@ -405,14 +406,17 @@ export class SdkUtils {
     }
 
     public static copyMembers(from: ArkClass, to: ArkClass): void {
+        if (from === to) {
+            return;
+        }
         from.getMethods().forEach(method => {
             const dist = method.isStatic() ? to.getStaticMethodWithName(method.getName()) : to.getMethodWithName(method.getName());
-            const distSignatures = dist?.getDeclareSignatures();
-            if (distSignatures) {
-                // getDeclareSignatures() returns a rebuilt copy — write the merged list back explicitly.
-                const merged = [...distSignatures];
-                method.getDeclareSignatures()?.forEach(x => merged.push(x));
-                dist!.setDeclareSignatures(merged);
+            if (dist === method) {
+                return;
+            }
+            const distIDs = dist?.getDeclareSigIDs();
+            if (dist && distIDs && distIDs.length > 0) {
+                SdkUtils.mergeDeclareSigIDs(dist, method, distIDs);
             } else if (method.getName() === DEFAULT_ARK_METHOD_NAME && dist) {
                 method
                     .getBody()
@@ -432,6 +436,41 @@ export class SdkUtils {
                 to.addField(field);
             }
         });
+    }
+
+    private static mergeDeclareSigIDs(dist: ArkMethod, src: ArkMethod, distIDs: number[]): void {
+        const srcIDs = src.getDeclareSigIDs() ?? [];
+        const distPositions = dist.getDeclareOriginFullPositions();
+        const srcPositions = src.getDeclareOriginFullPositions();
+        const distPositionList = distPositions !== null && distPositions.length === distIDs.length ? distPositions : null;
+        const srcPositionList = srcPositions !== null && srcPositions.length === srcIDs.length ? srcPositions : null;
+        const mergedIDs: number[] = [];
+        const mergedPositions: FullPosition[] | null = distPositionList !== null ? [] : null;
+        const mergedIDSet = new Set<number>();
+        distIDs.forEach((id, index) => {
+            if (mergedIDSet.has(id)) {
+                return;
+            }
+            mergedIDSet.add(id);
+            mergedIDs.push(id);
+            if (mergedPositions !== null && distPositionList !== null) {
+                mergedPositions.push(distPositionList[index]);
+            }
+        });
+        srcIDs.forEach((id, index) => {
+            if (mergedIDSet.has(id)) {
+                return;
+            }
+            mergedIDSet.add(id);
+            mergedIDs.push(id);
+            if (mergedPositions !== null && srcPositionList !== null && index < srcPositionList.length) {
+                mergedPositions.push(srcPositionList[index]);
+            }
+        });
+        dist.setDeclareSigIDs(mergedIDs);
+        if (mergedPositions !== null && mergedPositions.length === mergedIDs.length) {
+            dist.setDeclareOriginFullPositions(mergedPositions);
+        }
     }
 
     public static computeGlobalThis(leftOp: AbstractFieldRef, arkMethod: ArkMethod): void {
