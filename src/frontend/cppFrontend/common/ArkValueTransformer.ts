@@ -2116,9 +2116,18 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         args: Value[];
         argPositions: FullPosition[];
     } {
-        const args: Value[] = [];
-        const argPositions: FullPosition[] = [];
+        let count = 0;
         if (argumentNodes) {
+            for (let i = 0; i < argumentNodes.length; i++) {
+                if (argumentNodes[i].kind !== AstKind.CXXDefaultArgExpr) {
+                    count++;
+                }
+            }
+        }
+        const args = new Array<Value>(count);
+        const argPositions = new Array<FullPosition>(count);
+        if (argumentNodes) {
+            let writeIdx = 0;
             for (let i = 0; i < argumentNodes.length; i++) {
                 if (argumentNodes[i].kind === AstKind.CXXDefaultArgExpr) {
                     continue;
@@ -2141,11 +2150,12 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                     } = this.ArkCxxIRTransformer.generateAssignStmtForValue(argValue, argPositionsSingle));
                     currStmts.push(...argStmts);
                 }
-                args.push(argValue);
-                argPositions.push(argPositionsSingle[0]);
+                args[writeIdx] = argValue;
+                argPositions[writeIdx] = argPositionsSingle[0];
+                writeIdx++;
             }
         }
-        return { args: args, argPositions: argPositions };
+        return { args, argPositions };
     }
 
     private cxxCallableNodeToValueAndStmts(callableNode: CxxAstNode): ValueAndStmts {

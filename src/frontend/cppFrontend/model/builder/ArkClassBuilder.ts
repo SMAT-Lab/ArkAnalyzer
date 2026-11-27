@@ -140,9 +140,7 @@ function buildClass2ArkClass(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cxx
     }
 
     if (clsNode.kind === AstKind.ClassTemplateDecl) {
-        buildTypeParameters(clsNode, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode, sourceFile, cls));
     }
     cls.setCategory(clsNode.tagUsed === CxxTagUsed.Struct ? ClassCategory.STRUCT : ClassCategory.CLASS);
     init4InstanceInitMethod(cls);
@@ -159,9 +157,7 @@ function buildTemplateClass(clsNode: CxxAstNode, cls: ArkClass, sourceFile: CxxA
     if (clsNode.inner) {
         processCXXHeritage(clsNode, cls);
     }
-    buildTypeParameters(clsNode, sourceFile, cls).forEach(typeParameter => {
-        cls.addGenericType(typeParameter);
-    });
+    cls.setGenericsTypes(buildTypeParameters(clsNode, sourceFile, cls));
     let classBody: CxxAstNode = clsNode.inner[clsNode.inner.length - 1];
     cls.setCategory(clsNode.tagUsed === CxxTagUsed.Struct ? ClassCategory.STRUCT : ClassCategory.CLASS);
     init4InstanceInitMethod(cls);

@@ -1569,6 +1569,32 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
     }
 
+    /** @internal Compacts the class index tables and name-index arrays once inference has finished. */
+    public compactAfterTypeInference(): void {
+        if (this.topFieldSigIDs !== undefined && this.topFieldSigIDs.length > this.topFieldCount) {
+            this.topFieldSigIDs = this.topFieldSigIDs.slice(0, this.topFieldCount);
+        }
+        if (this.topStaticFieldSigIDs !== undefined && this.topStaticFieldSigIDs.length > this.topStaticFieldCount) {
+            this.topStaticFieldSigIDs = this.topStaticFieldSigIDs.slice(0, this.topStaticFieldCount);
+        }
+        if (this.extendedClassSigIDs !== undefined && this.extendedClassSigIDs.length > this.extendedClassCount) {
+            this.extendedClassSigIDs = this.extendedClassSigIDs.slice(0, this.extendedClassCount);
+        }
+        this.compactMapValueArrays(this.methodNameIndex);
+        this.compactMapValueArrays(this.staticMethodNameIndex);
+    }
+
+    private compactMapValueArrays(map: Map<string, number[]> | undefined): void {
+        if (map === undefined) {
+            return;
+        }
+        for (const [name, ids] of map) {
+            if (ids.length > 0) {
+                map.set(name, ids.slice());
+            }
+        }
+    }
+
     public removeField(field: ArkField): boolean {
         const id = field.getFieldSigID();
         if (field.isStatic()) {

@@ -932,6 +932,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal */
     public compactAfterBodyBuild(): void {
+        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
+            this.declareSigIDs = this.declareSigIDs.slice();
+        }
         this.getBody()?.compactAfterBodyBuild();
     }
 

@@ -106,11 +106,8 @@ export function buildArkMethodFromArkClass(
 
     // build methodDeclareSignatures and methodSignature as well as corresponding positions
     const methodName = buildMethodName(methodNode, declaringClass, sourceFile, declaringMethod);
-    const methodParameters: MethodParameter[] = [];
     let paramsPosition: Map<string, FullPosition> = new Map<string, FullPosition>();
-    buildParameters(methodNode.parameters, mtd, sourceFile, paramsPosition).forEach(parameter => {
-        methodParameters.push(parameter);
-    });
+    const methodParameters = buildParameters(methodNode.parameters, mtd, sourceFile, paramsPosition);
     let returnTypeID: number = UnknownType.getInstanceID();
     if (methodNode.type) {
         returnTypeID = buildGenericType(buildReturnType(methodNode.type, sourceFile, mtd), mtd);
@@ -405,12 +402,13 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     const superConstructor = arkClass.getSuperClass()?.getMethodWithName(CONSTRUCTOR_NAME);
     if (superConstructor) {
         parameters = superConstructor.getParameters();
+        parameterArgs = new Array<Value>(parameters.length);
 
         for (let index = 0; index < parameters.length; index++) {
             const parameterRef = new ArkParameterRef(index, parameters[index].getTypeID());
             const parameterLocal = new Local(parameters[index].getName(), parameterRef.getTypeID());
             locals.add(parameterLocal);
-            parameterArgs.push(parameterLocal);
+            parameterArgs[index] = parameterLocal;
             basicBlock.addStmt(new ArkAssignStmt(parameterLocal, parameterRef));
         }
     }

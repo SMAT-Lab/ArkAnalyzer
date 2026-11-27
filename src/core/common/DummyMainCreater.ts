@@ -211,9 +211,11 @@ export class DummyMainCreater {
         }
     }
 
-    private addParamInit(method: ArkMethod, paramLocals: Local[], invokeBlock: BasicBlock): void {
+    private addParamInit(method: ArkMethod, invokeBlock: BasicBlock): Local[] {
+        const parameters = method.getParameters();
+        const paramLocals = new Array<Local>(parameters.length);
         let paramIdx = 0;
-        for (const param of method.getParameters()) {
+        for (const param of parameters) {
             let paramType: Type | undefined = param.getType();
             // In ArkIR from abc scenario, param type is undefined in some cases
             // Then try to get it from super class(SDK)
@@ -227,7 +229,7 @@ export class DummyMainCreater {
                 }
             }
             const paramLocal = new Local('%' + this.tempLocalIndex++, paramType);
-            paramLocals.push(paramLocal);
+            paramLocals[paramIdx] = paramLocal;
             if (paramType instanceof ClassType) {
                 const assStmt = new ArkAssignStmt(paramLocal, new ArkNewExpr(paramType));
                 paramLocal.setDeclaringStmt(assStmt);
@@ -235,6 +237,7 @@ export class DummyMainCreater {
             }
             paramIdx++;
         }
+        return paramLocals;
     }
 
     private addStartMethods(block: BasicBlock): void {
@@ -387,8 +390,7 @@ export class DummyMainCreater {
 
     private addMethodsInvokeStmt(block: BasicBlock, methods: ArkMethod[]): void {
         for (const method of methods) {
-            const paramLocals: Local[] = [];
-            this.addParamInit(method, paramLocals, block);
+            const paramLocals = this.addParamInit(method, block);
             const local = this.classLocalMap.get(method.getDeclaringArkClass());
             if (local) {
                 const invokeExpr = new ArkInstanceInvokeExpr(local, method.getSignature(), paramLocals);

@@ -41,7 +41,7 @@ import { CallGraphBuilder } from './callgraph/model/builder/CallGraphBuilder';
 import { IRInference as CxxIRInference } from './frontend/cppFrontend/common/IRInference';
 import { SceneBuilder } from './frontend/SceneBuilder';
 import { SdkUtils } from './core/common/SdkUtils';
-import { compactSceneMemory } from './core/common/SceneCompactor';
+// import { compactSceneMemory } from './core/common/SceneCompactor';
 import { PointerAnalysisConfig } from './callgraph/pointerAnalysis/PointerAnalysisConfig';
 import { ValueUtil } from './core/common/ValueUtil';
 import { InferenceManager } from './core/inference/Inference';
@@ -956,6 +956,8 @@ export class Scene {
         // 同批生效；dispose 前完成观测记录。
         collectTypeUsage();
         logger.info(getTypeUsageSummary('post-infer'));
+        // 先压缩模型数组，让后续 sweep/dispose 的分配有机会触发 GC 回收旧数组。
+        // compactSceneMemory();
         const sweptTempRows = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.sweepTemp();
         logger.info(`[TypeSweep] removed ${sweptTempRows} temp rows`);
         this.stageStatistics?.recordTypeUsageStats('post-infer', sweptTempRows);
@@ -969,7 +971,6 @@ export class Scene {
         ModelUtils.dispose();
         ValueUtil.dispose();
         clearCxxTypeStringCache();
-        compactSceneMemory();
         this.stageStatistics?.endStage(StageName.InferTypesFinalize);
         // 签名空间快照（时点 2）：推导完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-infer');

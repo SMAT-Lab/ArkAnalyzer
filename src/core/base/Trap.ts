@@ -16,12 +16,22 @@
 import { BasicBlock } from '../graph/BasicBlock';
 
 export class Trap {
-    private readonly tryBlocks: BasicBlock[];
-    private readonly catchBlocks: BasicBlock[];
+    private tryBlocks: BasicBlock[];
+    private catchBlocks: BasicBlock[];
 
     constructor(tryBlocks: BasicBlock[], catchBlocks: BasicBlock[]) {
         this.tryBlocks = tryBlocks;
         this.catchBlocks = catchBlocks;
+    }
+
+    /** @internal Re-points the block lists at exact-capacity copies, dropping push-growth slack. */
+    public compactAfterBodyBuild(): void {
+        if (this.tryBlocks.length > 0) {
+            this.tryBlocks = this.tryBlocks.slice();
+        }
+        if (this.catchBlocks.length > 0) {
+            this.catchBlocks = this.catchBlocks.slice();
+        }
     }
 
     public getTryBlocks(): BasicBlock[] {

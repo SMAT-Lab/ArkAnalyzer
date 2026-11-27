@@ -698,6 +698,13 @@ export class ArkFile {
         this.ast = value;
     }
 
+    /** @internal Compacts the namespace index table once inference has finished. */
+    public compactAfterTypeInference(): void {
+        if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > this.topNamespaceCount) {
+            this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice(0, this.topNamespaceCount);
+        }
+    }
+
     public clearAllReferences(): void {
         for (const cls of this.getClasses()) {
             cls.clearAllReferences();

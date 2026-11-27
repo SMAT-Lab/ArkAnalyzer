@@ -76,6 +76,14 @@ export class ArkBody {
         for (const local of this.locals.values()) {
             local.compactAfterBodyBuild();
         }
+        if (this.traps !== undefined) {
+            for (const trap of this.traps) {
+                trap.compactAfterBodyBuild();
+            }
+            if (this.traps.length > 0) {
+                this.traps = this.traps.slice();
+            }
+        }
     }
 
     /** @internal Compacts the structures that keep changing until type inference has finished. */

@@ -1306,10 +1306,12 @@ export class ArkValueTransformer {
     ): ArgType {
         let realGenericTypeIDs: number[] | undefined;
         if (callExpression.typeArguments) {
-            realGenericTypeIDs = [];
-            callExpression.typeArguments.forEach(typeArgument => {
-                realGenericTypeIDs!.push(this.resolveTypeNode(typeArgument));
-            });
+            const typeArguments = callExpression.typeArguments;
+            const count = typeArguments.length;
+            realGenericTypeIDs = new Array<number>(count);
+            for (let i = 0; i < count; i++) {
+                realGenericTypeIDs[i] = this.resolveTypeNode(typeArguments[i]);
+            }
         }
 
         let builderMethodIndexes: Set<number> | undefined;
@@ -1392,10 +1394,12 @@ export class ArkValueTransformer {
         const stmts: Stmt[] = [];
         let realGenericTypeIDs: number[] | undefined;
         if (newExpression.typeArguments) {
-            realGenericTypeIDs = [];
-            newExpression.typeArguments.forEach(typeArgument => {
-                realGenericTypeIDs!.push(this.resolveTypeNode(typeArgument));
-            });
+            const typeArguments = newExpression.typeArguments;
+            const count = typeArguments.length;
+            realGenericTypeIDs = new Array<number>(count);
+            for (let i = 0; i < count; i++) {
+                realGenericTypeIDs[i] = this.resolveTypeNode(typeArguments[i]);
+            }
         }
 
         let classSignature = ArkSignatureBuilder.buildClassSignatureFromClassName(className);

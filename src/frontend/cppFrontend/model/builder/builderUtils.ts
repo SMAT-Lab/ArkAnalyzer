@@ -236,8 +236,15 @@ export function buildModifiersForCxxClass(cls: ArkClass): number {
 }
 
 export function buildTypeParameters(clsNode: CxxAstNode, sourceFile: CxxAstNode, arkInstance: ArkMethod | ArkClass): GenericType[] {
-    const genericTypes: GenericType[] = [];
+    let count = 0;
+    for (const innerNode of clsNode.inner) {
+        if (innerNode.kind === AstKind.TemplateTypeParmDecl || innerNode.kind === AstKind.NonTypeTemplateParmDecl) {
+            count++;
+        }
+    }
+    const genericTypes = new Array<GenericType>(count);
     let index = -1;
+    let writeIdx = 0;
     for (const innerNode of clsNode.inner) {
         if (innerNode.kind === AstKind.TemplateTypeParmDecl) {
             let defaultType;
@@ -247,7 +254,7 @@ export function buildTypeParameters(clsNode: CxxAstNode, sourceFile: CxxAstNode,
             const templateType = resolveChild(
                 GenericType.getOrCreate(innerNode.name, defaultType ? internChild(defaultType) : undefined, undefined, ++index)
             ) as GenericType;
-            genericTypes.push(templateType);
+            genericTypes[writeIdx++] = templateType;
         } else if (innerNode.kind === AstKind.NonTypeTemplateParmDecl) {
             let templateType;
             if (innerNode.type.qualType === 'auto') {
@@ -256,19 +263,20 @@ export function buildTypeParameters(clsNode: CxxAstNode, sourceFile: CxxAstNode,
                 const nonType = cxxNode2Type(innerNode, arkInstance, sourceFile);
                 templateType = new CxxNonType(innerNode.name, nonType, false, ++index);
             }
-            genericTypes.push(templateType);
+            genericTypes[writeIdx++] = templateType;
         }
     }
     return genericTypes;
 }
 
 export function buildParameters(params: CxxAstNode[], arkInstance: ArkMethod | ArkField, sourceFile: CxxAstNode): MethodParameter[] {
-    let parameters: MethodParameter[] = [];
     if (!params || params.length === 0) {
         return [];
     }
-    params.forEach((parameter: CxxAstNode) => {
-        let methodParameter = new MethodParameter();
+    const parameters = new Array<MethodParameter>(params.length);
+    for (let i = 0; i < params.length; i++) {
+        const parameter = params[i];
+        const methodParameter = new MethodParameter();
 
         // name
         if (parameter.name) {
@@ -287,8 +295,8 @@ export function buildParameters(params: CxxAstNode[], arkInstance: ArkMethod | A
             methodParameter.setTypeID(UnknownType.getInstanceID());
         }
 
-        parameters.push(methodParameter);
-    });
+        parameters[i] = methodParameter;
+    }
     return parameters;
 }
 

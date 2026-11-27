@@ -636,6 +636,16 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         return this.validateFields(['declaringFileID', 'namespaceSigID', 'defaultClassSigID']);
     }
 
+    /** @internal Compacts the class/namespace index tables once inference has finished. */
+    public compactAfterTypeInference(): void {
+        if (this.topClassSigIDs !== undefined && this.topClassSigIDs.length > this.topClassCount) {
+            this.topClassSigIDs = this.topClassSigIDs.slice(0, this.topClassCount);
+        }
+        if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > this.topNamespaceCount) {
+            this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice(0, this.topNamespaceCount);
+        }
+    }
+
     public clearAllReferences(): void {
         for (const cls of this.getClasses()) {
             cls.clearAllReferences();

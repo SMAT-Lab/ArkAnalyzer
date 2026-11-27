@@ -229,9 +229,7 @@ function buildStruct2ArkClass(clsNode: ts.StructDeclaration, cls: ArkClass, sour
     cls.setSignature(classSignature);
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -254,9 +252,7 @@ function buildClass2ArkClass(clsNode: ts.ClassDeclaration | ts.ClassExpression, 
     }
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -296,9 +292,7 @@ function buildInterface2ArkClass(clsNode: ts.InterfaceDeclaration, cls: ArkClass
     cls.setSignature(classSignature);
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -347,9 +341,7 @@ function buildTypeLiteralNode2ArkClass(clsNode: ts.TypeLiteralNode, cls: ArkClas
     const enclosingAlias =
         typeAliasOfTypeLiteral.get(clsNode) ?? (clsNode.parent !== undefined && ts.isTypeAliasDeclaration(clsNode.parent) ? clsNode.parent : undefined);
     if (enclosingAlias?.typeParameters) {
-        buildTypeParameters(enclosingAlias.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(enclosingAlias.typeParameters, sourceFile, cls));
     }
     buildArkClassMembers(clsNode, cls, sourceFile);
 }
