@@ -86,8 +86,7 @@ export class ArkFile {
     private topClassSigIDSet?: Set<number>;
 
     /** @internal SigIDs of direct (top-level) child namespaces. undefined = no namespaces allocated yet. */
-    private topNamespaceSigIDs?: Int32Array;
-    private topNamespaceCount: number = 0;
+    private topNamespaceSigIDs?: number[];
 
     private importInfoMap: Map<string, ImportInfo> = new Map<string, ImportInfo>();
     private exportInfoMap: Map<string, ExportInfo> = new Map<string, ExportInfo>();
@@ -345,7 +344,7 @@ export class ArkFile {
         }
         const reg = this.registry;
         const result: ArkNamespace[] = [];
-        for (let i = 0; i < this.topNamespaceCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const ns = reg.namespaceSigCanonicalizer.getModel(arr[i]);
             if (ns) {
                 result.push(ns);
@@ -355,13 +354,13 @@ export class ArkFile {
     }
 
     /** @internal Returns the SigIDs of direct child namespaces, or null if no namespaces exist. */
-    public getTopNamespaceSigIDs(): Int32Array | null {
-        return this.topNamespaceSigIDs?.subarray(0, this.topNamespaceCount) ?? null;
+    public getTopNamespaceSigIDs(): number[] | null {
+        return this.topNamespaceSigIDs ?? null;
     }
 
     /** @internal Returns the number of direct child namespaces. */
     public getTopNamespaceCount(): number {
-        return this.topNamespaceCount;
+        return this.topNamespaceSigIDs?.length ?? 0;
     }
 
     /** @internal Checks whether a namespace with the given SigID is a direct child of this file. */
@@ -370,7 +369,7 @@ export class ArkFile {
         if (!arr) {
             return false;
         }
-        for (let i = 0; i < this.topNamespaceCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -386,24 +385,9 @@ export class ArkFile {
         return undefined;
     }
 
-    /** @internal Ensures the Int32Array has at least minCapacity slots. */
-    private ensureTopNamespaceCapacity(minCapacity: number): void {
-        if (!this.topNamespaceSigIDs) {
-            this.topNamespaceSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.topNamespaceSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.topNamespaceSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.topNamespaceSigIDs.subarray(0, this.topNamespaceCount));
-            this.topNamespaceSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends a namespace SigID to the index. */
     private addTopNamespaceSigID(id: number): void {
-        this.ensureTopNamespaceCapacity(this.topNamespaceCount + 1);
-        this.topNamespaceSigIDs![this.topNamespaceCount++] = id;
+        (this.topNamespaceSigIDs ??= []).push(id);
     }
 
     /** @internal Removes a namespace SigID from the index (swap-remove). */
@@ -412,9 +396,10 @@ export class ArkFile {
         if (!arr) {
             return;
         }
-        for (let i = 0; i < this.topNamespaceCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.topNamespaceCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
             }
         }
@@ -472,7 +457,7 @@ export class ArkFile {
             return null;
         }
         const reg = this.registry;
-        for (let i = 0; i < this.topNamespaceCount; i++) {
+        for (let i = 0; i < nsIds.length; i++) {
             const ns = reg.namespaceSigCanonicalizer.getModel(nsIds[i]);
             const cls = ns ? this.findClassInNamespace(ns, className) : undefined;
             if (cls) {
@@ -700,8 +685,8 @@ export class ArkFile {
 
     /** @internal Compacts the namespace index table once inference has finished. */
     public compactAfterTypeInference(): void {
-        if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > this.topNamespaceCount) {
-            this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice(0, this.topNamespaceCount);
+        if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > 0) {
+            this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice();
         }
     }
 
@@ -720,7 +705,6 @@ export class ArkFile {
         }
         this.topClassSigIDSet = undefined;
         this.topNamespaceSigIDs = undefined;
-        this.topNamespaceCount = 0;
         this.importInfoMap.clear();
         this.exportInfoMap.clear();
         this.defaultClassID = -1;
