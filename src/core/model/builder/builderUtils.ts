@@ -321,7 +321,7 @@ export function buildParameters(
 
         parameters.push(methodParameter);
     });
-    return parameters;
+    return parameters.length > 0 ? parameters.slice() : parameters;
 }
 
 function resolveGenericTypeID(arkInstance: ArkMethod | ArkField | AliasType, typeName: string): number | undefined {

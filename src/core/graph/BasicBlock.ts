@@ -306,4 +306,23 @@ export class BasicBlock {
         }
         this.exceptionalSuccessorBlocks.push(block);
     }
+
+    /** @internal Re-points every growable array at an exact-capacity copy, dropping push/splice slack. */
+    public compactAfterTypeInference(): void {
+        if (this.stmts.length > 0) {
+            this.stmts = this.stmts.slice();
+        }
+        if (this.predecessorBlocks.length > 0) {
+            this.predecessorBlocks = this.predecessorBlocks.slice();
+        }
+        if (this.successorBlocks.length > 0) {
+            this.successorBlocks = this.successorBlocks.slice();
+        }
+        if (this.exceptionalSuccessorBlocks !== undefined && this.exceptionalSuccessorBlocks.length > 0) {
+            this.exceptionalSuccessorBlocks = this.exceptionalSuccessorBlocks.slice();
+        }
+        if (this.exceptionalPredecessorBlocks !== undefined && this.exceptionalPredecessorBlocks.length > 0) {
+            this.exceptionalPredecessorBlocks = this.exceptionalPredecessorBlocks.slice();
+        }
+    }
 }

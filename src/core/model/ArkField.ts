@@ -218,6 +218,13 @@ export class ArkField extends ArkBaseModel {
         this.initializer = initializer;
     }
 
+    /** @internal Re-points the initializer at an exact-capacity copy, dropping push-growth slack. */
+    public compactAfterTypeInference(): void {
+        if (this.initializer.length > 0) {
+            this.initializer = this.initializer.slice();
+        }
+    }
+
     public setQuestionToken(questionToken: boolean): void {
         if (questionToken) {
             this.addTag(BaseModelTag.QUESTION_TOKEN);

@@ -712,6 +712,13 @@ export class GlobalRef extends AbstractRef {
         }
     }
 
+    /** @internal Re-points the backing list at an exact-capacity copy, dropping push-growth slack. */
+    public compactAfterTypeInference(): void {
+        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
+            this._usedStmts = this._usedStmts.slice();
+        }
+    }
+
     public toString(): string {
         return this.getName();
     }

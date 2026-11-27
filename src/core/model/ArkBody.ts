@@ -14,6 +14,7 @@
  */
 
 import { Local } from '../base/Local';
+import { GlobalRef } from '../base/Ref';
 import { Cfg } from '../graph/Cfg';
 import { AliasType, internChild, resolveChild } from '../base/Type';
 import { Trap } from '../base/Trap';
@@ -68,6 +69,23 @@ export class ArkBody {
 
     public setCfg(cfg: Cfg): void {
         this.cfg = cfg;
+    }
+
+    /** @internal Compacts the arrays that reach their final size once the method body is built. */
+    public compactAfterBodyBuild(): void {
+        for (const local of this.locals.values()) {
+            local.compactAfterBodyBuild();
+        }
+    }
+
+    /** @internal Compacts the structures that keep changing until type inference has finished. */
+    public compactAfterTypeInference(): void {
+        this.cfg.compactAfterTypeInference();
+        this.usedGlobals?.forEach(value => {
+            if (value instanceof GlobalRef) {
+                value.compactAfterTypeInference();
+            }
+        });
     }
 
     /**

@@ -927,6 +927,17 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
                 }
             }
         }
+        this.compactAfterBodyBuild();
+    }
+
+    /** @internal */
+    public compactAfterBodyBuild(): void {
+        this.getBody()?.compactAfterBodyBuild();
+    }
+
+    /** @internal */
+    public compactAfterTypeInference(): void {
+        this.getBody()?.compactAfterTypeInference();
     }
 
     public isGenerated(): boolean {

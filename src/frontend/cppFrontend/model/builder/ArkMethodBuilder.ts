@@ -341,6 +341,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
     cfg.getStmts().forEach(s => s.setCfg(cfg));
 
     defaultConstructor.setBody(new ArkBody(locals, cfg));
+    defaultConstructor.compactAfterBodyBuild();
     checkAndUpdateCxxMethod(defaultConstructor, arkClass);
     arkClass.addMethod(defaultConstructor);
 
@@ -369,6 +370,7 @@ export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: St
     cfg.buildDefUseStmt(locals);
     cfg.setDeclaringMethod(initMethod);
     initMethod.setBody(new ArkBody(locals, cfg));
+    initMethod.compactAfterBodyBuild();
 }
 
 export function addInitInConstructor(constructor: ArkMethod): void {

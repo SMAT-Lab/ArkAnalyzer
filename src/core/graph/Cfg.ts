@@ -177,6 +177,13 @@ export class Cfg {
         return this.defUseChains;
     }
 
+    /** @internal Compacts every basic block's growable arrays once type inference has finished. */
+    public compactAfterTypeInference(): void {
+        for (const block of this.blocks) {
+            block.compactAfterTypeInference();
+        }
+    }
+
     // TODO: 整理成类似jimple的输出
     public toString(): string {
         return 'cfg';

@@ -180,6 +180,13 @@ export class Local implements Value, ArkExport {
         return this._usedStmts ?? EMPTY_USED_STMTS;
     }
 
+    /** @internal Re-points the used-stmt list at an exact-capacity copy, dropping push-growth slack. */
+    public compactAfterBodyBuild(): void {
+        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
+            this._usedStmts = this._usedStmts.slice();
+        }
+    }
+
     /**
      * Get a string of local name in Local
      * @returns The string of local name.

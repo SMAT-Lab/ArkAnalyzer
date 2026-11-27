@@ -442,6 +442,13 @@ export abstract class Stmt {
         return this.operandPositionsPacked;
     }
 
+    /** @internal Re-points the packed storage at an exact-capacity copy, dropping splice slack. */
+    public trimOperandPositionsPacked(): void {
+        if (this.operandPositionsPacked !== undefined && this.operandPositionsPacked.length > 0) {
+            this.operandPositionsPacked = this.operandPositionsPacked.slice();
+        }
+    }
+
     public getOperandOriginalPosition(indexOrOperand: number | Value): FullPosition | null {
         let index: number = -1;
         if (typeof indexOrOperand !== 'number') {

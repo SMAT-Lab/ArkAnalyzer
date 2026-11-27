@@ -41,6 +41,7 @@ import { CallGraphBuilder } from './callgraph/model/builder/CallGraphBuilder';
 import { IRInference as CxxIRInference } from './frontend/cppFrontend/common/IRInference';
 import { SceneBuilder } from './frontend/SceneBuilder';
 import { SdkUtils } from './core/common/SdkUtils';
+import { compactSceneMemory } from './core/common/SceneCompactor';
 import { PointerAnalysisConfig } from './callgraph/pointerAnalysis/PointerAnalysisConfig';
 import { ValueUtil } from './core/common/ValueUtil';
 import { InferenceManager } from './core/inference/Inference';
@@ -968,6 +969,7 @@ export class Scene {
         ModelUtils.dispose();
         ValueUtil.dispose();
         clearCxxTypeStringCache();
+        compactSceneMemory();
         this.stageStatistics?.endStage(StageName.InferTypesFinalize);
         // 签名空间快照（时点 2）：推导完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-infer');
