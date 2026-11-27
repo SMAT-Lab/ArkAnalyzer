@@ -15,6 +15,7 @@
 
 import { ArkFile } from '../model/ArkFile';
 import { ArkExport, ExportInfo } from '../model/ArkExport';
+import { AliasType, resolveChild } from '../base/Type';
 import {
     addSystemComponent,
     BUILDIN_SYSTEM_COMPONENT,
@@ -219,8 +220,8 @@ export class SdkUtils {
         file.getDefaultClass()
             .getDefaultArkMethod()
             ?.getBody()
-            ?.getAliasTypeMap()
-            ?.forEach(a => this.loadAPI(a[0], globalMap, true));
+            ?.getAliasTypeMapIDs()
+            ?.forEach(a => this.loadAPI(resolveChild(a[0]) as AliasType, globalMap, true));
         file.getNamespaces().forEach(ns => this.loadAPI(ns, globalMap));
     }
 
@@ -306,8 +307,9 @@ export class SdkUtils {
             }
         }
         const old = this.getFirstGlobal(globalMap, name);
-        if (old instanceof ArkClass && local.getType() instanceof ClassType) {
-            const localConstructor = this.getFirstGlobal(globalMap, (local.getType() as ClassType).getClassSignature().getClassName());
+        const localType = local.getType();
+        if (old instanceof ArkClass && localType instanceof ClassType) {
+            const localConstructor = this.getFirstGlobal(globalMap, localType.getClassSignature().getClassName());
             if (localConstructor instanceof ArkClass) {
                 this.appendGlobal(globalMap, name, local);
             } else {
@@ -424,8 +426,8 @@ export class SdkUtils {
                     .forEach(local => dist.getBody()?.getLocals().set(local.getName(), local));
                 method
                     .getBody()
-                    ?.getAliasTypeMap()
-                    ?.forEach(type => dist.getBody()?.getAliasTypeMap()?.set(type[0].getName(), type));
+                    ?.getAliasTypeMapIDs()
+                    ?.forEach(([aliasTypeID, stmt], name) => dist.getBody()?.setAliasType(name, aliasTypeID, stmt));
             } else {
                 to.addMethod(method);
             }
@@ -478,7 +480,7 @@ export class SdkUtils {
         if (globalThis instanceof ArkNamespace) {
             const exportInfo = new ExportInfo.Builder()
                 .exportClauseName(leftOp.getFieldName())
-                .arkExport(new Local(leftOp.getFieldName(), leftOp.getType()))
+                .arkExport(new Local(leftOp.getFieldName(), leftOp.getTypeID()))
                 .build();
             globalThis.addExportInfo(exportInfo);
         }
@@ -487,7 +489,7 @@ export class SdkUtils {
     public static extendArkUI(scene: Scene): void {
         const cls = SdkUtils.getSdkGlobal(COMMON_METHOD);
         if (cls instanceof ArkClass) {
-            const methodSubSignature = new MethodSubSignature(COMPONENT_POP_FUNCTION, [], VoidType.getInstance(), false);
+            const methodSubSignature = new MethodSubSignature(COMPONENT_POP_FUNCTION, [], VoidType.getInstanceID(), false);
             const mtd = new ArkMethod(cls.getClassSigID(), undefined, new MethodSignature(cls.getClassSigID(), methodSubSignature));
             mtd.setIsGeneratedFlag(true);
             cls.addMethod(mtd);

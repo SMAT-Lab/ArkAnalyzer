@@ -26,8 +26,6 @@ import {
     ArkStaticFieldRef,
     ArrayType,
     ClassType,
-    DEFAULT_ARK_CLASS_NAME,
-    DEFAULT_ARK_METHOD_NAME,
     FileSignature,
     NumberType,
     Scene,
@@ -104,7 +102,7 @@ describe('Infer Array Test', () => {
             assert.equal(stmts[12].toString(), '%3 = newarray (@inferType/inferSample.ts: Sample)[1]');
             assert.equal(stmts[15].toString(), '%4 = newarray (number|string)[2]');
             assert.equal(stmts[19].toString(), '%5 = newarray (any)[0]');
-            assert.equal(stmts[23].toString(), '%7 = newarray (number|string|@inferType/inferSample.ts: Sample)[3]');
+            assert.equal(stmts[23].toString(), '%7 = newarray (@inferType/inferSample.ts: Sample|number|string)[3]');
         }
     });
 
@@ -241,12 +239,8 @@ describe('Infer Array Test', () => {
     it('methodsMap refresh', () => {
         let flag = false;
         projectScene.getMethods().forEach(m => {
-            if (
-                m
-                    .getSignature()
-                    .toString()
-                    .includes('SCBTransitionManager.registerUnlockTransitionController(@inferType/test1.ets: SCBUnlockTransitionController')
-            ) {
+            const signatureText = m.getSignature().toString();
+            if (signatureText.startsWith('@inferType/test1.ets: SCBTransitionManager.registerUnlockTransitionController(')) {
                 if (projectScene.getMethod(m.getSignature()) !== null) {
                     flag = true;
                 }
@@ -257,9 +251,9 @@ describe('Infer Array Test', () => {
 
     it('union array case', () => {
         let flag = false;
-        const paramToString = `@inferType/UnionArray.ts: ${DEFAULT_ARK_CLASS_NAME}.[static]${DEFAULT_ARK_METHOD_NAME}()#ISceneEvent`;
         projectScene.getMethods().forEach(m => {
-            if (m.getSignature().toString().includes(`${paramToString}[]|${paramToString}`)) {
+            const signatureText = m.getSignature().toString();
+            if (signatureText.startsWith('@inferType/UnionArray.ts: %dflt.sendEvents(')) {
                 if (projectScene.getMethod(m.getSignature()) !== null) {
                     flag = true;
                 }
@@ -866,14 +860,14 @@ struct GlobalFancy {
       %0 = instanceinvoke %0.<@inferType/ArktsExtend.ets: %AC3$GlobalFancy-build.constructor()>()
       %0.<@etsSdk/api/@internal/component/ets/column.d.ts: ColumnOptions.space> = 10
       %1 = staticinvoke <@etsSdk/api/@internal/component/ets/column.d.ts: Column.create(@etsSdk/api/@internal/component/ets/column.d.ts: ColumnOptions)>(%0)
-      %2 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(string|Resource, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('FancyA')
+      %2 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(Resource|string, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('FancyA')
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Text.pop()>()
       %3 = instanceinvoke %2.<@inferType/ArktsExtend.ets: %dflt.globalFancy1()>()
-      instanceinvoke %3.<@etsSdk/api/@internal/component/ets/text.d.ts: TextAttribute.fontSize(number|string|Resource)>(30)
-      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(string|Resource, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('FancyB')
+      instanceinvoke %3.<@etsSdk/api/@internal/component/ets/text.d.ts: TextAttribute.fontSize(Resource|number|string)>(30)
+      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(Resource|string, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('FancyB')
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Text.pop()>()
       %5 = instanceinvoke %4.<@inferType/ArktsExtend.ets: GlobalFancy.fancy()>()
-      instanceinvoke %5.<@etsSdk/api/@internal/component/ets/text.d.ts: TextAttribute.fontSize(number|string|Resource)>(30)
+      instanceinvoke %5.<@etsSdk/api/@internal/component/ets/text.d.ts: TextAttribute.fontSize(Resource|number|string)>(30)
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Column.pop()>()
       instanceinvoke %1.<@etsSdk/api/@internal/component/ets/common.d.ts: CommonMethod.width(Length)>('100%')
       return
@@ -939,7 +933,7 @@ struct FancyUse {
       %1 = staticinvoke <@%unk/%unk: Row.create()>(%0)
       %2 = this.<@inferType/ArktsExtend.ets: FancyUse.label>
       %3 = instanceinvoke %2.<@built-in/lib.es5.d.ts: String.toString()>()
-      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(string|Resource, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>(%3)
+      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(Resource|string, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>(%3)
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Text.pop()>()
       %5 = instanceinvoke %4.<@inferType/ArktsExtend.ets: %dflt.makeMeClick(@inferType/ArktsExtend.ets: %dflt.%AM0())>(%AM0$build)
       instanceinvoke %5.<@inferType/ArktsExtend.ets: %dflt.fancy()>()
@@ -1008,13 +1002,13 @@ struct AnimatablePropertyText {
       %2 = @etsSdk/api/@internal/component/ets/enums.d.ts: Curve.[static]Ease
       %1.<@etsSdk/api/@internal/component/ets/common.d.ts: AnimateParam.curve> = %2
       %3 = this.<@inferType/ArktsExtend.ets: AnimatablePropertyText.textWidth>
-      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(string|Resource, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('AnimatableProperty')
+      %4 = staticinvoke <@etsSdk/api/@internal/component/ets/text.d.ts: Text.create(Resource|string, @etsSdk/api/@internal/component/ets/text.d.ts: TextOptions)>('AnimatableProperty')
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Text.pop()>()
       %5 = instanceinvoke %4.<@inferType/ArktsExtend.ets: %dflt.animatableWidth(number)>(%3)
       instanceinvoke %5.<@etsSdk/api/@internal/component/ets/common.d.ts: CommonMethod.animation(@etsSdk/api/@internal/component/ets/common.d.ts: AnimateParam)>(%1)
       staticinvoke <@etsSdk/api/@internal/component/ets/common.d.ts: Column.pop()>()
       %6 = instanceinvoke %0.<@etsSdk/api/@internal/component/ets/common.d.ts: CommonMethod.width(Length)>('100%')
-      instanceinvoke %6.<@etsSdk/api/@internal/component/ets/common.d.ts: CommonMethod.padding(Padding|Length|LocalizedPadding)>(10)
+      instanceinvoke %6.<@etsSdk/api/@internal/component/ets/common.d.ts: CommonMethod.padding(LocalizedPadding|Padding|Length)>(10)
       return
   }
 }

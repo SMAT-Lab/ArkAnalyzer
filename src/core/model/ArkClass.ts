@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassType, GenericType, Type, UnknownType } from '../base/Type';
+import { ClassType, forEachHeldTypeID, GenericType, internChild, resolveChild, Type, UnclearReferenceType, UnknownType } from '../base/Type';
 import { ViewTree } from '../graph/ViewTree';
 import { ArkField } from './ArkField';
 import { ArkFile, Language } from './ArkFile';
@@ -131,8 +131,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      */
     private heritageClasses: Map<string, heritageClassWithInfo | undefined> = new Map<string, heritageClassWithInfo | undefined>();
 
-    private genericsTypes?: GenericType[];
-    private realTypes?: Type[];
+    /** @internal 泛形参声明组与泛型实参组的 TypeID 存储（模型层引用消除，D2-6"引用全部经表"）。实例视图经 {@link getGenericsTypes}/{@link getRealTypes} 反查。 */
+    private genericTypeIDs?: number[];
+    private realTypeIDs?: number[];
 
     /**
      * @internal Name index of direct instance methods: full method name → selected SigIDs
@@ -445,28 +446,57 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
         let superClassWithInfo = this.heritageClasses.get(heritageClassName);
         let superClass = superClassWithInfo?.baseClass;
-        if (superClass === undefined) {
-            let type =
-                TypeInference.inferUnclearRefName(heritageClassName, this) ??
-                TypeInference.inferUnclearRefName(heritageClassName, this.getDeclaringArkFile().getDefaultClass());
-            if (type) {
-                type = TypeInference.replaceAliasType(type);
-            }
-            if (type instanceof ClassType && (superClass = this.getDeclaringArkFile().getScene().getClass(type.getClassSignature()))) {
-                superClass.addExtendedClass(this);
-                const realGenericTypes = type.getRealGenericTypes();
-                if (realGenericTypes) {
-                    this.realTypes = realGenericTypes;
-                }
-            }
-            superClassWithInfo = {
-                baseClass: superClass,
-                isVirtual: superClassWithInfo?.isVirtual ?? false,
-                access: superClassWithInfo?.access ?? 'private',
-            };
-            this.heritageClasses.set(heritageClassName, superClassWithInfo);
+        if (superClass !== undefined) {
+            return superClassWithInfo?.baseClass || null;
         }
+
+        const { baseName, genericArgsStr } = ArkClass.splitHeritageName(heritageClassName);
+        const typeID =
+            TypeInference.inferUnclearRefTypeIDByName(baseName, this) ??
+            TypeInference.inferUnclearRefTypeIDByName(baseName, this.getDeclaringArkFile().getDefaultClass());
+        const type = typeID !== null ? TypeInference.replaceAliasType(resolveChild(typeID)) : null;
+        if (type instanceof ClassType && (superClass = this.getDeclaringArkFile().getScene().getClass(type.getClassSignature()))) {
+            superClass.addExtendedClass(this);
+            this.resolveHeritageRealTypeIDs(type, genericArgsStr);
+        }
+        superClassWithInfo = {
+            baseClass: superClass,
+            isVirtual: superClassWithInfo?.isVirtual ?? false,
+            access: superClassWithInfo?.access ?? 'private',
+        };
+        this.heritageClasses.set(heritageClassName, superClassWithInfo);
         return superClassWithInfo?.baseClass || null;
+    }
+
+    /** 拆分 heritage 名字为基名与泛型实参串（无合法 `<...>` 时整串为基名）。 */
+    private static splitHeritageName(heritageClassName: string): { baseName: string; genericArgsStr?: string } {
+        const ltIdx = heritageClassName.indexOf('<');
+        if (ltIdx < 0) {
+            return { baseName: heritageClassName };
+        }
+        const gtIdx = heritageClassName.lastIndexOf('>');
+        if (gtIdx <= ltIdx) {
+            return { baseName: heritageClassName };
+        }
+        return {
+            baseName: heritageClassName.substring(0, ltIdx) + heritageClassName.substring(gtIdx + 1),
+            genericArgsStr: heritageClassName.substring(ltIdx + 1, gtIdx),
+        };
+    }
+
+    /** 记录 heritage 的泛型实参：显式实参串优先，否则沿用类型自身的实参 ID。 */
+    private resolveHeritageRealTypeIDs(type: ClassType, genericArgsStr?: string): void {
+        if (genericArgsStr) {
+            this.realTypeIDs = genericArgsStr.split(',').map(arg => {
+                const trimmed = arg.trim();
+                return TypeInference.inferUnclearRefTypeIDByName(trimmed, this) ?? UnclearReferenceType.getOrCreate(trimmed);
+            });
+            return;
+        }
+        const realGenericTypeIDs = type.getRealGenericTypeIDs();
+        if (realGenericTypeIDs !== undefined) {
+            this.realTypeIDs = [...realGenericTypeIDs];
+        }
     }
 
     public getAllHeritageClasses(): ArkClass[] {
@@ -580,7 +610,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public getFieldWithName(fieldName: string): ArkField | null {
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstance(), false));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(
+            FieldSignature.probeByTypeID(fieldName, this.classSigID, UnknownType.getInstanceID(), false)
+        );
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }
@@ -589,7 +621,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
 
     public getStaticFieldWithName(fieldName: string): ArkField | null {
         // 同 getFieldWithName，staticFlag = true。
-        const id = this.registry.fieldSigCanonicalizer.getExistingId(FieldSignature.probe(fieldName, this.classSigID, UnknownType.getInstance(), true));
+        const id = this.registry.fieldSigCanonicalizer.getExistingId(
+            FieldSignature.probeByTypeID(fieldName, this.classSigID, UnknownType.getInstanceID(), true)
+        );
         if (id !== -1) {
             return this.registry.fieldSigCanonicalizer.getModel(id) ?? null;
         }
@@ -646,18 +680,64 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public getRealTypes(): Type[] | undefined {
-        return this.realTypes ? Array.from(this.realTypes) : undefined;
+        return this.realTypeIDs?.map(id => resolveChild(id));
+    }
+
+    /** @internal */
+    public getRealTypeIDs(): number[] | undefined {
+        return this.realTypeIDs !== undefined ? [...this.realTypeIDs] : undefined;
+    }
+
+    /** @internal 已持 TypeID 的调用方直通入口（写入点 getHeritageClass 泛型实参提取）。 */
+    public setRealTypeIDs(realTypeIDs: number[]): void {
+        this.realTypeIDs = [...realTypeIDs];
     }
 
     public getGenericsTypes(): GenericType[] | undefined {
-        return this.genericsTypes ? Array.from(this.genericsTypes) : undefined;
+        return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
+    }
+
+    public getGenericsTypeIDs(): number[] | undefined {
+        return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    public getGenericTypeIDWithName(name: string): number | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        for (const id of this.genericTypeIDs) {
+            const gTypeName = (resolveChild(id) as GenericType).getName();
+            if (gTypeName === name) {
+                return id;
+            }
+        }
+        return undefined;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        for (const id of this.realTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
+        }
+        for (const id of this.genericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
+        }
+    }
+
+    public setGenericsTypes(genericsTypes: GenericType[]): void {
+        this.genericTypeIDs = genericsTypes.map(t => internChild(t));
+    }
+
+    /** @internal 已持 TypeID 的调用方直通入口。 */
+    public setGenericsTypeIDs(genericsTypeIDs: number[]): void {
+        this.genericTypeIDs = [...genericsTypeIDs];
     }
 
     public addGenericType(gType: GenericType): void {
-        if (!this.genericsTypes) {
-            this.genericsTypes = [];
+        if (!this.genericTypeIDs) {
+            this.genericTypeIDs = [];
         }
-        this.genericsTypes.push(gType);
+        this.genericTypeIDs.push(internChild(gType));
     }
 
     /**

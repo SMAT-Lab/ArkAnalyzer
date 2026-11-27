@@ -168,7 +168,7 @@ export class DummyMainCreater {
 
             let newLocal = this.classLocalMap.get(cls);
             if (!newLocal) {
-                newLocal = new Local('%' + this.tempLocalIndex++, new ClassType(cls.getSignature()));
+                newLocal = new Local('%' + this.tempLocalIndex++, ClassType.getOrCreate(cls.getSignature()));
                 this.classLocalMap.set(cls, newLocal);
             }
         }
@@ -193,7 +193,7 @@ export class DummyMainCreater {
 
     private addClassInit(firstBlock: BasicBlock): void {
         for (const [cls, local] of this.classLocalMap) {
-            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getType()));
+            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getClassTypeID()));
             firstBlock.addStmt(assStmt);
             local.setDeclaringStmt(assStmt);
             let consMtd = cls.getMethodWithName(CONSTRUCTOR_NAME);
@@ -339,10 +339,10 @@ export class DummyMainCreater {
         // 3. all instance invoke of instance init methods
         // 4. all start lifecycle methods in sequence
         const firstBlock = new BasicBlock(this.tempBlockIndex++);
-        const dummyClassType = new ClassType(this.dummyMain!.getDeclaringArkClass().getSignature());
-        const localThis = new Local(THIS_NAME, dummyClassType);
+        const dummyClassTypeID = ClassType.getOrCreate(this.dummyMain!.getDeclaringArkClass().getSignature());
+        const localThis = new Local(THIS_NAME, dummyClassTypeID);
         this.dummyMain!.getBody()?.addLocal(THIS_NAME, localThis);
-        const startingStmt = new ArkAssignStmt(localThis, new ArkThisRef(dummyClassType));
+        const startingStmt = new ArkAssignStmt(localThis, new ArkThisRef(dummyClassTypeID));
         firstBlock.addStmt(startingStmt);
         localThis.setDeclaringStmt(startingStmt);
         dummyCfg.setStartingStmt(startingStmt);

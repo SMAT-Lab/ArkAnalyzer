@@ -17,7 +17,7 @@ import { ArkField, FieldCategory } from '../../../../core/model/ArkField';
 import { ArkClass } from '../../../../core/model/ArkClass';
 import { buildModifiers, cxxNode2Type } from './builderUtils';
 import { FieldSignature } from '../../../../core/model/ArkSignature';
-import { ClassType, Type, UnknownType } from '../../../../core/base/Type';
+import { internChild, UnknownType } from '../../../../core/base/Type';
 import { FullPosition } from '../../../../core/base/Position';
 import { ModifierType } from '../../../../core/model/ArkBaseModel';
 import { IRUtils } from '../../common/IRUtils';
@@ -32,15 +32,15 @@ export function buildProperty2ArkField(member: CxxAstNode, sourceFile: CxxAstNod
     let fieldName = member.name;
     field.addModifier(buildModifiers(member));
 
-    let fieldType: Type = UnknownType.getInstance();
+    let fieldTypeID: number = UnknownType.getInstanceID();
     if ((member.kind === AstKind.FieldDecl || member.kind === AstKind.VarDecl) && member.type) {
-        fieldType = buildGenericType(cxxNode2Type(member, cls, sourceFile), field);
+        fieldTypeID = buildGenericType(internChild(cxxNode2Type(member, cls, sourceFile)), field);
     }
     if (member.kind === AstKind.EnumConstantDecl) {
         field.addModifier(ModifierType.STATIC);
-        fieldType = new ClassType(cls.getSignature());
+        fieldTypeID = cls.getSignature().getClassTypeID();
     }
-    field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), fieldType, field.isStatic()));
+    field.setSignature(new FieldSignature(fieldName, cls.getClassSigID(), fieldTypeID, field.isStatic()));
 
     IRUtils.setComments(field, member, sourceFile, cls.getDeclaringArkFile().getScene().getOptions());
     cls.addField(field);

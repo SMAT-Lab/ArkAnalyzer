@@ -170,8 +170,15 @@ export class Canonicalizer<T> {
     /**
      * Remove the item at the given ID by setting the slot to undefined.
      * The ID is NOT recycled — subsequent registrations still get fresh dense IDs.
-     * Note: does NOT remove the Symbol property from the object (if objectIdentity strategy);
-     * the Symbol remains for audit traceability.
+     *
+     * Strategy semantics of a removed slot:
+     * - numberWithEquality: the ID remains on the hash chain (numberHeads/nextById);
+     *   chain walks skip removed slots, so equals() never receives undefined.
+     *   Re-registering an equal value allocates a fresh ID — the removed slot's ID is never reused.
+     * - objectIdentity: does NOT remove the Symbol property from the object;
+     *   the Symbol remains for audit traceability. Consequently the removed instance
+     *   must not be passed to getId()/register again (it would resolve to the dead ID
+     *   via its Symbol) — callers must guarantee this (TempSignatureCanonicalizer.retire does).
      */
     public removeAt(id: number): void {
         if (id >= 0 && id < this.list.length) {
@@ -290,8 +297,12 @@ export class Canonicalizer<T> {
             let chainLength = 0;
             let id = this.numberHeads[slot];
             while (id !== -1) {
+                const stored = this.list[id];
+                if (stored === undefined) {
+                    id = this.nextById[id];
+                    continue;
+                }
                 chainLength++;
-                const stored = this.list[id]!;
                 if (this.equalityComparer!(item, stored)) {
                     this.scratchFoundStored = stored;
                     this.maybeUpdateRepresentative(id, item, stored);
@@ -308,6 +319,56 @@ export class Canonicalizer<T> {
         return this.appendNumberBucket(slot, key, item);
     }
 
+    /**
+     * Probe-and-miss registration (numberWithEquality only): walk the hash chain
+     * matching stored rows against a flyweight matcher — zero allocation on the hit
+     * path. Only a miss invokes `make` to allocate the item for table insertion.
+     *
+     * `matcher` is a caller-owned comparison carrier (flyweight); `matches` must be a
+     * static (non-capturing) function so the hit path performs no closure allocation.
+     * The `make` product MUST hash to `key` (same formula the caller computes it from).
+     */
+    public getIdByKey<M>(
+        key: number,
+        matcher: M,
+        matches: (stored: T, matcher: M) => boolean,
+        make: () => T
+    ): number {
+        if (this.strategy === 'uninitialized') {
+            const probe = make();
+            return this.getId(probe);
+        }
+        if (this.strategy !== 'numberWithEquality' || !Number.isInteger(key)) {
+            const probe = make();
+            return this.getId(probe);
+        }
+        const slot = this.findNumberSlot(key);
+        if (this.numberOccupied[slot] !== 0) {
+            let chainLength = 0;
+            let id = this.numberHeads[slot];
+            while (id !== -1) {
+                const stored = this.list[id];
+                if (stored === undefined) {
+                    id = this.nextById[id];
+                    continue;
+                }
+                chainLength++;
+                if (matches(stored, matcher)) {
+                    this.updateMaxChainLength(chainLength);
+                    return id;
+                }
+                id = this.nextById[id];
+            }
+            this.collisionCount++;
+            this.updateMaxChainLength(chainLength + 1);
+            const item = make();
+            return this.appendNumberId(slot, key, item);
+        }
+
+        const item = make();
+        return this.appendNumberBucket(slot, key, item);
+    }
+
     private getExistingNumberKeyId(key: number, item: T): number {
         if (!Number.isInteger(key)) {
             return this.failUnsupportedKey(key);
@@ -319,7 +380,12 @@ export class Canonicalizer<T> {
 
         let id = this.numberHeads[slot];
         while (id !== -1) {
-            if (this.equalityComparer!(item, this.list[id]!)) {
+            const stored = this.list[id];
+            if (stored === undefined) {
+                id = this.nextById[id];
+                continue;
+            }
+            if (this.equalityComparer!(item, stored)) {
                 return id;
             }
             id = this.nextById[id];

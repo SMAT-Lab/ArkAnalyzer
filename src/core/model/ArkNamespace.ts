@@ -466,7 +466,6 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     /**
      * @deprecated Use the ID-injecting constructor
      * {@link constructor(declaringFileID, declaringNamespaceSigID, namespaceSignature)} or
-     * {@link setDeclaringFileID} instead.
      */
     public setDeclaringArkFile(declaringArkFile: ArkFile): void {
         this.declaringFileID = declaringArkFile.getFileSigID();

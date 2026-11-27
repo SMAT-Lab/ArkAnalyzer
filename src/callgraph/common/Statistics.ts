@@ -110,13 +110,13 @@ export class PTAStat extends StatTraits {
                     continue;
                 }
 
-                if (v.getType() instanceof UnknownType) {
+                if (v.getTypeID() === UnknownType.getInstanceID()) {
                     this.numInferedUnknownValue++;
                 } else {
                     this.numInferedDiffTypeValue++;
                 }
             } else {
-                if (v.getType() instanceof UnknownType) {
+                if (v.getTypeID() === UnknownType.getInstanceID()) {
                     this.numInferedUnknownValue++;
                 } else {
                     this.numInferedDiffTypeValue++;
@@ -142,7 +142,7 @@ export class PTAStat extends StatTraits {
             }
             visited.add(lop);
 
-            if (!inferred.has(lop) && lop.getType() instanceof UnknownType) {
+            if (!inferred.has(lop) && lop.getTypeID() === UnknownType.getInstanceID()) {
                 this.numNotInferedUnknownValue++;
             }
             this.totalValuesInVisitedFunc++;

@@ -56,7 +56,7 @@ describe('Model getId Test', () => {
             expect(ns.getId()).toBeGreaterThan(0);
         }
 
-        const field = new ArkField(cls!.getClassSigID(), new FieldSignature('unitField', cls!.getClassSigID(), UnknownType.getInstance(), false));
+        const field = new ArkField(cls!.getClassSigID(), new FieldSignature('unitField', cls!.getClassSigID(), UnknownType.getInstanceID(), false));
         expect(field.getId()).toBe(field.getFieldSigID());
         expect(field.getId()).toBeGreaterThan(0);
 

@@ -39,7 +39,7 @@ import {
     ArkThrowStmt,
     Stmt
 } from '../../core/base/Stmt';
-import { AliasType, ClassType, FunctionType, Type } from '../../core/base/Type';
+import { AliasType, ClassType, FunctionType, resolveChild, Type } from '../../core/base/Type';
 import { Value } from '../../core/base/Value';
 import { BasicBlock } from '../../core/graph/BasicBlock';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
@@ -942,7 +942,7 @@ export class SourceTypeAliasStmt extends SourceStmt {
 
     private generateClassTS(arkClass: ArkClass): string {
         let res = '';
-        let classType = new ClassType(arkClass.getSignature());
+        let classType = resolveChild(arkClass.getSignature().getClassTypeID()) as ClassType;
         if (arkClass.getCategory() === ClassCategory.TYPE_LITERAL || arkClass.getCategory() === ClassCategory.OBJECT) {
             res = this.transformer.literalObjectToString(classType);
         } else {

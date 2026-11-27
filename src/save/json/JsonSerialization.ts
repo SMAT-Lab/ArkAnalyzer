@@ -314,7 +314,7 @@ export function serializeMethodSignature(method: MethodSignature): MethodSignatu
             .getMethodSubSignature()
             .getParameters()
             .map(param => serializeMethodParameter(param)),
-        returnType: serializeType(method.getType()),
+        returnType: serializeType(method.getReturnType()),
     };
 }
 
@@ -475,7 +475,7 @@ const TYPE_SERIALIZERS: TypeSerializerFn[] = [
         type instanceof UnclearReferenceType
             ? polymorphic('UnclearReferenceType', {
                   name: type.getName(),
-                  typeParameters: type.getGenericTypes().map(t => serializeType(t, active)),
+                  typeParameters: type.getRealGenericTypes()?.map(t => serializeType(t, active)),
               })
             : undefined,
     (type, active) =>

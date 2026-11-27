@@ -50,6 +50,13 @@ export const UNKNOWN_METHOD_NAME = NAME_PREFIX + UNKNOWN_NAME;
 export const TEMP_LOCAL_PREFIX = NAME_PREFIX;
 export const LEXICAL_ENV_NAME_PREFIX = TEMP_LOCAL_PREFIX + 'closures';
 
+// TypeID const
+/** @internal temp 表编码基址（bit30）：temp ID = TEMP_BASE + idx（idx ≥ 1）；0 恒为 DEFAULT（UnknownType，temp idx 0 的语义别名）。 */
+export const TEMP_TYPE_BASE = 0x40000000;
+
+/** @internal temp 编码标志位掩码。 */
+export const TEMP_TYPE_MASK = 0x40000000;
+
 // ArkTS version
 export const ARKTS_STATIC_MARK = 'use static';
 

@@ -22,7 +22,7 @@ import { FullPosition, LineColPosition } from './Position';
 import { ArkMetadata, ArkMetadataKind, ArkMetadataType } from '../model/ArkMetadata';
 import { StmtDefReplacer } from '../common/StmtDefReplacer';
 import { IRUtils } from '../common/IRUtils';
-import { AliasType, ArrayType, IntersectionType, TupleType, Type, UnionType } from './Type';
+import { AliasType, ArrayType, IntersectionType, TupleType, Type, UnionType, internChild, resolveChild } from './Type';
 import { ModifierType } from '../model/ArkBaseModel';
 import { AbstractTypeExpr } from './TypeExpr';
 
@@ -683,17 +683,34 @@ export class ArkThrowStmt extends Stmt {
  ```
  */
 export class ArkAliasTypeDefineStmt extends Stmt {
-    private aliasType: AliasType;
+    private aliasTypeID: number;
     private aliasTypeExpr: AliasTypeExpr;
 
-    constructor(aliasType: AliasType, typeAliasExpr: AliasTypeExpr) {
+    constructor(aliasType: AliasType, typeAliasExpr: AliasTypeExpr);
+    constructor(aliasTypeID: number, typeAliasExpr: AliasTypeExpr);
+    constructor(aliasTypeOrID: AliasType | number, typeAliasExpr: AliasTypeExpr) {
         super();
-        this.aliasType = aliasType;
+        this.aliasTypeID = typeof aliasTypeOrID === 'number' ? aliasTypeOrID : internChild(aliasTypeOrID);
         this.aliasTypeExpr = typeAliasExpr;
     }
 
     public getAliasType(): AliasType {
-        return this.aliasType;
+        return resolveChild(this.aliasTypeID) as AliasType;
+    }
+
+    /** @internal 持有点 ID 直读（拷贝构造等已有 ID 场景免反查）。 */
+    public getAliasTypeID(): number {
+        return this.aliasTypeID;
+    }
+
+    /** @internal 演进写回（推导期 alias 声明体 unclear → clear 时经工厂构造新实例替换持有）。 */
+    public setAliasType(aliasType: AliasType): void {
+        this.aliasTypeID = internChild(aliasType);
+    }
+
+    /** @internal 演进写回 ID 直通（演进点手头已有新 TypeID，免实例往返）。 */
+    public setAliasTypeID(id: number): void {
+        this.aliasTypeID = id;
     }
 
     public getAliasTypeExpr(): AliasTypeExpr {

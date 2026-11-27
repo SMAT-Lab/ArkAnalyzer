@@ -17,12 +17,25 @@ import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { BaseSignature, ClassSignature, FieldSignature } from '../model/ArkSignature';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { Local } from './Local';
-import { AnyType, ArrayType, ClassType, GenericType, LexicalEnvType, StringType, Type, UnknownType } from './Type';
+import {
+    AnyType,
+    ArrayType,
+    ClassType,
+    forEachHeldTypeID,
+    GenericType,
+    internChild,
+    LexicalEnvType,
+    resolveChild,
+    StringType,
+    Type,
+    UnknownType,
+} from './Type';
 import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkMethod } from '../model/ArkMethod';
 import { Stmt } from './Stmt';
 import { IRInference } from '../common/IRInference';
+import { TypeUtils } from '../../utils/TypeUtils';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'Ref');
 
@@ -35,6 +48,11 @@ export abstract class AbstractRef implements Value {
     abstract getUses(acc?: Value[]): Value[];
 
     abstract getType(): Type;
+
+    abstract getTypeID(): number;
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
         return this;
@@ -113,6 +131,10 @@ export class ArkArrayRef extends AbstractRef {
         }
     }
 
+    public getTypeID(): number {
+        return internChild(this.getType());
+    }
+
     public getUses(acc: Value[] = []): Value[] {
         acc.push(this.base);
         this.base.getUses(acc);
@@ -131,7 +153,9 @@ export abstract class AbstractFieldRef extends AbstractRef {
     private fieldSigID!: number;
     /**  @internal temp FieldSigID（索引表）。undefined = formal 路径。*/
     private tempFieldSigID?: number;
-    private realFieldTypes?: Type[];
+    private realGenericTypeIDs?: number[];
+    /** @internal 物化的泛型实例化结果 ID（字段声明类型 + 访问点实参的合成终值）。undefined = 未物化，读取回退动态合成。*/
+    private instantiatedTypeID?: number;
 
     constructor(fieldSignature: FieldSignature) {
         super();
@@ -140,6 +164,11 @@ export abstract class AbstractFieldRef extends AbstractRef {
 
     /** 首路径路由（构造器专用）：formal 只读命中 → 持 formal ID（栅栏精化）；miss → temp 登记。*/
     private route(fieldSignature: FieldSignature): void {
+        this.routeImpl(fieldSignature);
+        this.refreshInstantiation();
+    }
+
+    private routeImpl(fieldSignature: FieldSignature): void {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         if (fieldSignature.isUnclear()) {
             this.fieldSigID = -1;
@@ -150,10 +179,10 @@ export abstract class AbstractFieldRef extends AbstractRef {
         if (existingId !== -1) {
             const canonical = reg.fieldSigCanonicalizer.get(existingId)!;
             // formal 路由 + 单向精度栅栏。
-            const canonicalType = canonical.getType();
-            const incomingType = fieldSignature.getType();
-            if (TypeInference.isUnclearType(canonicalType) && !TypeInference.isUnclearType(incomingType)) {
-                canonical.setType(incomingType);
+            const canonicalTypeID = canonical.getTypeID();
+            const incomingTypeID = fieldSignature.getTypeID();
+            if (TypeUtils.shouldBeReplaced(canonicalTypeID, incomingTypeID)) {
+                canonical.setTypeID(incomingTypeID);
             }
             this.fieldSigID = existingId;
             this.tempFieldSigID = undefined;
@@ -222,35 +251,29 @@ export abstract class AbstractFieldRef extends AbstractRef {
                 return;
             }
             const oldDeclTempId = tempFieldSig.getDeclaringClassTempSigID();
+            const oldDeclTempSig = oldDeclTempId !== undefined ? reg.tempClassSigCanonicalizer.get(oldDeclTempId) : undefined;
             tempFieldSig.applyFields(fieldName, declaringOrID, type, staticFlag, namespaceDeclared);
             const existingId = reg.fieldSigCanonicalizer.getExistingId(tempFieldSig);
             if (existingId === -1) {
                 return;
             }
             const canonical = reg.fieldSigCanonicalizer.get(existingId)!;
-            if (canonical.getType().isUnclear() && !type.isUnclear()) {
+            if (TypeUtils.isUnclear(canonical.getTypeID()) && !type.isUnclear()) {
                 canonical.setType(type);
             }
             this.fieldSigID = existingId;
             this.tempFieldSigID = undefined;
             reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, existingId);
-            // declaring 联动：新值 declaring 为 formal class 时同步收敛 temp class 行。
-            const declSig = tempFieldSig.getDeclaringSignature();
-            if (oldDeclTempId !== undefined && declSig instanceof ClassSignature && !declSig.isUnclear()) {
-                const declFormalId = tempFieldSig.getDeclaringClassSigID();
-                if (declFormalId !== undefined && declFormalId > 0) {
-                    reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
-                }
-            }
+            AbstractFieldRef.linkDeclaringClassTemp(reg, tempFieldSig, oldDeclTempId, oldDeclTempSig);
             return;
         }
-        // b. 已毕业分支：只查不降级（低频路径——多轮推导的精化；probe 为值查载体，短命实例可接受）。
         if (this.fieldSigID >= 0) {
+            // b. 已毕业分支：只查不降级（低频路径——多轮推导的精化；probe 为值查载体，短命实例可接受）。
             const probe = AbstractFieldRef.buildFallbackSignature(fieldName, declaringOrID, type, staticFlag, namespaceDeclared);
             const existingId = reg.fieldSigCanonicalizer.getExistingId(probe);
             if (existingId !== -1) {
                 const canonical = reg.fieldSigCanonicalizer.get(existingId)!;
-                if (canonical.getType().isUnclear() && !type.isUnclear()) {
+                if (TypeUtils.isUnclear(canonical.getTypeID()) && !type.isUnclear()) {
                     canonical.setType(type);
                 }
                 this.fieldSigID = existingId;
@@ -259,6 +282,34 @@ export abstract class AbstractFieldRef extends AbstractRef {
         }
         // 防御兜底（理论不可达）。
         this.route(AbstractFieldRef.buildFallbackSignature(fieldName, declaringOrID, type, staticFlag, namespaceDeclared));
+
+        this.refreshInstantiation();
+    }
+
+    /**
+     * declaring 联动：新值 declaring 为 formal class 时同步收敛 temp class 行。
+     * 同名迁移限定：stub 是按名字共享的类型占位，跨名迁移（如 Object → ObjectConstructor）会偷换替换链语义，只在同名时收敛。
+     */
+    private static linkDeclaringClassTemp(
+        reg: SignatureCanonicalizerRegistry,
+        fieldSig: FieldSignature,
+        oldDeclTempId: number | undefined,
+        oldDeclTempSig: ClassSignature | undefined
+    ): void {
+        const declSig = fieldSig.getDeclaringSignature();
+        if (
+            oldDeclTempId === undefined ||
+            oldDeclTempSig === undefined ||
+            !(declSig instanceof ClassSignature) ||
+            declSig.isUnclear() ||
+            declSig.getClassName() !== oldDeclTempSig.getClassName()
+        ) {
+            return;
+        }
+        const declFormalId = fieldSig.getDeclaringClassSigID();
+        if (declFormalId !== undefined && declFormalId > 0) {
+            reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
+        }
     }
 
     /** @internal 兜底/probe 构造（联合类型按重载收窄分发；低频路径）。 */
@@ -270,9 +321,10 @@ export abstract class AbstractFieldRef extends AbstractRef {
         namespaceDeclared: boolean
     ): FieldSignature {
         if (typeof declaringOrID === 'number') {
+            const typeID = internChild(type);
             return namespaceDeclared
-                ? new FieldSignature(fieldName, declaringOrID, type, staticFlag, true)
-                : new FieldSignature(fieldName, declaringOrID, type, staticFlag);
+                ? new FieldSignature(fieldName, declaringOrID, typeID, staticFlag, true)
+                : new FieldSignature(fieldName, declaringOrID, typeID, staticFlag);
         }
         return new FieldSignature(fieldName, declaringOrID, type, staticFlag);
     }
@@ -291,13 +343,9 @@ export abstract class AbstractFieldRef extends AbstractRef {
             const tempId = this.tempFieldSigID;
             const S = reg.tempFieldSigCanonicalizer.get(tempId);
             if (S !== undefined) {
-                // declaring 联动（毕业的组成部分）：旧 declaring temp 行同步收敛，
-                // 共享该 declaring stub 的持有者经替换记录自动跟随。
                 const oldDeclTempId = S.getDeclaringClassTempSigID();
-                const declFormalId = canonical.getDeclaringClassSigID();
-                if (oldDeclTempId !== undefined && declFormalId !== undefined && declFormalId > 0) {
-                    reg.tempClassSigCanonicalizer.retireWithReplacement(oldDeclTempId, declFormalId);
-                }
+                const oldDeclTempSig = oldDeclTempId !== undefined ? reg.tempClassSigCanonicalizer.get(oldDeclTempId) : undefined;
+                AbstractFieldRef.linkDeclaringClassTemp(reg, canonical, oldDeclTempId, oldDeclTempSig);
                 reg.tempFieldSigCanonicalizer.retireWithReplacement(tempId, formalId);
             }
             // 行已划（共享链已被首毕业者收敛）：仅换编号（替换记录已登记）。
@@ -329,22 +377,66 @@ export abstract class AbstractFieldRef extends AbstractRef {
         return this.tempFieldSigID;
     }
 
-    /** @internal Get the generic instantiation real types of the field (Expr.realGenericTypes 同构)。 */
-    public getRealFieldTypes(): Type[] | undefined {
-        return this.realFieldTypes;
+    /** @internal 实例版：泛型实例化的实参列表（AbstractInvokeExpr.realGenericTypes 同构）。 */
+    public getRealGenericTypes(): Type[] | undefined {
+        return this.realGenericTypeIDs?.map(id => resolveChild(id));
     }
 
-    /** @internal Set the generic instantiation real types. */
-    public setRealFieldTypes(realTypes: Type[] | undefined): void {
-        this.realFieldTypes = realTypes;
+    /** @internal Set the generic instantiation real type IDs. */
+    public setRealGenericTypeIDs(ids?: number[]): void {
+        this.realGenericTypeIDs = ids;
+        this.refreshInstantiation();
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.instantiatedTypeID !== undefined) {
+            forEachHeldTypeID(this.instantiatedTypeID, fn);
+            return;
+        }
+        for (const id of this.realGenericTypeIDs ?? []) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public getType(): Type {
-        const type = this.getFieldSignature().getType();
-        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && this.realFieldTypes) {
-            return TypeInference.replaceTypeWithReal(type, this.realFieldTypes);
+        return resolveChild(this.getTypeID());
+    }
+
+    public getTypeID(): number {
+        if (this.instantiatedTypeID !== undefined) {
+            return this.instantiatedTypeID;
         }
-        return type;
+        return this.computeInstantiatedTypeID();
+    }
+
+    /**
+     * 未物化回退（ID 形态）：无实参时直读字段签名类型 ID（动态视图恒等于字段声明类型，
+     * intern 往返与签名内已 intern 的 ID 必然同值——零表操作）；泛型条件成立才现场合成。
+     */
+    private computeInstantiatedTypeID(): number {
+        if (this.realGenericTypeIDs === undefined) {
+            return this.getFieldSignature().getTypeID();
+        }
+        const type = this.getFieldSignature().getType();
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY)) {
+            return internChild(TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes()));
+        }
+        return this.getFieldSignature().getTypeID();
+    }
+
+    /** 签名就位/实参挂载时同步物化；无实参直接清除（免 getFieldSignature/checkType 全链）；字段声明类型不含泛形参时清除（读取回退动态视图）。 */
+    private refreshInstantiation(): void {
+        if (this.realGenericTypeIDs === undefined) {
+            this.instantiatedTypeID = undefined;
+            return;
+        }
+        const type = this.getFieldSignature().getType();
+        if (TypeInference.checkType(type, IS_GENERIC_OR_ANY)) {
+            this.instantiatedTypeID = internChild(TypeInference.replaceTypeWithReal(type, this.getRealGenericTypes()));
+        } else {
+            this.instantiatedTypeID = undefined;
+        }
     }
 }
 
@@ -423,12 +515,18 @@ export class ArkStaticFieldRef extends AbstractFieldRef {
 
 export class ArkParameterRef extends AbstractRef {
     private index: number;
-    private paramType: Type;
+    private paramTypeID: number;
 
-    constructor(index: number, paramType: Type) {
+    constructor(index: number, paramType: Type);
+    constructor(index: number, paramTypeID: number);
+    constructor(index: number, paramTypeOrID: Type | number) {
         super();
         this.index = index;
-        this.paramType = paramType;
+        if (typeof paramTypeOrID === 'number') {
+            this.paramTypeID = paramTypeOrID;
+        } else {
+            this.paramTypeID = internChild(paramTypeOrID);
+        }
     }
 
     public getIndex(): number {
@@ -440,11 +538,24 @@ export class ArkParameterRef extends AbstractRef {
     }
 
     public getType(): Type {
-        return this.paramType;
+        return resolveChild(this.paramTypeID);
+    }
+
+    public getTypeID(): number {
+        return this.paramTypeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.paramTypeID, fn);
     }
 
     public setType(newType: Type): void {
-        this.paramType = newType;
+        this.paramTypeID = internChild(newType);
+    }
+
+    public setTypeID(id: number): void {
+        this.paramTypeID = id;
     }
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
@@ -456,20 +567,35 @@ export class ArkParameterRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'parameter' + this.index + ': ' + this.paramType;
+        return 'parameter' + this.index + ': ' + this.getType();
     }
 }
 
 export class ArkThisRef extends AbstractRef {
-    private type: ClassType;
+    private typeID: number;
 
-    constructor(type: ClassType) {
+    constructor(type: ClassType);
+    constructor(typeID: number);
+    constructor(typeOrID: ClassType | number) {
         super();
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getType(): ClassType {
-        return this.type;
+        return resolveChild(this.typeID) as ClassType;
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -477,24 +603,43 @@ export class ArkThisRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'this: ' + this.type;
+        return 'this: ' + this.getType();
     }
 }
 
 export class ArkCaughtExceptionRef extends AbstractRef {
-    private type: Type;
+    private typeID: number;
 
-    constructor(type: Type) {
+    constructor(type: Type);
+    constructor(typeID: number);
+    constructor(typeOrID: Type | number) {
         super();
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public setType(newType: Type): void {
-        this.type = newType;
+        this.typeID = internChild(newType);
+    }
+
+    public setTypeID(id: number): void {
+        this.typeID = id;
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -502,7 +647,7 @@ export class ArkCaughtExceptionRef extends AbstractRef {
     }
 
     public toString(): string {
-        return 'caughtexception: ' + this.type;
+        return 'caughtexception: ' + this.getType();
     }
 }
 
@@ -527,7 +672,14 @@ export class GlobalRef extends AbstractRef {
     }
 
     public getType(): Type {
-        return this.ref?.getType() || UnknownType.getInstance();
+        return resolveChild(this.getTypeID());
+    }
+
+    public getTypeID(): number {
+        if (this.ref !== null) {
+            return this.ref.getTypeID();
+        }
+        return UnknownType.getInstanceID();
     }
 
     public getRef(): Value | null {
@@ -568,13 +720,19 @@ export class GlobalRef extends AbstractRef {
 export class ClosureFieldRef extends AbstractRef {
     private base: Local;
     private fieldName: string;
-    private type: Type;
+    private typeID: number;
 
-    constructor(base: Local, fieldName: string, type: Type) {
+    constructor(base: Local, fieldName: string, type: Type);
+    constructor(base: Local, fieldName: string, typeID: number);
+    constructor(base: Local, fieldName: string, typeOrID: Type | number) {
         super();
         this.base = base;
         this.fieldName = fieldName;
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getUses(acc?: Value[]): Value[] {
@@ -586,11 +744,24 @@ export class ClosureFieldRef extends AbstractRef {
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public setType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
+    }
+
+    public setTypeID(id: number): void {
+        this.typeID = id;
     }
 
     public getFieldName(): string {
@@ -602,16 +773,17 @@ export class ClosureFieldRef extends AbstractRef {
     }
 
     public inferType(arkMethod: ArkMethod): AbstractRef {
-        if (TypeInference.isUnclearType(this.type)) {
-            let type: Type | undefined = this.base.getType();
-            if (type instanceof LexicalEnvType) {
-                type = type
+        let typeID: number = this.getTypeID();
+        if (TypeUtils.isUnclear(typeID)) {
+            let baseType: Type = this.base.getType();
+            if (baseType instanceof LexicalEnvType) {
+                const newTypeID = baseType
                     .getClosures()
                     .find(c => c.getName() === this.fieldName)
-                    ?.getType();
-            }
-            if (type && !TypeInference.isUnclearType(type)) {
-                this.type = type;
+                    ?.getTypeID();
+                if (newTypeID && !TypeUtils.isUnclear(newTypeID)) {
+                    this.typeID = newTypeID;
+                }
             }
         }
         return this;

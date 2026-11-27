@@ -14,7 +14,7 @@
  */
 
 import { ClassSignature } from '../../../core/model/ArkSignature';
-import { ClassType, GenericType } from '../../../core/base/Type';
+import { ClassType } from '../../../core/base/Type';
 import { Builtin } from '../../../core/common/Builtin';
 
 /**
@@ -76,7 +76,7 @@ export class BuiltinCxx {
         return this.getBuiltinClassSignature(this.OBJECT);
     }
     public static get OBJECT_CLASS_TYPE(): ClassType {
-        return new ClassType(this.OBJECT_CLASS_SIGNATURE);
+        return Builtin.OBJECT_CLASS_TYPE;
     }
     public static get ARRAY_CLASS_SIGNATURE(): ClassSignature {
         return this.getBuiltinClassSignature(this.ARRAY);
@@ -91,7 +91,7 @@ export class BuiltinCxx {
         return this.getBuiltinClassSignature(this.REGEXP);
     }
     public static get REGEXP_CLASS_TYPE(): ClassType {
-        return new ClassType(this.REGEXP_CLASS_SIGNATURE);
+        return Builtin.REGEXP_CLASS_TYPE;
     }
 
     public static get ITERATOR_CLASS_SIGNATURE(): ClassSignature {
@@ -101,10 +101,10 @@ export class BuiltinCxx {
         return this.getBuiltinClassSignature(this.ITERATOR_RESULT);
     }
     public static get ITERATOR_CLASS_TYPE(): ClassType {
-        return new ClassType(this.ITERATOR_CLASS_SIGNATURE, [new GenericType('T')]);
+        return Builtin.ITERATOR_CLASS_TYPE;
     }
     public static get ITERATOR_RESULT_CLASS_TYPE(): ClassType {
-        return new ClassType(this.ITERATOR_RESULT_CLASS_SIGNATURE, [new GenericType('T')]);
+        return Builtin.ITERATOR_RESULT_CLASS_TYPE;
     }
 
     private static buildBuiltInClasses(): Set<string> {

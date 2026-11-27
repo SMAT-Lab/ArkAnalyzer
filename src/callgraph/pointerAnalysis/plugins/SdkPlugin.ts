@@ -103,7 +103,7 @@ export class SdkPlugin implements IPagPlugin {
 
         // Local
         args.forEach((arg) => {
-            let argInstance: Local = new Local(arg.getName(), arg.getType());
+            let argInstance: Local = new Local(arg.getName(), arg.getTypeID());
             argInstance.setDeclaringStmt(this.fakeSdkMethodParamDeclaringStmt);
             paramArr.push(argInstance);
         });
@@ -157,7 +157,6 @@ export class SdkPlugin implements IPagPlugin {
     }
 
     private addSDKMethodReturnArrayPagEdge(cs: ICallSite, callerCid: ContextID, calleeCid: ContextID, calleeMethod: ArkMethod, srcNodes: NodeID[]): void {
-        let returnType = calleeMethod.getReturnType() as ArrayType;
         let callstmt = cs.callStmt as ArkAssignStmt;
         let arraycidMap = this.sdkMethodReturnArrayMap.get(calleeMethod);
         if (!arraycidMap) {
@@ -176,6 +175,7 @@ export class SdkPlugin implements IPagPlugin {
                     newArrayExpr = new ArkNewArrayExpr(realtypes[0], staticInvokeExpr.getArg(0));
                 } else {
                     // create new array with base type
+                    let returnType = calleeMethod.getReturnType() as ArrayType;
                     newArrayExpr = new ArkNewArrayExpr(returnType.getBaseType(), staticInvokeExpr.getArg(0));
                 }
             }
@@ -195,7 +195,6 @@ export class SdkPlugin implements IPagPlugin {
     }
 
     private addSDKMethodReturnUnionPagEdge(cs: ICallSite, callerCid: ContextID, calleeCid: ContextID, calleeMethod: ArkMethod, srcNodes: NodeID[]): void {
-        let returnType = calleeMethod.getReturnType() as UnionType;
         let callstmt = cs.callStmt as ArkAssignStmt;
         let cidMap = this.sdkMethodReturnValueMap.get(calleeMethod);
         if (!cidMap) {
@@ -203,6 +202,7 @@ export class SdkPlugin implements IPagPlugin {
         }
         let newExpr = cidMap.get(calleeCid);
         if (!newExpr) {
+            let returnType = calleeMethod.getReturnType() as UnionType;
             let types = returnType.getTypes();
             for (let uniontype of types) {
                 if (uniontype instanceof AliasType && uniontype.getOriginalType() instanceof ClassType) {

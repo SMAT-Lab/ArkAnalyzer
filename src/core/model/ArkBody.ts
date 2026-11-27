@@ -15,7 +15,7 @@
 
 import { Local } from '../base/Local';
 import { Cfg } from '../graph/Cfg';
-import { AliasType } from '../base/Type';
+import { AliasType, internChild, resolveChild } from '../base/Type';
 import { Trap } from '../base/Trap';
 import { Value } from '../base/Value';
 import { ArkAliasTypeDefineStmt } from '../base/Stmt';
@@ -25,12 +25,17 @@ export class ArkBody {
     private locals: Map<string, Local>;
     private usedGlobals?: Map<string, Value>;
     private cfg: Cfg;
-    private aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
+    private aliasTypeMap?: Map<string, [number, ArkAliasTypeDefineStmt]>;
     private traps?: Trap[];
 
     constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap[]) {
         this.cfg = cfg;
-        this.aliasTypeMap = aliasTypeMap;
+        if (aliasTypeMap !== undefined) {
+            this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
+            aliasTypeMap.forEach((entry, name) => {
+                this.aliasTypeMap!.set(name, [internChild(entry[0]), entry[1]]);
+            });
+        }
         this.locals = new Map<string, Local>();
         locals.forEach(local => this.locals.set(local.getName(), local));
         this.traps = traps;
@@ -65,14 +70,36 @@ export class ArkBody {
         this.cfg = cfg;
     }
 
+    /**
+     * @deprecated 内部已迁移至 {@link getAliasTypeMapIDs} 与 {@link setAliasType}；本方法返回实例视图副本，
+     * 对返回值的写入不会同步到 ArkBody。
+     */
     public getAliasTypeMap(): Map<string, [AliasType, ArkAliasTypeDefineStmt]> | undefined {
+        if (this.aliasTypeMap === undefined) {
+            return undefined;
+        }
+        const view = new Map<string, [AliasType, ArkAliasTypeDefineStmt]>();
+        this.aliasTypeMap.forEach((entry, name) => {
+            view.set(name, [resolveChild(entry[0]) as AliasType, entry[1]]);
+        });
+        return view;
+    }
+
+    public getAliasTypeMapIDs(): Map<string, [number, ArkAliasTypeDefineStmt]> | undefined {
         return this.aliasTypeMap;
     }
 
+    public setAliasType(name: string, aliasTypeID: number, stmt: ArkAliasTypeDefineStmt): void {
+        if (this.aliasTypeMap === undefined) {
+            this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
+        }
+        this.aliasTypeMap.set(name, [aliasTypeID, stmt]);
+    }
+
     public getAliasTypeByName(name: string): AliasType | null {
-        const aliasTypeInfo: [AliasType, ArkAliasTypeDefineStmt] | undefined = this.aliasTypeMap?.get(name);
+        const aliasTypeInfo = this.aliasTypeMap?.get(name);
         if (aliasTypeInfo) {
-            return aliasTypeInfo[0];
+            return resolveChild(aliasTypeInfo[0]) as AliasType;
         }
         return null;
     }

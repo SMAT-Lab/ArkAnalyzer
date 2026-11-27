@@ -527,8 +527,8 @@ export class SourceTransformer {
     }
 
     private unclearReferenceType2string(type: UnclearReferenceType): string {
-        let genericTypes = type.getGenericTypes();
-        if (genericTypes.length > 0) {
+        const genericTypes = type.getRealGenericTypes();
+        if (genericTypes && genericTypes.length > 0) {
             return `${type.getName()}<${genericTypes.map(value => this.typeToString(value)).join(', ')}>`;
         }
         return type.getName();

@@ -214,4 +214,75 @@ describe('Canonicalizer Test', () => {
         }
         expect(c.getStats().bucketCount).toBeGreaterThan(0);
     });
+
+    it('numberWithEquality chain walk skips a removed slot at the chain head', () => {
+        interface Named {
+            name: string;
+        }
+        const c = new Canonicalizer<Named>(
+            p => 1, // same key => same hash bucket => forced chain
+            (a, b) => a.name === b.name
+        );
+        const first: Named = { name: 'first' };
+        const second: Named = { name: 'second' };
+        const idFirst = c.getId(first);
+        const idSecond = c.getId(second);
+        expect(idSecond).not.toBe(idFirst);
+
+        c.removeAt(idFirst); // remove the chain head slot
+
+        expect(c.getExistingId(second)).toBe(idSecond); // live row still hit through the removed slot
+        expect(c.getExistingId({ name: 'first' })).toBe(-1); // removed value must not match
+        const reId = c.getId({ name: 'first' }); // re-register equal value => fresh ID
+        expect(reId).not.toBe(idFirst);
+        expect(reId).toBeGreaterThan(idSecond);
+        expect(c.get(reId)!.name).toBe('first');
+    });
+
+    it('numberWithEquality chain walk skips a removed slot in the middle of the chain', () => {
+        interface Named {
+            name: string;
+        }
+        const c = new Canonicalizer<Named>(
+            p => 1,
+            (a, b) => a.name === b.name
+        );
+        const a1: Named = { name: 'a1' };
+        const b1: Named = { name: 'b1' };
+        const c1: Named = { name: 'c1' };
+        const idA = c.getId(a1);
+        const idB = c.getId(b1);
+        const idC = c.getId(c1);
+        expect(idC).toBeGreaterThan(idB);
+        expect(idB).toBeGreaterThan(idA);
+
+        c.removeAt(idB); // remove the middle link
+
+        expect(c.getExistingId(c1)).toBe(idC); // tail reached through the removed middle
+        expect(c.getExistingId(a1)).toBe(idA); // head still reachable
+        expect(c.getExistingId({ name: 'b1' })).toBe(-1);
+        expect(c.getId({ name: 'b1' })).not.toBe(idB); // fresh ID on re-register
+    });
+
+    it('numberWithEquality registers new values after the whole chain is removed', () => {
+        interface Named {
+            name: string;
+        }
+        const c = new Canonicalizer<Named>(
+            p => 1,
+            (a, b) => a.name === b.name
+        );
+        const id1 = c.getId({ name: 'one' });
+        const id2 = c.getId({ name: 'two' });
+        c.removeAt(id1);
+        c.removeAt(id2);
+
+        const fresh: Named = { name: 'fresh' };
+        const idFresh = c.getId(fresh); // chain walk passes two removed slots, appends
+        expect(idFresh).toBeGreaterThan(id2);
+        expect(c.getExistingId(fresh)).toBe(idFresh);
+        expect(c.get(idFresh)).toBe(fresh);
+        expect(c.getExistingId({ name: 'one' })).toBe(-1);
+        expect(c.getExistingId({ name: 'two' })).toBe(-1);
+    });
 });

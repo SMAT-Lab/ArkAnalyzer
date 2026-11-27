@@ -15,7 +15,7 @@
 
 import { ArkParameterRef, ArkThisRef } from '../base/Ref';
 import { ArkAssignStmt, ArkReturnStmt, ArkReturnVoidStmt, Stmt } from '../base/Stmt';
-import { FunctionType, GenericType, Type } from '../base/Type';
+import { forEachHeldTypeID, FunctionType, GenericType, Type, internChild, resolveChild } from '../base/Type';
 import { Value } from '../base/Value';
 import { Cfg } from '../graph/Cfg';
 import { ViewTree } from '../graph/ViewTree';
@@ -82,7 +82,8 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     /** The full positions of the method declarations (for interface/abstract methods with separate declarations). */
     private declareOriginFullPositions?: FullPosition[];
 
-    private genericTypes?: GenericType[];
+    /** @internal 泛形参声明组的 TypeID 存储（模型层引用消除，D2-6"引用全部经表"）。实例视图经 {@link getGenericTypes} 反查。 */
+    private genericTypeIDs?: number[];
     private sourceCode?: string;
 
     private body?: ArkBody;
@@ -412,7 +413,11 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     }
 
     public getReturnType(): Type {
-        return this.getSignature().getType();
+        return resolveChild(this.getReturnTypeID());
+    }
+
+    public getReturnTypeID(): number {
+        return this.getSignature().getReturnTypeID();
     }
 
     /**
@@ -646,15 +651,47 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     }
 
     public getGenericTypes(): GenericType[] | undefined {
-        return this.genericTypes;
+        return this.genericTypeIDs?.map(id => resolveChild(id) as GenericType);
+    }
+
+    public getGenericTypeIDs(): number[] | undefined {
+        return this.genericTypeIDs !== undefined ? [...this.genericTypeIDs] : undefined;
+    }
+
+    public getGenericTypeIDWithName(name: string): number | undefined {
+        if (this.genericTypeIDs === undefined) {
+            return undefined;
+        }
+        for (const id of this.genericTypeIDs) {
+            const gTypeName = (resolveChild(id) as GenericType).getName();
+            if (gTypeName === name) {
+                return id;
+            }
+        }
+        return undefined;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.genericTypeIDs === undefined) {
+            return;
+        }
+        for (const id of this.genericTypeIDs) {
+            forEachHeldTypeID(id, fn);
+        }
     }
 
     public isGenericsMethod(): boolean {
-        return this.genericTypes !== undefined;
+        return this.genericTypeIDs !== undefined;
     }
 
     public setGenericTypes(genericTypes: GenericType[]): void {
-        this.genericTypes = genericTypes;
+        this.genericTypeIDs = genericTypes.map(t => internChild(t));
+    }
+
+    /** @internal 已持 TypeID 的调用方直通入口（免反查再 intern 往返）。 */
+    public setGenericTypeIDs(genericTypeIDs: number[]): void {
+        this.genericTypeIDs = [...genericTypeIDs];
     }
 
     public getBodyBuilder(): BodyBuilder | undefined {

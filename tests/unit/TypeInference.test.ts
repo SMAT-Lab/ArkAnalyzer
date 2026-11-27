@@ -32,7 +32,7 @@ import {
 import { OperandOriginalPositions_Expect_IR } from '../resources/inferType/IRChange/OperandOriginalPositionsExpect';
 import { testMethodStmts } from './common';
 import { ArkIRFilePrinter } from '../../src/save/arkir/ArkIRFilePrinter';
-import { SignatureCanonicalizerRegistry } from '../../src/core/common/SignatureCanonicalizerRegistry';
+import { SignatureCanonicalizerRegistry } from '../../src';
 
 describe('StaticSingleAssignmentFormer Test', () => {
     let scene: Scene;
@@ -56,7 +56,7 @@ describe('StaticSingleAssignmentFormer Test', () => {
 
         const spy = vi.spyOn(method, 'getBody');
         TypeInference.inferTypeInMethod(method);
-        expect(spy).toHaveBeenCalledTimes(10);
+        expect(spy).toHaveBeenCalledTimes(14);
     });
 
     it('inferSimpleTypeInMethod case', () => {
@@ -100,8 +100,8 @@ describe('Infer Method Return Type', () => {
         assert.isNotNull(signature);
         TypeInference.inferSignatureReturnType(signature!, method!);
         expect(signature?.toString()).toEqual('@inferType/inferSample.ts: Sample.constructor()');
-        assert.isTrue(signature?.getType() instanceof ClassType);
-        expect(signature?.getType().toString()).toEqual('@inferType/inferSample.ts: Sample');
+        assert.isTrue(signature?.getReturnType() instanceof ClassType);
+        expect(signature?.getReturnType().toString()).toEqual('@inferType/inferSample.ts: Sample');
     });
 
     it('declare method return type infer case', () => {
@@ -115,18 +115,18 @@ describe('Infer Method Return Type', () => {
         assert.isDefined(signatures);
         assert.isNotNull(signatures);
         expect((signatures as MethodSignature[])[0].toString()).toEqual('@inferType/inferSample.ts: Sample.sampleMethod()');
-        assert.isTrue((signatures as MethodSignature[])[0].getType() instanceof ClassType);
-        expect((signatures as MethodSignature[])[0].getType().toString()).toEqual('@inferType/inferSample.ts: Sample');
+        assert.isTrue((signatures as MethodSignature[])[0].getReturnType() instanceof ClassType);
+        expect((signatures as MethodSignature[])[0].getReturnType().toString()).toEqual('@inferType/inferSample.ts: Sample');
         expect((signatures as MethodSignature[])[1].toString()).toEqual('@inferType/inferSample.ts: Sample.sampleMethod(number)');
-        assert.isTrue((signatures as MethodSignature[])[1].getType() instanceof ClassType);
-        expect((signatures as MethodSignature[])[1].getType().toString()).toEqual('@inferType/inferSample.ts: Sample');
+        assert.isTrue((signatures as MethodSignature[])[1].getReturnType() instanceof ClassType);
+        expect((signatures as MethodSignature[])[1].getReturnType().toString()).toEqual('@inferType/inferSample.ts: Sample');
 
         let signature = method?.getImplementationSignature();
         assert.isDefined(signature);
         assert.isNotNull(signature);
         expect(signature?.toString()).toEqual('@inferType/inferSample.ts: Sample.sampleMethod(number)');
-        assert.isTrue(signature?.getType() instanceof ClassType);
-        expect(signature?.getType().toString()).toEqual('@inferType/inferSample.ts: Sample');
+        assert.isTrue(signature?.getReturnType() instanceof ClassType);
+        expect(signature?.getReturnType().toString()).toEqual('@inferType/inferSample.ts: Sample');
     });
 
     it('method return with any type infer case', () => {

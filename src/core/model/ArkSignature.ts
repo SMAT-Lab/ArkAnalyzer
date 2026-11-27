@@ -14,7 +14,7 @@
  */
 
 import { transfer2UnixPath } from '../../utils/pathTransfer';
-import { ClassType, Type, UnknownType } from '../base/Type';
+import { ClassType, forEachHeldTypeID, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
 import { MethodParameter } from './builder/ArkMethodBuilder';
 import {
     ANONYMOUS_CLASS_PREFIX,
@@ -42,6 +42,9 @@ export class FileSignature {
     private projectName: string;
     private fileName: string;
     private readonly hashCode: number;
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): FileSignature {
@@ -102,6 +105,9 @@ export class NamespaceSignature {
     private namespaceName: string;
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
     private declaringNamespaceSigID?: number;
     private readonly hashCode: number;
@@ -270,6 +276,15 @@ export class ClassSignature {
     private className: string;
     /** @internal Formal FileSigID for the declaring file. */
     private declaringFileSigID: number;
+
+    /** classTypeID 是懒缓存，若其存在则回调。 */
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.classTypeID !== undefined) {
+            fn(this.classTypeID);
+        }
+    }
+
     /** @internal Formal NamespaceSigID for the declaring namespace. undefined = none (top-level). */
     private declaringNamespaceSigID?: number;
     /**
@@ -277,6 +292,8 @@ export class ClassSignature {
      * The constructor assigns through {@link recomputeHashCode} (TS cannot verify, hence `!`).
      */
     private hashCode!: number;
+    /** @internal 该签名对应 ClassType 的 TypeID 懒缓存；undefined = 未缓存。首次 {@link getClassTypeID} 时落缓存；同代身份变异路径（probe 复用/setClassName）负责置空。 */
+    private classTypeID?: number;
 
     private static readonly logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ClassSignature');
 
@@ -414,14 +431,12 @@ export class ClassSignature {
         p.className = className;
         p.declaringFileSigID = declaringFileSigID;
         p.declaringNamespaceSigID = declaringNamespaceSigID;
+        p.classTypeID = undefined;
         p.recomputeHashCode();
         return p;
     }
 
-    /**
-     *
-     * @returns The name of the declare class.
-     */
+    /** @returns The name of the declare class. */
     public getDeclaringClassName(): string {
         if (this.className.startsWith(ANONYMOUS_CLASS_PREFIX)) {
             let temp = this.className;
@@ -440,10 +455,23 @@ export class ClassSignature {
      */
     public setClassName(className: string): void {
         this.className = className;
+        this.classTypeID = undefined;
     }
 
+    public getClassTypeID(): number {
+        if (this.classTypeID === undefined) {
+            this.classTypeID = ClassType.getOrCreate(this);
+        }
+        return this.classTypeID;
+    }
+
+    public getClassType(): ClassType {
+        return resolveChild(this.getClassTypeID()) as ClassType;
+    }
+
+    /** @deprecated 请改用 {@link getClassType}。 */
     public getType(): ClassType {
-        return new ClassType(this);
+        return resolveChild(this.getClassTypeID()) as ClassType;
     }
 
     public toString(): string {
@@ -591,7 +619,7 @@ export type BaseSignature = ClassSignature | NamespaceSignature;
 
 export class FieldSignature {
     private fieldName: string;
-    private type: Type;
+    private typeID: number;
     private staticFlag: boolean;
     /**
      * @internal 构造期按值固化；改写同步更新（就地演进原语——值与 hash 始终一致，不破坏 hash/equals 契约）。
@@ -618,28 +646,35 @@ export class FieldSignature {
      * @deprecated Pass formal SigIDs (plus optional temp ClassSigID) instead.
      */
     constructor(fieldName: string, declaringSignature: BaseSignature, type: Type, staticFlag?: boolean);
+    constructor(fieldName: string, declaringSignature: BaseSignature, type: number, staticFlag?: boolean);
     /**
      * Build from SigIDs. Formal: `(name, classSigID, type, staticFlag?)` with classSigID >= 0.
      * Temp: `(name, -1, type, staticFlag, false, tempClassSigID)` — classSigID = -1 marks unclear.
      */
-    constructor(fieldName: string, declaringClassSigID: number, type: Type, staticFlag?: boolean, namespaceDeclared?: false, declaringClassTempSigID?: number);
+    constructor(fieldName: string, declareClassSigID: number, type: number, staticFlag?: boolean, namespaceDeclared?: false, declaringClassTempSigID?: number);
     /**
      * Build directly from the declaring namespace's formal NamespaceSigID (must already be
      * interned). The trailing literal `true` disambiguates the namespace ID space from the
      * class ID space. Note: staticFlag is required in this overload (TS optional-parameter
      * ordering).
      */
-    constructor(fieldName: string, declaringNamespaceSigID: number, type: Type, staticFlag: boolean, namespaceDeclared: true);
+    constructor(fieldName: string, declaringNamespaceSigID: number, type: number, staticFlag: boolean, namespaceDeclared: true);
     constructor(
         fieldName: string,
         declaringOrID: BaseSignature | number,
-        type: Type,
+        type: Type | number,
         staticFlag: boolean = false,
         namespaceDeclared?: boolean,
         declaringClassTempSigID?: number
     ) {
         this.fieldName = fieldName;
-        this.type = type;
+
+        if (typeof type === 'number') {
+            this.typeID = type;
+        } else {
+            this.typeID = internChild(type);
+        }
+
         this.staticFlag = staticFlag;
         if (typeof declaringOrID === 'number' && !namespaceDeclared) {
             // Class-side SigID path: direct field assignment (formal or temp via optional param).
@@ -707,10 +742,10 @@ export class FieldSignature {
     private static probeInstance: FieldSignature | undefined;
 
     /**
-     * @internal Shared mutable probe for existence-check lookups (getFieldWithName and
+     * @internal Shared mutable TypeID probe for existence-check lookups (getFieldWithName and
      * friends). Consume the result in a single expression; never store or intern it.
      */
-    public static probe(fieldName: string, declaringClassSigID: number, type: Type, staticFlag: boolean): FieldSignature {
+    public static probeByTypeID(fieldName: string, declaringClassSigID: number, type: number, staticFlag: boolean): FieldSignature {
         let p = FieldSignature.probeInstance;
         if (p === undefined) {
             p = new FieldSignature(fieldName, declaringClassSigID, type, staticFlag);
@@ -719,6 +754,11 @@ export class FieldSignature {
         }
         p.applyFields(fieldName, declaringClassSigID, type, staticFlag, false);
         return p;
+    }
+
+    /** @deprecated Use {@link probeByTypeID}; retained for downstream API compatibility. */
+    public static probe(fieldName: string, declaringClassSigID: number, type: Type, staticFlag: boolean): FieldSignature {
+        return this.probeByTypeID(fieldName, declaringClassSigID, internChild(type), staticFlag);
     }
 
     /** @internal 按当前字段值重算 hash（applyFields 就地演进后调用，值与 hash 保持一致）。 */
@@ -736,9 +776,20 @@ export class FieldSignature {
      * @internal 参数式就地演进原语——不经过中间实例 N，直接按参数赋值字段 + 解析 declaring + 重算 hash（编号不变）。供持有者更新入口的参数式路径
      * （决策表"未毕业抄写"分支的零分配版）使用。
      */
-    public applyFields(fieldName: string, declaringOrID: BaseSignature | number, type: Type, staticFlag: boolean, namespaceDeclared: boolean = false): void {
+    public applyFields(
+        fieldName: string,
+        declaringOrID: BaseSignature | number,
+        type: Type | number,
+        staticFlag: boolean,
+        namespaceDeclared: boolean = false
+    ): void {
         this.fieldName = fieldName;
-        this.type = type;
+        if (typeof type === 'number') {
+            this.typeID = type;
+        } else {
+            this.typeID = internChild(type);
+        }
+
         this.staticFlag = staticFlag;
         this.setDeclaringFields(declaringOrID, namespaceDeclared);
         this.recomputeHashCode();
@@ -801,7 +852,16 @@ export class FieldSignature {
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.typeID, fn);
     }
 
     public isStatic(): boolean {
@@ -810,7 +870,11 @@ export class FieldSignature {
 
     // temp for being compatible with existing type inference
     public setType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
+    }
+
+    public setTypeID(id: number): void {
+        this.typeID = id;
     }
 
     // temp for being compatible with existing type inference
@@ -877,13 +941,13 @@ export class FieldSignature {
 export class MethodSubSignature {
     private methodName: string;
     private parameters: MethodParameter[];
-    private returnType: Type;
+    private returnTypeID: number;
     private staticFlag: boolean;
 
-    constructor(methodName: string, parameters: MethodParameter[], returnType: Type, staticFlag: boolean = false) {
+    constructor(methodName: string, parameters: MethodParameter[], returnTypeOrID: Type | number, staticFlag: boolean = false) {
         this.methodName = methodName;
         this.parameters = parameters;
-        this.returnType = returnType;
+        this.returnTypeID = typeof returnTypeOrID === 'number' ? returnTypeOrID : internChild(returnTypeOrID);
         this.staticFlag = staticFlag;
     }
 
@@ -898,10 +962,10 @@ export class MethodSubSignature {
     /**
      * @internal Replace the parameter list.
      *
-     * Parameter NAMES are not part of the signature identity (hash/equals/toString only use
+     * Parameter NAMES are not part of the signature identity (hash/equals only use
      * parameter types), so distinct declarations/implementations of the same method share one
      * canonical signature instance. The implementation side is the authority for body-local
-     * generation, so its parameter names are refreshed onto the canonical instance.
+     * parameter names, so they are refreshed onto the canonical instance.
      */
     public setParameters(parameters: MethodParameter[]): void {
         this.parameters = parameters;
@@ -916,11 +980,27 @@ export class MethodSubSignature {
     }
 
     public getReturnType(): Type {
-        return this.returnType;
+        return resolveChild(this.returnTypeID);
+    }
+
+    public getReturnTypeID(): number {
+        return this.returnTypeID;
+    }
+
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        forEachHeldTypeID(this.returnTypeID, fn);
+        for (const parameter of this.parameters) {
+            parameter.forEachHeldTypeID(fn);
+        }
     }
 
     public setReturnType(returnType: Type): void {
-        this.returnType = returnType;
+        this.returnTypeID = internChild(returnType);
+    }
+
+    public setReturnTypeID(id: number): void {
+        this.returnTypeID = id;
     }
 
     public isStatic(): boolean {
@@ -960,22 +1040,19 @@ function methodSubSignatureValueEquals(a: MethodSubSignature, b: MethodSubSignat
     if (a.getMethodName() !== b.getMethodName()) {
         return false;
     }
-    const ap = a.getParameters();
-    const bp = b.getParameters();
-    if (ap.length !== bp.length) {
+    const aParam = a.getParameters();
+    const bParam = b.getParameters();
+    if (aParam.length !== bParam.length) {
         return false;
     }
-    for (let i = 0; i < ap.length; i++) {
-        const at = ap[i]?.getType();
-        const bt = bp[i]?.getType();
-        if (at === bt) {
-            continue;
-        }
-        if ((at?.toString() ?? UnknownType.getInstance().toString()) !== (bt?.toString() ?? UnknownType.getInstance().toString())) {
+    for (let i = 0; i < aParam.length; i++) {
+        const aTypeID = aParam[i].getTypeID();
+        const bTypeID = bParam[i].getTypeID();
+        if (aTypeID !== bTypeID) {
             return false;
         }
     }
-    return a.getReturnType().toString() === b.getReturnType().toString();
+    return a.getReturnTypeID() === b.getReturnTypeID();
 }
 
 /**
@@ -988,6 +1065,9 @@ export class MethodSignature {
     /** @internal Formal ClassSigID for the declaring class. -1 = unclear (temp-held). */
     private declaringClassSigID: number;
     private declaringClassTempSigID?: number;
+
+    /** @internal 该签名对应 FunctionType 的 TypeID 懒缓存；undefined = 未缓存。首次 {@link getFunctionTypeID} 时落缓存（身份字段构造期固化，参数/返回类型的就地演进不影响 FunctionType 身份，无需置空路径）。 */
+    private functionTypeID?: number;
 
     private static readonly logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'MethodSignature');
 
@@ -1095,8 +1175,37 @@ export class MethodSignature {
         return this.methodSubSignature;
     }
 
+    public getFunctionTypeID(): number {
+        if (this.functionTypeID === undefined) {
+            this.functionTypeID = FunctionType.getOrCreate(this);
+        }
+        return this.functionTypeID;
+    }
+
+    /** functionTypeID 是懒缓存，若其存在则需要加入结果。 */
+    /** @internal */
+    public forEachHeldTypeID(fn: (id: number) => void): void {
+        if (this.functionTypeID !== undefined) {
+            forEachHeldTypeID(this.functionTypeID, fn);
+        }
+        this.methodSubSignature.forEachHeldTypeID(fn);
+    }
+
+    public getFunctionType(): FunctionType {
+        return SignatureCanonicalizerRegistry.getInstance().getTypeById(this.getFunctionTypeID()) as FunctionType;
+    }
+
+    public getReturnType(): Type {
+        return resolveChild(this.getReturnTypeID());
+    }
+
+    public getReturnTypeID(): number {
+        return this.methodSubSignature.getReturnTypeID();
+    }
+
+    /** @deprecated 语义为返回类型且与其他签名的 getType 不同构；请改用 {@link getReturnType}。 */
     public getType(): Type {
-        return this.methodSubSignature.getReturnType();
+        return this.getReturnType();
     }
 
     public toString(ptrName?: string, visited?: Set<Type>): string {
@@ -1185,6 +1294,11 @@ export class AliasTypeSignature {
 
     public getDeclaringMethodSignature(): MethodSignature {
         return this.declaringMethodSignature;
+    }
+
+    /** alias 类型签名身份投影（name + 声明方法签名维度；未入 canonicalizer，仅作 AliasType 值身份分量）。 */
+    public getHashCode(): number {
+        return hashCombineU32(hashString32(this.name), this.declaringMethodSignature.getHashCode());
     }
 
     public toString(visited?: Set<Type>): string {

@@ -46,6 +46,7 @@ import { ValueUtil } from './core/common/ValueUtil';
 import { InferenceManager } from './core/inference/Inference';
 import { IRInference } from './core/common/IRInference';
 import { ModuleUtils } from './utils/ModuleUtils';
+import { collectTypeUsage, getTypeUsageSummary } from './utils/SceneTypeUsageScanner';
 import { Canonicalizer } from './utils/Canonicalizer';
 import { ModuleDepGraph } from './core/graph/ModuleDepGraph';
 import { SignatureCanonicalizerRegistry } from './core/common/SignatureCanonicalizerRegistry';
@@ -948,12 +949,21 @@ export class Scene {
         if (this.buildStage < SceneBuildStage.TYPE_INFERRED) {
             this.buildStage = SceneBuildStage.TYPE_INFERRED;
         }
+        // Type 使用扫描在 dispose 链与 Validator 之前——计数就位后 TY1 的锚定校验（hasUseCounts）
+        // 同批生效；dispose 前完成观测记录。
+        collectTypeUsage();
+        logger.info(getTypeUsageSummary('post-infer'));
+        const sweptTempRows = SignatureCanonicalizerRegistry.getInstance().typeCanonicalizer.sweepTemp();
+        logger.info(`[TypeSweep] removed ${sweptTempRows} temp rows`);
+        this.stageStatistics?.recordTypeUsageStats('post-infer', sweptTempRows);
         this.checkTempSignatureCompleteness();
         if (this.getOptions().validateCanonicalizers === true) {
             CanonicalizerValidator.validateAll();
+            this.stageStatistics?.recordTypeValidationStats('post-infer');
         }
         SdkUtils.dispose();
         ModuleUtils.dispose();
+        ModelUtils.dispose();
         ValueUtil.dispose();
         clearCxxTypeStringCache();
         this.stageStatistics?.endStage(StageName.InferTypesFinalize);

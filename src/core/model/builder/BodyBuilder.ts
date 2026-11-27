@@ -24,7 +24,17 @@ import { LEXICAL_ENV_NAME_PREFIX, NAME_DELIMITER, NAME_PREFIX } from '../../comm
 import { SignatureCanonicalizerRegistry } from '../../common/SignatureCanonicalizerRegistry';
 import { ArkParameterRef, ArkStaticFieldRef, ClosureFieldRef, GlobalRef } from '../../base/Ref';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt } from '../../base/Stmt';
-import { AliasType, ArrayType, ClosureType, FunctionType, LexicalEnvType, Type, UnclearReferenceType, UnionType } from '../../base/Type';
+import {
+    ArrayType,
+    ClosureType,
+    FunctionType,
+    internChild,
+    LexicalEnvType,
+    resolveChild,
+    Type,
+    UnclearReferenceType,
+    UnionType,
+} from '../../base/Type';
 import { AbstractInvokeExpr, ArkPtrInvokeExpr } from '../../base/Expr';
 import { FullPosition } from '../../base/Position';
 
@@ -132,8 +142,7 @@ export class BodyBuilder {
         const nestedMethod = childrenChain.parent;
         const nestedSignature = nestedMethod.getImplementationSignature();
         if (nestedSignature !== null && usedClosures !== null && usedClosures.length > 0) {
-            let lexicalEnv = new LexicalEnvType(nestedSignature, usedClosures);
-            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, lexicalEnv);
+            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, LexicalEnvType.getOrCreate(nestedSignature, usedClosures));
             baseLocals.set(closuresLocal.getName(), closuresLocal);
             this.updateNestedMethodWithClosures(nestedMethod, closuresLocal);
         } else if (usedClosures === null || usedClosures.length === 0) {
@@ -227,33 +236,34 @@ export class BodyBuilder {
         }
     }
 
-    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): void {
+    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): void {
         for (let local of locals.values()) {
-            const newType = this.inferUnclearReferenceTypeWithTypeAlias(local.getType(), typeAliases);
-            if (newType !== null) {
-                local.setType(newType);
+            const newTypeID = this.inferUnclearReferenceTypeWithTypeAlias(local.getType(), typeAliases);
+            if (newTypeID !== null) {
+                local.setTypeID(newTypeID);
             }
         }
     }
 
-    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): Type | null {
+    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): number | null {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
-                localType.setBaseType(typeAlias[0]);
-                return localType;
+                return ArrayType.getOrCreate(typeAlias[0], localType.getDimension(), localType.getReadonlyFlag());
             }
             return null;
         }
         if (localType instanceof UnionType) {
-            const optionTypes = localType.getTypes();
-            for (let i = 0; i < optionTypes.length; i++) {
-                const newType = this.inferUnclearReferenceTypeWithTypeAlias(optionTypes[i], typeAliases);
-                if (newType !== null) {
-                    optionTypes[i] = newType;
+            const evolvedTypes = [...localType.getTypeIDs()];
+            let changed = false;
+            for (let i = 0; i < evolvedTypes.length; i++) {
+                const newTypeID = this.inferUnclearReferenceTypeWithTypeAlias(resolveChild(evolvedTypes[i]), typeAliases);
+                if (newTypeID !== null) {
+                    evolvedTypes[i] = newTypeID;
+                    changed = true;
                 }
             }
-            return localType;
+            return changed ? UnionType.getOrCreate(evolvedTypes, localType.getCurrTypeID()) : internChild(localType);
         }
         if (localType instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get(localType.getName());
@@ -316,10 +326,13 @@ export class BodyBuilder {
         const nestedMethod = nestedChain.parent;
         const params = nestedMethod.getSubSignature().getParameters();
         const globals = nestedMethod.getBodyBuilder()?.getGlobals();
-        if (params.length > 0 && params[0].getType() instanceof LexicalEnvType && globals !== undefined) {
-            const closures = (params[0].getType() as LexicalEnvType).getClosures();
-            for (let closure of closures) {
-                globals.delete(closure.getName());
+        if (globals !== undefined && params.length > 0) {
+            const firstParamType = params[0].getType();
+            if (firstParamType instanceof LexicalEnvType) {
+                const closures = firstParamType.getClosures();
+                for (let closure of closures) {
+                    globals.delete(closure.getName());
+                }
             }
         }
 
@@ -336,10 +349,18 @@ export class BodyBuilder {
 
     // 对嵌套函数中的UnclearReferenceType类型的变量进行类型推导，类型是否为外层函数中定义的类型别名
     private inferTypesDefineInOuter(outerMethod: ArkMethod, childrenChain: NestedMethodChain): void {
-        const typeAliases = outerMethod.getBody()?.getAliasTypeMap();
+        const typeAliases = outerMethod.getBody()?.getAliasTypeMapIDs();
         const nestedLocals = childrenChain.parent.getBody()?.getLocals();
         if (typeAliases !== undefined && nestedLocals !== undefined) {
             this.updateLocalTypesWithTypeAlias(nestedLocals, typeAliases);
+        }
+        if (typeAliases !== undefined) {
+            for (const param of childrenChain.parent.getSubSignature().getParameters()) {
+                const newTypeID = this.inferUnclearReferenceTypeWithTypeAlias(param.getType(), typeAliases);
+                if (newTypeID !== null) {
+                    param.setTypeID(newTypeID);
+                }
+            }
         }
         const childrenChains = childrenChain.children;
         if (childrenChains === null) {
@@ -359,10 +380,8 @@ export class BodyBuilder {
         const outerLocals = outerMethod.getBody()?.getLocals();
         if (outerLocals !== undefined) {
             for (let local of outerLocals.values()) {
-                if (
-                    local.getType() instanceof LexicalEnvType &&
-                    methodSignatureCompare((local.getType() as LexicalEnvType).getNestedMethod(), nestedMethod.getSignature())
-                ) {
+                const localType = local.getType();
+                if (localType instanceof LexicalEnvType && methodSignatureCompare(localType.getNestedMethod(), nestedMethod.getSignature())) {
                     this.updateOuterMethodWithClosures(outerMethod, nestedMethod, local);
                     break;
                 }
@@ -377,7 +396,7 @@ export class BodyBuilder {
             const fieldSignature = new FieldSignature(
                 nestedMethodName,
                 nestedMethod.getDeclaringArkClass().getClassSigID(),
-                new FunctionType(nestedMethod.getSignature())
+                nestedMethod.getSignature().getFunctionTypeID()
             );
             callGlobal.setRef(new ArkStaticFieldRef(fieldSignature));
         }
@@ -482,14 +501,10 @@ export class BodyBuilder {
         if (methodSignature === null) {
             return;
         }
-        const lexicalEnv = closuresLocal.getType();
-        if (!(lexicalEnv instanceof LexicalEnvType)) {
-            return;
-        }
         const fieldSignature = new FieldSignature(
             methodSignature.getMethodSubSignature().getMethodName(),
             methodSignature.getDeclaringClassSigID(),
-            new ClosureType(lexicalEnv, methodSignature)
+            ClosureType.getOrCreate(methodSignature, undefined, closuresLocal.getTypeID())
         );
         globalRef.setRef(new ArkStaticFieldRef(fieldSignature));
         this.updateAbstractInvokeExprWithClosures(globalRef, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);
@@ -501,7 +516,8 @@ export class BodyBuilder {
             return;
         }
 
-        const lexicalEnv = closuresLocal.getType();
+        const lexicalEnvID = closuresLocal.getTypeID();
+        const lexicalEnv = resolveChild(lexicalEnvID);
         if (!(lexicalEnv instanceof LexicalEnvType)) {
             return;
         }
@@ -509,9 +525,9 @@ export class BodyBuilder {
         // 更新local的类型为ClosureType，methodSignature为内层嵌套函数
         const nestedMethodSignature = nestedMethod.getImplementationSignature();
         if (nestedMethodSignature !== null) {
-            local.setType(new ClosureType(lexicalEnv, nestedMethodSignature, localType.getRealGenericTypes()));
+            local.setTypeID(ClosureType.getOrCreate(nestedMethodSignature, localType.getRealGenericTypeIDs(), lexicalEnvID));
         } else {
-            local.setType(new ClosureType(lexicalEnv, localType.getMethodSignature(), localType.getRealGenericTypes()));
+            local.setTypeID(ClosureType.getOrCreate(localType.getMethodSignature(), localType.getRealGenericTypeIDs(), lexicalEnvID));
         }
 
         this.updateAbstractInvokeExprWithClosures(local, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);
@@ -537,10 +553,10 @@ export class BodyBuilder {
                 }
                 const leftOp = usedStmt.getLeftOp();
                 if (leftOp instanceof Local) {
-                    leftOp.setType(rightOp.getType());
+                    leftOp.setTypeID(rightOp.getTypeID());
                 }
             } else if (usedStmt instanceof ArkReturnStmt) {
-                outerMethodSignature.getMethodSubSignature().setReturnType(value.getType());
+                outerMethodSignature.getMethodSubSignature().setReturnTypeID(value.getTypeID());
             }
             const defValue = usedStmt.getDef();
             if (defValue === null) {
@@ -557,9 +573,9 @@ export class BodyBuilder {
         const params = oldSubSignature.getParameters();
         const closuresParam = new MethodParameter();
         closuresParam.setName(closuresLocal.getName());
-        closuresParam.setType(closuresLocal.getType());
+        closuresParam.setTypeID(closuresLocal.getTypeID());
         params.unshift(closuresParam);
-        let newSubSignature = new MethodSubSignature(oldSubSignature.getMethodName(), params, oldSubSignature.getReturnType(), oldSubSignature.isStatic());
+        let newSubSignature = new MethodSubSignature(oldSubSignature.getMethodName(), params, oldSubSignature.getReturnTypeID(), oldSubSignature.isStatic());
         return new MethodSignature(oldSignature.getDeclaringClassSigID(), newSubSignature);
     }
 
@@ -625,13 +641,13 @@ export class BodyBuilder {
         for (let closure of closures) {
             let local = body.getLocals().get(closure.getName());
             if (local === undefined) {
-                local = new Local(closure.getName(), closure.getType());
+                local = new Local(closure.getName(), closure.getTypeID());
                 body.addLocal(local.getName(), local);
             } else {
-                local.setType(closure.getType());
+                local.setTypeID(closure.getTypeID());
             }
             index++;
-            const closureFieldRef = new ClosureFieldRef(closuresLocal, closure.getName(), closure.getType());
+            const closureFieldRef = new ClosureFieldRef(closuresLocal, closure.getName(), closure.getTypeID());
             let assignStmt = new ArkAssignStmt(local, closureFieldRef);
             assignStmt.setCfg(body.getCfg());
             body.getCfg().insertBefore(assignStmt, stmts[index]);

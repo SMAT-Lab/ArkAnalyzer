@@ -13,15 +13,7 @@
  * limitations under the License.
  */
 
-import {
-    ClassType,
-    FunctionType,
-    GenericType,
-    Type,
-    UnclearReferenceType,
-    UnionType,
-    UnknownType,
-} from '../../../../core/base/Type';
+import { ClassType, GenericType, internChild, resolveChild, Type, UnclearReferenceType, UnionType, UnknownType } from '../../../../core/base/Type';
 import { AutoType, CxxArrayType, CxxNonType, PointerType, ReferCategory, ReferenceType } from '../../base/Type';
 import { TypeInference } from '../../common/TypeInference';
 import { ArkField } from '../../../../core/model/ArkField';
@@ -252,18 +244,18 @@ export function buildTypeParameters(clsNode: CxxAstNode, sourceFile: CxxAstNode,
             if (innerNode.defaultArg) {
                 defaultType = cxxNode2Type(innerNode, arkInstance);
             }
-            let templateType = new GenericType(innerNode.name, defaultType);
-            templateType.setIndex(++index);
+            const templateType = resolveChild(
+                GenericType.getOrCreate(innerNode.name, defaultType ? internChild(defaultType) : undefined, undefined, ++index)
+            ) as GenericType;
             genericTypes.push(templateType);
         } else if (innerNode.kind === AstKind.NonTypeTemplateParmDecl) {
             let templateType;
             if (innerNode.type.qualType === 'auto') {
-                templateType = new CxxNonType(innerNode.name, AutoType.getInstance());
+                templateType = new CxxNonType(innerNode.name, AutoType.getInstance(), false, ++index);
             } else {
                 const nonType = cxxNode2Type(innerNode, arkInstance, sourceFile);
-                templateType = new CxxNonType(innerNode.name, nonType);
+                templateType = new CxxNonType(innerNode.name, nonType, false, ++index);
             }
-            templateType.setIndex(++index);
             genericTypes.push(templateType);
         }
     }
@@ -290,9 +282,9 @@ export function buildParameters(params: CxxAstNode[], arkInstance: ArkMethod | A
         }
         // type
         if (parameter.type) {
-            methodParameter.setType(buildGenericType(cxxNode2Type(parameter, arkInstance, sourceFile, parameter), arkInstance));
+            methodParameter.setTypeID(buildGenericType(internChild(cxxNode2Type(parameter, arkInstance, sourceFile, parameter)), arkInstance));
         } else {
-            methodParameter.setType(UnknownType.getInstance());
+            methodParameter.setTypeID(UnknownType.getInstanceID());
         }
 
         parameters.push(methodParameter);
@@ -331,8 +323,7 @@ export function buildFuncPtrType(funcPtrNode: CxxAstNode, arkMtd: ArkMethod, sou
     const declaringClass = arkMtd.getDeclaringArkClass();
     const anonymousMethod = new ArkMethod(declaringClass.getClassSigID());
     buildArkMethodFromArkClass(funcPtrNode, declaringClass, anonymousMethod, sourceFile);
-    const funcType = new FunctionType(anonymousMethod.getSignature());
-    return new PointerType(funcType, 1);
+    return new PointerType(anonymousMethod.getSignature().getFunctionType(), 1);
 }
 
 /**
@@ -362,7 +353,7 @@ export function cxxNode2Type(
         nodeQualType.inner.forEach((item: CxxAstNode) => {
             multipleTypePara.push(cxxNode2Type(item, arkInstance, sourceFile));
         });
-        return new UnionType(multipleTypePara);
+        return resolveChild(UnionType.getOrCreate(multipleTypePara.map(t => internChild(t))));
     }
 
     return buildTypeFromPreStr(typeString, nodeQualType, arkInstance);
@@ -462,7 +453,7 @@ export function buildArrayType(qualType: string, node: CxxAstNode, arkInstance: 
         }
     }
     if (baseType instanceof UnclearReferenceType) {
-        return new CxxArrayType(new UnclearReferenceType(qualType.slice(0, qualType.indexOf('['))), count);
+        return new CxxArrayType(resolveChild(UnclearReferenceType.getOrCreate(qualType.slice(0, qualType.indexOf('[')))), count);
     }
     return new CxxArrayType(baseType, count, dimensionSizes);
 }
@@ -550,7 +541,12 @@ export function buildTypeFromDerivedType(preStr: string, node: CxxAstNode, arkIn
         }
     }
     if (arkClass) {
-        return new ClassType(arkClass.getSignature(), innerType);
+        return resolveChild(
+            ClassType.getOrCreate(
+                arkClass.getSignature(),
+                innerType.map(t => internChild(t))
+            )
+        );
     }
     return TypeInference.buildTypeFromStr(preStr);
 }

@@ -22,7 +22,17 @@ import { MethodParameter } from '../../../../core/model/builder/ArkMethodBuilder
 import { LEXICAL_ENV_NAME_PREFIX, NAME_DELIMITER, NAME_PREFIX } from '../../../../core/common/Const';
 import { ArkParameterRef, ArkStaticFieldRef, GlobalRef } from '../../../../core/base/Ref';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt } from '../../../../core/base/Stmt';
-import { AliasType, ArrayType, ClosureType, FunctionType, LexicalEnvType, Type, UnclearReferenceType, UnionType } from '../../../../core/base/Type';
+import {
+    ArrayType,
+    ClosureType,
+    FunctionType,
+    internChild,
+    LexicalEnvType,
+    resolveChild,
+    Type,
+    UnclearReferenceType,
+    UnionType,
+} from '../../../../core/base/Type';
 import { AbstractInvokeExpr, ArkPtrInvokeExpr } from '../../../../core/base/Expr';
 import { CxxAstNode, AstKind } from '../../utils/ArkCxxAstNode';
 import { IRUtils } from '../../common/IRUtils';
@@ -124,8 +134,7 @@ export class CxxBodyBuilder {
         const nestedMethod = childrenChain.parent;
         const nestedSignature = nestedMethod.getImplementationSignature();
         if (nestedSignature !== null && usedClosures !== null && usedClosures.length > 0) {
-            let lexicalEnv = new LexicalEnvType(nestedSignature, usedClosures);
-            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, lexicalEnv);
+            const closuresLocal = new Local(`${LEXICAL_ENV_NAME_PREFIX}${index++}`, LexicalEnvType.getOrCreate(nestedSignature, usedClosures));
             baseLocals.set(closuresLocal.getName(), closuresLocal);
             this.updateNestedMethodWithClosures(nestedMethod, closuresLocal);
         } else if (usedClosures === null || usedClosures.length === 0) {
@@ -219,7 +228,7 @@ export class CxxBodyBuilder {
         }
     }
 
-    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): void {
+    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): void {
         for (let local of locals.values()) {
             const newType = this.inferUnclearReferenceTypeWithTypeAlias(local.getType(), typeAliases);
             if (newType !== null) {
@@ -228,29 +237,38 @@ export class CxxBodyBuilder {
         }
     }
 
-    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [AliasType, ArkAliasTypeDefineStmt]>): Type | null {
+    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): Type | null {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
-                localType.setBaseType(typeAlias[0]);
-                return localType;
+                return resolveChild(ArrayType.getOrCreate(typeAlias[0], localType.getDimension(), localType.getReadonlyFlag()));
             }
             return null;
         }
         if (localType instanceof UnionType) {
             const optionTypes = localType.getTypes();
+            const evolvedTypes = [...optionTypes];
+            let changed = false;
             for (let i = 0; i < optionTypes.length; i++) {
                 const newType = this.inferUnclearReferenceTypeWithTypeAlias(optionTypes[i], typeAliases);
                 if (newType !== null) {
-                    optionTypes[i] = newType;
+                    evolvedTypes[i] = newType;
+                    changed = true;
                 }
             }
-            return localType;
+            return changed
+                ? resolveChild(
+                      UnionType.getOrCreate(
+                          evolvedTypes.map(t => internChild(t)),
+                          internChild(localType.getCurrType())
+                      )
+                  )
+                : localType;
         }
         if (localType instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get(localType.getName());
             if (typeAlias !== undefined) {
-                return typeAlias[0];
+                return resolveChild(typeAlias[0]);
             }
         }
         return null;
@@ -332,10 +350,18 @@ export class CxxBodyBuilder {
 
     // Type derivation of variables of UnclearReferenceType type in nested functions. Whether the type is a type alias defined in the outer function
     private inferTypesDefineInOuter(outerMethod: ArkMethod, childrenChain: NestedMethodChain): void {
-        const typeAliases = outerMethod.getBody()?.getAliasTypeMap();
+        const typeAliases = outerMethod.getBody()?.getAliasTypeMapIDs();
         const nestedLocals = childrenChain.parent.getBody()?.getLocals();
         if (typeAliases !== undefined && nestedLocals !== undefined) {
             this.updateLocalTypesWithTypeAlias(nestedLocals, typeAliases);
+        }
+        if (typeAliases !== undefined) {
+            for (const param of childrenChain.parent.getSubSignature().getParameters()) {
+                const newType = this.inferUnclearReferenceTypeWithTypeAlias(param.getType(), typeAliases);
+                if (newType !== null) {
+                    param.setType(newType);
+                }
+            }
         }
         const childrenChains = childrenChain.children;
         if (childrenChains === null) {
@@ -373,7 +399,7 @@ export class CxxBodyBuilder {
             const fieldSignature = new FieldSignature(
                 nestedMethodName,
                 nestedMethod.getDeclaringArkClass().getClassSigID(),
-                new FunctionType(nestedMethod.getSignature())
+                nestedMethod.getSignature().getFunctionTypeID()
             );
             callGlobal.setRef(new ArkStaticFieldRef(fieldSignature));
         }
@@ -484,7 +510,7 @@ export class CxxBodyBuilder {
         const fieldSignature = new FieldSignature(
             methodSignature.getMethodSubSignature().getMethodName(),
             methodSignature.getDeclaringClassSigID(),
-            new ClosureType(lexicalEnv, methodSignature)
+            ClosureType.getOrCreate(methodSignature, undefined, internChild(lexicalEnv))
         );
         globalRef.setRef(new ArkStaticFieldRef(fieldSignature));
         this.updateAbstractInvokeExprWithClosures(globalRef, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);
@@ -504,9 +530,21 @@ export class CxxBodyBuilder {
         // Update the local type to CloseType and methodSignature to inner nested function
         const nestedMethodSignature = nestedMethod.getImplementationSignature();
         if (nestedMethodSignature !== null) {
-            local.setType(new ClosureType(lexicalEnv, nestedMethodSignature, localType.getRealGenericTypes()));
+            local.setTypeID(
+                ClosureType.getOrCreate(
+                    nestedMethodSignature,
+                    localType.getRealGenericTypes()?.map(t => internChild(t)),
+                    internChild(lexicalEnv)
+                )
+            );
         } else {
-            local.setType(new ClosureType(lexicalEnv, localType.getMethodSignature(), localType.getRealGenericTypes()));
+            local.setTypeID(
+                ClosureType.getOrCreate(
+                    localType.getMethodSignature(),
+                    localType.getRealGenericTypes()?.map(t => internChild(t)),
+                    internChild(lexicalEnv)
+                )
+            );
         }
 
         this.updateAbstractInvokeExprWithClosures(local, outerMethod.getSignature(), nestedMethod.getSignature(), closuresLocal);

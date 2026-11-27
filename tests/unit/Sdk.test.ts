@@ -61,10 +61,10 @@ describe('SDK Global Map Test', () => {
                 expect(method?.getDeclareLines()).toEqual([190, 191]);
                 expect(method?.getDeclareColumns()).toEqual([9, 9]);
                 expect((declareSigs as MethodSignature[])[0].toString()).toEqual(`@/api/${apiFile}: ${apiNS}.${apiCls}.[static]${apiName}()`);
-                expect((declareSigs as MethodSignature[])[0].getType().toString()).toEqual('@/api/@internal/Promise.d.ts: Promise<@/api/@ohos.web.webview.d.ts: webview.WebStorageOrigin[]>');
+                expect((declareSigs as MethodSignature[])[0].getReturnType().toString()).toEqual('@/api/@internal/Promise.d.ts: Promise<@/api/@ohos.web.webview.d.ts: webview.WebStorageOrigin[]>');
                 expect((declareSigs as MethodSignature[])[1].toString())
                     .toEqual(`@/api/${apiFile}: ${apiNS}.${apiCls}.[static]${apiName}(AsyncCallback<@/api/@ohos.web.webview.d.ts: webview.WebStorageOrigin[]>)`);
-                expect((declareSigs as MethodSignature[])[1].getType().toString()).toEqual('void');
+                expect((declareSigs as MethodSignature[])[1].getReturnType().toString()).toEqual('void');
             }
         });
     });
@@ -85,7 +85,7 @@ describe('SDK Global Map Test', () => {
         expect(declareSignatures?.length).toEqual(1);
         expect((declareSignatures as MethodSignature[])[0].toString())
             .toEqual(`@/api/${apiFile}: ${apiCls}.${apiName}(@/api/${apiFile}: ${apiCls}.%AM2(Args))`);
-        expect((declareSignatures as MethodSignature[])[0].getType().toString()).toEqual(`@/api/${apiFile}: WrappedBuilder<Args extends @built-in/lib.es5.d.ts: Object[]>`);
+        expect((declareSignatures as MethodSignature[])[0].getReturnType().toString()).toEqual(`@/api/${apiFile}: WrappedBuilder<Args extends @built-in/lib.es5.d.ts: Object[]>`);
         // The generic constraint `Args extends Object[]` is now fully resolved (the
         // historical narrow predicate probe missed an Array-of-stub-class constraint and
         // left it as '%unk: Object[]'; unified full recursion resolves the base class).
@@ -111,7 +111,7 @@ describe('SDK Global Map Test', () => {
         expect(declareSignatures?.length).toEqual(1);
         expect((declareSignatures as MethodSignature[])[0].toString())
             .toEqual(`@/api/${apiFile}: ${key}.${apiMethod}(@/api/@internal/component/ets/column.d.ts: ColumnOptions)`);
-        expect((declareSignatures as MethodSignature[])[0].getType().toString()).toEqual('@/api/@internal/component/ets/column.d.ts: ColumnAttribute');
+        expect((declareSignatures as MethodSignature[])[0].getReturnType().toString()).toEqual('@/api/@internal/component/ets/column.d.ts: ColumnAttribute');
         expect(declareLines).toEqual([26]);
         expect(declareColumns).toEqual([5]);
     });

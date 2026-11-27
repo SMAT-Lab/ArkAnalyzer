@@ -114,7 +114,7 @@ describe('SignatureCanonicalizerRegistry Test', () => {
         const fileSig = new FileSignature('proj', 'src/a.ts');
         reg.fileSigCanonicalizer.getOrCreateId(fileSig);
         const classSig = new ClassSignature('MyClass', fileSig, null);
-        const fs = new FieldSignature('field', reg.classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstance(), false);
+        const fs = new FieldSignature('field', reg.classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstanceID(), false);
         const id = reg.getFieldId(fs);
         expect(id).equals(-1);
     });
@@ -296,7 +296,7 @@ describe('DEFAULT signature singleton Test', () => {
         expect(
             reg.methodSigCanonicalizer.getExistingId(new MethodSignature(0, new MethodSubSignature(UNKNOWN_METHOD_NAME, [], UnknownType.getInstance(), false)))
         ).toBe(0);
-        expect(reg.fieldSigCanonicalizer.getExistingId(new FieldSignature(UNKNOWN_FIELD_NAME, 0, UnknownType.getInstance(), false))).toBe(0);
+        expect(reg.fieldSigCanonicalizer.getExistingId(new FieldSignature(UNKNOWN_FIELD_NAME, 0, UnknownType.getInstanceID(), false))).toBe(0);
         expect(reg.namespaceSigCanonicalizer.getExistingId(new NamespaceSignature(UNKNOWN_NAMESPACE_NAME, FileSignature.DEFAULT, null))).toBe(0);
     });
 
@@ -311,7 +311,7 @@ describe('DEFAULT signature singleton Test', () => {
         expect(
             new MethodSignature(reg.classSigCanonicalizer.getOrCreateId(classSig), new MethodSubSignature('m', [], UnknownType.getInstance(), false)).isUnclear()
         ).toBe(false);
-        expect(new FieldSignature('f', reg.classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstance(), false).isUnclear()).toBe(false);
+        expect(new FieldSignature('f', reg.classSigCanonicalizer.getOrCreateId(classSig), UnknownType.getInstanceID(), false).isUnclear()).toBe(false);
     });
 
     it('isUnclear is false for DEFAULT signatures (field-value check, no identity drift)', () => {
@@ -489,7 +489,7 @@ describe('FieldSignature SigID constructor Test', () => {
         const classSigID = reg.classSigCanonicalizer.getOrCreateId(classSig);
 
         const viaObject = new FieldSignature('f', classSig, UnknownType.getInstance(), false);
-        const viaID = new FieldSignature('f', classSigID, UnknownType.getInstance(), false);
+        const viaID = new FieldSignature('f', classSigID, UnknownType.getInstanceID(), false);
 
         expect(viaID.equals(viaObject)).toBe(true);
         expect(viaObject.equals(viaID)).toBe(true);
@@ -509,7 +509,7 @@ describe('FieldSignature SigID constructor Test', () => {
         const nsSigID = reg.namespaceSigCanonicalizer.getOrCreateId(nsSig);
 
         const viaObject = new FieldSignature('v', nsSig, UnknownType.getInstance(), true);
-        const viaID = new FieldSignature('v', nsSigID, UnknownType.getInstance(), true, true);
+        const viaID = new FieldSignature('v', nsSigID, UnknownType.getInstanceID(), true, true);
 
         expect(viaID.equals(viaObject)).toBe(true);
         expect(viaObject.equals(viaID)).toBe(true);
@@ -529,8 +529,8 @@ describe('FieldSignature SigID constructor Test', () => {
         const classSigID = reg.classSigCanonicalizer.getOrCreateId(new ClassSignature('Same', fileSig, null));
         const nsSigID = reg.namespaceSigCanonicalizer.getOrCreateId(new NamespaceSignature('Same', fileSigID));
 
-        const viaClass = new FieldSignature('f', classSigID, UnknownType.getInstance(), false);
-        const viaNS = new FieldSignature('f', nsSigID, UnknownType.getInstance(), false, true);
+        const viaClass = new FieldSignature('f', classSigID, UnknownType.getInstanceID(), false);
+        const viaNS = new FieldSignature('f', nsSigID, UnknownType.getInstanceID(), false, true);
 
         // The two ID spaces are distinguished by slot occupancy, never by numeric equality.
         expect(viaClass.equals(viaNS)).toBe(false);
@@ -548,13 +548,13 @@ describe('FieldSignature SigID constructor Test', () => {
         reg.fileSigCanonicalizer.getOrCreateId(fileSig);
         const classSigID = reg.classSigCanonicalizer.getOrCreateId(new ClassSignature('Host', fileSig, null));
 
-        const a = new FieldSignature('x', classSigID, UnknownType.getInstance(), false);
-        const b = new FieldSignature('y', classSigID, UnknownType.getInstance(), false);
-        const c = new FieldSignature('x', classSigID, UnknownType.getInstance(), true);
+        const a = new FieldSignature('x', classSigID, UnknownType.getInstanceID(), false);
+        const b = new FieldSignature('y', classSigID, UnknownType.getInstanceID(), false);
+        const c = new FieldSignature('x', classSigID, UnknownType.getInstanceID(), true);
         expect(a.equals(b)).toBe(false);
         expect(a.equals(c)).toBe(false);
         // type is not part of identity
-        const d = new FieldSignature('x', classSigID, NumberType.getInstance(), false);
+        const d = new FieldSignature('x', classSigID, NumberType.getInstanceID(), false);
         expect(a.equals(d)).toBe(true);
     });
 
@@ -564,7 +564,7 @@ describe('FieldSignature SigID constructor Test', () => {
         reg.fileSigCanonicalizer.getOrCreateId(fileSig);
         const classSigID = reg.classSigCanonicalizer.getOrCreateId(new ClassSignature('StaticHost', fileSig, null));
 
-        const fs = new FieldSignature('count', classSigID, NumberType.getInstance(), true);
+        const fs = new FieldSignature('count', classSigID, NumberType.getInstanceID(), true);
         expect(fs.toString()).toBe(`${fileSig.toString()}StaticHost.[static]count`);
         expect(fs.getBaseName()).toBe('StaticHost');
     });
@@ -684,7 +684,7 @@ describe('MethodSignature SigID constructor Test', () => {
         expect(r1.getHashCode()).toBe(inA.getHashCode());
     });
 
-    it('hash is stable across parameter-type mutation: re-intern after re-anchoring hits the same ID', () => {
+    it('value-semantic re-intern: same-value construction across windows hits the same ID; evolution is a new value', () => {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         const fileSig = new FileSignature('proj', 'src/msig-hash-stable.ts');
         reg.fileSigCanonicalizer.getOrCreateId(fileSig);
@@ -692,7 +692,7 @@ describe('MethodSignature SigID constructor Test', () => {
 
         const sizeBefore = reg.methodSigCanonicalizer.size();
 
-        // Build-time state: parameter type is an unresolved stub ClassType.
+        // Window 1 (build time): parameter type is an unresolved stub ClassType.
         const stubCb = new ClassType(new ClassSignature('HashCb', 0));
         const param = new MethodParameter();
         param.setName('c');
@@ -700,25 +700,35 @@ describe('MethodSignature SigID constructor Test', () => {
         const sig1 = new MethodSignature(hostID, new MethodSubSignature('run', [param], UnknownType.getInstance(), false));
         const id1 = reg.methodSigCanonicalizer.getOrCreateId(sig1);
 
-        // In-place mutation: inference resolves HashCb, the parameter's ClassType gets re-anchored.
-        const resolvedCb = new ClassSignature('HashCb', fileSig, null);
-        reg.classSigCanonicalizer.getOrCreateId(resolvedCb);
-        stubCb.setClassSignature(resolvedCb);
-
-        // A freshly built signature with the same (now resolved) parameter type.
+        // Window 2: a freshly built same-value parameter type — a distinct ClassType
+        // instance anchored on the SAME underlying signature. The stub's identity key
+        // derives from its temp signature registration (instance-stable), so both
+        // constructions intern to the same canonical ID.
         const param2 = new MethodParameter();
         param2.setName('c');
-        param2.setType(stubCb);
+        param2.setType(new ClassType(stubCb.getClassSignature()));
         const sig2 = new MethodSignature(hostID, new MethodSubSignature('run', [param2], UnknownType.getInstance(), false));
 
-        // equals-equal ⇒ hash-equal (the contract a mutation-window re-intern depends on):
-        // the hash covers only lifetime-stable identity fields, so the re-anchoring above
-        // does not split the two constructions into different buckets.
+        // equals-equal ⇔ ID-equal (the contract a cross-window re-intern depends on):
+        // the hash covers only lifetime-stable identity fields, and equal parameter
+        // IDs guarantee the two constructions land in the same row.
         expect(sig1.equals(sig2)).toBe(true);
         expect(sig2.getHashCode()).toBe(sig1.getHashCode());
         expect(reg.methodSigCanonicalizer.getExistingId(sig2)).toBe(id1);
         // Exactly one registration — no spurious duplicate from a cross-window miss.
         expect(reg.methodSigCanonicalizer.size()).toBe(sizeBefore + 1);
+
+        // Evolution: anchoring the parameter to a resolved signature is a NEW value
+        // (clear, formal ID). The retired in-place-mutation shortcut no longer makes
+        // the two windows equal — holders are written back instead of being re-anchored.
+        const resolvedCb = new ClassSignature('HashCb', fileSig, null);
+        reg.classSigCanonicalizer.getOrCreateId(resolvedCb);
+        const param3 = new MethodParameter();
+        param3.setName('c');
+        param3.setTypeID(ClassType.getOrCreate(resolvedCb));
+        const sig3 = new MethodSignature(hostID, new MethodSubSignature('run', [param3], UnknownType.getInstance(), false));
+        expect(sig1.equals(sig3)).toBe(false);
+        expect(reg.methodSigCanonicalizer.getExistingId(sig3)).toBe(-1);
     });
 
     it('isUnclear via SigID: positive formal ID means resolved; non-positive (-1 temp, 0 DEFAULT declaring) is unclear', () => {
@@ -1061,7 +1071,7 @@ describe('BySig lookup read-only Test', () => {
         expect(reg.getFileBySig(new FileSignature('proj', 'src/never-file.ts'))).toBeUndefined();
         expect(reg.fileSigCanonicalizer.size()).toBe(fileBefore);
 
-        const fieldSig = new FieldSignature('neverField', 9999, UnknownType.getInstance(), false);
+        const fieldSig = new FieldSignature('neverField', 9999, UnknownType.getInstanceID(), false);
         expect(reg.getFieldBySig(fieldSig)).toBeUndefined();
         expect(reg.fieldSigCanonicalizer.size()).toBe(fieldBefore);
         expect(reg.fieldSigCanonicalizer.getExistingId(fieldSig)).toBe(-1);

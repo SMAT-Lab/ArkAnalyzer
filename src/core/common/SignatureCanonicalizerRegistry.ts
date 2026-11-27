@@ -14,7 +14,20 @@
  */
 
 import { FileSignature, ClassSignature, MethodSignature, NamespaceSignature, FieldSignature, MethodSubSignature } from '../model/ArkSignature';
-import { UnknownType } from '../base/Type';
+import {
+    AnyType,
+    BigIntType,
+    BooleanType,
+    LiteralType,
+    NeverType,
+    NullType,
+    NumberType,
+    StringType,
+    Type,
+    UndefinedType,
+    UnknownType,
+    VoidType,
+} from '../base/Type';
 import { UNKNOWN_CLASS_NAME, UNKNOWN_FIELD_NAME, UNKNOWN_FILE_NAME, UNKNOWN_METHOD_NAME, UNKNOWN_NAMESPACE_NAME, UNKNOWN_PROJECT_NAME } from './Const';
 import { ArkFile } from '../model/ArkFile';
 import { ArkClass } from '../model/ArkClass';
@@ -22,8 +35,10 @@ import { ArkMethod } from '../model/ArkMethod';
 import { ArkNamespace } from '../model/ArkNamespace';
 import { ArkField } from '../model/ArkField';
 import { ArkExport } from '../model/ArkExport';
+import { Canonicalizable } from './SignatureCanonicalizer';
 import { SignatureModelCanonicalizer } from './SignatureModelCanonicalizer';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
+import { TypeCanonicalizer } from './TypeCanonicalizer';
 
 /**
  * Global singleton registry that centralizes all signature canonicalizers and model storage.
@@ -74,6 +89,11 @@ export class SignatureCanonicalizerRegistry {
     public readonly tempClassSigCanonicalizer: TempSignatureCanonicalizer<ClassSignature> = new TempSignatureCanonicalizer<ClassSignature>();
     public readonly tempMethodSigCanonicalizer: TempSignatureCanonicalizer<MethodSignature> = new TempSignatureCanonicalizer<MethodSignature>();
     public readonly tempFieldSigCanonicalizer: TempSignatureCanonicalizer<FieldSignature> = new TempSignatureCanonicalizer<FieldSignature>();
+
+    // --- Type space (single-track formal/temp canonicalizer, see TypeCanonicalizer) ---
+
+    /** Type 规范化器：构造注入 UnknownType 作为 DEFAULT（temp 首行 ID 0，锚定不回收）。 */
+    public readonly typeCanonicalizer: TypeCanonicalizer<Type & Canonicalizable> = new TypeCanonicalizer<Type & Canonicalizable>(new UnknownType());
 
     // --- Maps that cannot be replaced by canonicalizer ---
 
@@ -135,17 +155,15 @@ export class SignatureCanonicalizerRegistry {
 
     private static instance: SignatureCanonicalizerRegistry | undefined;
 
-    private constructor() {
-        this.internDefaults();
-    }
+    /** 空体不可删：删除后 TS 会生成默认 public 构造器，外部 `new` 会绕过 getInstance 的两阶段初始化（字段初始化 + internDefaults）直接拿到未预 intern DEFAULT 的实例。 */
+    private constructor() {}
 
-    /**
-     * Get the singleton instance. Auto-creates and initializes DEFAULT signatures on first call
-     * (or after `dispose()` was called).
-     */
+    /** Get the singleton instance. Auto-creates and initializes DEFAULT signatures and types. */
     public static getInstance(): SignatureCanonicalizerRegistry {
         if (!SignatureCanonicalizerRegistry.instance) {
             SignatureCanonicalizerRegistry.instance = new SignatureCanonicalizerRegistry();
+            // 必须在赋值之后调用、不能移入 constructor，构造期调用会导致无限递归爆栈问题。
+            SignatureCanonicalizerRegistry.instance.internDefaults();
         }
         return SignatureCanonicalizerRegistry.instance;
     }
@@ -165,6 +183,7 @@ export class SignatureCanonicalizerRegistry {
             reg.tempClassSigCanonicalizer.clear();
             reg.tempMethodSigCanonicalizer.clear();
             reg.tempFieldSigCanonicalizer.clear();
+            reg.typeCanonicalizer.clear();
             reg.customComponentMap.clear();
             reg.sdkGlobalMap.clear();
             SignatureCanonicalizerRegistry.instance = undefined;
@@ -226,6 +245,16 @@ export class SignatureCanonicalizerRegistry {
         return this.fieldSigCanonicalizer.getExistingId(sig);
     }
 
+    /** @internal Get the formal FieldSigID for a FieldSignature. */
+    public getTypeId(t: Type): number | null {
+        return this.typeCanonicalizer.getExistingId(t);
+    }
+
+    /** @internal Get the formal FieldSigID for a FieldSignature. */
+    public getOrCreateTypeId(t: Type): number {
+        return this.typeCanonicalizer.getOrCreateId(t);
+    }
+
     /** @internal Get an ArkFile by its formal FileSigID. */
     public getFileById(id: number): ArkFile | undefined {
         return this.fileSigCanonicalizer.getModel(id);
@@ -279,6 +308,11 @@ export class SignatureCanonicalizerRegistry {
     public getFieldBySig(fieldSig: FieldSignature): ArkField | undefined {
         const id = this.fieldSigCanonicalizer.getExistingId(fieldSig);
         return id === -1 ? undefined : this.fieldSigCanonicalizer.getModel(id);
+    }
+
+    /** @internal Get the type by its id. */
+    public getTypeById(id: number): Type | undefined {
+        return this.typeCanonicalizer.get(id);
     }
 
     /** @internal Register an ArkFile into the file canonicalizer. Skips if fileSigID is 0 (DEFAULT). */
@@ -412,19 +446,33 @@ export class SignatureCanonicalizerRegistry {
     }
 
     /**
-     * Intern the 5 DEFAULT signatures to formal canonicalizers, each obtaining fixed ID 0.
+     * Signature and model space: intern the 5 DEFAULT signatures to formal canonicalizers, each obtaining fixed ID 0.
      * ID 0 does not correspond to any model (models[0] remains undefined).
      *
-     * All value-object overloads resolve through `getInstance()`, but `instance` is assigned
-     * only after this constructor returns — hence every DEFAULT here is built via a
-     * SigID constructor overload with the already-interned file DEFAULT (ID 0).
+     * Two-phase init (see getInstance): `new` runs field initializers only (zero getInstance() re-entry);
+     * this method runs after the instance is assigned, so the re-entries it triggers (FieldSignature/
+     * MethodSubSignature constructors interning their type) hit the assigned instance instead of recursing.
+     *
+     * Type space: the DEFAULT (UnknownType) is anchored as temp row 0 (ID 0) by the constructor of TypeCanonicalizer;
+     * Clear singleton types are interned here into the formal table with fixed IDs 1..11.
      */
     private internDefaults(): void {
         const fileDefault = new FileSignature(UNKNOWN_PROJECT_NAME, UNKNOWN_FILE_NAME);
         this.fileSigCanonicalizer.getOrCreateId(fileDefault);
         this.classSigCanonicalizer.getOrCreateId(new ClassSignature(UNKNOWN_CLASS_NAME, 0, undefined));
         this.namespaceSigCanonicalizer.getOrCreateId(new NamespaceSignature(UNKNOWN_NAMESPACE_NAME, 0, undefined));
-        this.fieldSigCanonicalizer.getOrCreateId(new FieldSignature(UNKNOWN_FIELD_NAME, 0, UnknownType.getInstance(), false));
-        this.methodSigCanonicalizer.getOrCreateId(new MethodSignature(0, new MethodSubSignature(UNKNOWN_METHOD_NAME, [], UnknownType.getInstance(), false)));
+        this.fieldSigCanonicalizer.getOrCreateId(new FieldSignature(UNKNOWN_FIELD_NAME, 0, UnknownType.getInstanceID(), false));
+        this.methodSigCanonicalizer.getOrCreateId(new MethodSignature(0, new MethodSubSignature(UNKNOWN_METHOD_NAME, [], UnknownType.getInstanceID(), false)));
+        this.typeCanonicalizer.getOrCreateId(new AnyType());
+        this.typeCanonicalizer.getOrCreateId(new BooleanType());
+        this.typeCanonicalizer.getOrCreateId(new NumberType());
+        this.typeCanonicalizer.getOrCreateId(new BigIntType());
+        this.typeCanonicalizer.getOrCreateId(new StringType());
+        this.typeCanonicalizer.getOrCreateId(new NullType());
+        this.typeCanonicalizer.getOrCreateId(new UndefinedType());
+        this.typeCanonicalizer.getOrCreateId(new VoidType());
+        this.typeCanonicalizer.getOrCreateId(new NeverType());
+        this.typeCanonicalizer.getOrCreateId(new LiteralType(true));
+        this.typeCanonicalizer.getOrCreateId(new LiteralType(false));
     }
 }

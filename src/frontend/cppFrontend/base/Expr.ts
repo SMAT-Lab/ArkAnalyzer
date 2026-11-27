@@ -25,6 +25,8 @@ import {
     ArrayType,
     BooleanType, ClassType, FunctionType,
     Type,
+    UnknownType,
+    internChild, resolveChild,
 } from '../../../core/base/Type';
 import { ArkMethod } from '../../../core/model/ArkMethod';
 import { AbstractFieldRef, AbstractRef } from '../../../core/base/Ref';
@@ -60,6 +62,10 @@ export class ArkCxxDeleteArrayExpr extends AbstractExpr {
         return BooleanType.getInstance();
     }
 
+    public getTypeID(): number {
+        return BooleanType.getInstanceID();
+    }
+
     public getUses(): Value[] {
         const uses: Value[] = [];
         uses.push(this.field);
@@ -74,15 +80,21 @@ export class ArkCxxDeleteArrayExpr extends AbstractExpr {
 
 // Expression when creating a new array
 export class ArkCxxNewArrayExpr extends AbstractExpr {
-    private baseType: Type;
+    private baseTypeID: number;
     private size: Value; // The length of the current one-dimensional array
     private elementsNumber: number = 0; // The total number of elements contained in the array
 
     private fromLiteral: boolean;
 
-    constructor(baseType: Type, size: Value, fromLiteral: boolean = false, elementsNumber?: number) {
+    constructor(baseType: Type, size: Value, fromLiteral?: boolean, elementsNumber?: number);
+    constructor(baseTypeID: number, size: Value, fromLiteral?: boolean, elementsNumber?: number);
+    constructor(baseTypeOrID: Type | number, size: Value, fromLiteral: boolean = false, elementsNumber?: number) {
         super();
-        this.baseType = baseType;
+        if (typeof baseTypeOrID === 'number') {
+            this.baseTypeID = baseTypeOrID;
+        } else {
+            this.baseTypeID = internChild(baseTypeOrID);
+        }
         this.size = size;
         this.fromLiteral = fromLiteral;
         if (elementsNumber) {
@@ -106,16 +118,20 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
         this.size = newSize;
     }
 
+    public getTypeID(): number {
+        return ArrayType.getOrCreate(this.baseTypeID, 1);
+    }
+
     public getType(): ArrayType {
-        return new ArrayType(this.baseType, 1);
+        return resolveChild(this.getTypeID()) as ArrayType;
     }
 
     public getBaseType(): Type {
-        return this.baseType;
+        return resolveChild(this.baseTypeID);
     }
 
     public setBaseType(newType: Type): void {
-        this.baseType = newType;
+        this.baseTypeID = internChild(newType);
     }
 
     public isFromLiteral(): boolean {
@@ -123,9 +139,9 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
     }
 
     public inferType(arkMethod: ArkMethod): ArkCxxNewArrayExpr {
-        const type = TypeInference.inferUnclearedType(this.baseType, arkMethod.getDeclaringArkClass());
-        if (type) {
-            this.baseType = type;
+        const typeID = TypeInference.inferUnclearedTypeID(this.getBaseType(), arkMethod.getDeclaringArkClass());
+        if (typeID !== null) {
+            this.baseTypeID = typeID;
         }
         return this;
     }
@@ -137,7 +153,7 @@ export class ArkCxxNewArrayExpr extends AbstractExpr {
     }
 
     public toString(): string {
-        return 'newarray (' + this.baseType + ')';
+        return 'newarray (' + this.getBaseType() + ')';
     }
 }
 
@@ -168,6 +184,10 @@ export class ArkCxxInitArrayExpr extends AbstractExpr {
 
     public getType(): Type {
         return this.op.getType();
+    }
+
+    public getTypeID(): number {
+        return this.op.getTypeID();
     }
 
     public toString(): string {
@@ -230,6 +250,16 @@ export class ArkCxxUnaryExpr extends AbstractExpr {
 
     public getType(): Type {
         return CxxSizeTType.getInstance(CxxTypeSigned.UNSIGNED, CxxTypeBitWidth.UNKNOWN, CxxStdTypeName.SIZE_T);
+    }
+
+    /** @internal 类型恒为 size_t（与 op 无关），懒存一次即可。 */
+    private cachedTypeID?: number;
+
+    public getTypeID(): number {
+        if (this.cachedTypeID === undefined) {
+            this.cachedTypeID = internChild(this.getType());
+        }
+        return this.cachedTypeID;
     }
 
     public toString(): string {
@@ -317,6 +347,16 @@ export class ArkArrayTypeTraitExpr extends AbstractExpr {
         return CxxSizeTType.getInstance(CxxTypeSigned.UNSIGNED, CxxTypeBitWidth.UNKNOWN, CxxStdTypeName.SIZE_T);
     }
 
+    /** @internal 类型恒为 size_t（与 op 无关），懒存一次即可。 */
+    private cachedTypeID?: number;
+
+    public getTypeID(): number {
+        if (this.cachedTypeID === undefined) {
+            this.cachedTypeID = internChild(this.getType());
+        }
+        return this.cachedTypeID;
+    }
+
     public toString(): string {
         if (this.op) {
             return 'ArrayTypeTrait(' + this.op + this.dimensionSizes + ')';
@@ -358,6 +398,10 @@ export class ArkTypeIdExpr extends AbstractExpr {
 
     public getType(): Type {
         return new TypeInfo('type_info', this.op.getType());
+    }
+
+    public getTypeID(): number {
+        return internChild(this.getType());
     }
 
     public toString(): string {
@@ -404,6 +448,10 @@ export class ArkNoExpectExpr extends AbstractExpr {
         return BooleanType.getInstance();
     }
 
+    public getTypeID(): number {
+        return BooleanType.getInstanceID();
+    }
+
     public toString(): string {
         return 'noexcept(' + this.op + ')';
     }
@@ -446,6 +494,10 @@ export class ArkCxxFolderExpr extends AbstractExpr {
         return this.arg.getType();
     }
 
+    public getTypeID(): number {
+        return this.arg.getTypeID();
+    }
+
     public getOp(): string {
         return this.op;
     }
@@ -469,28 +521,38 @@ export class ArkCxxNormalBinOpExpr extends AbstractBinopExpr {
     }
 
     public getType(): Type {
-        if (!this.type) {
+        if (this.typeID === UnknownType.getInstanceID()) {
             this.setType();
         }
-        return this.type;
+        return resolveChild(this.typeID);
     }
 
     public setCxxType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
     }
 }
 
 // Declare class objects on the stack
 export class ArkAllocExpr extends AbstractExpr {
-    private classType: ClassType;
+    private classTypeID: number;
 
-    constructor(classType: ClassType) {
+    constructor(classType: ClassType);
+    constructor(classTypeID: number);
+    constructor(classTypeOrID: ClassType | number) {
         super();
-        this.classType = classType;
+        if (typeof classTypeOrID === 'number') {
+            this.classTypeID = classTypeOrID;
+        } else {
+            this.classTypeID = internChild(classTypeOrID);
+        }
     }
 
     public getClassType(): ClassType {
-        return this.classType;
+        return resolveChild(this.classTypeID) as ClassType;
+    }
+
+    public getTypeID(): number {
+        return this.classTypeID;
     }
 
     public getUses(): Value[] {
@@ -498,11 +560,11 @@ export class ArkAllocExpr extends AbstractExpr {
     }
 
     public getType(): Type {
-        return this.classType;
+        return this.getClassType();
     }
 
     public toString(): string {
-        return 'alloc ' + this.classType;
+        return 'alloc ' + this.getClassType();
     }
 
     /**
@@ -511,12 +573,13 @@ export class ArkAllocExpr extends AbstractExpr {
      *@ returns the ArkNewExpr instance of the current object
      */
     public inferType(arkMethod: ArkMethod): ArkAllocExpr {
-        const classSignature = this.classType.getClassSignature();
+        const classSignature = this.getClassType().getClassSignature();
         if (classSignature.getDeclaringFileSignature().getFileName() === UNKNOWN_FILE_NAME) {
             const className = classSignature.getClassName();
             let type: Type | null | undefined = ModelUtils.findDeclaredLocal(new Local(className), arkMethod, 1)?.getType();
             if (TypeInference.isUnclearType(type)) {
-                type = TypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass());
+                const evolvedTypeID = TypeInference.inferUnclearRefTypeIDByName(className, arkMethod.getDeclaringArkClass());
+                type = evolvedTypeID !== null ? resolveChild(evolvedTypeID) : null;
             }
             // If the type is an alias type, replace with the original type
             if (type instanceof AliasType) {
@@ -529,8 +592,10 @@ export class ArkAllocExpr extends AbstractExpr {
             }
             if (type && type instanceof ClassType) {
                 const instanceType = this.constructorSignature(type, arkMethod) ?? type;
-                this.classType.setClassSignature(instanceType.getClassSignature());
-                TypeInference.inferRealGenericTypes(this.classType.getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+                const currentRealTypes = this.getClassType().getRealGenericTypes();
+                const evolvedTypes = TypeInference.inferRealGenericTypes(currentRealTypes, arkMethod.getDeclaringArkClass());
+                const realTypeIDs = evolvedTypes !== undefined ? evolvedTypes.map(t => internChild(t)) : undefined;
+                this.classTypeID = ClassType.getOrCreate(instanceType.getClassSignature(), realTypeIDs);
             }
         }
         return this;
@@ -556,13 +621,19 @@ export class ArkAllocExpr extends AbstractExpr {
  *     the right value is {},its kind is CompoundLiteralExpr or InitListExpr
  */
 export class ArkAggregateExpr extends AbstractExpr {
-    private type: Type; // the whole Aggregate's type
+    private typeID: number; // the whole Aggregate's type
     private elements: Value[]; // the elements of Aggregate
 
-    constructor(elements: Value[], type: Type) {
+    constructor(elements: Value[], type: Type);
+    constructor(elements: Value[], typeID: number);
+    constructor(elements: Value[], typeOrID: Type | number) {
         super();
         this.elements = elements;
-        this.type = type;
+        if (typeof typeOrID === 'number') {
+            this.typeID = typeOrID;
+        } else {
+            this.typeID = internChild(typeOrID);
+        }
     }
 
     public getElements(): Value[] {
@@ -570,7 +641,7 @@ export class ArkAggregateExpr extends AbstractExpr {
     }
 
     public setType(type: Type): void {
-        this.type = type;
+        this.typeID = internChild(type);
     }
 
     public getUses(): Value[] {
@@ -583,13 +654,17 @@ export class ArkAggregateExpr extends AbstractExpr {
     }
 
     public getType(): Type {
-        return this.type;
+        return resolveChild(this.typeID);
+    }
+
+    public getTypeID(): number {
+        return this.typeID;
     }
 
     public inferType(arkMethod: ArkMethod): ArkAggregateExpr {
-        const trueType = TypeInference.inferUnclearedType(this.type, arkMethod.getDeclaringArkClass());
-        if (trueType) {
-            this.type = trueType;
+        const trueTypeID = TypeInference.inferUnclearedTypeID(this.getType(), arkMethod.getDeclaringArkClass());
+        if (trueTypeID) {
+            this.typeID = trueTypeID;
         }
         return this;
     }
@@ -645,6 +720,10 @@ export class ArkDesignatedInitExpr extends AbstractExpr {
 
     public getType(): Type {
         return this.init.getType();
+    }
+
+    public getTypeID(): number {
+        return this.init.getTypeID();
     }
 
     public toString(): string {

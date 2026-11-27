@@ -26,6 +26,8 @@ import {
     UnclearReferenceType,
     UnionType,
     UnknownType,
+    internChild,
+    resolveChild,
 } from '../../base/Type';
 import { TypeInference } from '../../common/TypeInference';
 import { ArkField } from '../ArkField';
@@ -168,15 +170,15 @@ export function buildTypeParameters(
     const genericTypes: GenericType[] = [];
     let index = 0;
     if (arkInstance instanceof ArkMethod) {
-        const len = arkInstance.getDeclaringArkClass().getGenericsTypes()?.length;
+        const len = arkInstance.getDeclaringArkClass().getGenericsTypeIDs()?.length;
         if (len) {
             index = len;
         }
     }
     typeParameters.forEach(typeParameter => {
-        const genericType = tsNode2Type(typeParameter, sourceFile, arkInstance);
+        const genericTypeID = tsNode2Type(typeParameter, sourceFile, arkInstance, index++);
+        const genericType = resolveChild(genericTypeID);
         if (genericType instanceof GenericType) {
-            genericType.setIndex(index++);
             genericTypes.push(genericType);
         }
 
@@ -296,9 +298,9 @@ export function buildParameters(
 
         // type
         if (parameter.type) {
-            methodParameter.setType(buildGenericType(tsNode2Type(parameter.type, sourceFile, arkInstance), arkInstance));
+            methodParameter.setTypeID(buildGenericType(tsNode2Type(parameter.type, sourceFile, arkInstance), arkInstance));
         } else {
-            methodParameter.setType(UnknownType.getInstance());
+            methodParameter.setTypeID(UnknownType.getInstanceID());
         }
 
         // initializer
@@ -322,80 +324,91 @@ export function buildParameters(
     return parameters;
 }
 
-export function buildGenericType(type: Type, arkInstance: ArkMethod | ArkField | AliasType): Type {
-    function replace(urType: UnclearReferenceType): Type {
-        const typeName = urType.getName();
-        let gType;
-        if (arkInstance instanceof AliasType) {
-            gType = arkInstance.getGenericTypes()?.find(f => f.getName() === typeName);
-        } else {
-            if (arkInstance instanceof ArkMethod) {
-                gType = arkInstance.getGenericTypes()?.find(f => f.getName() === typeName);
-            }
-            if (!gType) {
-                gType = arkInstance
-                    .getDeclaringArkClass()
-                    .getGenericsTypes()
-                    ?.find(f => f.getName() === typeName);
-            }
-        }
-        if (gType) {
-            return gType;
-        }
-        const types = urType.getGenericTypes();
-        for (let i = 0; i < types.length; i++) {
-            const mayType = types[i];
-            if (mayType instanceof UnclearReferenceType) {
-                types[i] = replace(mayType);
-            }
-        }
-        return urType;
+function resolveGenericTypeID(arkInstance: ArkMethod | ArkField | AliasType, typeName: string): number | undefined {
+    if (arkInstance instanceof AliasType) {
+        return arkInstance.getGenericTypeIDWithName(typeName);
     }
-
-    if (type instanceof UnclearReferenceType) {
-        return replace(type);
-    } else if (type instanceof ClassType && arkInstance instanceof AliasType) {
-        type.setRealGenericTypes(arkInstance.getGenericTypes());
-    } else if (type instanceof UnionType || type instanceof TupleType) {
-        const types = type.getTypes();
-        for (let i = 0; i < types.length; i++) {
-            const mayType = types[i];
-            if (mayType instanceof UnclearReferenceType) {
-                types[i] = replace(mayType);
-            }
-        }
-    } else if (type instanceof ArrayType) {
-        const baseType = type.getBaseType();
-        if (baseType instanceof UnclearReferenceType) {
-            type.setBaseType(replace(baseType));
-        }
-    } else if (type instanceof FunctionType) {
-        const returnType = type.getMethodSignature().getType();
-        if (returnType instanceof UnclearReferenceType) {
-            type.getMethodSignature().getMethodSubSignature().setReturnType(replace(returnType));
-        }
+    let gTypeID = arkInstance instanceof ArkMethod ? arkInstance.getGenericTypeIDWithName(typeName) : undefined;
+    if (!gTypeID) {
+        gTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(typeName);
     }
-    return type;
+    return gTypeID;
 }
 
-export function buildReturnType(node: TypeNode, sourceFile: ts.SourceFile, method: ArkMethod): Type {
-    if (node.kind === ts.SyntaxKind.ThisType) {
-        return new ClassType(
-            method.getDeclaringArkClass().getSignature(),
-            method.getDeclaringArkClass().getGenericsTypes()
-        );
-    } else if (node) {
-        return tsNode2Type(node, sourceFile, method);
-    } else {
-        return UnknownType.getInstance();
+function replaceUnclearGenericType(urType: UnclearReferenceType, arkInstance: ArkMethod | ArkField | AliasType): number {
+    const typeName = urType.getName();
+    const gTypeID = resolveGenericTypeID(arkInstance, typeName);
+    if (gTypeID) {
+        return gTypeID;
     }
+    const realGenericTypes = urType.getRealGenericTypes();
+    const realGenericTypeIDs = urType.getRealGenericTypeIDs();
+    if (realGenericTypes === undefined || realGenericTypeIDs === undefined || realGenericTypes.length !== realGenericTypeIDs.length) {
+        return internChild(urType);
+    }
+    for (let i = 0; i < realGenericTypes.length; i++) {
+        const mayType = realGenericTypes[i];
+        if (mayType instanceof UnclearReferenceType) {
+            realGenericTypeIDs[i] = replaceUnclearGenericType(mayType, arkInstance);
+        }
+    }
+    return UnclearReferenceType.getOrCreate(typeName, realGenericTypeIDs);
+}
+
+export function buildGenericType(typeID: number, arkInstance: ArkMethod | ArkField | AliasType): number {
+    const type = resolveChild(typeID);
+    if (type instanceof UnclearReferenceType) {
+        return replaceUnclearGenericType(type, arkInstance);
+    }
+    if (type instanceof ClassType && arkInstance instanceof AliasType) {
+        return ClassType.getOrCreate(type.getClassSignature(), arkInstance.getGenericTypeIDs());
+    }
+    if (type instanceof UnionType || type instanceof TupleType) {
+        const members = type.getTypes();
+        const memberIDs: number[] = type.getTypeIDs();
+        for (let i = 0; i < members.length; i++) {
+            const mayType = members[i];
+            if (mayType instanceof UnclearReferenceType) {
+                memberIDs[i] = replaceUnclearGenericType(mayType, arkInstance);
+            }
+        }
+        return type instanceof UnionType
+            ? UnionType.getOrCreate(memberIDs, type.getCurrTypeID())
+            : TupleType.getOrCreate(memberIDs, type.getReadonlyFlag());
+    }
+    if (type instanceof ArrayType) {
+        const baseType = type.getBaseType();
+        if (baseType instanceof UnclearReferenceType) {
+            return ArrayType.getOrCreate(replaceUnclearGenericType(baseType, arkInstance), type.getDimension(), type.getReadonlyFlag());
+        }
+        return typeID;
+    }
+    if (type instanceof FunctionType) {
+        const returnType = type.getMethodSignature().getReturnType();
+        if (returnType instanceof UnclearReferenceType) {
+            type.getMethodSignature().getMethodSubSignature().setReturnTypeID(replaceUnclearGenericType(returnType, arkInstance));
+        }
+        return typeID;
+    }
+    return typeID;
+}
+
+export function buildReturnType(node: TypeNode, sourceFile: ts.SourceFile, method: ArkMethod): number {
+    if (node.kind === ts.SyntaxKind.ThisType) {
+        return ClassType.getOrCreate(method.getDeclaringArkClass().getSignature(), method.getDeclaringArkClass().getGenericsTypeIDs());
+    }
+    if (node) {
+        return tsNode2Type(node, sourceFile, method);
+    }
+    return UnknownType.getInstanceID();
 }
 
 export function tsNode2Type(
     typeNode: ts.TypeNode | ts.TypeParameterDeclaration,
     sourceFile: ts.SourceFile,
-    arkInstance: ArkMethod | ArkClass | ArkField
-): Type {
+    arkInstance: ArkMethod | ArkClass | ArkField,
+    genericIndex?: number
+): number {
     if (ts.isTypeReferenceNode(typeNode)) {
         return buildTypeFromTypeReference(typeNode, sourceFile, arkInstance);
     } else if (ts.isUnionTypeNode(typeNode) || ts.isIntersectionTypeNode(typeNode)) {
@@ -407,15 +420,13 @@ export function tsNode2Type(
     } else if (ts.isFunctionTypeNode(typeNode)) {
         return buildTypeFromFunctionType(typeNode, sourceFile, arkInstance);
     } else if (ts.isTypeParameterDeclaration(typeNode)) {
-        return buildTypeFromTypeParameter(typeNode, sourceFile, arkInstance);
+        return buildTypeFromTypeParameter(typeNode, sourceFile, arkInstance, genericIndex);
     } else if (ts.isTupleTypeNode(typeNode)) {
-        const types: Type[] = [];
-        typeNode.elements.forEach(element => {
-            types.push(tsNode2Type(element, sourceFile, arkInstance));
-        });
-        return new TupleType(types);
+        const typeIDs: number[] = [];
+        typeNode.elements.forEach(element => typeIDs.push(tsNode2Type(element, sourceFile, arkInstance)));
+        return TupleType.getOrCreate(typeIDs);
     } else if (ts.isArrayTypeNode(typeNode)) {
-        return new ArrayType(tsNode2Type((typeNode as ts.ArrayTypeNode).elementType, sourceFile, arkInstance), 1);
+        return ArrayType.getOrCreate(tsNode2Type((typeNode as ts.ArrayTypeNode).elementType, sourceFile, arkInstance), 1);
     } else if (ts.isParenthesizedTypeNode(typeNode)) {
         return tsNode2Type(typeNode.type, sourceFile, arkInstance);
     } else if (ts.isTypeOperatorNode(typeNode)) {
@@ -424,29 +435,58 @@ export function tsNode2Type(
         return buildTypeFromTypeQuery(typeNode as ts.TypeQueryNode, sourceFile, arkInstance);
     } else if (typeNode.kind === ts.SyntaxKind.ObjectKeyword) {
         // TODO: type object which is different from Object is needed to support, such as let a: object = {}
-        return new UnclearReferenceType('object');
+        return UnclearReferenceType.getOrCreate('object');
     } else {
         return buildTypeFromPreStr(ts.SyntaxKind[typeNode.kind]);
     }
 }
 
-function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
-    const genericTypes: Type[] = [];
+function lookupGenericTypeByName(name: string, arkInstance: ArkMethod | ArkClass | ArkField): number | undefined {
+    if (arkInstance instanceof ArkMethod) {
+        const found = arkInstance.getGenericTypeIDWithName(name);
+        if (found) {
+            return found;
+        }
+        const targetGenericTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
+        }
+    } else if (arkInstance instanceof ArkClass) {
+        const targetGenericTypeID = arkInstance.getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
+        }
+    } else if (arkInstance instanceof ArkField) {
+        const targetGenericTypeID = arkInstance.getDeclaringArkClass().getGenericTypeIDWithName(name);
+        if (targetGenericTypeID) {
+            return targetGenericTypeID;
+        }
+    }
+    return undefined;
+}
+
+function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
+    let realGenericTypeIDs: number[] | undefined;
     if (typeNode.typeArguments) {
+        realGenericTypeIDs = [];
         for (const typeArgument of typeNode.typeArguments) {
-            genericTypes.push(tsNode2Type(typeArgument, sourceFile, arkInstance));
+            realGenericTypeIDs.push(tsNode2Type(typeArgument, sourceFile, arkInstance));
         }
     }
     let referenceNodeName = typeNode.typeName;
     if (ts.isQualifiedName(referenceNodeName)) {
         let parameterTypeStr = handleQualifiedName(referenceNodeName as ts.QualifiedName);
-        return new UnclearReferenceType(parameterTypeStr, genericTypes);
+        return UnclearReferenceType.getOrCreate(parameterTypeStr, realGenericTypeIDs);
     } else {
         let parameterTypeStr = cloneText(referenceNodeName.text);
         if (parameterTypeStr === Builtin.OBJECT) {
-            return Builtin.OBJECT_CLASS_TYPE;
+            return Builtin.OBJECT_CLASS_TYPE_ID;
         }
-        return new UnclearReferenceType(parameterTypeStr, genericTypes);
+        let genericID = lookupGenericTypeByName(parameterTypeStr, arkInstance);
+        if (genericID !== undefined) {
+            return genericID;
+        }
+        return UnclearReferenceType.getOrCreate(parameterTypeStr, realGenericTypeIDs);
     }
 }
 
@@ -454,19 +494,19 @@ function buildTypeFromUnionOrIntersection(
     typeNode: ts.UnionTypeNode | ts.IntersectionTypeNode,
     sourceFile: ts.SourceFile,
     arkInstance: ArkMethod | ArkClass | ArkField
-): Type {
-    let multipleTypePara: Type[] = [];
+): number {
+    let multipleTypeParaIDs: number[] = [];
     typeNode.types.forEach(tmpType => {
-        multipleTypePara.push(tsNode2Type(tmpType, sourceFile, arkInstance));
+        multipleTypeParaIDs.push(tsNode2Type(tmpType, sourceFile, arkInstance));
     });
     if (ts.isUnionTypeNode(typeNode)) {
-        return new UnionType(multipleTypePara);
+        return UnionType.getOrCreate(multipleTypeParaIDs);
     } else {
-        return new IntersectionType(multipleTypePara);
+        return IntersectionType.getOrCreate(multipleTypeParaIDs);
     }
 }
 
-function buildTypeFromTypeLiteral(typeNode: ts.TypeLiteralNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromTypeLiteral(typeNode: ts.TypeLiteralNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     let declaringClass: ArkClass;
 
     if (arkInstance instanceof ArkMethod) {
@@ -479,10 +519,10 @@ function buildTypeFromTypeLiteral(typeNode: ts.TypeLiteralNode, sourceFile: ts.S
     let cls: ArkClass = new ArkClass(declaringClass.getDeclaringFileID(), declaringClass.getDeclaringArkNamespace()?.getNamespaceSigID());
     buildNormalArkClassFromArkMethod(typeNode, cls, sourceFile);
 
-    return new ClassType(cls.getSignature());
+    return ClassType.getOrCreate(cls.getSignature());
 }
 
-function buildTypeFromFunctionType(typeNode: ts.FunctionTypeNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromFunctionType(typeNode: ts.FunctionTypeNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     let cls: ArkClass;
     if (arkInstance instanceof ArkMethod) {
         cls = arkInstance.getDeclaringArkClass();
@@ -493,23 +533,28 @@ function buildTypeFromFunctionType(typeNode: ts.FunctionTypeNode, sourceFile: ts
     }
     let mtd: ArkMethod = new ArkMethod(cls.getClassSigID());
     buildArkMethodFromArkClass(typeNode, cls, mtd, sourceFile);
-    return new FunctionType(mtd.getSignature());
+    return mtd.getSignature().getFunctionTypeID();
 }
 
-function buildTypeFromTypeParameter(typeNode: ts.TypeParameterDeclaration, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromTypeParameter(
+    typeNode: ts.TypeParameterDeclaration,
+    sourceFile: ts.SourceFile,
+    arkInstance: ArkMethod | ArkClass | ArkField,
+    index?: number
+): number {
     const name = cloneText(typeNode.name.text);
-    let defaultType;
+    let defaultTypeID;
     if (typeNode.default) {
-        defaultType = tsNode2Type(typeNode.default, sourceFile, arkInstance);
+        defaultTypeID = tsNode2Type(typeNode.default, sourceFile, arkInstance);
     }
-    let constraint;
+    let constraintID;
     if (typeNode.constraint) {
-        constraint = tsNode2Type(typeNode.constraint, sourceFile, arkInstance);
+        constraintID = tsNode2Type(typeNode.constraint, sourceFile, arkInstance);
     }
-    return new GenericType(name, defaultType, constraint);
+    return GenericType.getOrCreate(name, defaultTypeID, constraintID, index ?? 0);
 }
 
-export function buildTypeFromPreStr(preStr: string): Type {
+export function buildTypeFromPreStr(preStr: string): number {
     let postStr = '';
     switch (preStr) {
         case 'BooleanKeyword':
@@ -557,30 +602,34 @@ export function buildTypeFromPreStr(preStr: string): Type {
         default:
             postStr = preStr;
     }
-    return TypeInference.buildTypeFromStr(postStr);
+    return TypeInference.buildTypeIDFromStr(postStr);
 }
 
-function buildTypeFromTypeOperator(typeOperatorNode: ts.TypeOperatorNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromTypeOperator(typeOperatorNode: ts.TypeOperatorNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     const typeNode = typeOperatorNode.type;
-    let type = tsNode2Type(typeNode, sourceFile, arkInstance);
+    const typeID = tsNode2Type(typeNode, sourceFile, arkInstance);
 
     switch (typeOperatorNode.operator) {
         case ts.SyntaxKind.ReadonlyKeyword: {
-            if (type instanceof ArrayType || type instanceof TupleType) {
-                type.setReadonlyFlag(true);
+            const type = resolveChild(typeID);
+            if (type instanceof ArrayType) {
+                return ArrayType.getOrCreate(type.getBaseTypeID(), type.getDimension(), true);
             }
-            return type;
+            if (type instanceof TupleType) {
+                return TupleType.getOrCreate(type.getTypeIDs(), true);
+            }
+            return typeID;
         }
         case ts.SyntaxKind.KeyOfKeyword:
-            return new KeyofTypeExpr(type);
+            return KeyofTypeExpr.getOrCreate(typeID);
         case ts.SyntaxKind.UniqueKeyword:
-            return UnknownType.getInstance();
+            return UnknownType.getInstanceID();
         default:
-            return UnknownType.getInstance();
+            return UnknownType.getInstanceID();
     }
 }
 
-function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): Type {
+function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     const exprNameNode = typeQueryNode.exprName;
     let opValue: Value;
     if (ts.isQualifiedName(exprNameNode)) {
@@ -591,33 +640,35 @@ function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.
             if (arkInstance instanceof ArkMethod) {
                 const declaringClass = arkInstance.getDeclaringArkClass();
                 fieldSignature = declaringClass.getFieldWithName(fieldName)?.getSignature() ?? ArkSignatureBuilder.buildFieldSignatureFromFieldName(fieldName);
-                baseLocal = arkInstance.getBody()?.getLocals().get(THIS_NAME) ??
-                    new Local(THIS_NAME, new ClassType(declaringClass.getSignature(), declaringClass.getGenericsTypes()));
+                baseLocal =
+                    arkInstance.getBody()?.getLocals().get(THIS_NAME) ??
+                    new Local(THIS_NAME, ClassType.getOrCreate(declaringClass.getSignature(), declaringClass.getGenericsTypeIDs()));
             } else if (arkInstance instanceof ArkClass) {
                 fieldSignature = arkInstance.getFieldWithName(fieldName)?.getSignature() ?? ArkSignatureBuilder.buildFieldSignatureFromFieldName(fieldName);
-                baseLocal = new Local(THIS_NAME, new ClassType(arkInstance.getSignature(), arkInstance.getGenericsTypes()));
+                baseLocal = new Local(THIS_NAME, ClassType.getOrCreate(arkInstance.getSignature(), arkInstance.getGenericsTypeIDs()));
             } else {
                 fieldSignature = arkInstance.getSignature();
                 const declaringClass = arkInstance.getDeclaringArkClass();
-                baseLocal = new Local(THIS_NAME, new ClassType(declaringClass.getSignature(), declaringClass.getGenericsTypes()));
+                baseLocal = new Local(THIS_NAME, ClassType.getOrCreate(declaringClass.getSignature(), declaringClass.getGenericsTypeIDs()));
             }
             opValue = new ArkInstanceFieldRef(baseLocal, fieldSignature);
         } else {
             const exprName = cloneText(exprNameNode.getText(sourceFile));
-            opValue = new Local(exprName, UnknownType.getInstance());
+            opValue = new Local(exprName, UnknownType.getInstanceID());
         }
     } else {
         const exprName = cloneText(exprNameNode.escapedText.toString());
-        opValue = new Local(exprName, UnknownType.getInstance());
+        opValue = new Local(exprName, UnknownType.getInstanceID());
     }
 
-    let expr = new TypeQueryExpr(opValue);
+    const declaringKey = arkInstance.getSignature().getHashCode();
+    const genericTypeIDs: number[] = [];
     if (typeQueryNode.typeArguments) {
         for (const typeArgument of typeQueryNode.typeArguments) {
-            expr.addGenericType(tsNode2Type(typeArgument, sourceFile, arkInstance));
+            genericTypeIDs.push(tsNode2Type(typeArgument, sourceFile, arkInstance));
         }
     }
-    return expr;
+    return TypeQueryExpr.getOrCreate(opValue, declaringKey, genericTypeIDs);
 }
 
 /**
@@ -629,14 +680,18 @@ function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.
  * 按 dimension 一致做元素级递归；其余组合一律声明优先（零行为变化）。统一产物仍是 unclear
  * （stub declaring 为 %unk），不影响后续推断路径。
  */
-export function unifyDeclaredTypeWithInitializer(declared: Type, initializer: Type): Type {
+export function unifyDeclaredTypeWithInitializer(declared: Type, initializer: Type): number {
     if (declared instanceof ArrayType && initializer instanceof ArrayType && declared.getDimension() === initializer.getDimension()) {
-        const unified = unifyDeclaredTypeWithInitializer(declared.getBaseType(), initializer.getBaseType());
-        return unified !== declared.getBaseType() ? new ArrayType(unified, declared.getDimension()) : declared;
+        const unifiedID = unifyDeclaredTypeWithInitializer(declared.getBaseType(), initializer.getBaseType());
+        return unifiedID !== declared.getBaseTypeID() ? ArrayType.getOrCreate(unifiedID, declared.getDimension()) : internChild(declared);
     }
-    if (initializer instanceof ClassType && declared instanceof UnclearReferenceType &&
-        declared.getGenericTypes().length === 0 && initializer.getClassSignature().getClassName() === declared.getName()) {
-        return initializer;
+    if (
+        initializer instanceof ClassType &&
+        declared instanceof UnclearReferenceType &&
+        (declared.getRealGenericTypeIDs()?.length ?? 0) === 0 &&
+        initializer.getClassSignature().getClassName() === declared.getName()
+    ) {
+        return internChild(initializer);
     }
-    return declared;
+    return internChild(declared);
 }

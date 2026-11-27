@@ -72,6 +72,13 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         return fileSig;
     }
 
+    function makeInternedClassSig(name: string, fileSig: FileSignature): ClassSignature {
+        // ID 化契约：clear 签名须先 intern（ClassType 构造器只读命中，miss 即防御路由）
+        const sig = new ClassSignature(name, fileSig, null);
+        SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(sig);
+        return sig;
+    }
+
     it('leaf types: inherently unclear ones are true, concrete ones are false', () => {
         expect(UnknownType.getInstance().isUnclear()).toBe(true);
         expect(new UnclearReferenceType('Something').isUnclear()).toBe(true);
@@ -100,14 +107,23 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         const unclearDeclaring = new ClassType(new ClassSignature('Foo', unclearFileSig, null));
         expect(unclearDeclaring.isUnclear()).toBe(true);
 
-        const clearDeclaring = new ClassType(new ClassSignature('Foo', clearFileSig, null));
+        const clearDeclaring = new ClassType(makeInternedClassSig('Foo', clearFileSig));
         expect(clearDeclaring.isUnclear()).toBe(false);
 
         // Promise without real generic types is unclear (unresolved generic), with them it is not
-        const barePromise = new ClassType(new ClassSignature('Promise', clearFileSig, null));
+        const barePromise = new ClassType(makeInternedClassSig('Promise', clearFileSig));
         expect(barePromise.isUnclear()).toBe(true);
-        const promiseWithGenerics = new ClassType(new ClassSignature('Promise', clearFileSig, null), [NumberType.getInstance()]);
+        const promiseWithGenerics = new ClassType(makeInternedClassSig('Promise', clearFileSig), [NumberType.getInstance()]);
         expect(promiseWithGenerics.isUnclear()).toBe(false);
+    });
+
+    it('ClassType: uninterned clear signature routes defensively and reads unclear (system-resolvability)', () => {
+        const clearFileSig = makeClearFileSig();
+        const defensive = new ClassType(new ClassSignature('Bar', clearFileSig, null));
+        expect(defensive.getTempSigID()).toBeDefined();
+        expect(defensive.isUnclear()).toBe(true);
+        const id = ClassType.getOrCreate(new ClassSignature('Bar', clearFileSig, null));
+        expect(id).greaterThanOrEqual(0x40000000);
     });
 
     it('Union propagates the unified full semantics of its members', () => {
@@ -149,13 +165,13 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
 
     it('ClassType generic type arguments do not propagate (own-resolvability semantics)', () => {
         const clearFileSig = makeClearFileSig();
-        const clearClassType = new ClassType(new ClassSignature('Foo', clearFileSig, null), [new UnclearReferenceType('X')]);
+        const clearClassType = new ClassType(makeInternedClassSig('Foo', clearFileSig), [new UnclearReferenceType('X')]);
         // Foo<Unclear> is decided by the class reference's own resolvability — generic
         // arguments do not propagate (kept from the historical top-level semantics;
         // propagating them regressed keyof-typeof inference chains).
         expect(clearClassType.isUnclear()).toBe(false);
         expect(new UnionType([clearClassType]).isUnclear()).toBe(false);
-        const cleanClassType = new ClassType(new ClassSignature('Foo', clearFileSig, null), [NumberType.getInstance()]);
+        const cleanClassType = new ClassType(makeInternedClassSig('Foo', clearFileSig), [NumberType.getInstance()]);
         expect(cleanClassType.isUnclear()).toBe(false);
         expect(new UnionType([cleanClassType]).isUnclear()).toBe(false);
     });
@@ -164,11 +180,11 @@ describe('Type.isUnclear polymorphic semantics Test', () => {
         const unknownLocal = new Local('u', UnknownType.getInstance());
         const numberLocal = new Local('n', NumberType.getInstance());
 
-        expect(new TypeQueryExpr(unknownLocal).isUnclear()).toBe(true);
-        expect(new TypeQueryExpr(numberLocal).isUnclear()).toBe(false);
+        expect(new TypeQueryExpr(unknownLocal, 0).isUnclear()).toBe(true);
+        expect(new TypeQueryExpr(numberLocal, 0).isUnclear()).toBe(false);
         // generateTypes carrying an unclear reference makes the query unclear (core semantics,
         // unified from the cpp twin that historically skipped generateTypes)
-        expect(new TypeQueryExpr(numberLocal, [new UnclearReferenceType('X')]).isUnclear()).toBe(true);
+        expect(new TypeQueryExpr(numberLocal, 0, [UnclearReferenceType.getOrCreate('X')]).isUnclear()).toBe(true);
 
         expect(new KeyofTypeExpr(UnknownType.getInstance()).isUnclear()).toBe(true);
         expect(new KeyofTypeExpr(NumberType.getInstance()).isUnclear()).toBe(false);

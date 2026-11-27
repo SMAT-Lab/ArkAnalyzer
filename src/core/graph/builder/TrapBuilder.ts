@@ -833,7 +833,7 @@ export class TrapBuilder {
 
     private copyFinallyBlocks(finallyBfsBlocks: BasicBlock[], finallyTailBlocks: BasicBlock[], finallyEnd: BasicBlock | undefined): BasicBlock[] {
         const { blocks: copyFinallyBfsBlocks, tails: copiedTails } = this.duplicateFinally(finallyBfsBlocks, finallyTailBlocks, finallyEnd);
-        const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstance());
+        const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstanceID());
         const {
             value: exceptionValue, stmts: exceptionAssignStmts,
         } = this.arkIRTransformer.generateAssignStmtForValue(caughtExceptionRef, [FullPosition.DEFAULT]);
@@ -915,7 +915,7 @@ export class TrapBuilder {
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkAliasTypeDefineStmt) {
-            const target = new ArkAliasTypeDefineStmt(sourceStmt.getAliasType(), sourceStmt.getAliasTypeExpr());
+            const target = new ArkAliasTypeDefineStmt(sourceStmt.getAliasTypeID(), sourceStmt.getAliasTypeExpr());
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else {

@@ -31,7 +31,7 @@ import { Value } from '../base/Value';
 import * as ts from 'ohos-typescript';
 import { Local } from '../base/Local';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../base/Stmt';
-import { AliasType, BooleanType, ClassType, Type, UnclearReferenceType, UnknownType, VoidType } from '../base/Type';
+import { AliasType, BooleanType, ClassType, UnclearReferenceType, UnknownType, VoidType, internChild, resolveChild } from '../base/Type';
 import { ValueUtil } from './ValueUtil';
 import { AliasTypeSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../model/ArkSignature';
 
@@ -44,11 +44,10 @@ import { ModelUtils } from './ModelUtils';
 import { SignatureCanonicalizerRegistry } from './SignatureCanonicalizerRegistry';
 import { Builtin } from './Builtin';
 import { CONSTRUCTOR_NAME, DEFAULT, PROMISE } from './TSConst';
-import { buildGenericType, buildModifiers, buildTypeParameters } from '../model/builder/builderUtils';
+import { buildModifiers, buildTypeParameters } from '../model/builder/builderUtils';
 import { cloneText } from './StringUtils';
 import { ArkValueTransformer } from './ArkValueTransformer';
 import { ImportInfo, ImportType } from '../model/ArkImport';
-import { AbstractTypeExpr } from '../base/TypeExpr';
 import { buildNormalArkClassFromArkMethod } from '../model/builder/ArkClassBuilder';
 import { ArkClass } from '../model/ArkClass';
 import { ModifierType } from '../model/ArkBaseModel';
@@ -133,15 +132,15 @@ export class ArkIRTransformer {
         const stmts: Stmt[] = [];
         let index = 0;
         for (const methodParameter of this.declaringMethod.getParameters()) {
-            const parameterRef = new ArkParameterRef(index, methodParameter.getType());
-            const stmt = new ArkAssignStmt(this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getType()), parameterRef);
+            const parameterRef = new ArkParameterRef(index, methodParameter.getTypeID());
+            const stmt = new ArkAssignStmt(this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getTypeID()), parameterRef);
             const paramPosition = this.declaringMethod.getBodyBuilder()?.getParamsPositions().get(methodParameter.getName()) ?? FullPosition.DEFAULT;
             stmt.setOperandOriginalPositions([paramPosition, paramPosition]);
             stmts.push(stmt);
             index++;
         }
 
-        const thisRef = new ArkThisRef(this.arkValueTransformer.getThisLocal().getType() as ClassType);
+        const thisRef = new ArkThisRef(this.arkValueTransformer.getThisLocal().getTypeID());
         stmts.push(new ArkAssignStmt(this.arkValueTransformer.getThisLocal(), thisRef));
         return stmts;
     }
@@ -325,7 +324,7 @@ export class ArkIRTransformer {
 
     private returnStatementToStmts(returnStatement: ts.ReturnStatement): Stmt[] {
         const stmts: Stmt[] = [];
-        let returnType;
+        let returnTypeID: number;
         if (returnStatement.expression) {
             let { value: exprValue, valueOriginalPositions: exprPositions, stmts: exprStmts } = this.tsNodeToValueAndStmts(returnStatement.expression);
             exprStmts.forEach(stmt => stmts.push(stmt));
@@ -333,21 +332,21 @@ export class ArkIRTransformer {
             const returnStmt = new ArkReturnStmt(processedValue);
             returnStmt.setOperandOriginalPositions(processedPositions);
             stmts.push(returnStmt);
-            returnType = processedValue.getType();
+            returnTypeID = processedValue.getTypeID();
         } else {
             stmts.push(new ArkReturnVoidStmt());
-            returnType = VoidType.getInstance();
+            returnTypeID = VoidType.getInstanceID();
         }
-        if (!(returnType instanceof UnknownType) && this.declaringMethod.getSubSignature().getReturnType() instanceof UnknownType) {
+        if (returnTypeID !== UnknownType.getInstanceID() && this.declaringMethod.getSubSignature().getReturnTypeID() === UnknownType.getInstanceID()) {
             if (this.declaringMethod.containsModifier(ModifierType.ASYNC)) {
                 const promise = SdkUtils.getSdkGlobal(PROMISE);
                 if (promise instanceof ArkClass) {
-                    this.declaringMethod.getSubSignature().setReturnType(new ClassType(promise.getSignature(), [returnType]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(ClassType.getOrCreate(promise.getSignature(), [returnTypeID]));
                 } else {
-                    this.declaringMethod.getSubSignature().setReturnType(new UnclearReferenceType(PROMISE, [returnType]));
+                    this.declaringMethod.getSubSignature().setReturnTypeID(UnclearReferenceType.getOrCreate(PROMISE, [returnTypeID]));
                 }
             } else {
-                this.declaringMethod.getSubSignature().setReturnType(returnType);
+                this.declaringMethod.getSubSignature().setReturnTypeID(returnTypeID);
             }
         }
         return stmts;
@@ -421,33 +420,36 @@ export class ArkIRTransformer {
     private typeAliasDeclarationToStmts(typeAliasDeclaration: ts.TypeAliasDeclaration): Stmt[] {
         const aliasName = cloneText(typeAliasDeclaration.name.text);
         const rightOp = typeAliasDeclaration.type;
-        let rightType = this.arkValueTransformer.resolveTypeNode(rightOp);
-        if (rightType instanceof AbstractTypeExpr) {
-            rightType = rightType.getType();
-        }
-
-        const aliasType = new AliasType(aliasName, rightType, new AliasTypeSignature(aliasName, this.declaringMethod.getSignature()));
+        const aliasSignature = new AliasTypeSignature(aliasName, this.declaringMethod.getSignature());
+        const aliasModifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
+        let genericTypeIDs: number[] | undefined;
+        let genericContext: Map<string, number> | undefined;
         if (typeAliasDeclaration.typeParameters) {
             const genericTypes = buildTypeParameters(typeAliasDeclaration.typeParameters, this.sourceFile, this.declaringMethod);
-            aliasType.setGenericTypes(genericTypes);
-            aliasType.setOriginalType(buildGenericType(rightType, aliasType));
-            rightType = aliasType.getOriginalType();
+            genericTypeIDs = genericTypes.map(t => internChild(t));
+            genericContext = new Map<string, number>();
+            genericTypes.forEach((gt, i) => genericContext!.set(gt.getName(), genericTypeIDs![i]));
         }
+        let rightTypeID = this.arkValueTransformer.resolveTypeNode(rightOp, genericContext);
+
+        const aliasTypeID = AliasType.getOrCreate(aliasName, rightTypeID, aliasSignature, genericTypeIDs);
+        const aliasType = resolveChild(aliasTypeID) as AliasType;
+        aliasType.setModifiers(aliasModifiers);
 
         let expr = this.generateAliasTypeExpr(rightOp, aliasType);
 
         if ((ts.isTypeQueryNode(rightOp) || ts.isTypeReferenceNode(rightOp)) && rightOp.typeArguments) {
-            let realGenericTypes: Type[] = [];
+            let realGenericTypeIDs: number[] = [];
             rightOp.typeArguments.forEach(typeArgument => {
-                realGenericTypes.push(this.arkValueTransformer.resolveTypeNode(typeArgument));
+                realGenericTypeIDs.push(this.arkValueTransformer.resolveTypeNode(typeArgument));
             });
-            expr.setRealGenericTypes(realGenericTypes);
+            expr.setRealGenericTypes(realGenericTypeIDs);
         }
 
         const modifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
         aliasType.setModifiers(modifiers);
 
-        const aliasTypeDefineStmt = new ArkAliasTypeDefineStmt(aliasType, expr);
+        const aliasTypeDefineStmt = new ArkAliasTypeDefineStmt(aliasTypeID, expr);
         const leftPosition = FullPosition.buildFromNode(typeAliasDeclaration.name, this.sourceFile);
         const rightPosition = FullPosition.buildFromNode(rightOp, this.sourceFile);
         const operandOriginalPositions = [leftPosition, rightPosition];
@@ -602,7 +604,7 @@ export class ArkIRTransformer {
         // needInfer(真实文件)=false 且 isUnclearType(IterableIterator<T>)=false（泛型实参不参与）→ 整个推导被跳过 → realGenericTypes 无人设置 → item
         // 停留形式泛参 T → unknown。
         // "待解析"是 per-expr 语义，共享 temp 行的"已解析"状态会传染给所有共享者——与 toString / 实例缓存同根因（归宿垄断）。
-        const iteratorMethodSubSignature = new MethodSubSignature(Builtin.ITERATOR_FUNCTION, [], Builtin.ITERATOR_CLASS_TYPE);
+        const iteratorMethodSubSignature = new MethodSubSignature(Builtin.ITERATOR_FUNCTION, [], Builtin.ITERATOR_CLASS_TYPE_ID);
         const iteratorMethodSignature = new MethodSignature(0, iteratorMethodSubSignature);
         const iteratorInvokeExpr = new ArkInstanceInvokeExpr(iterableValue as Local, iteratorMethodSignature, []);
         const iteratorInvokeExprPositions = [iterablePositions[0], ...iterablePositions];
@@ -612,9 +614,9 @@ export class ArkIRTransformer {
             stmts: iteratorStmts,
         } = this.generateAssignStmtForValue(iteratorInvokeExpr, iteratorInvokeExprPositions);
         iteratorStmts.forEach(stmt => stmts.push(stmt));
-        (iterator as Local).setType(Builtin.ITERATOR_CLASS_TYPE);
+        (iterator as Local).setTypeID(Builtin.ITERATOR_CLASS_TYPE_ID);
 
-        const iteratorNextMethodSubSignature = new MethodSubSignature(Builtin.ITERATOR_NEXT, [], Builtin.ITERATOR_RESULT_CLASS_TYPE);
+        const iteratorNextMethodSubSignature = new MethodSubSignature(Builtin.ITERATOR_NEXT, [], Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
         const nextMethodSignature = new MethodSignature(0, iteratorNextMethodSubSignature);
         const iteratorNextInvokeExpr = new ArkInstanceInvokeExpr(iterator as Local, nextMethodSignature, []);
         const iteratorNextInvokeExprPositions = [iteratorPositions[0], ...iteratorPositions];
@@ -624,10 +626,11 @@ export class ArkIRTransformer {
             stmts: iteratorResultStmts,
         } = this.generateAssignStmtForValue(iteratorNextInvokeExpr, iteratorNextInvokeExprPositions);
         iteratorResultStmts.forEach(stmt => stmts.push(stmt));
-        (iteratorResult as Local).setType(Builtin.ITERATOR_RESULT_CLASS_TYPE);
+        (iteratorResult as Local).setTypeID(Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
         // Object path: the IteratorResult stub is unclear and is routed to the temp
         // canonicalizer inside the constructor — no formal interning without a model.
-        const doneFieldSignature = new FieldSignature(Builtin.ITERATOR_RESULT_DONE, Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, BooleanType.getInstance(), false);
+        const doneFieldSignature = new FieldSignature(
+            Builtin.ITERATOR_RESULT_DONE, Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, BooleanType.getInstanceID(), false);
         const doneFieldRef = new ArkInstanceFieldRef(iteratorResult as Local, doneFieldSignature);
         const doneFieldRefPositions = [iteratorResultPositions[0], ...iteratorResultPositions];
         const {
@@ -636,7 +639,7 @@ export class ArkIRTransformer {
             stmts: doneFlagStmts,
         } = this.generateAssignStmtForValue(doneFieldRef, doneFieldRefPositions);
         doneFlagStmts.forEach(stmt => stmts.push(stmt));
-        (doneFlag as Local).setType(BooleanType.getInstance());
+        (doneFlag as Local).setTypeID(BooleanType.getInstanceID());
         const conditionExpr = new ArkConditionExpr(doneFlag, ValueUtil.getBooleanConstant(true), RelationalBinaryOperator.InEquality);
         const conditionExprPositions = [doneFlagPositions[0], ...doneFlagPositions, FullPosition.DEFAULT];
         const ifStmt = new ArkIfStmt(conditionExpr);
@@ -646,7 +649,7 @@ export class ArkIRTransformer {
         const valueFieldSignature = new FieldSignature(
             Builtin.ITERATOR_RESULT_VALUE,
             Builtin.ITERATOR_RESULT_CLASS_SIGNATURE,
-            UnknownType.getInstance(),
+            UnknownType.getInstanceID(),
             false
         );
         const valueFieldRef = new ArkInstanceFieldRef(iteratorResult as Local, valueFieldSignature);
@@ -658,7 +661,7 @@ export class ArkIRTransformer {
         } = this.generateAssignStmtForValue(valueFieldRef, valueFieldRefPositions);
         yieldValueStmts.forEach(stmt => stmts.push(stmt));
 
-        const castExpr = new ArkCastExpr(yieldValue, UnknownType.getInstance());
+        const castExpr = new ArkCastExpr(yieldValue, UnknownType.getInstanceID());
         const castExprPositions = [yieldValuePositions[0], ...yieldValuePositions];
         const initializerNode = forOfStatement.initializer;
         if (ts.isVariableDeclarationList(initializerNode)) {
@@ -810,7 +813,7 @@ export class ArkIRTransformer {
                 valueOriginalPositions: catchOriPos,
                 stmts: catchStmts,
             } = this.arkValueTransformer.variableDeclarationToValueAndStmts(catchClause.variableDeclaration, false, false);
-            const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstance());
+            const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstanceID());
             const assignStmt = new ArkAssignStmt(catchValue, caughtExceptionRef);
             assignStmt.setOperandOriginalPositions(catchOriPos);
             stmts.push(assignStmt);
@@ -927,8 +930,8 @@ export class ArkIRTransformer {
      * returns the temp local with its position, skipping the ValueAndStmts wrapper and its
      * single-element stmts array that generateAssignStmtForValue allocates per call.
      */
-    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Value; positions: FullPosition[] } {
-        const leftOp = this.arkValueTransformer.generateTempLocal(value.getType());
+    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Local; positions: FullPosition[] } {
+        const leftOp = this.arkValueTransformer.generateTempLocal(value.getTypeID());
         if (valueOriginalPositions.length === 0) {
             return { value: leftOp, positions: [] };
         }

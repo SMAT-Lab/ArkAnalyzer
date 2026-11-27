@@ -24,7 +24,7 @@ import { InferenceBuilder } from '../InferenceBuilder';
 import { Bind, FieldRefInference, InferLanguage, InstanceInvokeExprInference, LocalInference, ValueInference } from '../ValueInference';
 import { ArkAliasTypeDefineStmt, Stmt } from '../../base/Stmt';
 import { Value } from '../../base/Value';
-import { AnyType, ClassType, FunctionType, GenericType, NullType, Type, UndefinedType } from '../../base/Type';
+import { AnyType, AliasType, ClassType, FunctionType, GenericType, NullType, Type, UndefinedType, resolveChild } from '../../base/Type';
 import { AbstractFieldRef, ArkInstanceFieldRef, ArkParameterRef, GlobalRef } from '../../base/Ref';
 import { Local } from '../../base/Local';
 import { AbcMethodInference } from '../abc/AbcInference';
@@ -35,6 +35,7 @@ import { AbstractInvokeExpr, AliasTypeExpr, ArkInstanceInvokeExpr } from '../../
 import { IRInference } from '../../common/IRInference';
 import { ArkField } from '../../model/ArkField';
 import { COMPONENT_EXTEND_DECORATOR } from '../../common/EtsConst';
+import { TypeUtils } from '../../../utils/TypeUtils';
 
 class ArkTsImportInference extends ImportInfoInference {
     /**
@@ -49,22 +50,33 @@ class ArkTsImportInference extends ImportInfoInference {
 class ArkTsClassInference extends ClassInference {
     public preInfer(arkClass: ArkClass): void {
         super.preInfer(arkClass);
-        TypeInference.inferGenericType(arkClass.getGenericsTypes(), arkClass);
-        arkClass
-            .getFields()
-            .filter(p => TypeInference.isUnclearType(p.getType()))
-            .forEach(f => {
-                const newType = TypeInference.inferUnclearedType(f.getType(), arkClass);
-                if (newType) {
-                    f.getSignature().setType(newType);
-                }
-            });
+        const genericTypeIDs = arkClass.getGenericsTypeIDs();
+        if (genericTypeIDs !== undefined) {
+            const evolvedGenericTypeIDs = TypeInference.inferGenericTypes(genericTypeIDs, arkClass);
+            arkClass.setGenericsTypeIDs(evolvedGenericTypeIDs);
+        }
+        const fields = arkClass.getFields();
+        for (const field of fields) {
+            const fieldTypeID = field.getTypeID();
+            if (!TypeUtils.isUnclear(fieldTypeID)) {
+                continue;
+            }
+            const newTypeID = TypeInference.inferUnclearedTypeID(resolveChild(fieldTypeID), arkClass);
+            if (newTypeID !== null) {
+                field.getSignature().setTypeID(newTypeID);
+            }
+        }
     }
 }
 
 class ArkTsMethodInference extends MethodInference {
     public preInfer(arkMethod: ArkMethod): void {
-        TypeInference.inferGenericType(arkMethod.getGenericTypes(), arkMethod.getDeclaringArkClass());
+        const genericTypeIDs = arkMethod.getGenericTypeIDs();
+        if (genericTypeIDs !== undefined) {
+            const evolvedGenericTypeIDs = TypeInference.inferGenericTypes(genericTypeIDs, arkMethod.getDeclaringArkClass());
+            arkMethod.setGenericTypeIDs(evolvedGenericTypeIDs);
+        }
+
         arkMethod.getDeclareSignatures()?.forEach(x => this.inferMethodSignature(x, arkMethod));
         const implSignature = arkMethod.getImplementationSignature();
         if (implSignature) {
@@ -88,16 +100,33 @@ export class ArkTsStmtInference extends StmtInference {
     }
 
     public typeSpread(stmt: Stmt, method: ArkMethod): Stmt[] | undefined {
-        if (stmt instanceof ArkAliasTypeDefineStmt && TypeInference.isUnclearType(stmt.getAliasType().getOriginalType())) {
-            const originalType = stmt.getAliasTypeExpr().getOriginalType();
-            if (originalType) {
-                stmt.getAliasType().setOriginalType(originalType);
+        if (stmt instanceof ArkAliasTypeDefineStmt) {
+            const originalTypeID = stmt.getAliasType().getOriginalTypeID();
+            if (TypeUtils.isUnclear(originalTypeID)) {
+                const exprTypeID = stmt.getAliasTypeExpr().getOriginalTypeID();
+                if (exprTypeID) {
+                    const oldAliasType = stmt.getAliasType();
+                    const evolvedAliasID = AliasType.getOrCreate(
+                        oldAliasType.getName(),
+                        exprTypeID,
+                        oldAliasType.getSignature(),
+                        oldAliasType.getGenericTypeIDs(),
+                        oldAliasType.getRealGenericTypeIDs()
+                    );
+                    const evolvedAlias = resolveChild(evolvedAliasID) as AliasType;
+                    evolvedAlias.setModifiers(oldAliasType.getModifiers());
+                    stmt.setAliasTypeID(evolvedAliasID);
+                    method.getBody()?.setAliasType(oldAliasType.getName(), evolvedAliasID, stmt);
+                }
             }
         }
         return super.typeSpread(stmt, method);
     }
 
-    public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
+    public transferRight2Left(leftOp: Value, rightTypeID: number, method: ArkMethod): Stmt[] | undefined {
+        const refreshedRightTypeID = TypeInference.upgradeRetiredType(rightTypeID);
+        const rightType = resolveChild(refreshedRightTypeID);
+        TypeInference.refreshHolderType(leftOp);
         // An unclear ClassType with fully-resolved real type args still carries information
         // (e.g. IterableIterator<number> stubs) and should propagate to the left operand.
         const realArgs = rightType instanceof ClassType ? rightType.getRealGenericTypes() : undefined;
@@ -108,44 +137,49 @@ export class ArkTsStmtInference extends StmtInference {
                 break;
             }
         }
-        const isPlaceholderRight = rightType instanceof NullType || rightType instanceof UndefinedType;
-        if ((!TypeInference.isUnclearType(rightType) && !isPlaceholderRight) || rightType instanceof GenericType || isUnclearWithRealArgs) {
-            let leftType = leftOp.getType();
-            if (TypeInference.isTypeCanBeOverride(leftType) || TypeInference.isAnonType(leftType, method.getDeclaringArkFile().getProjectName())) {
-                leftType = rightType;
+        const isPlaceholderRight = refreshedRightTypeID === NullType.getInstanceID() || refreshedRightTypeID === UndefinedType.getInstanceID();
+        if ((!TypeUtils.isUnclear(refreshedRightTypeID) && !isPlaceholderRight) || rightType instanceof GenericType || isUnclearWithRealArgs) {
+            let leftTypeID = leftOp.getTypeID();
+            if (
+                TypeInference.isTypeIDCanBeOverride(leftTypeID) ||
+                TypeInference.isAnonType(resolveChild(leftTypeID), method.getDeclaringArkFile().getProjectName())
+            ) {
+                leftTypeID = refreshedRightTypeID;
             }
-            if (leftOp.getType() !== leftType) {
-                return ArkTsStmtInference.updateUnionType(leftOp, leftType, method);
+            if (leftOp.getTypeID() !== leftTypeID) {
+                return ArkTsStmtInference.updateUnionType(leftOp, leftTypeID, method);
             }
         }
         return undefined;
     }
 
-    public static updateUnionType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
+    public static updateUnionType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
         if (target instanceof Local) {
-            target.setType(srcType);
+            target.setTypeID(srcTypeID);
             const globalRef = method.getBody()?.getUsedGlobals()?.get(target.getName());
             let result;
             if (globalRef instanceof GlobalRef) {
-                result = this.updateGlobalRef(globalRef.getRef(), srcType);
+                result = this.updateGlobalRef(globalRef.getRef(), srcTypeID);
             }
             return result ? result : target.getUsedStmts();
         } else if (target instanceof AbstractFieldRef) {
-            target.getFieldSignature().setType(srcType);
+            target.getFieldSignature().setTypeID(srcTypeID);
         } else if (target instanceof ArkParameterRef) {
-            target.setType(srcType);
+            target.setTypeID(srcTypeID);
         }
         return undefined;
     }
 
-    public static updateGlobalRef(ref: Value | null, srcType: Type): Stmt[] | undefined {
+    public static updateGlobalRef(ref: Value | null, srcTypeID: number): Stmt[] | undefined {
         if (ref instanceof Local) {
-            let leftType = ref.getType();
-            if (TypeInference.isTypeCanBeOverride(leftType)) {
-                leftType = srcType;
+            TypeInference.refreshHolderType(ref);
+            let leftTypeID = ref.getTypeID();
+            let newLeftTypeID: number = leftTypeID;
+            if (TypeInference.isTypeIDCanBeOverride(leftTypeID)) {
+                newLeftTypeID = srcTypeID;
             }
-            if (ref.getType() !== leftType) {
-                ref.setType(leftType);
+            if (newLeftTypeID !== leftTypeID) {
+                ref.setTypeID(newLeftTypeID);
                 return ref.getUsedStmts();
             }
         }
@@ -234,7 +268,10 @@ export class ArkTsInstanceInvokeExprInference extends InstanceInvokeExprInferenc
      */
     public infer(value: ArkInstanceInvokeExpr, stmt: Stmt): Value | undefined {
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        TypeInference.inferRealGenericTypes(value.getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+        const evolvedTypes = TypeInference.inferRealGenericTypes(value.getRealGenericTypes(), arkMethod.getDeclaringArkClass());
+        if (evolvedTypes) {
+            value.setRealGenericTypes(evolvedTypes);
+        }
         const baseType = TypeInference.inferRefinedValueType(value.getBase(), arkMethod.getDeclaringArkFile().getScene());
         const result =
             IRInference.inferInstanceMember(baseType, value, arkMethod, InstanceInvokeExprInference.inferInvokeExpr) ??
@@ -273,7 +310,7 @@ export class AliasTypeExprInference extends ValueInference<AliasTypeExpr> {
         let originalObject = value.getOriginalObject();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
 
-        let type;
+        let typeID: number | null = null;
         let originalLocal;
         if (originalObject instanceof Local) {
             originalLocal = ModelUtils.findArkModelByRefName(originalObject.getName(), arkMethod.getDeclaringArkClass());
@@ -285,24 +322,27 @@ export class AliasTypeExprInference extends ValueInference<AliasTypeExpr> {
             const arkExport = originalObject.getLazyExportInfo()?.getArkExport();
             const importClauseName = originalObject.getImportClauseName();
             if (importClauseName.includes('.') && arkExport instanceof ArkClass) {
-                type = TypeInference.inferUnclearRefName(importClauseName, arkExport);
+                typeID = TypeInference.inferUnclearRefTypeIDByName(importClauseName, arkExport);
             } else if (arkExport) {
-                type = TypeInference.parseArkExport2Type(arkExport);
+                typeID = TypeInference.parseArkExport2TypeID(arkExport);
             }
         } else if (originalObject instanceof Type) {
-            type = TypeInference.inferUnclearedType(originalObject, arkMethod.getDeclaringArkClass());
+            typeID = TypeInference.inferUnclearedTypeID(originalObject, arkMethod.getDeclaringArkClass());
         } else if (originalObject instanceof ArkField) {
-            type = originalObject.getType();
+            typeID = originalObject.getTypeID();
         } else {
-            type = TypeInference.parseArkExport2Type(originalObject);
+            typeID = TypeInference.parseArkExport2TypeID(originalObject);
         }
-        if (type) {
+        if (typeID !== null) {
             const realGenericTypes = value.getRealGenericTypes();
-            if (TypeInference.checkType(type, IS_GENERIC_OR_ANY) && realGenericTypes && realGenericTypes.length > 0) {
-                TypeInference.inferRealGenericTypes(realGenericTypes, arkMethod.getDeclaringArkClass());
-                type = TypeInference.replaceTypeWithReal(type, realGenericTypes);
+            if (TypeInference.checkType(resolveChild(typeID), IS_GENERIC_OR_ANY) && realGenericTypes && realGenericTypes.length > 0) {
+                const evolvedTypes = TypeInference.inferRealGenericTypes(realGenericTypes, arkMethod.getDeclaringArkClass()) ?? realGenericTypes;
+                const newType = TypeInference.replaceTypeWithReal(resolveChild(typeID), evolvedTypes);
+                value.setOriginalType(newType);
+            } else {
+                value.setOriginalTypeID(typeID);
             }
-            value.setOriginalType(type);
+
             if (AliasTypeExpr.isAliasTypeOriginalModel(originalLocal)) {
                 value.setOriginalObject(originalLocal);
             }
@@ -329,9 +369,8 @@ export class ArkTSLocalInference extends LocalInference {
 
     public infer(value: Local, stmt: Stmt): Value | undefined {
         const name = value.getName();
-        const type = value.getType();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        let newType;
+        let newTypeID;
         if (name === THIS_NAME) {
             // this-semantic guard: only the AC's %instInit (the carrier of field-initializer
             // expressions, where `this` lexically means the ENCLOSING this at the object
@@ -341,19 +380,23 @@ export class ArkTSLocalInference extends LocalInference {
             // them to the host class breaks every `this.<memberOfAC>` resolution downstream.
             const hostMethod = stmt.getCfg().getDeclaringMethod();
             if (hostMethod.getName() === INSTANCE_INIT_METHOD_NAME && hostMethod.getDeclaringArkClass().isAnonymousClass()) {
-                newType = IRInference.inferThisLocal(hostMethod)?.getType();
-                if (newType) {
-                    value.setType(newType);
+                newTypeID = IRInference.inferThisLocal(hostMethod)?.getTypeID();
+                if (newTypeID != null) {
+                    value.setTypeID(newTypeID);
                 }
             }
             return undefined;
-        } else if (name === SUPER_NAME) {
-            const superType = TypeInference.inferBaseType(SUPER_NAME, arkMethod.getDeclaringArkClass());
-            if (superType) {
-                value.setType(superType);
+        }
+        if (name === SUPER_NAME) {
+            const superTypeID = TypeInference.inferBaseTypeID(SUPER_NAME, arkMethod.getDeclaringArkClass());
+            if (superTypeID !== null) {
+                value.setTypeID(superTypeID);
             }
             return undefined;
-        } else if (type instanceof FunctionType) {
+        }
+
+        const type = value.getType();
+        if (type instanceof FunctionType) {
             const methodSignature = type.getMethodSignature();
             const parameters = methodSignature.getMethodSubSignature().getParameters();
             for (let i = 0; i < parameters.length; i++) {
@@ -361,17 +404,16 @@ export class ArkTSLocalInference extends LocalInference {
             }
             TypeInference.inferSignatureReturnType(methodSignature, arkMethod);
             return undefined;
-        } else {
-            newType = TypeInference.inferUnclearedType(type, arkMethod.getDeclaringArkClass()) ?? this.getEnumValue(arkMethod.getDeclaringArkClass(), name);
         }
-        if (newType) {
-            value.setType(newType);
+        newTypeID = TypeInference.inferUnclearedTypeID(type, arkMethod.getDeclaringArkClass()) ?? this.getEnumValue(arkMethod.getDeclaringArkClass(), name);
+        if (newTypeID != null) {
+            value.setTypeID(newTypeID);
             return undefined;
         }
         return super.infer(value, stmt);
     }
 
-    private getEnumValue(arkClass: ArkClass, name: string): Type | null {
+    private getEnumValue(arkClass: ArkClass, name: string): number | null {
         if (arkClass.getCategory() === ClassCategory.ENUM) {
             const field = arkClass.getStaticFieldWithName(name);
             if (field) {

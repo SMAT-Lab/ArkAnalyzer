@@ -223,6 +223,9 @@ export abstract class ArkBaseModel {
     protected decorators?: Set<Decorator>;
     protected metadata?: ArkMetadata;
 
+    /** @internal 该模型直接持有的 TypeID 及其整树的零分配遍历（无持有则空遍历）。 */
+    public forEachHeldTypeID(fn: (id: number) => void): void {}
+
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
         return this.metadata?.getMetadata(kind);
     }

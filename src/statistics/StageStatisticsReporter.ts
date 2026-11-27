@@ -33,6 +33,8 @@ export interface StageStatisticsReport {
     summary: ReportSection;
     stages: ReportSection;
     signatures: ReportSection;
+    typeValidation: ReportSection;
+    typeUsage: ReportSection;
     custom: ReportSection;
 }
 
@@ -83,6 +85,8 @@ export class StageStatisticsReporter {
             summary: this.generateSummarySection(data),
             stages: this.generateStagesSection(data),
             signatures: this.generateSignatureSection(data),
+            typeValidation: this.generateTypeValidationSection(data),
+            typeUsage: this.generateTypeUsageSection(data),
             custom: this.generateCustomSection(data),
         };
     }
@@ -148,6 +152,28 @@ export class StageStatisticsReporter {
         };
     }
 
+    private static generateTypeUsageSection(data: StageStatisticsData): ReportSection {
+        const entries: string[] = [];
+        for (const snap of data.typeUsageSnapshots) {
+            entries.push(`[${snap.label}]`);
+            entries.push(
+                `  Formal: total=${snap.formalTotal.toLocaleString()} used=${snap.formalUsed.toLocaleString()} unused=${(snap.formalTotal - snap.formalUsed).toLocaleString()}`
+            );
+            entries.push(
+                `  Temp: total=${snap.tempTotal.toLocaleString()} used=${snap.tempUsed.toLocaleString()} unused=${(snap.tempTotal - snap.tempUsed).toLocaleString()}`
+            );
+            entries.push(`  Sweep removed temp rows: ${snap.sweepRemovedTempRows.toLocaleString()}`);
+        }
+        const dataMap: Record<string, string | number> = {};
+        entries.forEach((line, i) => {
+            dataMap[`line${i}`] = line;
+        });
+        return {
+            title: 'Type Usage Statistics',
+            data: dataMap,
+        };
+    }
+
     private static generateSignatureSection(data: StageStatisticsData): ReportSection {
         const entries: string[] = [];
         for (const snap of data.signatureSnapshots) {
@@ -180,6 +206,24 @@ export class StageStatisticsReporter {
         };
     }
 
+    private static generateTypeValidationSection(data: StageStatisticsData): ReportSection {
+        const entries: string[] = [];
+        for (const snap of data.typeValidationSnapshots) {
+            entries.push(`[${snap.label}]`);
+            const rules = Object.keys(snap.counts).sort();
+            const line = rules.map(r => `${r}=${snap.counts[r].toLocaleString()}`).join(' ');
+            entries.push(`  ${line}`);
+        }
+        const dataMap: Record<string, string | number> = {};
+        entries.forEach((line, i) => {
+            dataMap[`line${i}`] = line;
+        });
+        return {
+            title: 'Type Validation Statistics',
+            data: dataMap,
+        };
+    }
+
     private static generateCustomSection(data: StageStatisticsData): ReportSection {
         const dataMap: Record<string, string | number> = {};
         data.customCounters.forEach((value, key) => {
@@ -204,6 +248,12 @@ export class StageStatisticsReporter {
         out += this.formatStageSection(report.stages);
         if (Object.keys(report.signatures.data).length > 0) {
             out += this.formatStageSection(report.signatures);
+        }
+        if (Object.keys(report.typeValidation.data).length > 0) {
+            out += this.formatStageSection(report.typeValidation);
+        }
+        if (Object.keys(report.typeUsage.data).length > 0) {
+            out += this.formatStageSection(report.typeUsage);
         }
         if (Object.keys(report.custom.data).length > 0) {
             out += this.formatSection(report.custom);

@@ -43,7 +43,7 @@ import {
     ClassType,
     EnumValueType,
     FunctionType,
-    LiteralType,
+    LiteralType, resolveChild,
     Type,
     UnclearReferenceType,
     UnionType,
@@ -98,7 +98,7 @@ export class ModelUtils {
         this.implicitArkUIBuilderMethods.clear();
         this.popMethodSignatureCache.clear();
         this.componentMethodSigCache.clear();
-        Builtin.clearStubMethodSigCaches();
+        Builtin.clear();
     }
 
     public static getMethodSignatureFromArkClass(arkClass: ArkClass, methodName: string): MethodSignature | null {
@@ -388,7 +388,7 @@ export class ModelUtils {
         const parameters = arkMethod.getParameters();
         for (let i = 0; i < parameters.length; i++) {
             if (parameters[i].getName() === name) {
-                return new Local(parameters[i].getName(), parameters[i].getType());
+                return new Local(parameters[i].getName(), parameters[i].getTypeID());
             }
         }
         if (times > 0) {
@@ -418,17 +418,17 @@ export class ModelUtils {
 
     /**
      * @internal Same walk as {@link findDeclaredLocal} for callers that only read the resolved
-     * type: matches `findDeclaredLocal(...)?.getType()` exactly (undefined when not found) but
+     * TypeID: matches `findDeclaredLocal(...)?.getTypeID()` exactly (undefined when not found) but
      * neither wraps the name into a throwaway Local nor allocates a parameter Local on hits.
      */
-    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): Type | undefined {
+    public static findDeclaredLocalTypeID(name: string, arkMethod: ArkMethod, times: number = 0): number | undefined {
         if (name === THIS_NAME || name.startsWith(TEMP_LOCAL_PREFIX)) {
             return undefined;
         }
         const parameters = arkMethod.getParameters();
         for (let i = 0; i < parameters.length; i++) {
             if (parameters[i].getName() === name) {
-                return parameters[i].getType();
+                return parameters[i].getTypeID();
             }
         }
         if (times > 0) {
@@ -438,7 +438,7 @@ export class ModelUtils {
                 declaredLocal.getDeclaringStmt() instanceof ArkAssignStmt &&
                 !((declaredLocal.getDeclaringStmt() as ArkAssignStmt).getRightOp() instanceof ClosureFieldRef)
             ) {
-                return declaredLocal.getType();
+                return declaredLocal.getTypeID();
             }
         }
         let parentName = arkMethod.getName();
@@ -448,9 +448,15 @@ export class ModelUtils {
         let invokeMethod: ArkMethod | null | undefined = arkMethod.getOuterMethod();
         if (!invokeMethod) {
             const symbol = this.findSymbolInFileWithName(name, arkMethod.getDeclaringArkClass(), true);
-            return symbol instanceof Local ? symbol.getType() : undefined;
+            return symbol instanceof Local ? symbol.getTypeID() : undefined;
         }
-        return this.findDeclaredLocalType(name, invokeMethod, times + 1);
+        return this.findDeclaredLocalTypeID(name, invokeMethod, times + 1);
+    }
+
+    /** @deprecated Use {@link findDeclaredLocalTypeID}; retained for downstream API compatibility. */
+    public static findDeclaredLocalType(name: string, arkMethod: ArkMethod, times: number = 0): Type | undefined {
+        const typeID = this.findDeclaredLocalTypeID(name, arkMethod, times);
+        return typeID === undefined ? undefined : resolveChild(typeID);
     }
 
     /**
@@ -591,20 +597,27 @@ export class ModelUtils {
         return initValue ?? value;
     }
 
-    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): Type | null {
+    public static parseArkBaseModel2TypeID(arkBaseModel: ArkBaseModel): number | null {
         if (arkBaseModel instanceof ArkClass) {
-            return new ClassType(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypes());
+            return ClassType.getOrCreate(arkBaseModel.getSignature(), arkBaseModel.getGenericsTypeIDs());
         } else if (arkBaseModel instanceof ArkNamespace) {
-            return AnnotationNamespaceType.getInstance(arkBaseModel.getSignature());
+            return AnnotationNamespaceType.getOrCreate(arkBaseModel.getSignature());
         } else if (arkBaseModel instanceof ArkMethod) {
-            return new FunctionType(arkBaseModel.getSignature());
+            return arkBaseModel.getSignature().getFunctionTypeID();
         } else if (arkBaseModel instanceof ArkField) {
-            if (arkBaseModel.getType() instanceof UnknownType || arkBaseModel.getType() instanceof UnclearReferenceType) {
+            const baseModelTypeID = arkBaseModel.getTypeID();
+            if (baseModelTypeID === UnknownType.getInstanceID() || resolveChild(baseModelTypeID) instanceof UnclearReferenceType) {
                 return null;
             }
-            return arkBaseModel.getType();
+            return baseModelTypeID;
         }
         return null;
+    }
+
+    /** @deprecated Use {@link parseArkBaseModel2TypeID}; retained for downstream API compatibility. */
+    public static parseArkBaseModel2Type(arkBaseModel: ArkBaseModel): Type | null {
+        const typeID = this.parseArkBaseModel2TypeID(arkBaseModel);
+        return typeID === null ? null : resolveChild(typeID);
     }
 
     public static isMatched(parameters: MethodParameter[], args: Value[], scene: Scene, isArrowFunc: boolean = false): boolean {

@@ -196,7 +196,7 @@ describe("export Test", () => {
         assert.isNotEmpty(stmts);
         if (stmts) {
             assert.equal(stmts[2].toString(), 'staticinvoke <@etsSdk/api/@ohos.web.webview.d.ts: webview.WebviewController.[static]setWebDebuggingAccess(boolean)>(false)');
-            assert.equal(stmts[6].toString(), 'instanceinvoke controller.<@etsSdk/api/@ohos.web.webview.d.ts: webview.WebviewController.loadUrl(string|Resource, @etsSdk/api/@ohos.web.webview.d.ts: webview.WebHeader[])>(\'\')')
+            assert.equal(stmts[6].toString(), 'instanceinvoke controller.<@etsSdk/api/@ohos.web.webview.d.ts: webview.WebviewController.loadUrl(Resource|string, @etsSdk/api/@ohos.web.webview.d.ts: webview.WebHeader[])>(\'\')')
             assert.equal(stmts[7].toString(), 'staticinvoke <@etsSdk/api/@ohos.hilog.d.ts: hilog.%dflt.info(number, string, string, any[])>(0x0000, \'func\', \'%{public}\', \'Ability onCreate\')')
         }
     })

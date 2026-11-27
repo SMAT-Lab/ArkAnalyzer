@@ -36,7 +36,7 @@ describe('Promise Test', () => {
                     for (const block of blocks) {
                         const returnType = block.getStmts()[1].getInvokeExpr()?.getMethodSignature().getMethodSubSignature().getReturnType();
                         if (returnType instanceof ClassType) {
-                            expect(returnType.getClassSignature().getType().toString()).toEqual('@es2015/api/@internal/Promise.d.ts: Promise');
+                            expect(returnType.getClassSignature().getClassType().toString()).toEqual('@es2015/api/@internal/Promise.d.ts: Promise');
                         }
                     }
                 }

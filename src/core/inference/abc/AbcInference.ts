@@ -24,7 +24,7 @@ import { Bind, FieldRefInference, InferLanguage, InstanceInvokeExprInference, Va
 import { Stmt } from '../../base/Stmt';
 import { TypeInference } from '../../common/TypeInference';
 import { Value } from '../../base/Value';
-import { ClassType, GenericType, Type, UnknownType } from '../../base/Type';
+import { ClassType, GenericType, internChild, resolveChild, UnknownType } from '../../base/Type';
 import { Local } from '../../base/Local';
 import { AbstractFieldRef, ArkCaughtExceptionRef, ArkInstanceFieldRef, ArkParameterRef, GlobalRef } from '../../base/Ref';
 import { ANONYMOUS_CLASS_PREFIX } from '../../common/Const';
@@ -34,6 +34,7 @@ import { AbstractInvokeExpr, ArkInstanceInvokeExpr } from '../../base/Expr';
 import { IRInference } from '../../common/IRInference';
 import { ArkClass } from '../../model/ArkClass';
 import { BUSINESS_ERROR, OHOS_BASE_FILE } from '../../common/EtsConst';
+import { TypeUtils } from '../../../utils/TypeUtils';
 
 class AbcImportInference extends ImportInfoInference {
     /**
@@ -86,14 +87,14 @@ export class AbcMethodInference extends MethodInference {
                 continue;
             }
             const params = impl.getMethodSubSignature().getParameters();
-            const sdkMethodSig = sdkDeclareSigs[0];
-            const sdkParams = sdkMethodSig.getMethodSubSignature().getParameters();
+            const sdkMethodSubSig = sdkDeclareSigs[0].getMethodSubSignature();
+            const sdkParams = sdkMethodSubSig.getParameters();
             params.forEach((param, index) => {
                 if (index < sdkParams.length) {
-                    param.setType(sdkParams[index].getType());
+                    param.setTypeID(sdkParams[index].getTypeID());
                 }
             });
-            impl.getMethodSubSignature().setReturnType(sdkMethodSig.getMethodSubSignature().getReturnType());
+            impl.getMethodSubSignature().setReturnTypeID(sdkMethodSubSig.getReturnTypeID());
             return;
         }
     }
@@ -104,69 +105,77 @@ class AbcStmtInference extends StmtInference {
         super(valueInferences);
     }
 
-    public static updateUnionType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
+    public static updateUnionType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
         if (target instanceof Local) {
-            target.setType(srcType);
+            target.setTypeID(srcTypeID);
             const globalRef = method.getBody()?.getUsedGlobals()?.get(target.getName());
             let result;
             if (globalRef instanceof GlobalRef) {
-                result = this.updateGlobalRef(globalRef.getRef(), srcType);
+                result = this.updateGlobalRef(globalRef.getRef(), srcTypeID);
             }
             return result ? result : target.getUsedStmts();
         } else if (target instanceof AbstractFieldRef) {
-            target.getFieldSignature().setType(srcType);
+            target.getFieldSignature().setTypeID(srcTypeID);
         } else if (target instanceof ArkParameterRef) {
-            target.setType(srcType);
+            target.setTypeID(srcTypeID);
         }
         return undefined;
     }
 
-    public static updateGlobalRef(ref: Value | null, srcType: Type): Stmt[] | undefined {
+    public static updateGlobalRef(ref: Value | null, srcTypeID: number): Stmt[] | undefined {
         if (ref instanceof Local) {
-            let leftType = ref.getType();
-            if (TypeInference.isTypeCanBeOverride(leftType)) {
-                leftType = srcType;
+            TypeInference.refreshHolderType(ref);
+            let leftTypeID = ref.getTypeID();
+            if (TypeInference.isTypeIDCanBeOverride(leftTypeID)) {
+                leftTypeID = srcTypeID;
             } else {
-                leftType = TypeInference.union(leftType, srcType);
+                leftTypeID = internChild(TypeInference.union(resolveChild(leftTypeID), resolveChild(srcTypeID)));
             }
-            if (ref.getType() !== leftType) {
-                ref.setType(leftType);
+            if (ref.getTypeID() !== leftTypeID) {
+                ref.setTypeID(leftTypeID);
                 return ref.getUsedStmts();
             }
         }
         return undefined;
     }
 
-    public transferRight2Left(leftOp: Value, rightType: Type, method: ArkMethod): Stmt[] | undefined {
+    public transferRight2Left(leftOp: Value, rightTypeID: number, method: ArkMethod): Stmt[] | undefined {
+        const newRightTypeID = TypeInference.upgradeRetiredType(rightTypeID);
+        const rightType = resolveChild(rightTypeID);
         const projectName = method.getDeclaringArkFile().getProjectName();
-        if (!TypeInference.isUnclearType(rightType) || rightType instanceof GenericType || !TypeInference.isAnonType(rightType, projectName)) {
-            let leftType = leftOp.getType();
-            if (TypeInference.isTypeCanBeOverride(leftType)) {
-                leftType = rightType;
+        if (!TypeUtils.isUnclear(newRightTypeID) || rightType instanceof GenericType || !TypeInference.isAnonType(rightType, projectName)) {
+            TypeInference.refreshHolderType(leftOp);
+            let leftTypeID = leftOp.getTypeID();
+            let newLeftTypeID: number;
+            if (TypeInference.isTypeIDCanBeOverride(leftTypeID)) {
+                newLeftTypeID = newRightTypeID;
             } else {
-                leftType = TypeInference.union(leftType, rightType);
+                newLeftTypeID = internChild(TypeInference.union(resolveChild(leftTypeID), rightType));
             }
-            if (leftOp.getType() !== leftType) {
-                return AbcStmtInference.updateUnionType(leftOp, leftType, method);
+
+            if (leftTypeID !== newLeftTypeID) {
+                return AbcStmtInference.updateUnionType(leftOp, newLeftTypeID, method);
             }
         }
         return undefined;
     }
 
-    public updateValueType(target: Value, srcType: Type, method: ArkMethod): Stmt[] | undefined {
-        const type = target.getType();
+    public updateValueType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
+        TypeInference.refreshHolderType(target);
+        const typeID = target.getTypeID();
         const projectName = method.getDeclaringArkFile().getProjectName();
-        if (type !== srcType && (TypeInference.isUnclearType(type) || !TypeInference.isAnonType(type, projectName))) {
+        if (typeID !== srcTypeID && (TypeUtils.isUnclear(typeID) || !TypeInference.isAnonType(resolveChild(typeID), projectName))) {
             if (target instanceof Local) {
-                target.setType(srcType);
+                target.setTypeID(srcTypeID);
                 return target.getUsedStmts();
-            } else if (
+            }
+            if (
                 target instanceof AbstractFieldRef &&
                 projectName === target.getFieldSignature().getDeclaringSignature().getDeclaringFileSignature().getProjectName()
             ) {
-                target.getFieldSignature().setType(srcType);
+                target.getFieldSignature().setTypeID(srcTypeID);
             } else if (target instanceof ArkParameterRef) {
-                target.setType(srcType);
+                target.setTypeID(srcTypeID);
             }
         }
         return undefined;
@@ -199,8 +208,8 @@ export class AbcFieldRefInference extends FieldRefInference {
         const type = value.getType();
         const projectName = stmt.getCfg().getDeclaringMethod().getDeclaringArkFile().getProjectName();
         if (TypeInference.isAnonType(type, projectName)) {
-            const baseType = value.getBase().getType();
-            if (!TypeInference.isUnclearType(baseType) && !TypeInference.isAnonType(baseType, projectName)) {
+            const baseTypeID = value.getBase().getTypeID();
+            if (!TypeUtils.isUnclear(baseTypeID) && !TypeInference.isAnonType(resolveChild(baseTypeID), projectName)) {
                 return true;
             }
         }
@@ -213,14 +222,14 @@ export class AbcFieldRefInference extends FieldRefInference {
 
     public infer(value: ArkInstanceFieldRef, stmt: Stmt): Value | undefined {
         const result = super.infer(value, stmt);
-        if (!result && value.getType() instanceof UnknownType) {
+        if (!result && value.getTypeID() === UnknownType.getInstanceID()) {
             const signature = value.getFieldSignature().getDeclaringSignature();
             const scene = stmt.getCfg().getDeclaringMethod().getDeclaringArkFile().getScene();
             if (signature instanceof ClassSignature && signature.getDeclaringFileSignature().getProjectName() === scene.getProjectName()) {
                 const cls = scene.getClass(signature);
                 if (cls) {
                     const field = new ArkField(cls.getClassSigID());
-                    const fieldSignature = new FieldSignature(value.getFieldSignature().getFieldName(), cls.getClassSigID(), UnknownType.getInstance());
+                    const fieldSignature = new FieldSignature(value.getFieldSignature().getFieldName(), cls.getClassSigID(), UnknownType.getInstanceID());
                     field.setSignature(fieldSignature);
                     cls.addField(field);
                     // 终点确定，graduateToFormal 直达。
@@ -265,7 +274,7 @@ export class AbcInstanceInvokeExprInference extends InstanceInvokeExprInference 
                 const cls = scene.getMethod(signature.getDeclaringMethodSignature())?.getDeclaringArkClass();
                 if (cls) {
                     return IRInference.inferInstanceMember(
-                        new ClassType(cls.getSignature(), cls.getGenericsTypes()),
+                        resolveChild(ClassType.getOrCreate(cls.getSignature(), cls.getGenericsTypeIDs())),
                         value,
                         arkMethod,
                         InstanceInvokeExprInference.inferInvokeExpr
@@ -286,7 +295,7 @@ export class AbcExceptionRefInference extends ValueInference<ArkCaughtExceptionR
     }
 
     public preInfer(value: ArkCaughtExceptionRef, stmt: Stmt): boolean {
-        return TypeInference.isUnclearType(value.getType());
+        return TypeUtils.isUnclear(value.getTypeID());
     }
 
     public infer(value: ArkCaughtExceptionRef, stmt: Stmt): Value | undefined {
@@ -312,8 +321,9 @@ export class AbcExceptionRefInference extends ValueInference<ArkCaughtExceptionR
             }
         }
         if (err instanceof ArkClass) {
-            AbcExceptionRefInference.ERROR_TYPE = new ClassType(err.getSignature(), err.getGenericsTypes());
-            value.setType(AbcExceptionRefInference.ERROR_TYPE);
+            const typeID = ClassType.getOrCreate(err.getSignature(), err.getGenericsTypeIDs());
+            AbcExceptionRefInference.ERROR_TYPE = resolveChild(typeID) as ClassType;
+            value.setTypeID(typeID);
         }
         return undefined;
     }

@@ -16,6 +16,7 @@
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { Local, ModelUtils } from '../../src';
+import { resolveChild } from '../../src/core/base/Type';
 import { buildScene } from './common';
 
 describe('ModelUtils local resolution Test', () => {
@@ -31,9 +32,11 @@ describe('ModelUtils local resolution Test', () => {
         const probes = [...paramNames, 'definitelyNotAName', 'this', '%temp0'];
         for (const name of probes) {
             for (const times of [0, 1]) {
-                const viaLocal = ModelUtils.findDeclaredLocal(new Local(name), method!, times)?.getType();
+                const viaLocal = ModelUtils.findDeclaredLocal(new Local(name), method!, times)?.getTypeID();
+                const viaTypeID = ModelUtils.findDeclaredLocalTypeID(name, method!, times);
+                expect(viaTypeID).toEqual(viaLocal);
                 const viaType = ModelUtils.findDeclaredLocalType(name, method!, times);
-                expect(viaType).toEqual(viaLocal);
+                expect(viaType).toEqual(viaLocal === undefined ? undefined : resolveChild(viaLocal));
             }
         }
     });

@@ -248,7 +248,7 @@ export const OverloadClassMethod_Expect_IR = {
     methodSignature: {
         toString: '@function/OverloadFunctionTest.ts: OverloadClass.overloadedFunction2(number|string, number|string)',
         methodSubSignature: {
-            returnType: 'string|number'
+            returnType: 'number|string'
         }
     },
     body: {
