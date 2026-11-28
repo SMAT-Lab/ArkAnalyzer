@@ -41,24 +41,6 @@ const fixturesDir = join(__dirname, '../cppResources/verifyNpmPack');
 const collectWindowsParserDllsPath = join(__dirname, '../../script/cpp/collectWindowsParserDlls.js');
 const platformPkg = `@arkanalyzer/cxx-ast-parser-${process.platform}-${process.arch}`;
 
-const WIN_SYSTEM_DLL = new Set([
-    'KERNEL32.dll',
-    'KERNEL32.DLL',
-    'msvcrt.dll',
-    'ntdll.dll',
-    'ADVAPI32.dll',
-    'ole32.dll',
-    'SHELL32.dll',
-    'WS2_32.dll',
-    'VERSION.dll',
-    'bcrypt.dll',
-    'BCRYPT.dll',
-    'USER32.dll',
-    'GDI32.dll',
-    'RPCRT4.dll',
-    'NODE.EXE',
-]);
-
 function usage() {
     console.error(`Usage: ARKANALYZER_VERIFY_NPM_PACK=1 npx ts-node tests/samples/NpmPackVerifyTest.ts --main-tgz <arkanalyzer-*.tgz> [--cxx-tgz <platform-*.tgz>] [--work-dir <dir>]
 
@@ -222,7 +204,7 @@ function findWin32Objdump() {
 }
 
 function assertWin32DumperClosure(dumperDir) {
-    const { peDllImportsViaFile } = require(collectWindowsParserDllsPath);
+    const { peDllImportsViaFile, isWindowsSystemDll } = require(collectWindowsParserDllsPath);
     const objdump = findWin32Objdump();
     if (!objdump) {
         console.log('win32: llvm-objdump not found — skip dumper import closure check');
@@ -243,7 +225,7 @@ function assertWin32DumperClosure(dumperDir) {
             continue;
         }
         for (const dllName of peDllImportsViaFile(objdump, pePath)) {
-            if (WIN_SYSTEM_DLL.has(dllName)) {
+            if (isWindowsSystemDll(dllName)) {
                 continue;
             }
             if (!present.has(dllName)) {

@@ -13,7 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# Mirror the current mainline branch from GitCode to GitHub as branch "mirror".
+# Mirror release branches and all tags from GitCode to GitHub:
+#   master           -> GitHub master
+#   arkanalyzer-1.x  -> GitHub arkanalyzer-1.x
+#   refs/tags/*      -> GitHub refs/tags/*  (GitCode wins on conflict)
 # Create the GitHub repository first; override GITHUB_REPO via argument or edit DEFAULT_GITHUB_REPO.
 #
 # Usage: ./script/mirror-to-github.sh [github_repo_url]
@@ -27,6 +30,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 DEFAULT_GITHUB_REPO="git@github.com:SMAT-Lab/ArkAnalyzer.git"
 GITHUB_REPO="${1:-$DEFAULT_GITHUB_REPO}"
+# Same-name mapping: origin branch -> GitHub branch of the same name
+BRANCHES=(master arkanalyzer-1.x)
 
 cd "$REPO_DIR"
 
@@ -37,15 +42,31 @@ else
   git remote add github "$GITHUB_REPO"
 fi
 
-# Current branch (typically main or master)
-MAIN_BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "master")
-
-# Fetch so --force-with-lease compares against the latest remote refs
+# Origin: branches + tags (force so local tags match GitCode when they diverge)
+git fetch origin --tags --force
+# GitHub: branches only (needed for --force-with-lease). Do NOT fetch tags —
+# divergent same-name tags would reject the fetch and abort under set -e.
 git fetch github
 
-echo "Mirroring $MAIN_BRANCH to GitHub (mirror branch) with force push..."
+for branch in "${BRANCHES[@]}"; do
+  if git show-ref --verify --quiet "refs/remotes/origin/${branch}"; then
+    src="refs/remotes/origin/${branch}"
+  elif git show-ref --verify --quiet "refs/heads/${branch}"; then
+    src="refs/heads/${branch}"
+  else
+    echo "Skip ${branch}: not found on origin or locally"
+    continue
+  fi
+  dst="refs/heads/${branch}"
 
-# Force push with lease (safer than bare --force)
-git push --force-with-lease github "${MAIN_BRANCH}:mirror"
+  echo "Mirroring ${src} to GitHub ${branch} with force-with-lease..."
+  # Full refnames required when src is a remote-tracking ref (otherwise git
+  # sees a commit object and cannot guess refs/heads/ on the remote).
+  git push --force-with-lease github "${src}:${dst}"
+done
 
-echo "Done. GitHub mirror branch updated."
+# Mirror all tags; --force so GitCode tip wins when a tag already exists on GitHub
+echo "Mirroring all tags from origin to GitHub..."
+git push github 'refs/tags/*:refs/tags/*' --force
+
+echo "Done. GitHub branches updated: ${BRANCHES[*]}; all tags mirrored."
