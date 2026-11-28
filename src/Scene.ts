@@ -717,7 +717,8 @@ export class Scene {
             if (ns === undefined) {
                 continue;
             }
-            if (!ns.getDeclaringArkFile().isProjectFile()) {
+            // disposeModule / hollow may drop the file model while the namespace id survives.
+            if (!ns.getDeclaringArkFile()?.isProjectFile()) {
                 continue;
             }
             result.push(ns);
@@ -757,7 +758,8 @@ export class Scene {
             if (cls === undefined || seen.has(cls)) {
                 continue;
             }
-            if (!cls.getDeclaringArkFile().isProjectFile()) {
+            // disposeModule / hollow may drop the file model while the class id survives.
+            if (!cls.getDeclaringArkFile()?.isProjectFile()) {
                 continue;
             }
             seen.add(cls);
