@@ -1,5 +1,5 @@
 # Runner baseline: Ubuntu 22.04 / 22.04-arm (GHA no longer provides ubuntu-20.04 runners),
-# Windows Server 2022, macOS 14, Node.js 24 LTS. LLVM 19 via apt.llvm.org jammy.
+# Windows Server 2022, macOS 15 (macos-14 retired 2026-11-02), Node.js 24 LTS. LLVM 19 via apt.llvm.org jammy.
 name: npm pack & publish
 
 on:
@@ -22,7 +22,7 @@ jobs:
     steps:
       - id: set-matrix
         run: |
-          echo 'matrix={"include":[{"os":"linux","arch":"x64","artifact_name":"astJsonDumper-linux-x64","runner":"ubuntu-22.04","llvm_apt_dist":"jammy"},{"os":"linux","arch":"arm64","artifact_name":"astJsonDumper-linux-arm64","runner":"ubuntu-22.04-arm","llvm_apt_dist":"jammy"},{"os":"win32","arch":"x64","artifact_name":"astJsonDumper-win32-x64","runner":"windows-2022"},{"os":"darwin","arch":"arm64","artifact_name":"astJsonDumper-darwin-arm64","runner":"macos-14"}]}' >> "$GITHUB_OUTPUT"
+          echo 'matrix={"include":[{"os":"linux","arch":"x64","artifact_name":"astJsonDumper-linux-x64","runner":"ubuntu-22.04","llvm_apt_dist":"jammy"},{"os":"linux","arch":"arm64","artifact_name":"astJsonDumper-linux-arm64","runner":"ubuntu-22.04-arm","llvm_apt_dist":"jammy"},{"os":"win32","arch":"x64","artifact_name":"astJsonDumper-win32-x64","runner":"windows-2022"},{"os":"darwin","arch":"arm64","artifact_name":"astJsonDumper-darwin-arm64","runner":"macos-15"}]}' >> "$GITHUB_OUTPUT"
 
   build-cpp-addon:
     needs: define-addon-matrix
@@ -91,7 +91,7 @@ jobs:
         if: matrix.os == 'darwin'
         run: |
           set -euo pipefail
-          # GHA macos-14 images ship hashicorp/aws/azure taps with noisy/broken formulae; drop them (not needed for CI).
+          # GHA macOS images may ship hashicorp/aws/azure taps with noisy/broken formulae; drop them (not needed for CI).
           for tap in hashicorp/tap aws/tap azure/bicep; do
             brew untap "$tap" 2>/dev/null || true
           done
@@ -146,45 +146,46 @@ jobs:
             cp "$dep" artifacts/${{ matrix.os }}-${{ matrix.arch }}/parser/
           done
 
+      # MINGW64 is deprecated by MSYS2; UCRT64 is the recommended successor (same GCC/libstdc++ stack).
       - name: Setup MSYS2
         if: matrix.os == 'win32'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
 
-      - name: Install Windows build dependencies (MSYS2 MinGW64)
+      - name: Install Windows build dependencies (MSYS2 UCRT64)
         if: matrix.os == 'win32'
         shell: msys2 {0}
         run: |
           pacman -S --noconfirm --needed \
-            mingw-w64-x86_64-llvm \
-            mingw-w64-x86_64-clang \
-            mingw-w64-x86_64-clang-tools-extra \
-            mingw-w64-x86_64-cmake \
-            mingw-w64-x86_64-ninja \
-            mingw-w64-x86_64-libxml2 \
-            mingw-w64-x86_64-libiconv \
-            mingw-w64-x86_64-xz \
+            mingw-w64-ucrt-x86_64-llvm \
+            mingw-w64-ucrt-x86_64-clang \
+            mingw-w64-ucrt-x86_64-clang-tools-extra \
+            mingw-w64-ucrt-x86_64-cmake \
+            mingw-w64-ucrt-x86_64-ninja \
+            mingw-w64-ucrt-x86_64-libxml2 \
+            mingw-w64-ucrt-x86_64-libiconv \
+            mingw-w64-ucrt-x86_64-xz \
             git
-          test -f /mingw64/bin/libiconv-2.dll
-          test -f /mingw64/bin/llvm-objdump.exe
+          test -f /ucrt64/bin/libiconv-2.dll
+          test -f /ucrt64/bin/llvm-objdump.exe
 
       - name: Resolve Windows LLVM cmake dirs (MSYS2)
         if: matrix.os == 'win32'
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          llvm_config=$(find /mingw64 -name LLVMConfig.cmake 2>/dev/null | head -1)
-          clang_config=$(find /mingw64 -name ClangConfig.cmake 2>/dev/null | head -1)
+          llvm_config=$(find /ucrt64 -name LLVMConfig.cmake 2>/dev/null | head -1)
+          clang_config=$(find /ucrt64 -name ClangConfig.cmake 2>/dev/null | head -1)
           if [ -z "$llvm_config" ] || [ -z "$clang_config" ]; then
-            echo "LLVM/Clang CMake config not found under /mingw64"
-            ls -la /mingw64/lib/cmake 2>/dev/null || true
+            echo "LLVM/Clang CMake config not found under /ucrt64"
+            ls -la /ucrt64/lib/cmake 2>/dev/null || true
             exit 1
           fi
           llvm_dir_win=$(cygpath -m "$(dirname "$llvm_config")")
           clang_dir_win=$(cygpath -m "$(dirname "$clang_config")")
-          mingw_bin_win=$(cygpath -m /mingw64/bin)
+          mingw_bin_win=$(cygpath -m /ucrt64/bin)
           echo "LLVM_DIR=$llvm_dir_win" >> "$GITHUB_ENV"
           echo "Clang_DIR=$clang_dir_win" >> "$GITHUB_ENV"
           echo "MINGW_BIN=$mingw_bin_win" >> "$GITHUB_ENV"
