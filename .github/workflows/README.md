@@ -8,8 +8,8 @@
 |------|----------------|
 | Linux x64 编译 | `ubuntu-22.04` + apt.llvm.org **jammy** / LLVM 19 |
 | Linux arm64 编译 | `ubuntu-22.04-arm` + apt.llvm.org **jammy** / LLVM 19 |
-| Windows 编译 | `windows-2022`：MSYS2 装 LLVM/CMake，`npm run build:cpp` 在 **PowerShell**（与本地一致） |
-| macOS 编译 | `macos-14` + Homebrew llvm@19 |
+| Windows 编译 | `windows-2022`：MSYS2 **UCRT64** 装 LLVM/CMake，`npm run build:cpp` 在 **PowerShell** |
+| macOS 编译 | `macos-15` + Homebrew llvm@19（`macos-14` 已于 2026-11-02 下线） |
 | pack / publish | `ubuntu-22.04`，Node.js **24** LTS |
 | Actions | `checkout`/`setup-node` **@v5**；`upload-artifact` **@v6**；`download-artifact` **@v7**（Node 24 runtime） |
 
