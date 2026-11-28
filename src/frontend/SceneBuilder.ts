@@ -34,7 +34,6 @@ import { ALL, CONSTRUCTOR_NAME, TSCONFIG_JSON } from '../core/common/TSConst';
 import { BUILD_PROFILE_JSON5, OH_MODULES, OH_PACKAGE_JSON5 } from '../core/common/EtsConst';
 import { SdkUtils } from '../core/common/SdkUtils';
 import { ModelUtils } from '../core/common/ModelUtils';
-import { compactSceneAfterSdkBuild } from '../core/common/SceneCompactor';
 import { InferenceManager } from '../core/inference/Inference';
 import { addInitInConstructor, buildDefaultConstructor, ensureDefaultConstructor, replaceSuper2Constructor } from '../core/model/builder/ArkMethodBuilder';
 import { addInitInConstructor as addCxxInitInConstructor } from './cppFrontend/model/builder/ArkMethodBuilder';
@@ -98,7 +97,6 @@ export class SceneBuilder {
      * for...of 遍历，遍历中插入 key 会改变迭代行为（JS Map 迭代可见新增项）。
      */
     private resolvedOhPkgCache: Map<string, { [k: string]: unknown }> = new Map();
-    private sdkCompacted: boolean = false;
 
     constructor(scene: Scene, sceneConfig: SceneConfig) {
         this.scene = scene;
@@ -604,10 +602,6 @@ export class SceneBuilder {
         SdkUtils.extendArkUI(scene);
         // SDK 阶段结束：标记 project/SDK FileSigID 边界，此后注册的文件均为 project 文件。
         this.registry.markProjectFileBoundary();
-        if (!this.sdkCompacted) {
-            compactSceneAfterSdkBuild();
-            this.sdkCompacted = true;
-        }
         this.scene.getStageStatisticsCollector()?.endStage(StageName.BuilderSdk);
     }
 

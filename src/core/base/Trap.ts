@@ -24,8 +24,8 @@ export class Trap {
         this.catchBlocks = catchBlocks;
     }
 
-    /** @internal Re-points the block lists at exact-capacity copies, dropping push-growth slack. */
-    public compactAfterBodyBuild(): void {
+    /** @internal Reclaims redundant memory occupied by this trap once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.tryBlocks.length > 0) {
             this.tryBlocks = this.tryBlocks.slice();
         }

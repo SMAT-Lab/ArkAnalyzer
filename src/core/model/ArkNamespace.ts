@@ -602,8 +602,8 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         return this.validateFields(['declaringFileID', 'namespaceSigID', 'defaultClassSigID']);
     }
 
-    /** @internal Compacts the class/namespace index tables once inference has finished. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this namespace once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.topClassSigIDs !== undefined && this.topClassSigIDs.length > 0) {
             this.topClassSigIDs = this.topClassSigIDs.slice();
         }

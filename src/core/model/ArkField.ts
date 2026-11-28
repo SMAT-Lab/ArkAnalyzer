@@ -219,8 +219,8 @@ export class ArkField extends ArkBaseModel {
         this.initializer = initializer;
     }
 
-    /** @internal Re-points the initializer at an exact-capacity copy, dropping push-growth slack. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this field once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.initializer !== undefined && this.initializer.length > 0) {
             this.initializer = this.initializer.slice();
         }

@@ -1518,8 +1518,8 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
     }
 
-    /** @internal Compacts the class index tables and name-index arrays once inference has finished. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this class once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.topFieldSigIDs !== undefined && this.topFieldSigIDs.length > 0) {
             this.topFieldSigIDs = this.topFieldSigIDs.slice();
         }
@@ -1531,6 +1531,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
         this.compactMapValueArrays(this.methodNameIndex);
         this.compactMapValueArrays(this.staticMethodNameIndex);
+        for (const field of this.getFields()) {
+            field.compactOccupiedMemory();
+        }
     }
 
     private compactMapValueArrays(map: Map<string, number[]> | undefined): void {

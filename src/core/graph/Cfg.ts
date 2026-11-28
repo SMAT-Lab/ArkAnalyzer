@@ -179,10 +179,10 @@ export class Cfg {
         return this.defUseChains ?? EMPTY_DEF_USE_CHAINS;
     }
 
-    /** @internal Compacts every basic block's growable arrays once type inference has finished. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this CFG once it is fully built. */
+    public compactOccupiedMemory(): void {
         for (const block of this.blocks) {
-            block.compactAfterTypeInference();
+            block.compactOccupiedMemory();
         }
     }
 

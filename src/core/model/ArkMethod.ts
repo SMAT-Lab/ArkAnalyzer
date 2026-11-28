@@ -927,20 +927,15 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
                 }
             }
         }
-        this.compactAfterBodyBuild();
+        this.compactOccupiedMemory();
     }
 
-    /** @internal */
-    public compactAfterBodyBuild(): void {
+    /** @internal Reclaims redundant memory occupied by this method once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
             this.declareSigIDs = this.declareSigIDs.slice();
         }
-        this.getBody()?.compactAfterBodyBuild();
-    }
-
-    /** @internal */
-    public compactAfterTypeInference(): void {
-        this.getBody()?.compactAfterTypeInference();
+        this.getBody()?.compactOccupiedMemory();
     }
 
     public isGenerated(): boolean {

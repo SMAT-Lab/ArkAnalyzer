@@ -683,8 +683,8 @@ export class ArkFile {
         this.ast = value;
     }
 
-    /** @internal Compacts the namespace index table once inference has finished. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this file once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > 0) {
             this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice();
         }

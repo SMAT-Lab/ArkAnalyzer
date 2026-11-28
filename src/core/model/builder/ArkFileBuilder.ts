@@ -127,6 +127,7 @@ function buildArkFile(arkFile: ArkFile, astRoot: ts.SourceFile, skipImportExport
             logger.trace('Child joined default method of arkFile: ', ts.SyntaxKind[child.kind]);
         }
     }
+    arkFile.compactOccupiedMemory();
 }
 
 function buildAndCollectNamespace(child: ts.ModuleDeclaration, arkFile: ArkFile, astRoot: ts.SourceFile): void {

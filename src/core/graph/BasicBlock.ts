@@ -370,8 +370,8 @@ export class BasicBlock {
         this.exceptionalSuccessorBlocks.push(block);
     }
 
-    /** @internal Re-points every growable array at an exact-capacity copy, dropping push/splice slack. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this basic block once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this.stmts.length > 0) {
             this.stmts = this.stmts.slice();
         }

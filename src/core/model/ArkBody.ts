@@ -71,27 +71,23 @@ export class ArkBody {
         this.cfg = cfg;
     }
 
-    /** @internal Compacts the arrays that reach their final size once the method body is built. */
-    public compactAfterBodyBuild(): void {
+    /** @internal Reclaims redundant memory occupied by this body once it is fully built. */
+    public compactOccupiedMemory(): void {
         for (const local of this.locals.values()) {
-            local.compactAfterBodyBuild();
+            local.compactOccupiedMemory();
         }
         if (this.traps !== undefined) {
             for (const trap of this.traps) {
-                trap.compactAfterBodyBuild();
+                trap.compactOccupiedMemory();
             }
             if (this.traps.length > 0) {
                 this.traps = this.traps.slice();
             }
         }
-    }
-
-    /** @internal Compacts the structures that keep changing until type inference has finished. */
-    public compactAfterTypeInference(): void {
-        this.cfg.compactAfterTypeInference();
+        this.cfg.compactOccupiedMemory();
         this.usedGlobals?.forEach(value => {
             if (value instanceof GlobalRef) {
-                value.compactAfterTypeInference();
+                value.compactOccupiedMemory();
             }
         });
     }

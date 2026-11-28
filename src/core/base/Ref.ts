@@ -712,8 +712,8 @@ export class GlobalRef extends AbstractRef {
         }
     }
 
-    /** @internal Re-points the backing list at an exact-capacity copy, dropping push-growth slack. */
-    public compactAfterTypeInference(): void {
+    /** @internal Reclaims redundant memory occupied by this global ref once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
             this._usedStmts = this._usedStmts.slice();
         }

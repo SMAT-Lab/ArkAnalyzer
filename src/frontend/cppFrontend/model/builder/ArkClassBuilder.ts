@@ -276,6 +276,7 @@ function buildArkClassMembers(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cx
         }
     }
     buildInitMethodsForClassTag(tag, cls, sourceFile, instanceInitStmts, staticInitStmts);
+    cls.compactOccupiedMemory();
 }
 
 function processClassDeclInClass(classDeclNode: CxxAstNode, cls: ArkClass, sourceFile: CxxAstNode): void {

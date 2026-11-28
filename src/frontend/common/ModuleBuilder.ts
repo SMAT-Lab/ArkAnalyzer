@@ -35,7 +35,6 @@ import { InferenceManager } from '../../core/inference/Inference';
 import { FileUtils } from '../../utils/FileUtils';
 import { getAllFiles } from '../../utils/getAllFiles';
 import { SdkUtils } from '../../core/common/SdkUtils';
-import { compactSceneAfterSdkBuild } from '../../core/common/SceneCompactor';
 import { ArktsFrontend } from '../arktsFrontend/ArktsFrontend';
 import { ModelUtils } from '../../core/common/ModelUtils';
 import { ArkClass } from '../../core/model/ArkClass';
@@ -354,7 +353,6 @@ export class ModuleBuilder {
 
         this.scene.setBuildStage(SceneBuildStage.SDK_INFERRED);
         SdkUtils.extendArkUI(this.scene);
-        compactSceneAfterSdkBuild();
     }
 
     /**

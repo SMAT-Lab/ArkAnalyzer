@@ -180,8 +180,8 @@ export class Local implements Value, ArkExport {
         return this._usedStmts ?? EMPTY_STMTS;
     }
 
-    /** @internal Re-points the used-stmt list at an exact-capacity copy, dropping push-growth slack. */
-    public compactAfterBodyBuild(): void {
+    /** @internal Reclaims redundant memory occupied by this local once it is fully built. */
+    public compactOccupiedMemory(): void {
         if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
             this._usedStmts = this._usedStmts.slice();
         }

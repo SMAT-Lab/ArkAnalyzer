@@ -435,7 +435,7 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     cfg.getStmts().forEach(s => s.setCfg(cfg));
 
     defaultConstructor.setBody(new ArkBody(locals, cfg));
-    defaultConstructor.compactAfterBodyBuild();
+    defaultConstructor.compactOccupiedMemory();
     checkAndUpdateMethod(defaultConstructor, arkClass);
     arkClass.addMethod(defaultConstructor);
 
@@ -464,10 +464,10 @@ export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: St
     cfg.buildDefUseStmt(locals);
     cfg.setDeclaringMethod(initMethod);
     initMethod.setBody(new ArkBody(locals, cfg));
-    initMethod.compactAfterBodyBuild();
     if (globals && globals.size > 0) {
         initMethod.getBody()?.setUsedGlobals(globals);
     }
+    initMethod.compactOccupiedMemory();
 }
 
 export function addInitInConstructor(constructor: ArkMethod): void {

@@ -465,6 +465,7 @@ function buildArkClassMembers(clsNode: ClassLikeNode, cls: ArkClass, sourceFile:
     if (ts.isEnumDeclaration(clsNode)) {
         buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
     }
+    cls.compactOccupiedMemory();
 }
 
 function isClassMethod(member: ClassElement | TypeElement | EnumMember): boolean {
