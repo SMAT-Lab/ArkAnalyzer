@@ -17,8 +17,17 @@
 
 const { spawnSync } = require('child_process');
 const { basename, dirname, join, resolve } = require('path');
-const { closeSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, readdirSync } = require('fs');
-const { rmDirSafe } = require('../shared/fileUtils');
+const {
+    closeSync,
+    copyFileSync,
+    existsSync,
+    mkdtempSync,
+    mkdirSync,
+    openSync,
+    readFileSync,
+    readdirSync,
+    rmSync,
+} = require('fs');
 const { tmpdir } = require('os');
 
 const SYSTEM_DLL = new Set([
@@ -37,11 +46,26 @@ const SYSTEM_DLL = new Set([
     'GDI32.dll',
     'RPCRT4.dll',
     'NODE.EXE',
+    // UCRT64 (and MSVC) link the Universal CRT; these are OS API-set forwarders / hosts, not MSYS2 DLLs.
+    'ucrtbase.dll',
+    'UCRTBASE.dll',
 ]);
+
+/** True for OS-provided imports that must not be packed from --bin-dir. */
+function isWindowsSystemDll(dllName) {
+    if (!dllName) {
+        return false;
+    }
+    if (SYSTEM_DLL.has(dllName)) {
+        return true;
+    }
+    // api-ms-win-crt-*.dll etc. — Windows 10+ Universal CRT API sets
+    return /^api-ms-win-/i.test(dllName);
+}
 
 function usage() {
     console.error(
-        'Usage: node script/cpp/collectWindowsParserDlls.js --node <astJsonDumper.node> --bin-dir <mingw64/bin> --out-dir <dir>',
+        'Usage: node script/cpp/collectWindowsParserDlls.js --node <astJsonDumper.node> --bin-dir <ucrt64/bin> --out-dir <dir>',
     );
     process.exit(2);
 }
@@ -98,7 +122,8 @@ function peDllImportsViaFile(objdump, pePath) {
         }
         return parseDllNamesFromObjdumpText(readFileSync(outFile, 'utf8'));
     } finally {
-        rmDirSafe(dir);
+        // Owned mkdtemp under os.tmpdir(); rmDirSafe only allows paths under the repo root (H-02).
+        rmSync(dir, { recursive: true, force: true });
     }
 }
 
@@ -132,7 +157,7 @@ function scanPeImports(state, pePath) {
         return;
     }
     for (const dllName of peDllImportsViaFile(state.objdump, pePath)) {
-        if (SYSTEM_DLL.has(dllName)) {
+        if (isWindowsSystemDll(dllName)) {
             continue;
         }
         stageDll(state, dllName);
@@ -180,7 +205,7 @@ function createDllCollector(binDir, nodeDir, outDir, objdump) {
 }
 
 function assertDllClosureComplete(missing, logPrefix) {
-    const uniqueMissing = [...new Set(missing)].filter((n) => !SYSTEM_DLL.has(n));
+    const uniqueMissing = [...new Set(missing)].filter((n) => !isWindowsSystemDll(n));
     if (uniqueMissing.length > 0) {
         console.error(`${logPrefix} incomplete DLL closure; missing under --bin-dir: ${uniqueMissing.join(', ')}`);
         process.exit(1);
@@ -224,4 +249,4 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { collectWindowsParserDlls, peDllImportsViaFile };
+module.exports = { collectWindowsParserDlls, peDllImportsViaFile, isWindowsSystemDll };
