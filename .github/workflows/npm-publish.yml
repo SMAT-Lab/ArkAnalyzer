@@ -4,7 +4,7 @@ name: npm pack & publish
 
 on:
   push:
-    branches: [mirror]
+    branches: [master, arkanalyzer-1.x]
   release:
     types: [published]
   workflow_dispatch:
