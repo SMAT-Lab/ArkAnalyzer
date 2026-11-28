@@ -17,7 +17,7 @@
 
 ### 触发条件
 
-- **push** 到 `mirror`：执行 `npm pack`，产物上传为 artifact
+- **push** 到 `master` 或 `arkanalyzer-1.x`：执行 `npm pack`，产物上传为 artifact
 - **Release 发布**：在 pack 基础上执行 `npm publish` 发布到 npm
 - **手动触发**：`workflow_dispatch` 可手动运行
 
@@ -45,7 +45,10 @@ ARKANALYZER_VERIFY_NPM_PACK=1 npx ts-node tests/samples/NpmPackVerifyTest.ts \
 
 ### 发布流程
 
-1. **GitCode 代码镜像到 GitHub**：执行 `./script/mirror-to-github.sh`，将主分支推送到 GitHub 的 mirror 分支
-2. 在 GitHub 创建 Release（Tag 建议与 `package.json` 的 `version` 一致）
-3. 流水线自动执行 pack → publish
-4. 在 npm 上查看发布结果：https://www.npmjs.com/package/arkanalyzer
+1. 在 **GitCode** 对应分支打 tag（建议与该分支 `package.json` 的 `version` 一致）
+2. 执行 `./script/mirror-to-github.sh`，将分支与全部 tag 同步到 GitHub：
+   - `master` → GitHub `master`
+   - `arkanalyzer-1.x` → GitHub `arkanalyzer-1.x`
+   - `refs/tags/*` → GitHub（同名冲突时以 GitCode 为准）
+3. 在 GitHub 基于已同步的 tag **Publish Release**（仅有 tag 不会 publish）
+4. 流水线自动执行 pack → publish；结果见 https://www.npmjs.com/package/arkanalyzer
