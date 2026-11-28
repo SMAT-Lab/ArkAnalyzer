@@ -938,6 +938,13 @@ export class FieldSignature {
     }
 }
 
+/**
+ * @internal Shared frozen empty parameter list. Zero-parameter signatures all point at this
+ * instance so the many temporary signatures created during inference do not each retain an
+ * empty array. Frozen: any mutation attempt throws.
+ */
+export const EMPTY_METHOD_PARAMETERS: MethodParameter[] = Object.freeze([]) as unknown as MethodParameter[];
+
 export class MethodSubSignature {
     private methodName: string;
     private parameters: MethodParameter[];
@@ -946,7 +953,7 @@ export class MethodSubSignature {
 
     constructor(methodName: string, parameters: MethodParameter[], returnTypeOrID: Type | number, staticFlag: boolean = false) {
         this.methodName = methodName;
-        this.parameters = parameters;
+        this.parameters = parameters.length === 0 ? EMPTY_METHOD_PARAMETERS : parameters;
         this.returnTypeID = typeof returnTypeOrID === 'number' ? returnTypeOrID : internChild(returnTypeOrID);
         this.staticFlag = staticFlag;
     }
@@ -968,7 +975,7 @@ export class MethodSubSignature {
      * parameter names, so they are refreshed onto the canonical instance.
      */
     public setParameters(parameters: MethodParameter[]): void {
-        this.parameters = parameters;
+        this.parameters = parameters.length === 0 ? EMPTY_METHOD_PARAMETERS : parameters;
     }
 
     public getParameterTypes(): Type[] {

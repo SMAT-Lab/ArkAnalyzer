@@ -37,7 +37,7 @@ import {
     STATIC_INIT_METHOD_NAME,
 } from '../../common/Const';
 import { IRUtils } from '../../common/IRUtils';
-import { ClassSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
+import { ClassSignature, EMPTY_METHOD_PARAMETERS, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkSignatureBuilder } from './ArkSignatureBuilder';
 import { FullPosition } from '../../base/Position';
 import { resolveChild, UnknownType, VoidType } from '../../base/Type';
@@ -547,7 +547,7 @@ function buildStaticBlocksForClass(clsNode: ClassLikeNodeWithMethod, cls: ArkCla
         if (ts.isClassStaticBlockDeclaration(member)) {
 
             const methodName = STATIC_BLOCK_METHOD_NAME_PREFIX + staticInitBlockId++;
-            const methodSubSignature = new MethodSubSignature(methodName, [], VoidType.getInstanceID(), true);
+            const methodSubSignature = new MethodSubSignature(methodName, EMPTY_METHOD_PARAMETERS, VoidType.getInstanceID(), true);
             const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
             staticBlockMethodSignatures.push(methodSignature);
             const staticBlockMethod = new ArkMethod(cls.getClassSigID(), methodSignature);

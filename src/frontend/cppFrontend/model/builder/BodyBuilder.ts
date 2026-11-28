@@ -586,11 +586,18 @@ export class CxxBodyBuilder {
 
     private createNewSignatureWithClosures(closuresLocal: Local, oldSignature: MethodSignature): MethodSignature {
         let oldSubSignature = oldSignature.getMethodSubSignature();
-        const params = oldSubSignature.getParameters();
+        const oldParams = oldSubSignature.getParameters();
         const closuresParam = new MethodParameter();
         closuresParam.setName(closuresLocal.getName());
         closuresParam.setType(closuresLocal.getType());
-        params.unshift(closuresParam);
+        let params: MethodParameter[];
+        if (oldParams.length === 0) {
+            params = [closuresParam];
+            oldSubSignature.setParameters(params);
+        } else {
+            params = oldParams;
+            params.unshift(closuresParam);
+        }
         let newSubSignature = new MethodSubSignature(oldSubSignature.getMethodName(), params, oldSubSignature.getReturnType(), oldSubSignature.isStatic());
         return new MethodSignature(oldSignature.getDeclaringClassSigID(), newSubSignature);
     }
@@ -610,7 +617,12 @@ export class CxxBodyBuilder {
         const nestedMethodName = methodSignature.getMethodSubSignature().getMethodName();
         if (exprMethodName === nestedMethodName) {
             expr.setMethodSignature(this.createNewSignatureWithClosures(closuresLocal, methodSignature));
-            expr.getArgs().unshift(closuresLocal);
+            const args = expr.getArgs();
+            if (args.length === 0) {
+                expr.setArgs([closuresLocal]);
+            } else {
+                args.unshift(closuresLocal);
+            }
             closuresLocal.addUsedStmt(stmt);
             return;
         }
@@ -619,7 +631,12 @@ export class CxxBodyBuilder {
         if (originalMethodName !== null) {
             if (exprMethodName === originalMethodName || expr instanceof ArkPtrInvokeExpr) {
                 expr.setMethodSignature(methodSignature);
-                expr.getArgs().unshift(closuresLocal);
+                const args = expr.getArgs();
+                if (args.length === 0) {
+                    expr.setArgs([closuresLocal]);
+                } else {
+                    args.unshift(closuresLocal);
+                }
                 closuresLocal.addUsedStmt(stmt);
             }
         }

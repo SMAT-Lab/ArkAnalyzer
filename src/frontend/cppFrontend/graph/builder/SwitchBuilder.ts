@@ -156,9 +156,9 @@ export class CxxSwitchBuilder {
         expectedSuccessorsOfCaseIfBlock.reverse();
 
         blockContainSwitch.getSuccessors().forEach(successor => {
-            successor.getPredecessors().splice(0, 1);
+            successor.removePredecessorBlockAt(0);
         });
-        blockContainSwitch.getSuccessors().splice(0);
+        blockContainSwitch.clearSuccessors();
         for (let j = 0; j < caseCnt; j++) {
             const caseIfBlock = caseIfBlocks[j];
             caseIfBlock.addSuccessorBlock(expectedSuccessorsOfCaseIfBlock[j]);

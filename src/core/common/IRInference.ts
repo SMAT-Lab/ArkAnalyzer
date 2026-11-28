@@ -50,6 +50,7 @@ import {
     AliasClassSignature,
     BaseSignature,
     ClassSignature,
+    EMPTY_METHOD_PARAMETERS,
     FieldSignature,
     FileSignature,
     MethodSignature,
@@ -715,7 +716,7 @@ export class IRInference {
         // no model registration happens here. Guarding this with a formal probe would strand
         // the expr on its build-time %unk stub whenever the constructor has no declaration
         // (C++ includeInScope MyStruct regression).
-        const subSignature = new MethodSubSignature(methodName, [], baseType.getClassSignature().getClassTypeID());
+        const subSignature = new MethodSubSignature(methodName, EMPTY_METHOD_PARAMETERS, baseType.getClassSignature().getClassTypeID());
         expr.setMethodSignature(new MethodSignature(baseType.getClassSignature(), subSignature));
         return expr;
     }

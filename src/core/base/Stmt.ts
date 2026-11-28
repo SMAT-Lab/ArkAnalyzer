@@ -17,7 +17,7 @@ import { StmtUseReplacer } from '../common/StmtUseReplacer';
 import { Cfg } from '../graph/Cfg';
 import { AbstractExpr, AbstractInvokeExpr, AliasTypeExpr, ArkConditionExpr } from './Expr';
 import { AbstractFieldRef, ArkArrayRef } from './Ref';
-import { EMPTY_USES, Value } from './Value';
+import { EMPTY_VALUES, Value } from './Value';
 import { FullPosition, LineColPosition } from './Position';
 import { ArkMetadata, ArkMetadataKind, ArkMetadataType } from '../model/ArkMetadata';
 import { StmtDefReplacer } from '../common/StmtDefReplacer';
@@ -63,7 +63,7 @@ export abstract class Stmt {
 
     /** Return a list of values which are uesd in this statement */
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public replaceUse(oldUse: Value, newUse: Value): void {

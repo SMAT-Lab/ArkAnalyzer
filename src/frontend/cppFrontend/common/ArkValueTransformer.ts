@@ -62,7 +62,7 @@ import {
 import { CxxArrayType, PointerType, ReferenceType } from '../base/Type';
 import { ArkSignatureBuilder } from '../../../core/model/builder/ArkSignatureBuilder';
 import { ClassSignature, FieldSignature, MethodSignature } from '../../../core/model/ArkSignature';
-import { Value } from '../../../core/base/Value';
+import { EMPTY_VALUES, Value } from '../../../core/base/Value';
 import { COMPONENT_CREATE_FUNCTION, COMPONENT_CUSTOMVIEW, COMPONENT_FOR_EACH, COMPONENT_LAZY_FOR_EACH } from '../../../core/common/EtsConst';
 import { CxxValueUtil } from './ValueUtil';
 import { IRUtils } from './IRUtils';
@@ -2124,7 +2124,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                 }
             }
         }
-        const args = new Array<Value>(count);
+        const args = count === 0 ? EMPTY_VALUES : new Array<Value>(count);
         const argPositions = new Array<FullPosition>(count);
         if (argumentNodes) {
             let writeIdx = 0;

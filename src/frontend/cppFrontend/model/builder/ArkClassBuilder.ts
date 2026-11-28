@@ -317,7 +317,7 @@ function processTypeAliasDeclInClass(typeAliasDecl: CxxAstNode, cls: ArkClass, s
         return;
     }
     stmts.forEach(stmt => instanceInitStmts.push(stmt));
-    arkField.getInitializer().push(...stmts);
+    arkField.setInitializer([...arkField.getInitializer(), ...stmts]);
     if (stmts[0] instanceof ArkAliasTypeDefineStmt) {
         arkField.getSignature().setType(stmts[0].getAliasType());
     }

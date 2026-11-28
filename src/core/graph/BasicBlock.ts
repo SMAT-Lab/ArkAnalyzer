@@ -21,6 +21,12 @@ import { ValueAsserts } from '../../utils/ValueAsserts';
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'BasicBlock');
 
 /**
+ * Shared frozen empty predecessor/successor list. Blocks without edges point at this instance
+ * instead of allocating two empty arrays each. Frozen: mutation attempts throw.
+ */
+const EMPTY_BLOCKS: BasicBlock[] = Object.freeze([]) as unknown as BasicBlock[];
+
+/**
  * @category core/graph
  * A `BasicBlock` is composed of:
  * - ID: a **number** that uniquely identify the basic block, initialized as -1.
@@ -33,8 +39,8 @@ const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'BasicBlock');
 export class BasicBlock {
     private id: number = -1;
     private stmts: Stmt[] = [];
-    private predecessorBlocks: BasicBlock[] = [];
-    private successorBlocks: BasicBlock[] = [];
+    private predecessorBlocks?: BasicBlock[];
+    private successorBlocks?: BasicBlock[];
     private exceptionalSuccessorBlocks?: BasicBlock[];
     private exceptionalPredecessorBlocks?: BasicBlock[];
 
@@ -181,7 +187,7 @@ export class BasicBlock {
     ```
      */
     public getSuccessors(): BasicBlock[] {
-        return this.successorBlocks;
+        return this.successorBlocks ?? EMPTY_BLOCKS;
     }
 
     /**
@@ -189,24 +195,36 @@ export class BasicBlock {
      * @returns An array of basic blocks.
      */
     public getPredecessors(): BasicBlock[] {
-        return this.predecessorBlocks;
+        return this.predecessorBlocks ?? EMPTY_BLOCKS;
     }
 
     public addPredecessorBlock(block: BasicBlock): void {
-        this.predecessorBlocks.push(block);
+        (this.predecessorBlocks ??= []).push(block);
+    }
+
+    public addPredecessorBlocks(blocks: BasicBlock[]): void {
+        if (blocks.length === 0) {
+            return;
+        }
+        const arr = (this.predecessorBlocks ??= []);
+        for (let i = 0; i < blocks.length; i++) {
+            arr.push(blocks[i]);
+        }
     }
 
     public setPredecessorBlock(idx: number, block: BasicBlock): boolean {
-        if (idx < this.predecessorBlocks.length) {
-            this.predecessorBlocks[idx] = block;
+        const arr = this.predecessorBlocks;
+        if (arr !== undefined && idx < arr.length) {
+            arr[idx] = block;
             return true;
         }
         return false;
     }
 
     public setSuccessorBlock(idx: number, block: BasicBlock): boolean {
-        if (idx < this.successorBlocks.length) {
-            this.successorBlocks[idx] = block;
+        const arr = this.successorBlocks;
+        if (arr !== undefined && idx < arr.length) {
+            arr[idx] = block;
             return true;
         }
         return false;
@@ -219,25 +237,70 @@ export class BasicBlock {
 
     // Temp just for SSA
     public addSuccessorBlock(block: BasicBlock): void {
-        this.successorBlocks.push(block);
+        (this.successorBlocks ??= []).push(block);
+    }
+
+    public prependSuccessorBlock(block: BasicBlock): void {
+        (this.successorBlocks ??= []).unshift(block);
+    }
+
+    public replacePredecessors(deleteCount: number, blocks: BasicBlock[]): void {
+        if (deleteCount === 0 && blocks.length === 0) {
+            return;
+        }
+        const arr = (this.predecessorBlocks ??= []);
+        arr.splice(0, deleteCount, ...blocks);
+        if (arr.length === 0) {
+            this.predecessorBlocks = undefined;
+        }
     }
 
     public removePredecessorBlock(block: BasicBlock): boolean {
-        let index = this.predecessorBlocks.indexOf(block);
+        const arr = this.predecessorBlocks;
+        if (arr === undefined) {
+            return false;
+        }
+        const index = arr.indexOf(block);
         if (index < 0) {
             return false;
         }
-        this.predecessorBlocks.splice(index, 1);
+        arr.splice(index, 1);
+        if (arr.length === 0) {
+            this.predecessorBlocks = undefined;
+        }
+        return true;
+    }
+
+    public removePredecessorBlockAt(index: number): boolean {
+        const arr = this.predecessorBlocks;
+        if (arr === undefined || index < 0 || index >= arr.length) {
+            return false;
+        }
+        arr.splice(index, 1);
+        if (arr.length === 0) {
+            this.predecessorBlocks = undefined;
+        }
         return true;
     }
 
     public removeSuccessorBlock(block: BasicBlock): boolean {
-        let index = this.successorBlocks.indexOf(block);
+        const arr = this.successorBlocks;
+        if (arr === undefined) {
+            return false;
+        }
+        const index = arr.indexOf(block);
         if (index < 0) {
             return false;
         }
-        this.successorBlocks.splice(index, 1);
+        arr.splice(index, 1);
+        if (arr.length === 0) {
+            this.successorBlocks = undefined;
+        }
         return true;
+    }
+
+    public clearSuccessors(): void {
+        this.successorBlocks = undefined;
     }
 
     public toString(): string {
@@ -312,11 +375,11 @@ export class BasicBlock {
         if (this.stmts.length > 0) {
             this.stmts = this.stmts.slice();
         }
-        if (this.predecessorBlocks.length > 0) {
-            this.predecessorBlocks = this.predecessorBlocks.slice();
+        if (this.predecessorBlocks !== undefined) {
+            this.predecessorBlocks = this.predecessorBlocks.length > 0 ? this.predecessorBlocks.slice() : undefined;
         }
-        if (this.successorBlocks.length > 0) {
-            this.successorBlocks = this.successorBlocks.slice();
+        if (this.successorBlocks !== undefined) {
+            this.successorBlocks = this.successorBlocks.length > 0 ? this.successorBlocks.slice() : undefined;
         }
         if (this.exceptionalSuccessorBlocks !== undefined && this.exceptionalSuccessorBlocks.length > 0) {
             this.exceptionalSuccessorBlocks = this.exceptionalSuccessorBlocks.slice();
