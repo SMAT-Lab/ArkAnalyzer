@@ -20,6 +20,8 @@ import { ArkAssignStmt, ArkInvokeStmt, Stmt } from '../../../core/base/Stmt';
 import { ClassType, FunctionType } from '../../../core/base/Type';
 import { Value } from '../../../core/base/Value';
 import { CONSTRUCTORFUCNNAME } from '../../../core/common/Const';
+import { BasicBlock } from '../../../core/graph/BasicBlock';
+import { Cfg } from '../../../core/graph/Cfg';
 import { NodeID } from '../../../core/graph/GraphTraits';
 import { ArkMethod } from '../../../core/model/ArkMethod';
 import { CallGraph, CallGraphNode, FuncID, ICallSite } from '../../model/CallGraph';
@@ -46,6 +48,7 @@ export class TaskPoolPlugin implements IPagPlugin {
     private methodParamValueMap: Map<FuncID, Value[]>;
     // A fake stmt to mark the declaring stmt of the sdk method param Local.
     private fakeSdkMethodParamDeclaringStmt: Stmt;
+    private fakeStmtBlock: BasicBlock = new BasicBlock(-1, new Cfg());
     // Record the function that the task thread object will execute.
     private taskObj2CGNodeMap: Map<Local, CallGraphNode>;
     // Record the constructor statement of the task thread object.
@@ -57,7 +60,7 @@ export class TaskPoolPlugin implements IPagPlugin {
         this.cg = cg;
         this.sdkMethodReturnValueMap = new Map();
         this.methodParamValueMap = new Map();
-        this.fakeSdkMethodParamDeclaringStmt = new ArkAssignStmt(new Local(''), new Local(''));
+        this.fakeSdkMethodParamDeclaringStmt = new ArkAssignStmt(new Local(''), new Local(''), this.fakeStmtBlock);
         this.taskObj2ConstructorStmtMap = new Map();
         this.taskObj2CGNodeMap = new Map();
     }
@@ -193,7 +196,7 @@ export class TaskPoolPlugin implements IPagPlugin {
             dstPagNode.setSdkParam();
             // add related dyn callsite
             let arkPtrInvokeExpr = new ArkPtrInvokeExpr((cs.args[index].getType() as FunctionType).getMethodSignature(), paramValue as Local, args);
-            let sdkParamInvokeStmt = new ArkInvokeStmt(arkPtrInvokeExpr);
+            let sdkParamInvokeStmt = new ArkInvokeStmt(arkPtrInvokeExpr, this.fakeStmtBlock);
             let calleeNode = this.cg.getCallGraphNodeByMethod((cs.args[index].getType() as FunctionType).getMethodSignature());
             let sdkParamCallSite = this.cg.getCallSiteManager().newDynCallSite(sdkParamInvokeStmt, args, calleeNode.getID(), funcID);
             dstPagNode.addRelatedDynCallSite(sdkParamCallSite);

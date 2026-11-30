@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../BasicBlock';
+import type { Cfg } from '../Cfg';
 import { ArkIRTransformer, DummyStmt } from '../../common/ArkIRTransformer';
 import { Stmt } from '../../base/Stmt';
 import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
@@ -26,6 +27,11 @@ const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'IfBuilder');
  */
 export class IfBuilder {
     private cfgBlockToBlockBuilder: Map<BasicBlock, BlockBuilder> = new Map();
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
 
     public rebuildIf(basicBlockSet: Set<BasicBlock>, blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>): void {
         this.cfgBlockToBlockBuilder = new Map();
@@ -65,8 +71,12 @@ export class IfBuilder {
      */
     private generateBlocksForOrExpr(block: BasicBlock, basicBlockSet: Set<BasicBlock>, firstOrSignalPos: number, orEndPos: number, isOnlyIf: boolean): void {
         const sourceStmts = block.getStmts();
-        const secondBlock = this.generateBlock(sourceStmts.slice(firstOrSignalPos + 1, orEndPos));
-        sourceStmts.splice(firstOrSignalPos);
+        const stmtsToMove = sourceStmts.slice(firstOrSignalPos + 1, orEndPos);
+        const stmtsToRemove = sourceStmts.slice(firstOrSignalPos);
+        const secondBlock = this.generateBlock(stmtsToMove);
+        for (const stmt of stmtsToRemove) {
+            block.remove(stmt);
+        }
         const successors = block.getSuccessors();
         const trueBlock = successors[0];
         const falseBlock = successors.length >= 2 ? successors[1] : successors[0];
@@ -101,8 +111,12 @@ export class IfBuilder {
         isOnlyIf: boolean
     ): void {
         const sourceStmts = block.getStmts();
-        const secondBlock = this.generateBlock(sourceStmts.slice(firstAndSignalPos + 1, andEndPos));
-        sourceStmts.splice(firstAndSignalPos);
+        const stmtsToMove = sourceStmts.slice(firstAndSignalPos + 1, andEndPos);
+        const stmtsToRemove = sourceStmts.slice(firstAndSignalPos);
+        const secondBlock = this.generateBlock(stmtsToMove);
+        for (const stmt of stmtsToRemove) {
+            block.remove(stmt);
+        }
         const successors = block.getSuccessors();
         const trueBlock = successors[0];
         const falseBlock = successors.length >= 2 ? successors[1] : successors[0];
@@ -170,7 +184,7 @@ export class IfBuilder {
     }
 
     private generateBlock(sourceStmts: Stmt[]): BasicBlock {
-        const generatedBlock = new BasicBlock();
+        const generatedBlock = new BasicBlock(-1, this.cfg);
         sourceStmts.forEach(stmt => generatedBlock.addStmt(stmt));
         return generatedBlock;
     }

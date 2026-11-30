@@ -17,6 +17,55 @@ import { describe, expect, it } from 'vitest';
 import { ArkReturnVoidStmt, BasicBlock, Cfg, Stmt } from '../../../../src';
 
 describe('Stmt.block stamping by BasicBlock mutations', () => {
+    it('constructor binds the provided cfg', () => {
+        const cfg = new Cfg();
+        const bb = new BasicBlock(7, cfg);
+        expect(bb.getId()).toBe(7);
+        expect(bb.getCfg()).toBe(cfg);
+    });
+
+    it('stmt constructor appends itself to the provided block', () => {
+        const bb = new BasicBlock();
+        const a = new ArkReturnVoidStmt(bb);
+        const b = new ArkReturnVoidStmt(bb);
+        expect(bb.getStmts()).toEqual([a, b]);
+        expect(a.block).toBe(bb);
+        expect(b.block).toBe(bb);
+    });
+
+    it('addStmt moves a stmt from its previous block without duplicating it', () => {
+        const first = new BasicBlock();
+        const second = new BasicBlock();
+        const stmt = new ArkReturnVoidStmt(first);
+
+        second.addStmt(stmt);
+        expect(first.getStmts()).not.toContain(stmt);
+        expect(second.getStmts()).toEqual([stmt]);
+        expect(stmt.block).toBe(second);
+
+        second.addStmt(stmt);
+        expect(second.getStmts()).toEqual([stmt]);
+    });
+
+    it('addTail repositions an already-owned stmt instead of duplicating it', () => {
+        const bb = new BasicBlock();
+        const first = new ArkReturnVoidStmt(bb);
+        const second = new ArkReturnVoidStmt(bb);
+
+        bb.addTail(first);
+        expect(bb.getStmts()).toEqual([second, first]);
+    });
+
+    it('insertBefore repositions an already-owned stmt', () => {
+        const bb = new BasicBlock();
+        const first = new ArkReturnVoidStmt(bb);
+        const second = new ArkReturnVoidStmt(bb);
+        const third = new ArkReturnVoidStmt(bb);
+
+        bb.insertBefore(third, first);
+        expect(bb.getStmts()).toEqual([third, first, second]);
+    });
+
     it('addStmt stamps the owning block', () => {
         const bb = new BasicBlock();
         const stmt = new ArkReturnVoidStmt();
@@ -60,7 +109,7 @@ describe('Stmt.block stamping by BasicBlock mutations', () => {
         expect(before2.block).toBe(bb);
     });
 
-    it('remove/removeHead/removeTail clear the owning block', () => {
+    it('remove/removeHead/removeTail keep the stale owning block', () => {
         const bb = new BasicBlock();
         const a = new ArkReturnVoidStmt();
         const b = new ArkReturnVoidStmt();
@@ -68,13 +117,13 @@ describe('Stmt.block stamping by BasicBlock mutations', () => {
         bb.addTail([a, b, c]);
 
         bb.remove(b);
-        expect(b.block).toBeUndefined();
+        expect(b.block).toBe(bb);
 
         bb.removeHead();
-        expect(a.block).toBeUndefined();
+        expect(a.block).toBe(bb);
 
         bb.removeTail();
-        expect(c.block).toBeUndefined();
+        expect(c.block).toBe(bb);
     });
 });
 
@@ -111,18 +160,18 @@ describe('Cfg derives stmt membership from Stmt.block', () => {
         expect(cfg.insertAfter(new ArkReturnVoidStmt(), new ArkReturnVoidStmt())).toBe(0);
     });
 
-    it('remove clears the stmt block through BasicBlock.remove', () => {
+    it('remove keeps the stale stmt block through BasicBlock.remove', () => {
         const { cfg, block, startingStmt } = buildCfg();
         const target = block.getStmts()[1];
         cfg.remove(target);
-        expect(target.block).toBeUndefined();
+        expect(target.block).toBe(block);
         expect(block.getStmts()).not.toContain(target);
         expect(cfg.getStartingBlock()).toBe(block);
         expect(startingStmt.block).toBe(block);
     });
 });
 
-describe('Cfg.getStmtToBlock lazy derived view', () => {
+describe('Cfg owns BasicBlock.cfg and Stmt.getCfg is derived', () => {
     function buildCfg(): { cfg: Cfg; block: BasicBlock; startingStmt: Stmt } {
         const cfg = new Cfg();
         const block = new BasicBlock();
@@ -133,46 +182,70 @@ describe('Cfg.getStmtToBlock lazy derived view', () => {
         return { cfg, block, startingStmt };
     }
 
-    it('builds the map on first call and caches it while unchanged', () => {
-        const { cfg, block, startingStmt } = buildCfg();
-        const first = cfg.getStmtToBlock();
-        expect(first.size).toBe(1);
-        expect(first.get(startingStmt)).toBe(block);
-        expect(cfg.getStmtToBlock()).toBe(first);
+    it('addBlock binds the block to the cfg', () => {
+        const { cfg, block } = buildCfg();
+        expect(block.getCfg()).toBe(cfg);
     });
 
-    it('invalidates the cache after mutation and rebuilds a new map', () => {
+    it('stmt.getCfg is derived through Stmt.block and BasicBlock.cfg', () => {
         const { cfg, startingStmt } = buildCfg();
-        const oldView = cfg.getStmtToBlock();
-        const inserted = new ArkReturnVoidStmt();
-
-        cfg.insertAfter(inserted, startingStmt);
-        const newView = cfg.getStmtToBlock();
-
-        expect(newView).not.toBe(oldView);
-        expect(newView.has(inserted)).toBe(true);
-        expect(oldView.has(inserted)).toBe(false);
+        expect(startingStmt.getCfg()).toBe(cfg);
     });
 
-    it('reflects removal in the rebuilt map', () => {
+    it('a legacy stmt without block throws on getCfg until inserted', () => {
+        const { cfg } = buildCfg();
+        const stmt = new ArkReturnVoidStmt();
+        expect(() => stmt.getCfg()).toThrow();
+
+        cfg.insertAfter(stmt, cfg.getStartingStmt());
+        expect(stmt.getCfg()).toBe(cfg);
+    });
+
+    it('removing a stmt keeps its stale block and derived cfg', () => {
         const { cfg, block } = buildCfg();
         const removed = new ArkReturnVoidStmt();
         block.addStmt(removed);
-        cfg.getStmtToBlock();
+        expect(removed.getCfg()).toBe(cfg);
 
         cfg.remove(removed);
-        const rebuilt = cfg.getStmtToBlock();
-        expect(rebuilt.has(removed)).toBe(false);
+        expect(removed.block).toBe(block);
+        expect(removed.getCfg()).toBe(cfg);
+        expect(block.getStmts()).not.toContain(removed);
     });
 
-    it('setBlocks stamps stmts even when reset flag is false', () => {
-        const { cfg, block, startingStmt } = buildCfg();
-        const other = new BasicBlock();
-        other.addStmt(startingStmt);
-        expect(startingStmt.block).toBe(other);
+    it('getStmtToBlock rebuilds a fresh map and reflects the current structure', () => {
+        const { cfg, startingStmt } = buildCfg();
+        const first = cfg.getStmtToBlock();
+        const second = cfg.getStmtToBlock();
+        expect(second).not.toBe(first);
+        expect(second.get(startingStmt)).toBe(startingStmt.block);
 
-        cfg.setBlocks(new Set([block]), false);
-        expect(startingStmt.block).toBe(block);
-        expect(cfg.getStmtToBlock().get(startingStmt)).toBe(block);
+        const inserted = new ArkReturnVoidStmt();
+        cfg.insertAfter(inserted, startingStmt);
+        const current = cfg.getStmtToBlock();
+        expect(current.has(inserted)).toBe(true);
+    });
+
+    it('setBlocks binds blocks to the cfg and preserves stmt ownership', () => {
+        const { cfg, startingStmt } = buildCfg();
+        const replacement = new BasicBlock();
+        replacement.addStmt(startingStmt);
+        expect(startingStmt.block).toBe(replacement);
+
+        cfg.setBlocks(new Set([replacement]), false);
+        expect(startingStmt.block).toBe(replacement);
+        expect(replacement.getCfg()).toBe(cfg);
+        expect(startingStmt.getCfg()).toBe(cfg);
+    });
+
+    it('deprecated setCfg forwards to an unbound owning block', () => {
+        const block = new BasicBlock();
+        const stmt = new ArkReturnVoidStmt();
+        block.addStmt(stmt);
+        const cfg = new Cfg();
+
+        stmt.setCfg(cfg);
+        expect(block.getCfg()).toBe(cfg);
+        expect(stmt.getCfg()).toBe(cfg);
     });
 });

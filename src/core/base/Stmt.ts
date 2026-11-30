@@ -14,8 +14,8 @@
  */
 
 import { StmtUseReplacer } from '../common/StmtUseReplacer';
-import { Cfg } from '../graph/Cfg';
-import type { BasicBlock } from '../graph/BasicBlock';
+import type { Cfg } from '../graph/Cfg';
+import { BasicBlock } from '../graph/BasicBlock';
 import { AbstractExpr, AbstractInvokeExpr, AliasTypeExpr, ArkConditionExpr } from './Expr';
 import { AbstractFieldRef, ArkArrayRef } from './Ref';
 import { EMPTY_VALUES, Value } from './Value';
@@ -40,15 +40,19 @@ export abstract class Stmt {
     /** The full position (start/end line/col) of this statement in the source file.
      *  Undefined when this statement is automatically generated during IR construction. */
     protected originFullPosition?: FullPosition;
-    protected cfg!: Cfg;
-    public block?: BasicBlock;
+    public block: BasicBlock;
     protected operandPositionsPacked?: number[]; // interleaved [first, last] packed LineCol words,
     // corresponding with def and uses one by one
     metadata?: ArkMetadata;
 
-    public constructor() {
-        this.cfg = undefined as unknown as Cfg;
-        this.block = undefined;
+    public constructor(block: BasicBlock);
+    /** @deprecated Use `new Stmt(block)` so the statement is bound to a basic block. */
+    public constructor(block?: BasicBlock);
+    public constructor(block?: BasicBlock) {
+        if (block) {
+            block.addStmt(this);
+        }
+        this.block = block as BasicBlock;
         this.originFullPosition = undefined;
         this.operandPositionsPacked = undefined;
     }
@@ -109,31 +113,22 @@ export abstract class Stmt {
         return defAndUses;
     }
 
-    /**
-     * Get the CFG (i.e., control flow graph) of an {@link ArkBody} in which the statement is.
-     * A CFG contains a set of basic blocks and statements corresponding to each basic block.
-     * Note that, "source code" and "three-address" are two types of {@link Stmt} in ArkAnalyzer.
-     * Source code {@link Stmt} represents the statement of ets/ts source code, while three-address code {@link Stmt}
-     * represents the statement after it has been converted into three-address code.  Since the source code {@link
-     * Stmt} does not save its CFG reference, it returns **null**, while the `getCfg()` of the third address code
-     * {@link Stmt} will return its CFG reference.
-     * @returns The CFG (i.e., control flow graph) of an {@link ArkBody} in which the statement is.
-     * @example
-     * 1. get the ArkFile based on stmt.
-     ```typescript
-     const arkFile = stmt.getCfg()?.getDeclaringMethod().getDeclaringArkFile();
-     ```
-     2. get the ArkMethod based on stmt.
-     ```typescript
-     let sourceMethod: ArkMethod = stmt.getCfg()?.getDeclaringMethod();
-     ```
-     */
+    /** Get the CFG (i.e., control flow graph) of an {@link ArkBody} in which the statement is. */
     public getCfg(): Cfg {
-        return this.cfg;
+        return this.block.getCfg();
     }
 
+    /**
+     * @deprecated CFG ownership is derived from `Stmt.block` and `BasicBlock.cfg`. This method only keeps legacy
+     * statements usable by creating a detached block when the statement was constructed without one.
+     */
     public setCfg(cfg: Cfg): void {
-        this.cfg = cfg;
+        if (!this.block) {
+            this.block = new BasicBlock(-1);
+        }
+        if (this.block.getCfg() !== cfg) {
+            this.block.setCfg(cfg);
+        }
     }
 
     /**
@@ -362,6 +357,7 @@ export abstract class Stmt {
      * @param originalText - The source text (ignored).
      */
     public setOriginalText(originalText: string): void {}
+
     /**
      * Returns the source text of this statement extracted from the declaring ArkFile
      * using the statement's origin position. Implements lazy loading with caching.
@@ -375,8 +371,8 @@ export abstract class Stmt {
         if (!this.originFullPosition) {
             return undefined;
         }
-        const arkFile = this.cfg?.getDeclaringMethod()?.getDeclaringArkFile();
-        const code = arkFile?.getSourceTextByFullPosition(this.originFullPosition);
+        const arkFile = this.getCfg().getDeclaringMethod()?.getDeclaringArkFile();
+        const code = arkFile.getSourceTextByFullPosition(this.originFullPosition);
         if (code !== undefined) {
             this.sourceCode = code;
         }
@@ -476,8 +472,11 @@ export class ArkAssignStmt extends Stmt {
     private leftOp: Value;
     private rightOp: Value;
 
-    constructor(leftOp: Value, rightOp: Value) {
-        super();
+    /** @deprecated Use `new ArkAssignStmt(leftOp, rightOp, block)`. */
+    constructor(leftOp: Value, rightOp: Value);
+    constructor(leftOp: Value, rightOp: Value, block: BasicBlock);
+    constructor(leftOp: Value, rightOp: Value, block?: BasicBlock) {
+        super(block);
         this.leftOp = leftOp;
         this.rightOp = rightOp;
     }
@@ -536,8 +535,11 @@ export class ArkAssignStmt extends Stmt {
 export class ArkInvokeStmt extends Stmt {
     private invokeExpr: AbstractInvokeExpr;
 
-    constructor(invokeExpr: AbstractInvokeExpr) {
-        super();
+    /** @deprecated Use `new ArkInvokeStmt(invokeExpr, block)`. */
+    constructor(invokeExpr: AbstractInvokeExpr);
+    constructor(invokeExpr: AbstractInvokeExpr, block: BasicBlock);
+    constructor(invokeExpr: AbstractInvokeExpr, block?: BasicBlock) {
+        super(block);
         this.invokeExpr = invokeExpr;
     }
 
@@ -564,8 +566,11 @@ export class ArkInvokeStmt extends Stmt {
 export class ArkIfStmt extends Stmt {
     private conditionExpr: ArkConditionExpr;
 
-    constructor(conditionExpr: ArkConditionExpr) {
-        super();
+    /** @deprecated Use `new ArkIfStmt(conditionExpr, block)`. */
+    constructor(conditionExpr: ArkConditionExpr);
+    constructor(conditionExpr: ArkConditionExpr, block: BasicBlock);
+    constructor(conditionExpr: ArkConditionExpr, block?: BasicBlock) {
+        super(block);
         this.conditionExpr = conditionExpr;
     }
 
@@ -613,8 +618,11 @@ export class ArkIfStmt extends Stmt {
 export class ArkReturnStmt extends Stmt {
     private op: Value;
 
-    constructor(op: Value) {
-        super();
+    /** @deprecated Use `new ArkReturnStmt(op, block)`. */
+    constructor(op: Value);
+    constructor(op: Value, block: BasicBlock);
+    constructor(op: Value, block?: BasicBlock) {
+        super(block);
         this.op = op;
     }
 
@@ -643,8 +651,11 @@ export class ArkReturnStmt extends Stmt {
 }
 
 export class ArkReturnVoidStmt extends Stmt {
-    constructor() {
-        super();
+    /** @deprecated Use `new ArkReturnVoidStmt(block)`. */
+    constructor();
+    constructor(block: BasicBlock);
+    constructor(block?: BasicBlock) {
+        super(block);
     }
 
     public getExpectedSuccessorCount(): number {
@@ -660,8 +671,11 @@ export class ArkReturnVoidStmt extends Stmt {
 export class ArkThrowStmt extends Stmt {
     private op: Value;
 
-    constructor(op: Value) {
-        super();
+    /** @deprecated Use `new ArkThrowStmt(op, block)`. */
+    constructor(op: Value);
+    constructor(op: Value, block: BasicBlock);
+    constructor(op: Value, block?: BasicBlock) {
+        super(block);
         this.op = op;
     }
 
@@ -702,10 +716,14 @@ export class ArkAliasTypeDefineStmt extends Stmt {
     private aliasTypeID: number;
     private aliasTypeExpr: AliasTypeExpr;
 
+    /** @deprecated Use `new ArkAliasTypeDefineStmt(aliasType, typeAliasExpr, block)`. */
     constructor(aliasType: AliasType, typeAliasExpr: AliasTypeExpr);
+    /** @deprecated Use `new ArkAliasTypeDefineStmt(aliasTypeID, typeAliasExpr, block)`. */
     constructor(aliasTypeID: number, typeAliasExpr: AliasTypeExpr);
-    constructor(aliasTypeOrID: AliasType | number, typeAliasExpr: AliasTypeExpr) {
-        super();
+    constructor(aliasType: AliasType, typeAliasExpr: AliasTypeExpr, block: BasicBlock);
+    constructor(aliasTypeID: number, typeAliasExpr: AliasTypeExpr, block: BasicBlock);
+    constructor(aliasTypeOrID: AliasType | number, typeAliasExpr: AliasTypeExpr, block?: BasicBlock) {
+        super(block);
         this.aliasTypeID = typeof aliasTypeOrID === 'number' ? aliasTypeOrID : internChild(aliasTypeOrID);
         this.aliasTypeExpr = typeAliasExpr;
     }

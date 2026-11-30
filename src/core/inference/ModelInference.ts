@@ -507,13 +507,12 @@ export class StmtInference extends ArkModelInference {
                 invokeExpr.setMethodSignature(invokeMethod.getSignature());
             }
             invokeExpr.setArgs([stmt.getRightOp()]);
-            const invokeStmt = new ArkInvokeStmt(invokeExpr);
+            const invokeStmt = new ArkInvokeStmt(invokeExpr, stmt.block);
             const originFullPosition = stmt.getOriginFullPosition();
             if (originFullPosition) {
                 invokeStmt.setOriginFullPosition(originFullPosition);
             }
             invokeStmt.setOperandOriginalPositions(stmt.getOperandOriginalPositions() ?? []);
-            invokeStmt.setCfg(stmt.getCfg());
             if (stmt.getOriginFullPosition()) {
                 invokeStmt.setOriginFullPosition(stmt.getOriginFullPosition()!);
             }

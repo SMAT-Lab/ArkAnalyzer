@@ -35,7 +35,7 @@ import { ArkBody } from '../ArkBody';
 import { Cfg } from '../../graph/Cfg';
 import { ArkInstanceInvokeExpr } from '../../base/Expr';
 import { MethodSignature, MethodSubSignature } from '../ArkSignature';
-import { ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, Stmt } from '../../base/Stmt';
+import { ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt } from '../../base/Stmt';
 import { BasicBlock } from '../../graph/BasicBlock';
 import { Local } from '../../base/Local';
 import { Value } from '../../base/Value';
@@ -390,12 +390,10 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     if (!force && !needDefaultConstructorInClass(arkClass)) {
         return false;
     }
+    const cfg = new Cfg();
     const thisLocal = new Local(THIS_NAME, arkClass.getSignature().getClassTypeID());
-    const thisDefStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(arkClass.getSignature().getClassTypeID()));
-    thisLocal.setDeclaringStmt(thisDefStmt);
+    const basicBlock = new BasicBlock(0, cfg);
     const locals: Set<Local> = new Set([thisLocal]);
-    const basicBlock = new BasicBlock();
-    basicBlock.setId(0);
 
     let parameters: MethodParameter[] = [];
     let parameterArgs: Value[] = [];
@@ -409,15 +407,16 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
             const parameterLocal = new Local(parameters[index].getName(), parameterRef.getTypeID());
             locals.add(parameterLocal);
             parameterArgs[index] = parameterLocal;
-            basicBlock.addStmt(new ArkAssignStmt(parameterLocal, parameterRef));
+            new ArkAssignStmt(parameterLocal, parameterRef, basicBlock);
         }
     }
 
-    basicBlock.addStmt(thisDefStmt);
+    const thisDefStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(arkClass.getSignature().getClassTypeID()), basicBlock);
+    thisLocal.setDeclaringStmt(thisDefStmt);
 
     if (superConstructor) {
         const superInvokeExpr = new ArkInstanceInvokeExpr(thisLocal, superConstructor.getSignature(), parameterArgs);
-        basicBlock.addStmt(new ArkInvokeStmt(superInvokeExpr));
+        new ArkInvokeStmt(superInvokeExpr, basicBlock);
     }
 
     const methodSubSignature = new MethodSubSignature(CONSTRUCTOR_NAME, parameters, thisLocal.getTypeID());
@@ -426,13 +425,9 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     defaultConstructor.setIsGeneratedFlag(true);
     defaultConstructor.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
 
-    basicBlock.addStmt(new ArkReturnStmt(thisLocal));
-
-    const cfg = new Cfg();
-    cfg.addBlock(basicBlock);
+    new ArkReturnStmt(thisLocal, basicBlock);
     cfg.setStartingStmt(basicBlock.getHead()!);
     cfg.setDeclaringMethod(defaultConstructor);
-    cfg.getStmts().forEach(s => s.setCfg(cfg));
 
     defaultConstructor.setBody(new ArkBody(locals, cfg));
     defaultConstructor.compactOccupiedMemory();
@@ -442,27 +437,35 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
     return true;
 }
 
-export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: Stmt[], thisLocal: Local, globals?: Map<string, GlobalRef> | null): void {
-    const assignStmt = new ArkAssignStmt(thisLocal, new ArkThisRef(initMethod.getDeclaringArkClass().getSignature().getClassTypeID()));
-    const block = new BasicBlock();
-    block.setId(0);
-    block.addStmt(assignStmt);
+export function createInitMethodEntryBlock(initMethod: ArkMethod, thisLocal: Local): BasicBlock {
+    const cfg = new Cfg();
+    const block = new BasicBlock(0, cfg);
+    const assignStmt = new ArkAssignStmt(
+        thisLocal,
+        new ArkThisRef(initMethod.getDeclaringArkClass().getSignature().getClassTypeID()),
+        block
+    );
+    cfg.setStartingStmt(assignStmt);
+    cfg.setDeclaringMethod(initMethod);
+    return block;
+}
+
+export function finalizeInitMethod(
+    initBlock: BasicBlock,
+    thisLocal: Local,
+    globals?: Map<string, GlobalRef> | null
+): void {
+    const cfg = initBlock.getCfg();
+    const initMethod = cfg.getDeclaringMethod();
     const locals: Set<Local> = new Set([thisLocal]);
-    for (const stmt of fieldInitializerStmts) {
-        block.addStmt(stmt);
-        if (stmt.getDef() && stmt.getDef() instanceof Local) {
-            locals.add(stmt.getDef() as Local);
+    for (const stmt of initBlock.getStmts()) {
+        const def = stmt.getDef();
+        if (def instanceof Local) {
+            locals.add(def);
         }
     }
-    block.addStmt(new ArkReturnVoidStmt());
-    const cfg = new Cfg();
-    cfg.addBlock(block);
-    for (const stmt of block.getStmts()) {
-        stmt.setCfg(cfg);
-    }
-    cfg.setStartingStmt(assignStmt);
+    new ArkReturnVoidStmt(initBlock);
     cfg.buildDefUseStmt(locals);
-    cfg.setDeclaringMethod(initMethod);
     initMethod.setBody(new ArkBody(locals, cfg));
     if (globals && globals.size > 0) {
         initMethod.getBody()?.setUsedGlobals(globals);
@@ -479,7 +482,8 @@ export function addInitInConstructor(constructor: ArkMethod): void {
     if (cfg === undefined) {
         return;
     }
-    const firstBlockStmts = cfg.getStartingBlock()!.getStmts();
+    const startingBlock = cfg.getStartingBlock()!;
+    const firstBlockStmts = startingBlock.getStmts();
     let index = 0;
     for (let i = 0; i < firstBlockStmts.length; i++) {
         const stmt = firstBlockStmts[i];
@@ -496,11 +500,14 @@ export function addInitInConstructor(constructor: ArkMethod): void {
         }
         break;
     }
+    const anchorStmt = firstBlockStmts[index];
     const initInvokeStmt = new ArkInvokeStmt(
-        new ArkInstanceInvokeExpr(thisLocal, constructor.getDeclaringArkClass().getInstanceInitMethodOrNull()!.getSignature(), [])
+        new ArkInstanceInvokeExpr(thisLocal, constructor.getDeclaringArkClass().getInstanceInitMethodOrNull()!.getSignature(), []),
+        startingBlock
     );
-    initInvokeStmt.setCfg(cfg);
-    firstBlockStmts.splice(index, 0, initInvokeStmt);
+    if (anchorStmt) {
+        startingBlock.insertBefore(initInvokeStmt, anchorStmt);
+    }
 }
 
 export function isMethodImplementation(node: MethodLikeNode): boolean {

@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import type { Cfg } from '../../../../core/graph/Cfg';
 import { ArkIRTransformer, DummyStmt } from '../../../../core/common/ArkIRTransformer';
 import { ArkAssignStmt, Stmt } from '../../../../core/base/Stmt';
 import { Local } from '../../../../core/base/Local';
@@ -35,6 +36,12 @@ interface OperatorGroupResult {
  * Builder for condition in CFG
  */
 export class CxxConditionBuilder {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
     public rebuildBlocksContainConditionalOperator(
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         basicBlockSet: Set<BasicBlock>,
@@ -252,7 +259,7 @@ export class CxxConditionBuilder {
         generatedBottomBlocks: BasicBlock[];
         generatedAllBlocks: BasicBlock[];
     } {
-        const generatedBlock = new BasicBlock();
+        const generatedBlock = new BasicBlock(-1, this.cfg);
         sourceStmts.forEach(stmt => generatedBlock.addStmt(stmt));
         return {
             generatedTopBlock: generatedBlock,

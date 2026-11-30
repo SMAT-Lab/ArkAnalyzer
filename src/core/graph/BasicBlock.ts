@@ -15,6 +15,7 @@
 
 
 import { ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, Stmt } from '../base/Stmt';
+import { Cfg } from './Cfg';
 import { ArkError, ArkErrorCode } from '../common/ArkError';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { ValueAsserts } from '../../utils/ValueAsserts';
@@ -38,15 +39,21 @@ const EMPTY_BLOCKS: BasicBlock[] = Object.freeze([]) as unknown as BasicBlock[];
  */
 export class BasicBlock {
     private id: number = -1;
+    private cfg: Cfg;
     private stmts: Stmt[] = [];
     private predecessorBlocks?: BasicBlock[];
     private successorBlocks?: BasicBlock[];
     private exceptionalSuccessorBlocks?: BasicBlock[];
     private exceptionalPredecessorBlocks?: BasicBlock[];
 
-    constructor(id?: number) {
-        if (id !== undefined) {
-            this.id = id;
+    /** @deprecated Use `new BasicBlock(id, cfg)` so the block is bound to its CFG. */
+    constructor(id?: number);
+    constructor(id: number, cfg: Cfg);
+    constructor(id?: number, cfg?: Cfg) {
+        this.id = id ?? -1;
+        this.cfg = cfg as unknown as Cfg;
+        if (cfg) {
+            cfg.registerBlock(this);
         }
     }
 
@@ -58,6 +65,14 @@ export class BasicBlock {
         this.id = id;
     }
 
+    public getCfg(): Cfg {
+        return this.cfg;
+    }
+
+    public setCfg(cfg: Cfg): void {
+        this.cfg = cfg;
+    }
+
     /**
      * Returns an array of the statements in a basic block.
      * @returns An array of statements in a basic block.
@@ -66,7 +81,42 @@ export class BasicBlock {
         return this.stmts;
     }
 
+    private adoptStmts(stmts: Stmt[]): void {
+        if (stmts.length === 1) {
+            const previous = stmts[0].block;
+            if (previous) {
+                previous.remove(stmts[0]);
+            }
+            stmts[0].block = this;
+            return;
+        }
+        const targets = new Set(stmts);
+        const previousBlocks = new Set<BasicBlock>();
+        for (const stmt of stmts) {
+            if (stmt.block) {
+                previousBlocks.add(stmt.block);
+            }
+        }
+        for (const block of previousBlocks) {
+            block.stmts = block.stmts.filter(stmt => !targets.has(stmt));
+        }
+        for (const stmt of stmts) {
+            stmt.block = this;
+        }
+    }
+
     public addStmt(stmt: Stmt): void {
+        const current = stmt.block;
+        if (current === this) {
+            if (this.stmts.indexOf(stmt) === -1) {
+                this.stmts.push(stmt);
+            }
+            return;
+        }
+        // stmt with old block should be replaced to this block.
+        if (current) {
+            current.remove(stmt);
+        }
         stmt.block = this;
         this.stmts.push(stmt);
     }
@@ -76,15 +126,9 @@ export class BasicBlock {
      * @param stmt
      */
     public addHead(stmt: Stmt | Stmt[]): void {
-        if (stmt instanceof Stmt) {
-            stmt.block = this;
-            this.stmts.unshift(stmt);
-        } else {
-            for (const s of stmt) {
-                s.block = this;
-            }
-            this.stmts.unshift(...stmt);
-        }
+        const stmts = stmt instanceof Stmt ? [stmt] : stmt;
+        this.adoptStmts(stmts);
+        this.stmts.unshift(...stmts);
     }
 
     /**
@@ -92,14 +136,10 @@ export class BasicBlock {
      * @param stmt
      */
     public addTail(stmt: Stmt | Stmt[]): void {
-        if (stmt instanceof Stmt) {
-            stmt.block = this;
-            this.stmts.push(stmt);
-        } else {
-            for (const s of stmt) {
-                s.block = this;
-                this.stmts.push(s);
-            }
+        const stmts = stmt instanceof Stmt ? [stmt] : stmt;
+        this.adoptStmts(stmts);
+        for (const s of stmts) {
+            this.stmts.push(s);
         }
     }
 
@@ -110,7 +150,9 @@ export class BasicBlock {
      * @returns The number of successfully inserted statements
      */
     public insertAfter(toInsert: Stmt | Stmt[], point: Stmt): number {
-        let index = this.stmts.indexOf(point);
+        const stmts = toInsert instanceof Stmt ? [toInsert] : toInsert;
+        this.adoptStmts(stmts);
+        const index = this.stmts.indexOf(point);
         if (index < 0) {
             return 0;
         }
@@ -124,7 +166,9 @@ export class BasicBlock {
      * @returns The number of successfully inserted statements
      */
     public insertBefore(toInsert: Stmt | Stmt[], point: Stmt): number {
-        let index = this.stmts.indexOf(point);
+        const stmts = toInsert instanceof Stmt ? [toInsert] : toInsert;
+        this.adoptStmts(stmts);
+        const index = this.stmts.indexOf(point);
         if (index < 0) {
             return 0;
         }
@@ -142,27 +186,20 @@ export class BasicBlock {
             return;
         }
         this.stmts.splice(index, 1);
-        stmt.block = undefined;
     }
 
     /**
      * Removes the first stmt from this basic block.
      */
     public removeHead(): void {
-        const removed = this.stmts.splice(0, 1);
-        if (removed.length > 0) {
-            removed[0].block = undefined;
-        }
+        this.stmts.splice(0, 1);
     }
 
     /**
      * Removes the last stmt from this basic block.
      */
     public removeTail(): void {
-        const removed = this.stmts.splice(this.stmts.length - 1, 1);
-        if (removed.length > 0) {
-            removed[0].block = undefined;
-        }
+        this.stmts.splice(this.stmts.length - 1, 1);
     }
 
     public getHead(): Stmt | null {
@@ -246,7 +283,9 @@ export class BasicBlock {
         return false;
     }
 
-    // Temp just for SSA
+    /**
+     * @deprecated Use {@link addHead} instead.
+     */
     public addStmtToFirst(stmt: Stmt): void {
         this.addHead(stmt);
     }
@@ -358,12 +397,8 @@ export class BasicBlock {
 
     private insertPos(index: number, toInsert: Stmt | Stmt[]): number {
         if (toInsert instanceof Stmt) {
-            toInsert.block = this;
             this.stmts.splice(index, 0, toInsert);
             return 1;
-        }
-        for (const stmt of toInsert) {
-            stmt.block = this;
         }
         this.stmts.splice(index, 0, ...toInsert);
         return toInsert.length;

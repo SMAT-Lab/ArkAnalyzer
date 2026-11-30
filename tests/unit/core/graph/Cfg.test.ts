@@ -183,7 +183,6 @@ describe('CfgTest', () => {
         let cfg = new Cfg();
         let bb: BasicBlock = new BasicBlock();
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
         bb.addStmtToFirst(startingStmt);
         cfg.setStartingStmt(startingStmt);
 
