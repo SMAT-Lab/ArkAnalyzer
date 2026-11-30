@@ -67,16 +67,16 @@ export class CxxLoopBuilder {
                 } else {
                     const blockBuilderBeforeCondition = blockBuilder.lasts[0];
                     const blockBeforeCondition = blockBuilderToCfgBlock.get(blockBuilderBeforeCondition) as BasicBlock;
-                    stmtsInsertBeforeCondition.forEach(stmt => blockBeforeCondition?.getStmts().push(stmt));
+                    stmtsInsertBeforeCondition.forEach(stmt => blockBeforeCondition?.addStmt(stmt));
                 }
                 if (iteratorNextStmtIdx !== -1 && dummyInitializerStmtIdx !== -1) {
                     // put statements which get value of iterator into block after condition
                     const blockBuilderAfterCondition = blockBuilder.nexts[0];
                     const blockAfterCondition = blockBuilderToCfgBlock.get(blockBuilderAfterCondition) as BasicBlock;
                     const stmtsAfterCondition = stmts.slice(iteratorNextStmtIdx + 1);
-                    blockAfterCondition?.getStmts().splice(0, 0, ...stmtsAfterCondition);
+                    blockAfterCondition?.addHead(stmtsAfterCondition);
                     const iteratorStmts = stmts[iteratorNextStmtIdx];
-                    blockAfterCondition?.getStmts().push(iteratorStmts);
+                    blockAfterCondition?.addStmt(iteratorStmts);
                 } else if (dummyInitializerStmtIdx !== -1 && ifStmtIdx !== stmtsCnt - 1) {
                     // put incrementor statements into block which reenters condition
                     this.adjustIncrementorStmts(
@@ -239,7 +239,7 @@ export class CxxLoopBuilder {
         blockBuilderInsertBeforeCondition.lasts.push(...collectedBlockBuilders);
         blockBuilderInsertBeforeCondition.nexts.push(conditionBlockBuilder);
         const blockInsertBeforeCondition = new BasicBlock();
-        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.getStmts().push(stmt));
+        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.addStmt(stmt));
         blockInsertBeforeCondition.addPredecessorBlocks(collectedBlocks);
         blockInsertBeforeCondition.addSuccessorBlock(block);
         return { blockBuilderInsertBeforeCondition, blockInsertBeforeCondition };
@@ -370,7 +370,7 @@ export class CxxLoopBuilder {
             currBlockBuilder.lasts[1] = incrementorBlockBuilder;
             const incrementorBlock = new BasicBlock();
             blockBuilderToCfgBlock.set(incrementorBlockBuilder, incrementorBlock);
-            stmtsReenterCondition.forEach(stmt => incrementorBlock.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => incrementorBlock.addStmt(stmt));
             const currBlock = blockBuilderToCfgBlock.get(currBlockBuilder) as BasicBlock;
             incrementorBlock.addPredecessorBlock(currBlock);
             currBlock.setPredecessorBlock(1, incrementorBlock);
@@ -399,7 +399,7 @@ export class CxxLoopBuilder {
         } else {
             // put incrementor statements into prev reenter block
             const blockReenterCondition = blockBuilderToCfgBlock.get(blockBuildersReenterCondition[0]) as BasicBlock;
-            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.addStmt(stmt));
         }
     }
 }

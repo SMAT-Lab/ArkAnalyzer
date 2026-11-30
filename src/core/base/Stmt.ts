@@ -15,6 +15,7 @@
 
 import { StmtUseReplacer } from '../common/StmtUseReplacer';
 import { Cfg } from '../graph/Cfg';
+import type { BasicBlock } from '../graph/BasicBlock';
 import { AbstractExpr, AbstractInvokeExpr, AliasTypeExpr, ArkConditionExpr } from './Expr';
 import { AbstractFieldRef, ArkArrayRef } from './Ref';
 import { EMPTY_VALUES, Value } from './Value';
@@ -40,12 +41,14 @@ export abstract class Stmt {
      *  Undefined when this statement is automatically generated during IR construction. */
     protected originFullPosition?: FullPosition;
     protected cfg!: Cfg;
+    public block?: BasicBlock;
     protected operandPositionsPacked?: number[]; // interleaved [first, last] packed LineCol words,
     // corresponding with def and uses one by one
     metadata?: ArkMetadata;
 
     public constructor() {
         this.cfg = undefined as unknown as Cfg;
+        this.block = undefined;
         this.originFullPosition = undefined;
         this.operandPositionsPacked = undefined;
     }

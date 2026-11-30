@@ -79,7 +79,7 @@ export class LoopBuilder {
                     const blockBuilderAfterCondition = blockBuilder.nexts[0];
                     const blockAfterCondition = blockBuilderToCfgBlock.get(blockBuilderAfterCondition) as BasicBlock;
                     const stmtsAfterCondition = stmts.slice(ifStmtIdx + 1);
-                    blockAfterCondition?.getStmts().splice(0, 0, ...stmtsAfterCondition);
+                    blockAfterCondition?.addHead(stmtsAfterCondition);
                 }
                 // remove statements which should not in condition
                 const firstStmtIdxInCondition = iteratorNextStmtIdx !== -1 ? iteratorNextStmtIdx : dummyInitializerStmtIdx + 1;
@@ -213,7 +213,7 @@ export class LoopBuilder {
         blockBuilderInsertBeforeCondition.lasts.push(...collectedBlockBuilders);
         blockBuilderInsertBeforeCondition.nexts.push(conditionBlockBuilder);
         const blockInsertBeforeCondition = new BasicBlock();
-        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.getStmts().push(stmt));
+        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.addStmt(stmt));
         blockInsertBeforeCondition.addPredecessorBlocks(collectedBlocks);
         blockInsertBeforeCondition.addSuccessorBlock(block);
         return { blockBuilderInsertBeforeCondition, blockInsertBeforeCondition };
@@ -349,7 +349,7 @@ export class LoopBuilder {
             currBlockBuilder.lasts[1] = incrementorBlockBuilder;
             const incrementorBlock = new BasicBlock();
             blockBuilderToCfgBlock.set(incrementorBlockBuilder, incrementorBlock);
-            stmtsReenterCondition.forEach(stmt => incrementorBlock.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => incrementorBlock.addStmt(stmt));
             const currBlock = blockBuilderToCfgBlock.get(currBlockBuilder) as BasicBlock;
             incrementorBlock.addPredecessorBlock(currBlock);
             currBlock.setPredecessorBlock(1, incrementorBlock);
@@ -389,7 +389,7 @@ export class LoopBuilder {
         } else {
             // put incrementor statements into prev reenter block
             const blockReenterCondition = blockBuilderToCfgBlock.get(blockBuildersReenterCondition[0]) as BasicBlock;
-            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.addStmt(stmt));
         }
     }
 }

@@ -67,6 +67,7 @@ export class BasicBlock {
     }
 
     public addStmt(stmt: Stmt): void {
+        stmt.block = this;
         this.stmts.push(stmt);
     }
 
@@ -76,8 +77,12 @@ export class BasicBlock {
      */
     public addHead(stmt: Stmt | Stmt[]): void {
         if (stmt instanceof Stmt) {
+            stmt.block = this;
             this.stmts.unshift(stmt);
         } else {
+            for (const s of stmt) {
+                s.block = this;
+            }
             this.stmts.unshift(...stmt);
         }
     }
@@ -88,9 +93,13 @@ export class BasicBlock {
      */
     public addTail(stmt: Stmt | Stmt[]): void {
         if (stmt instanceof Stmt) {
+            stmt.block = this;
             this.stmts.push(stmt);
         } else {
-            stmt.forEach(stmt => this.stmts.push(stmt));
+            for (const s of stmt) {
+                s.block = this;
+                this.stmts.push(s);
+            }
         }
     }
 
@@ -133,20 +142,27 @@ export class BasicBlock {
             return;
         }
         this.stmts.splice(index, 1);
+        stmt.block = undefined;
     }
 
     /**
      * Removes the first stmt from this basic block.
      */
     public removeHead(): void {
-        this.stmts.splice(0, 1);
+        const removed = this.stmts.splice(0, 1);
+        if (removed.length > 0) {
+            removed[0].block = undefined;
+        }
     }
 
     /**
      * Removes the last stmt from this basic block.
      */
     public removeTail(): void {
-        this.stmts.splice(this.stmts.length - 1, 1);
+        const removed = this.stmts.splice(this.stmts.length - 1, 1);
+        if (removed.length > 0) {
+            removed[0].block = undefined;
+        }
     }
 
     public getHead(): Stmt | null {
@@ -342,8 +358,12 @@ export class BasicBlock {
 
     private insertPos(index: number, toInsert: Stmt | Stmt[]): number {
         if (toInsert instanceof Stmt) {
+            toInsert.block = this;
             this.stmts.splice(index, 0, toInsert);
             return 1;
+        }
+        for (const stmt of toInsert) {
+            stmt.block = this;
         }
         this.stmts.splice(index, 0, ...toInsert);
         return toInsert.length;
