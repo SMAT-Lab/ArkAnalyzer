@@ -126,6 +126,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         outerMethodSigID?: number
     ) {
         super();
+        this.body = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
