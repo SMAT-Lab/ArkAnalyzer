@@ -112,6 +112,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypeIDs?: number[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
+        this.invokeFullPosition = undefined;
         this.args = args;
         if (realGenericArgs !== undefined) {
             if (typeof realGenericArgs[0] === 'number') {

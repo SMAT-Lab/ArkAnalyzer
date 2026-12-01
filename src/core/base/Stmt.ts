@@ -44,6 +44,12 @@ export abstract class Stmt {
     // corresponding with def and uses one by one
     metadata?: ArkMetadata;
 
+    public constructor() {
+        this.cfg = undefined as unknown as Cfg;
+        this.originFullPosition = undefined;
+        this.operandPositionsPacked = undefined;
+    }
+
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
         return this.metadata?.getMetadata(kind);
     }
