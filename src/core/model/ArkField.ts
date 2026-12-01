@@ -14,7 +14,8 @@
  */
 
 import { FullPosition, LineColPosition } from '../base/Position';
-import { Stmt } from '../base/Stmt';
+import type { Stmt } from '../base/Stmt';
+import { EMPTY_STMTS } from '../base/Value';
 import { ArkClass, ClassCategory } from './ArkClass';
 import { FieldSignature } from './ArkSignature';
 import { resolveChild, Type } from '../base/Type';
@@ -64,7 +65,7 @@ export class ArkField extends ArkBaseModel {
     private originFullPosition!: FullPosition;
     private sourceCode?: string;
 
-    private initializer: Stmt[] = [];
+    private initializer?: Stmt[];
 
     /**
      * @deprecated Construct with the declaring class ID and (optionally) the signature
@@ -211,11 +212,18 @@ export class ArkField extends ArkBaseModel {
      * @returns An array of statements used for initialization.
      */
     public getInitializer(): Stmt[] {
-        return this.initializer;
+        return this.initializer ?? EMPTY_STMTS;
     }
 
     public setInitializer(initializer: Stmt[]): void {
         this.initializer = initializer;
+    }
+
+    /** @internal Reclaims redundant memory occupied by this field once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this.initializer !== undefined && this.initializer.length > 0) {
+            this.initializer = this.initializer.slice();
+        }
     }
 
     public setQuestionToken(questionToken: boolean): void {
@@ -294,7 +302,7 @@ export class ArkField extends ArkBaseModel {
     }
 
     public clearAllReferences(): void {
-        this.initializer = [];
+        this.initializer = undefined;
         this.declaringClassID = -1;
         this.clearSourceCode();
     }

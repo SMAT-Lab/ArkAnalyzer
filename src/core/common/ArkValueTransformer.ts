@@ -73,7 +73,7 @@ import { unifyDeclaredTypeWithInitializer } from '../model/builder/builderUtils'
 import { cloneText } from './StringUtils';
 import { CONSTRUCTOR_NAME, SUPER_NAME, THIS_NAME, UNDEFINED_KEYWORD } from './TSConst';
 import { AliasClassSignature, ClassSignature, FieldSignature, internAliasMethodSignature, MethodSignature } from '../model/ArkSignature';
-import { Value } from '../base/Value';
+import { EMPTY_VALUES, Value } from '../base/Value';
 import {
     COMMON_METHOD,
     COMPONENT_BRANCH_FUNCTION,
@@ -1306,10 +1306,12 @@ export class ArkValueTransformer {
     ): ArgType {
         let realGenericTypeIDs: number[] | undefined;
         if (callExpression.typeArguments) {
-            realGenericTypeIDs = [];
-            callExpression.typeArguments.forEach(typeArgument => {
-                realGenericTypeIDs!.push(this.resolveTypeNode(typeArgument));
-            });
+            const typeArguments = callExpression.typeArguments;
+            const count = typeArguments.length;
+            realGenericTypeIDs = new Array<number>(count);
+            for (let i = 0; i < count; i++) {
+                realGenericTypeIDs[i] = this.resolveTypeNode(typeArguments[i]);
+            }
         }
 
         let builderMethodIndexes: Set<number> | undefined;
@@ -1333,7 +1335,7 @@ export class ArkValueTransformer {
         spreadFlags?: boolean[];
     } {
         const argCount = argumentNodes ? argumentNodes.length : 0;
-        const argValues: Value[] = argCount === 0 ? [] : new Array<Value>(argCount);
+        const argValues: Value[] = argCount === 0 ? EMPTY_VALUES : new Array<Value>(argCount);
         const argPositions: FullPosition[] = argCount === 0 ? [] : new Array<FullPosition>(argCount);
         let spreadFlags: boolean[] | undefined = [];
         if (argumentNodes) {
@@ -1392,10 +1394,12 @@ export class ArkValueTransformer {
         const stmts: Stmt[] = [];
         let realGenericTypeIDs: number[] | undefined;
         if (newExpression.typeArguments) {
-            realGenericTypeIDs = [];
-            newExpression.typeArguments.forEach(typeArgument => {
-                realGenericTypeIDs!.push(this.resolveTypeNode(typeArgument));
-            });
+            const typeArguments = newExpression.typeArguments;
+            const count = typeArguments.length;
+            realGenericTypeIDs = new Array<number>(count);
+            for (let i = 0; i < count; i++) {
+                realGenericTypeIDs[i] = this.resolveTypeNode(typeArguments[i]);
+            }
         }
 
         let classSignature = ArkSignatureBuilder.buildClassSignatureFromClassName(className);

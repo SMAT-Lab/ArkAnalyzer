@@ -14,6 +14,7 @@
  */
 
 import { Local } from '../base/Local';
+import { GlobalRef } from '../base/Ref';
 import { Cfg } from '../graph/Cfg';
 import { AliasType, internChild, resolveChild } from '../base/Type';
 import { Trap } from '../base/Trap';
@@ -68,6 +69,27 @@ export class ArkBody {
 
     public setCfg(cfg: Cfg): void {
         this.cfg = cfg;
+    }
+
+    /** @internal Reclaims redundant memory occupied by this body once it is fully built. */
+    public compactOccupiedMemory(): void {
+        for (const local of this.locals.values()) {
+            local.compactOccupiedMemory();
+        }
+        if (this.traps !== undefined) {
+            for (const trap of this.traps) {
+                trap.compactOccupiedMemory();
+            }
+            if (this.traps.length > 0) {
+                this.traps = this.traps.slice();
+            }
+        }
+        this.cfg.compactOccupiedMemory();
+        this.usedGlobals?.forEach(value => {
+            if (value instanceof GlobalRef) {
+                value.compactOccupiedMemory();
+            }
+        });
     }
 
     /**

@@ -49,6 +49,7 @@ import { CALL_BACK } from '../../../core/common/EtsConst';
 import {
     AliasClassSignature,
     ClassSignature,
+    EMPTY_METHOD_PARAMETERS,
     FileSignature,
     MethodSignature,
     MethodSubSignature,
@@ -568,7 +569,7 @@ export class IRInference {
                 expr.setMethodSignature(this.replaceMethodSignature(expr.getMethodSignature(), methodSignature));
                 expr.setRealGenericTypes(IRInference.getRealTypes(expr, declaredClass, baseType, constructor));
             } else {
-                const subSignature = new MethodSubSignature(methodName, [], baseType.getClassSignature().getClassTypeID());
+                const subSignature = new MethodSubSignature(methodName, EMPTY_METHOD_PARAMETERS, baseType.getClassSignature().getClassTypeID());
                 // getClassSignature() (not getClassSigID()): the class may still be unclear and live in
                 // the temp canonicalizer; the object overload interns it properly.
                 expr.setMethodSignature(new MethodSignature(baseType.getClassSignature(), subSignature));

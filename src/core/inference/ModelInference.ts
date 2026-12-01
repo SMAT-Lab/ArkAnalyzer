@@ -17,7 +17,7 @@ import { ModifierType } from '../model/ArkBaseModel';
 import { ArkBody } from '../model/ArkBody';
 import { ArkFile } from '../model/ArkFile';
 import { ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt, Stmt } from '../base/Stmt';
-import { Value } from '../base/Value';
+import { EMPTY_STMTS, Value } from '../base/Value';
 import { ArkModel, Inference, InferenceFlow, InferenceManager } from './Inference';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { ExportInfo } from '../model/ArkExport';
@@ -309,13 +309,6 @@ interface InferStmtResult {
 }
 
 /**
- * Shared read-only empty for the no-change path: the worklist consumer indexes
- * impactedStmts unconditionally, so the common unchanged statement skips a per-call branch.
- * Never mutated, never retained.
- */
-const NO_IMPACTED_STMTS: Stmt[] = [];
-
-/**
  * Shared no-change result. postInfer must keep returning a truthy object even when nothing
  * changed (a falsy result makes the worklist consumer skip the entry), so the common
  * unchanged-stmt case returns this singleton instead of a fresh three-field literal per
@@ -325,7 +318,7 @@ const NO_IMPACTED_STMTS: Stmt[] = [];
 const EMPTY_INFER_STMT_RESULT: InferStmtResult = {
     oldStmt: undefined as unknown as Stmt,
     replacedStmts: undefined,
-    impactedStmts: NO_IMPACTED_STMTS,
+    impactedStmts: EMPTY_STMTS,
 };
 
 export class MethodInference extends ArkModelInference {
@@ -542,7 +535,7 @@ export class StmtInference extends ArkModelInference {
         }
         return {
             oldStmt: stmt,
-            impactedStmts: impactedStmts ?? NO_IMPACTED_STMTS,
+            impactedStmts: impactedStmts ?? EMPTY_STMTS,
             replacedStmts: replacedStmts,
         };
     }

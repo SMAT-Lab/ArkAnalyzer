@@ -126,6 +126,7 @@ export class IRUtils {
                 packed.splice(2 * (oldValueIdx + baseValueOffset), 0, FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
             }
         }
+        stmt.trimOperandPositionsPacked();
     }
 
     public static generateDefaultPositionsPacked(count: number): number[] {

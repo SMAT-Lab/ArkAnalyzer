@@ -381,7 +381,7 @@ export class CxxConditionBuilder {
                 newBottomBlocks = newPredecessors;
                 allBlocks.delete(currBottomBlock);
             } else {
-                currBottomBlock.getPredecessors().splice(0, oldPredecessors.length, ...newPredecessors);
+                currBottomBlock.replacePredecessors(oldPredecessors.length, newPredecessors);
                 newPredecessors.forEach(newPredecessor => {
                     newPredecessor.addSuccessorBlock(currBottomBlock);
                 });

@@ -140,9 +140,7 @@ function buildClass2ArkClass(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cxx
     }
 
     if (clsNode.kind === AstKind.ClassTemplateDecl) {
-        buildTypeParameters(clsNode, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode, sourceFile, cls));
     }
     cls.setCategory(clsNode.tagUsed === CxxTagUsed.Struct ? ClassCategory.STRUCT : ClassCategory.CLASS);
     init4InstanceInitMethod(cls);
@@ -159,9 +157,7 @@ function buildTemplateClass(clsNode: CxxAstNode, cls: ArkClass, sourceFile: CxxA
     if (clsNode.inner) {
         processCXXHeritage(clsNode, cls);
     }
-    buildTypeParameters(clsNode, sourceFile, cls).forEach(typeParameter => {
-        cls.addGenericType(typeParameter);
-    });
+    cls.setGenericsTypes(buildTypeParameters(clsNode, sourceFile, cls));
     let classBody: CxxAstNode = clsNode.inner[clsNode.inner.length - 1];
     cls.setCategory(clsNode.tagUsed === CxxTagUsed.Struct ? ClassCategory.STRUCT : ClassCategory.CLASS);
     init4InstanceInitMethod(cls);
@@ -280,6 +276,7 @@ function buildArkClassMembers(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cx
         }
     }
     buildInitMethodsForClassTag(tag, cls, sourceFile, instanceInitStmts, staticInitStmts);
+    cls.compactOccupiedMemory();
 }
 
 function processClassDeclInClass(classDeclNode: CxxAstNode, cls: ArkClass, sourceFile: CxxAstNode): void {
@@ -321,7 +318,7 @@ function processTypeAliasDeclInClass(typeAliasDecl: CxxAstNode, cls: ArkClass, s
         return;
     }
     stmts.forEach(stmt => instanceInitStmts.push(stmt));
-    arkField.getInitializer().push(...stmts);
+    arkField.setInitializer([...arkField.getInitializer(), ...stmts]);
     if (stmts[0] instanceof ArkAliasTypeDefineStmt) {
         arkField.getSignature().setType(stmts[0].getAliasType());
     }

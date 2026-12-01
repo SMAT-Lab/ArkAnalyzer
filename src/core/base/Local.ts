@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-import { Stmt } from './Stmt';
+import type { Stmt } from './Stmt';
 import { ClassType, forEachHeldTypeID, FunctionType, Type, internChild, resolveChild, UnknownType } from './Type';
-import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
+import { EMPTY_STMTS, EMPTY_VALUES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkExport, ExportType } from '../model/ArkExport';
 import { LocalSignature, MethodSignature } from '../model/ArkSignature';
@@ -152,7 +152,7 @@ export class Local implements Value, ArkExport {
      * @returns An **array** of values used by this local.
      */
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public addUsedStmt(usedStmt: Stmt): void {
@@ -164,7 +164,7 @@ export class Local implements Value, ArkExport {
      * directly keep seeing an array; same value as {@link getUsedStmts}.
      */
     public get usedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_USED_STMTS;
+        return this._usedStmts ?? EMPTY_STMTS;
     }
 
     /**
@@ -177,7 +177,14 @@ export class Local implements Value, ArkExport {
      * @returns An array of statements used by the local.
      */
     public getUsedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_USED_STMTS;
+        return this._usedStmts ?? EMPTY_STMTS;
+    }
+
+    /** @internal Reclaims redundant memory occupied by this local once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
+            this._usedStmts = this._usedStmts.slice();
+        }
     }
 
     /**

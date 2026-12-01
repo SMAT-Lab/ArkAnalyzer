@@ -320,12 +320,19 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
      */
     private populateRealGenericTypes(node: CxxAstNode, expr: AliasTypeExpr): void {
         if (node.kind === AstKind.TypeAliasTemplateDecl) {
-            const realGenericTypes: Type[] = [];
-            node.inner
-                .filter(inn => inn.kind === AstKind.TemplateTypeParmDecl)
-                .forEach(typeArgument => {
-                    realGenericTypes.push(cxxNode2Type(typeArgument, this.declaringMethod));
-                });
+            let count = 0;
+            for (const innerNode of node.inner) {
+                if (innerNode.kind === AstKind.TemplateTypeParmDecl) {
+                    count++;
+                }
+            }
+            const realGenericTypes = new Array<Type>(count);
+            let writeIdx = 0;
+            for (const innerNode of node.inner) {
+                if (innerNode.kind === AstKind.TemplateTypeParmDecl) {
+                    realGenericTypes[writeIdx++] = cxxNode2Type(innerNode, this.declaringMethod);
+                }
+            }
             expr.setRealGenericTypes(realGenericTypes);
         }
     }

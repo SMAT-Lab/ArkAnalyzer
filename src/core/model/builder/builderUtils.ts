@@ -167,7 +167,7 @@ export function buildTypeParameters(
     sourceFile: ts.SourceFile,
     arkInstance: ArkMethod | ArkClass
 ): GenericType[] {
-    const genericTypes: GenericType[] = [];
+    const genericTypes = new Array<GenericType>(typeParameters.length);
     let index = 0;
     if (arkInstance instanceof ArkMethod) {
         const len = arkInstance.getDeclaringArkClass().getGenericsTypeIDs()?.length;
@@ -175,12 +175,10 @@ export function buildTypeParameters(
             index = len;
         }
     }
-    typeParameters.forEach(typeParameter => {
+    for (let i = 0; i < typeParameters.length; i++) {
+        const typeParameter = typeParameters[i];
         const genericTypeID = tsNode2Type(typeParameter, sourceFile, arkInstance, index++);
-        const genericType = resolveChild(genericTypeID);
-        if (genericType instanceof GenericType) {
-            genericTypes.push(genericType);
-        }
+        genericTypes[i] = resolveChild(genericTypeID) as GenericType;
 
         if (typeParameter.modifiers) {
             logger.warn('This typeparameter has modifiers.');
@@ -189,7 +187,7 @@ export function buildTypeParameters(
         if (typeParameter.expression) {
             logger.warn('This typeparameter has expression.');
         }
-    });
+    }
     return genericTypes;
 }
 
@@ -273,9 +271,10 @@ export function buildParameters(
     sourceFile: ts.SourceFile,
     paramsPosition: Map<string, FullPosition>
 ): MethodParameter[] {
-    let parameters: MethodParameter[] = [];
-    params.forEach(parameter => {
-        let methodParameter = new MethodParameter();
+    const parameters = new Array<MethodParameter>(params.length);
+    for (let i = 0; i < params.length; i++) {
+        const parameter = params[i];
+        const methodParameter = new MethodParameter();
 
         // name
         if (ts.isIdentifier(parameter.name)) {
@@ -314,13 +313,8 @@ export function buildParameters(
             methodParameter.setRestFlag(true);
         }
 
-        // modifiers
-        if (parameter.modifiers) {
-            //
-        }
-
-        parameters.push(methodParameter);
-    });
+        parameters[i] = methodParameter;
+    }
     return parameters;
 }
 
@@ -468,9 +462,11 @@ function lookupGenericTypeByName(name: string, arkInstance: ArkMethod | ArkClass
 function buildTypeFromTypeReference(typeNode: ts.TypeReferenceNode, sourceFile: ts.SourceFile, arkInstance: ArkMethod | ArkClass | ArkField): number {
     let realGenericTypeIDs: number[] | undefined;
     if (typeNode.typeArguments) {
-        realGenericTypeIDs = [];
-        for (const typeArgument of typeNode.typeArguments) {
-            realGenericTypeIDs.push(tsNode2Type(typeArgument, sourceFile, arkInstance));
+        const typeArguments = typeNode.typeArguments;
+        const count = typeArguments.length;
+        realGenericTypeIDs = new Array<number>(count);
+        for (let i = 0; i < count; i++) {
+            realGenericTypeIDs[i] = tsNode2Type(typeArguments[i], sourceFile, arkInstance);
         }
     }
     let referenceNodeName = typeNode.typeName;

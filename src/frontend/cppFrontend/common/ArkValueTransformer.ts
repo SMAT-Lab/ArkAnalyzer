@@ -62,7 +62,7 @@ import {
 import { CxxArrayType, PointerType, ReferenceType } from '../base/Type';
 import { ArkSignatureBuilder } from '../../../core/model/builder/ArkSignatureBuilder';
 import { ClassSignature, FieldSignature, MethodSignature } from '../../../core/model/ArkSignature';
-import { Value } from '../../../core/base/Value';
+import { EMPTY_VALUES, Value } from '../../../core/base/Value';
 import { COMPONENT_CREATE_FUNCTION, COMPONENT_CUSTOMVIEW, COMPONENT_FOR_EACH, COMPONENT_LAZY_FOR_EACH } from '../../../core/common/EtsConst';
 import { CxxValueUtil } from './ValueUtil';
 import { IRUtils } from './IRUtils';
@@ -2116,9 +2116,18 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         args: Value[];
         argPositions: FullPosition[];
     } {
-        const args: Value[] = [];
-        const argPositions: FullPosition[] = [];
+        let count = 0;
         if (argumentNodes) {
+            for (let i = 0; i < argumentNodes.length; i++) {
+                if (argumentNodes[i].kind !== AstKind.CXXDefaultArgExpr) {
+                    count++;
+                }
+            }
+        }
+        const args = count === 0 ? EMPTY_VALUES : new Array<Value>(count);
+        const argPositions = new Array<FullPosition>(count);
+        if (argumentNodes) {
+            let writeIdx = 0;
             for (let i = 0; i < argumentNodes.length; i++) {
                 if (argumentNodes[i].kind === AstKind.CXXDefaultArgExpr) {
                     continue;
@@ -2141,11 +2150,12 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                     } = this.ArkCxxIRTransformer.generateAssignStmtForValue(argValue, argPositionsSingle));
                     currStmts.push(...argStmts);
                 }
-                args.push(argValue);
-                argPositions.push(argPositionsSingle[0]);
+                args[writeIdx] = argValue;
+                argPositions[writeIdx] = argPositionsSingle[0];
+                writeIdx++;
             }
         }
-        return { args: args, argPositions: argPositions };
+        return { args, argPositions };
     }
 
     private cxxCallableNodeToValueAndStmts(callableNode: CxxAstNode): ValueAndStmts {

@@ -49,7 +49,7 @@ export class CxxLoopBuilder {
                 if (emptyLoopBody) {
                     blockBuilder.nexts.splice(0, 0, blockBuilder);
                     blockBuilder.lasts.push(blockBuilder);
-                    block.getSuccessors().splice(0, 0, block);
+                    block.prependSuccessorBlock(block);
                     block.addPredecessorBlock(block);
                 }
 
@@ -240,7 +240,7 @@ export class CxxLoopBuilder {
         blockBuilderInsertBeforeCondition.nexts.push(conditionBlockBuilder);
         const blockInsertBeforeCondition = new BasicBlock();
         stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.getStmts().push(stmt));
-        blockInsertBeforeCondition.getPredecessors().push(...collectedBlocks);
+        blockInsertBeforeCondition.addPredecessorBlocks(collectedBlocks);
         blockInsertBeforeCondition.addSuccessorBlock(block);
         return { blockBuilderInsertBeforeCondition, blockInsertBeforeCondition };
     }
@@ -299,7 +299,7 @@ export class CxxLoopBuilder {
     ): void {
         conditionBlockBuilder.lasts = newPrevBlockBuildersBeforeCondition;
         const predecessorsCnt = block.getPredecessors().length;
-        block.getPredecessors().splice(0, predecessorsCnt, ...newPrevBlocksBeforeCondition);
+        block.replacePredecessors(predecessorsCnt, newPrevBlocksBeforeCondition);
     }
 
     private finalizeInsertion(
@@ -372,7 +372,7 @@ export class CxxLoopBuilder {
             blockBuilderToCfgBlock.set(incrementorBlockBuilder, incrementorBlock);
             stmtsReenterCondition.forEach(stmt => incrementorBlock.getStmts().push(stmt));
             const currBlock = blockBuilderToCfgBlock.get(currBlockBuilder) as BasicBlock;
-            incrementorBlock.getPredecessors().push(currBlock);
+            incrementorBlock.addPredecessorBlock(currBlock);
             currBlock.setPredecessorBlock(1, incrementorBlock);
             incrementorBlock.addSuccessorBlock(currBlock);
             currBlock.setSuccessorBlock(0, incrementorBlock);

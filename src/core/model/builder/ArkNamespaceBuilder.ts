@@ -79,6 +79,7 @@ export function buildArkNamespace(node: ts.ModuleDeclaration, ns: ArkNamespace, 
     }
 
     IRUtils.setComments(ns, node, sourceFile, ns.getDeclaringArkFile().getScene().getOptions());
+    ns.compactOccupiedMemory();
 }
 
 // TODO: check and update

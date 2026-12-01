@@ -233,7 +233,7 @@ export class CxxTrapBuilder {
 
         const headBlockBuilderWithinTry = blockBuilderBeforeTry.nexts[0];
         const headBlockWithinTry = this.blockBuilderToCfgBlock.get(headBlockBuilderWithinTry)!;
-        headBlockWithinTry.getPredecessors().splice(0, 1);
+        headBlockWithinTry.removePredecessorBlockAt(0);
         const prevsOfBlockBuilderBeforeTry = blockBuilderBeforeTry.lasts;
         for (const prevBlockBuilder of prevsOfBlockBuilderBeforeTry) {
             const prevBlock = this.blockBuilderToCfgBlock.get(prevBlockBuilder)!;
@@ -286,7 +286,7 @@ export class CxxTrapBuilder {
             logger.error(`Dummy finally block isn't a predecessor of block after finally block.`);
             return [];
         }
-        blockAfterFinally.getPredecessors().splice(dummyFinallyIdxInPredecessors, 1);
+        blockAfterFinally.removePredecessorBlockAt(dummyFinallyIdxInPredecessors);
         for (const tryTailBlock of tryTailBlocks) {
             const finallyIndex = tryTailBlock.getSuccessors().findIndex(succ => succ === finallyBlock);
             tryTailBlock.setSuccessorBlock(finallyIndex, blockAfterFinally);

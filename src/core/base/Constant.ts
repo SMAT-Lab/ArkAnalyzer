@@ -14,7 +14,7 @@
  */
 
 import { BigIntType, BooleanType, forEachHeldTypeID, internChild, NullType, NumberType, resolveChild, StringType, Type, UndefinedType } from './Type';
-import { EMPTY_USES, Value } from './Value';
+import { EMPTY_VALUES, Value } from './Value';
 import { NULL_KEYWORD, UNDEFINED_KEYWORD } from '../common/TSConst';
 
 /**
@@ -44,7 +44,7 @@ export class Constant implements Value {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     /**

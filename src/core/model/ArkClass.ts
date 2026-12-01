@@ -150,16 +150,13 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     private staticMethodNameIndex?: Map<string, number[]>;
 
     /** @internal SigIDs of direct subclasses (parent→child back-references). undefined = none yet. */
-    private extendedClassSigIDs?: Int32Array;
-    private extendedClassCount: number = 0;
+    private extendedClassSigIDs?: number[];
 
     /** @internal SigIDs of direct instance fields. undefined = no fields allocated yet. */
-    private topFieldSigIDs?: Int32Array;
-    private topFieldCount: number = 0;
+    private topFieldSigIDs?: number[];
 
     /** @internal SigIDs of direct static fields. undefined = no static fields allocated yet. */
-    private topStaticFieldSigIDs?: Int32Array;
-    private topStaticFieldCount: number = 0;
+    private topStaticFieldSigIDs?: number[];
 
     private anonymousMethodNumber: number = 0;
     private indexSignatureNumber: number = 0;
@@ -528,7 +525,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
             return result;
         }
         const reg = this.registry;
-        for (let i = 0; i < this.extendedClassCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const cls = reg.classSigCanonicalizer.getModel(arr[i]);
             if (cls) {
                 result.set(cls.getName(), cls);
@@ -544,12 +541,12 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      */
     public getExtendedClassList(): ArkClass[] | null {
         const arr = this.extendedClassSigIDs;
-        if (!arr || this.extendedClassCount === 0) {
+        if (!arr || arr.length === 0) {
             return null;
         }
         const result: ArkClass[] = [];
         const reg = this.registry;
-        for (let i = 0; i < this.extendedClassCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const cls = reg.classSigCanonicalizer.getModel(arr[i]);
             if (cls) {
                 result.push(cls);
@@ -639,7 +636,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         const sArr = this.topStaticFieldSigIDs;
         if (sArr) {
             const reg = this.registry;
-            for (let i = 0; i < this.topStaticFieldCount; i++) {
+            for (let i = 0; i < sArr.length; i++) {
                 const fld = reg.fieldSigCanonicalizer.getModel(sArr[i]);
                 if (fld) {
                     result.push(fld);
@@ -649,7 +646,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         const arr = this.topFieldSigIDs;
         if (arr) {
             const reg = this.registry;
-            for (let i = 0; i < this.topFieldCount; i++) {
+            for (let i = 0; i < arr.length; i++) {
                 const fld = reg.fieldSigCanonicalizer.getModel(arr[i]);
                 if (fld) {
                     result.push(fld);
@@ -1206,7 +1203,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
         const reg = this.registry;
         const result: ArkField[] = [];
-        for (let i = 0; i < this.topStaticFieldCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const fld = reg.fieldSigCanonicalizer.getModel(arr[i]);
             if (fld) {
                 result.push(fld);
@@ -1421,8 +1418,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return false;
         }
-        const count = this.topFieldCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -1430,24 +1426,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return false;
     }
 
-    /** @internal Ensures the instance field Int32Array has at least minCapacity slots. */
-    private ensureTopFieldCapacity(minCapacity: number): void {
-        if (!this.topFieldSigIDs) {
-            this.topFieldSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.topFieldSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.topFieldSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.topFieldSigIDs.subarray(0, this.topFieldCount));
-            this.topFieldSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends an instance field SigID to the index. */
     private addTopFieldSigID(id: number): void {
-        this.ensureTopFieldCapacity(this.topFieldCount + 1);
-        this.topFieldSigIDs![this.topFieldCount++] = id;
+        (this.topFieldSigIDs ??= []).push(id);
     }
 
     /** @internal Removes an instance field SigID from the index (swap-remove). */
@@ -1456,10 +1437,10 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return;
         }
-        const count = this.topFieldCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.topFieldCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
             }
         }
@@ -1473,8 +1454,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return false;
         }
-        const count = this.topStaticFieldCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -1482,24 +1462,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return false;
     }
 
-    /** @internal Ensures the static field Int32Array has at least minCapacity slots. */
-    private ensureTopStaticFieldCapacity(minCapacity: number): void {
-        if (!this.topStaticFieldSigIDs) {
-            this.topStaticFieldSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.topStaticFieldSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.topStaticFieldSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.topStaticFieldSigIDs.subarray(0, this.topStaticFieldCount));
-            this.topStaticFieldSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends a static field SigID to the index. */
     private addTopStaticFieldSigID(id: number): void {
-        this.ensureTopStaticFieldCapacity(this.topStaticFieldCount + 1);
-        this.topStaticFieldSigIDs![this.topStaticFieldCount++] = id;
+        (this.topStaticFieldSigIDs ??= []).push(id);
     }
 
     /** @internal Removes a static field SigID from the index (swap-remove). */
@@ -1508,10 +1473,10 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return;
         }
-        const count = this.topStaticFieldCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.topStaticFieldCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
             }
         }
@@ -1525,8 +1490,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return false;
         }
-        const count = this.extendedClassCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -1534,24 +1498,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return false;
     }
 
-    /** @internal Ensures the extended class Int32Array has at least minCapacity slots. */
-    private ensureExtendedClassCapacity(minCapacity: number): void {
-        if (!this.extendedClassSigIDs) {
-            this.extendedClassSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.extendedClassSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.extendedClassSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.extendedClassSigIDs.subarray(0, this.extendedClassCount));
-            this.extendedClassSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends a subclass ClassSigID to the index. */
     private addExtendedClassSigID(id: number): void {
-        this.ensureExtendedClassCapacity(this.extendedClassCount + 1);
-        this.extendedClassSigIDs![this.extendedClassCount++] = id;
+        (this.extendedClassSigIDs ??= []).push(id);
     }
 
     /** @internal Removes a subclass ClassSigID from the index (swap-remove). */
@@ -1560,11 +1509,40 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return;
         }
-        const count = this.extendedClassCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.extendedClassCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
+            }
+        }
+    }
+
+    /** @internal Reclaims redundant memory occupied by this class once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this.topFieldSigIDs !== undefined && this.topFieldSigIDs.length > 0) {
+            this.topFieldSigIDs = this.topFieldSigIDs.slice();
+        }
+        if (this.topStaticFieldSigIDs !== undefined && this.topStaticFieldSigIDs.length > 0) {
+            this.topStaticFieldSigIDs = this.topStaticFieldSigIDs.slice();
+        }
+        if (this.extendedClassSigIDs !== undefined && this.extendedClassSigIDs.length > 0) {
+            this.extendedClassSigIDs = this.extendedClassSigIDs.slice();
+        }
+        this.compactMapValueArrays(this.methodNameIndex);
+        this.compactMapValueArrays(this.staticMethodNameIndex);
+        for (const field of this.getFields()) {
+            field.compactOccupiedMemory();
+        }
+    }
+
+    private compactMapValueArrays(map: Map<string, number[]> | undefined): void {
+        if (map === undefined) {
+            return;
+        }
+        for (const [name, ids] of map) {
+            if (ids.length > 0) {
+                map.set(name, ids.slice());
             }
         }
     }
@@ -1652,11 +1630,8 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         this.methodNameIndex = undefined;
         this.staticMethodNameIndex = undefined;
         this.topFieldSigIDs = undefined;
-        this.topFieldCount = 0;
         this.topStaticFieldSigIDs = undefined;
-        this.topStaticFieldCount = 0;
         this.extendedClassSigIDs = undefined;
-        this.extendedClassCount = 0;
         this.heritageClasses.clear();
         this.ts2cxxFuncMap.clear();
         this.defaultMethodSigID = undefined;
