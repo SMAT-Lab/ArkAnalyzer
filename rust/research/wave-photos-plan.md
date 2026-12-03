@@ -149,6 +149,14 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 ## problem 1 重定性（2026-12-02，explore 取证 + 实证）
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
+## 性能对比（2026-12-03，items123-131 等价修复后，commit 976d863d，release perf_scene 中位数）
+等价修复（parser 守卫/泛型箭头、类型分支、super 解析、物化 Local 类型传播）对性能影响测量。photos 3次 4.08/3.99/4.22s，sbe 3次 34.12/40.19/38.03s。
+| 靶 | TS基线 | 缓存前(110-119) | item121 | item122 | items123-131 | vs TS倍率 | 内存vsTS |
+|---|---|---|---|---|---|---|---|
+| photos | 9.20s/0.970GiB | 15.24s/0.593GiB | 6.42s/0.593GiB | 4.10s/0.771GiB | **4.08s/0.796GiB** | **0.4435(快2.25×)** | 82.0% |
+| sbe | 55.33s/4.912GiB | 78.35s/4.057GiB | 43.24s/4.058GiB | 34.11s/4.225GiB | **33.09s/4.353GiB**(确认轮) | **0.598(快1.67×)** | 88.6% |
+**sbe 首测 wall 中位 38.03s(+11.5%) 归因=环境噪声，确认轮证实**：首测 user time 26.74-27.12s 与 item122 轮 27.09-27.61s 持平（CPU 无回退），wall 差异全来自 system time（6.62/13.32/10.11s），当时 swap 8GB、FS inputs 15184~375752（页缓存 thrashing）。**确认轮（swap 10GB 但 major faults=0/FS inputs=0）：3次 32.63/33.09/34.04s，wall 中位 33.09s（比 item122 快 3.0%），user 中位 26.81s，sys 中位 6.30s，wall≈user+sys（差 0.01-0.02s，无 I/O 等待）**。结论：items123-131 等价修复零性能回退。gdb photos 采样（24样本）：resolve_sdk_module_file/try_parse/build_line_starts 均 0 次出现（新增路径非热点）；self 前列 memcpy 12.5%/mimalloc 8.3%/memcmp 8.3%/utf16→String 8.3%。RSS +3%（photos）/+3%（sbe）来自等价修复多解析的类型/类（super 构造引用、泛型箭头方法等），预期内。**总提速 vs 优化前：photos 73.2%（3.74×）、sbe 57.8%（2.37×）；vs TS：photos 快 2.25×、sbe 快 1.67×，内存均低于 TS**。日志 /tmp/opencode/perf_eq131_{photos,sbe}_{1,2,3}.log、perf_confirm_sbe_{1,2,3}.log、gdbprof_eq131_photos.log。
+
 ## 性能优化 item122：LTO + mimalloc（2026-12-03，等价零变化 eq155≡eq154，296/0）
 新热点 malloc30.8%+memcpy7.7%+free7.7%≈46% 分配开销。修复：arkts-core/Cargo.toml 加 mimalloc="0.1" 依赖 + [profile.release] lto="thin"/codegen-units=1；lib.rs 加 #[global_allocator] mimalloc::MiMalloc（传播到 perf_scene 与 dump-ir）。Cargo.lock 更新（mimalloc/cc/libmimalloc-sys/shlex/find-msvc-tools）。
 | 靶 | TS | item121 | item122 | vs TS | 总提速(vs缓存前) | 内存vsTS |
