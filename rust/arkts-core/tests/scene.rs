@@ -81,3 +81,18 @@ fn generic_type_literal_constraint_has_declaring_signature() {
     assert!(ir.contains("typeliteral %AC0 {"), "empty type-literal class not wired into container (missing declaration):\n{}", ir);
     assert!(ir.contains("Ns.%AC"), "namespace function generic constraint not resolved to declaring namespace:\n{}", ir);
 }
+
+#[test]
+fn conditional_expr_object_branches_drop_merge_goto() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/condExprTempBranch/mainModule");
+    let mut config = arkts_core::config::SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = arkts_core::scene::Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let fid = scene.registry.first_project_file_sig_id();
+    assert!(fid >= 0, "no project file built");
+    let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
+    let ir = arkts_core::save::dump_file_to_ir(&mut scene, &file);
+    assert!(ir.contains("return o"), "fixture method not built:\n{}", ir);
+    assert!(!ir.lines().any(|l| l.trim_start().starts_with("goto label")), "conditional-expression object-literal branches should drop merge edge (no standalone goto) when temp replacement fails:\n{}", ir);
+}

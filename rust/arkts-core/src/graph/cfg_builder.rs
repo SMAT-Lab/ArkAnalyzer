@@ -2181,7 +2181,7 @@ impl CfgBuilder {
             cfg.link_predecessors_of_basic_block(block_idx, &new_preds);
             vec![block_idx]
         } else {
-            vec![block_idx]
+            vec![]
         }
     }
 
