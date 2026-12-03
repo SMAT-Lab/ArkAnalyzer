@@ -18,7 +18,7 @@ import path from 'path';
 
 import { prepareDatasets } from './prepare';
 import { runPerformanceProfiling } from './run';
-import { OPENCV_PROJECT, PerfProjectConfig, PerfTarget, PHOTOS_PROJECT } from './utils';
+import { PROJECTS, PERF_TARGETS, PerfProjectConfig, PerfTarget } from './utils';
 import { compare } from './compare';
 
 function envTrim(name: string): string | undefined {
@@ -32,8 +32,8 @@ function parsePerfTargetArg(): PerfTarget {
         return 'photos';
     }
     const value = projectArg.slice('--project='.length).toLowerCase();
-    if (value === 'photos' || value === 'opencv') {
-        return value;
+    if (PERF_TARGETS.includes(value as PerfTarget)) {
+        return value as PerfTarget;
     }
     console.warn(`Unknown --project value "${value}", fallback to "photos".`);
     return 'photos';
@@ -45,6 +45,7 @@ function parsePerfTargetArg(): PerfTarget {
  * Built-in fixtures:
  *   PERF_ROUNDS=3 npm run perf:arkts
  *   PERF_ROUNDS=3 npm run perf:cpp
+ *   PERF_ROUNDS=3 npm run perf:scene_board
  *
  * Custom project (baseline optional):
  *   PERF_ROUNDS=3 NODE_OPTIONS="--expose-gc --perf-basic-prof" \
@@ -106,20 +107,15 @@ async function main(): Promise<void> {
 
     prepareDatasets(target);
 
-    if (target === PHOTOS_PROJECT.project) {
-        const runId = await runPerformanceProfiling(rounds, PHOTOS_PROJECT);
-        if (PHOTOS_PROJECT.baseline) {
-            compare(PHOTOS_PROJECT.baseline, runId);
+    for (const project of PROJECTS) {
+        if (project.project !== target) {
+            continue;
         }
-    }
-
-    if (target === OPENCV_PROJECT.project) {
-        const runId = await runPerformanceProfiling(
-            rounds,
-            OPENCV_PROJECT
-        );
-        if (OPENCV_PROJECT.baseline) {
-            compare(OPENCV_PROJECT.baseline, runId);
+        const runId = await runPerformanceProfiling(rounds, project);
+        if (project.baseline) {
+            compare(project.baseline, runId);
+        } else {
+            console.log(`\nNo baseline for ${project.project}, skipping comparison.`);
         }
     }
 }
