@@ -1123,3 +1123,14 @@ fn import_type_alias_rhs_prints_import_expr() {
     assert!(ir.contains("#C = import('../api/drawing').default.ColorFilter"), "qualified import type must print full qualifier:\n{}", ir);
     assert!(!ir.contains("#D = Unknown"), "import type must not produce capital Unknown:\n{}", ir);
 }
+
+#[test]
+fn dotted_super_resolves_namespace_class() {
+    let mod_src = "declare namespace rpc {\n  class RemoteObject {\n    constructor(descriptor: string);\n  }\n}\nexport default rpc;\n";
+    let main_src = "import rpc from './mod';\nexport class Stub extends rpc.RemoteObject {\n  constructor(descriptor: string) {\n    super(descriptor);\n  }\n}\n";
+    let (mut scene, root) = build_project("dotted_super", &[("main.ts", main_src), ("mod.ts", mod_src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("rpc.RemoteObject.constructor(string)>(descriptor)"), "dotted super must resolve to the namespace class constructor:\n{}", ir);
+    assert!(!ir.contains("%unk.super()"), "dotted super must not degrade to unclear super:\n{}", ir);
+}

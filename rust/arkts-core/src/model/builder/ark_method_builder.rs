@@ -456,6 +456,38 @@ pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model:
     None
 }
 
+fn resolve_sdk_module_file(reg: &Registry, from: &str) -> Option<crate::model::ark_file::ArkFile> {
+    let dts = format!("{}.d.ts", from);
+    let ts = format!("{}.ts", from);
+    let ets = format!("{}.ets", from);
+    let size = reg.file_sig_canonicalizer.size();
+    for id in 0..size {
+        if let Some(f) = reg.file_sig_canonicalizer.get_model(id) {
+            if f.is_project_file() {
+                continue;
+            }
+            let basename = std::path::Path::new(f.get_absolute_file_path()).file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default();
+            if basename == dts || basename == ts || basename == ets {
+                return Some(f.clone());
+            }
+        }
+    }
+    None
+}
+
+fn find_class_in_file_namespaces(reg: &Registry, file: &crate::model::ark_file::ArkFile, name: &str) -> Option<ArkClass> {
+    for ns in file.get_namespaces(reg) {
+        for &id in ns.get_top_class_sig_ids() {
+            if let Some(c) = reg.class_sig_canonicalizer.get_model(id as usize) {
+                if c.get_name(reg) == name {
+                    return Some(c.clone());
+                }
+            }
+        }
+    }
+    None
+}
+
 fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
     let super_name = cls.get_super_class_name();
     if super_name.is_empty() {
@@ -505,8 +537,9 @@ fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
         for info in file.get_import_infos() {
             if info.get_import_clause_name() == prefix {
                 if let Some(from) = info.get_from() {
-                    if let Some(target_file) = resolve_import_file(reg, file, from) {
-                        if let Some(c) = find_class_in_file(reg, &target_file, suffix) {
+                    let target_file = resolve_import_file(reg, file, from).or_else(|| resolve_sdk_module_file(reg, from));
+                    if let Some(target_file) = target_file {
+                        if let Some(c) = find_class_in_file(reg, &target_file, suffix).or_else(|| find_class_in_file_namespaces(reg, &target_file, suffix)) {
                             return Some(c);
                         }
                     }
