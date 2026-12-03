@@ -318,6 +318,19 @@ FaCardAlbumUtils.test×2（各 470 hunks，Level.LEVEL0 + it() 调用结构）�
 - common/src/main/ets/default/utils/MediaItemUtil.ets.ir
 - tools/src/main/model/common/DataTypes.ts.ir
 
+### G/H 子因归类（rem46_hunks.txt 取证，2026-12-03，commit d6bc3f3f 后）
+**G（7）异质，分 4 子簇**：
+- G1 泛型约束/默认类型实参中类型字面量类签名落 stub：ObjectUtil.ts / Obj.e.ts（`T extends @%unk/%unk: %AC0` vs `@AppTest/...: Obj.%AC0`）、AbstractFsm.ts（`Constructor<ST,S=@%unk/%unk: %AC0>`）。**且 AbstractFsm/Obj.e 缺空 `typeliteral %AC0 {}` 声明**（与 item141 Obj.e 残留同族：空类型字面量类未创建/注册）。declaring_file=0、无 namespace → 签名打印 stub。
+- G2 `keyof typeof` 操作数落 unknown：DateUtil.ts（`<keyof typeof unknown>` vs `<keyof typeof @AppTest/...: %AC8$DateUtil-format>`）——typeof 作用于匿名类未解析。
+- G3 闭包返回类型落 Function：BasePhotoBrowserController.ets（`closures: @AppTest/...%AM76$getFavorHandleMethod([currentPhoto], MediaItem)` vs `Function`）；**该文件还混入 D 类 newarray union 差**（`Action[]|unknown[]|boolean` vs `Action[]|boolean`）。
+- G4 类型别名解析差异：constants.ets（**Rust 过度解析** `PhotoType|'default'` vs TS `unknown|'default'`）、AsyncCallback.ets（#Group union 缺 AlbumSimpleInfo + 序差，D 族）。
+**H（6）多为大型/复杂，部分与 E/C 同族**：
+- MediaItemUtil.ets：实为 **try/catch/finally 降低差**（多余 imagePacker.release()+throw、额外 catch 块），与 E 的 FormController/BackupExtensionCommon/TimelineDataManager 同族 → 归入 CFG try/catch 子专项。
+- FaCardAlbumUtils.test×2（各 470 hunks）：`it()` 调用归属——TS 把 it() 收进 describe 回调 %AM0，Rust 在 %dflt 内联重复 it()。闭包/closure lowering 大型差，最后处理。
+- share-plugin.ts（匿名类 `%instInit` vs `constructor` + this 类型落 Intl.%dflt）、DataTypes.ts（namespace assert 调用签名 `%AM0(this:T,key:string,value:T):T` vs `%AM0(:unknown):any` + 缺 %dflt 体）：匿名类构造器/调用签名建模，复杂。
+- PhotoPickerComponent.ets（51 hunks）：C customView + BarPosition/BarMode 枚举成员解析混合。
+**tractability 排序**：E（CFG，最具体，取证中）> G1（空 typeliteral+stub 签名，~3-4 文件 coherent）> C-over（需 TS getClass 忠实，不确定）> G2/G3/G4 > D（interning 敏感，item115 曾回退）> F（构建序）> H（大型）。构建序完整移植留最后。
+
 ## 性能专项内存攻坚 item136-138（2026-12-03，IR 零变化，逐项门禁）
 **item136（commit 112b28b1，eq169≡eq168）**：StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段（grep 全仓仅定义+add_stmt default，save/ 无读取，仅 origin_full_position 活）。Stmt 160B→64B（省 96B×5.5M stmts≈528MB；stmts cap 8.4M×160=1.34GB→×64=536MB）。
 **item137（commit ccad232b，eq170≡eq169）**：build_scene_from_project_dir 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced（clear+shrink_to_fit）。依据：dump 仅用 block_order+blocks，get_starting_block 调用点全在 build 期+passes，返回后无消费者。sbe stmt_to_block 5.4M≈165MB。std HashMap shrink_to_fit 当前工具链已稳定（编译通过证实）。
