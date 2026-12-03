@@ -641,6 +641,11 @@ impl ValueTransformer {
             let mut inst_positions = vec![binary_position];
             inst_positions.extend(left_result.positions);
             let (v, p) = self.generate_assign_stmt_for_value_into(arena, expr, &inst_positions, &mut stmts);
+            if let ValueData::Local(l) = arena.value_mut(v) {
+                if l.type_id == 0 {
+                    l.type_id = reg.boolean_type_id();
+                }
+            }
             return ValueAndStmts { value: v, positions: p, stmts };
         }
         let right_result = self.ts_node_to_single_address_value_and_stmts(arena, reg, ast, right, text);

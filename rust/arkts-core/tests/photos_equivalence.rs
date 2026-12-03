@@ -1163,3 +1163,12 @@ fn object_literal_field_type_from_materialized_array_element() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("data: MediaItem"), "object literal field from array element access must carry the element type:\n{}", ir);
 }
+
+#[test]
+fn object_literal_field_type_from_instanceof() {
+    let src = "class Manager {}\nclass TrashManager extends Manager {}\nclass C {\n  private appBarManager: Manager = new Manager();\n  build(): object {\n    return { isSupportTrashMsg: this.appBarManager instanceof TrashManager };\n  }\n}\n";
+    let (mut scene, root) = build_project("instanceof_field", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("isSupportTrashMsg: boolean"), "object literal field from instanceof must carry boolean type:\n{}", ir);
+}
