@@ -1158,6 +1158,17 @@ impl CfgBuilder {
 
         if !stmts_after.is_empty() {
             if reenter_preds.is_empty() {
+                if cfg.block(cond_idx).successor_blocks.len() == 1 {
+                    let inc_idx = cfg.blocks.len() as u32;
+                    let mut inc_block = BasicBlock::new();
+                    inc_block.id = inc_idx as i32;
+                    inc_block.stmts = stmts_after.clone();
+                    inc_block.predecessor_blocks = vec![cond_idx];
+                    inc_block.successor_blocks = vec![cond_idx];
+                    cfg.add_block(inc_block);
+                    cfg.block_mut(cond_idx).successor_blocks.insert(0, inc_idx);
+                    cfg.block_mut(cond_idx).predecessor_blocks.push(inc_idx);
+                }
                 return;
             }
             if reenter_preds.len() == 1 && cfg.block(reenter_preds[0]).successor_blocks.len() == 1 {

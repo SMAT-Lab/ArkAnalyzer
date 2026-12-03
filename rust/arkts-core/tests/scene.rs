@@ -96,3 +96,18 @@ fn conditional_expr_object_branches_drop_merge_goto() {
     assert!(ir.contains("return o"), "fixture method not built:\n{}", ir);
     assert!(!ir.lines().any(|l| l.trim_start().starts_with("goto label")), "conditional-expression object-literal branches should drop merge edge (no standalone goto) when temp replacement fails:\n{}", ir);
 }
+
+#[test]
+fn empty_body_for_loop_keeps_incrementor_block() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/emptyForLoop/mainModule");
+    let mut config = arkts_core::config::SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = arkts_core::scene::Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let fid = scene.registry.first_project_file_sig_id();
+    assert!(fid >= 0, "no project file built");
+    let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
+    let ir = arkts_core::save::dump_file_to_ir(&mut scene, &file);
+    assert!(ir.contains("i = i + 1"), "empty-body for loop dropped its incrementor:\n{}", ir);
+    assert!(ir.lines().any(|l| l.contains("if i <") && l.contains("goto label")), "empty-body for condition lost its branch targets:\n{}", ir);
+}
