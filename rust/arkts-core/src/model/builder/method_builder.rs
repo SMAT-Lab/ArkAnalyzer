@@ -44,7 +44,8 @@ pub fn build_method_signature(
     let n = arena.get(node);
     let modifiers = build_modifiers(arena, node);
     let is_static = modifiers & modifier_type::STATIC != 0;
-    let initial_method_ctx = TypeBuildContext::method(&[], class_generics);
+    let initial_method_ctx = TypeBuildContext::method(&[], class_generics)
+        .with_declaring(declaring_class_sig.declaring_file_sig_id, declaring_class_sig.declaring_namespace_sig_id);
     let generic_type_ids = build_type_parameters(reg, arena, &n.nodes_field("typeParameters"), text, &initial_method_ctx);
     let method_name = build_method_name(arena, node, text, anonymous_counter, declaring_method_name);
     if declaring_class_sig_id > 0 {

@@ -104,7 +104,7 @@ pub fn build_normal_ark_class(
     }
     let type_params = ast.get(cls_node).nodes_field("typeParameters");
     if !type_params.is_empty() {
-        let ctx = TypeBuildContext::class(&[]);
+        let ctx = TypeBuildContext::class(&[]).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
         let generics = build_type_parameters(reg, ast, &type_params, text, &ctx);
         cls.set_generic_type_ids(Some(generics));
     }

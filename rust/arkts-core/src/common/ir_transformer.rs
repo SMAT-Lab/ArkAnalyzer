@@ -436,7 +436,7 @@ impl IrTransformer {
         let file_id = self.vt.declaring_class.as_ref().map(|c| c.get_declaring_file_id()).unwrap_or(0);
         let ns = self.vt.declaring_class.as_ref().and_then(|c| c.get_declaring_namespace_sig_id());
         let type_params = ast.get(node).nodes_field("typeParameters");
-        let base_ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&[], &[]);
+        let base_ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&[], &[]).with_declaring(file_id, ns);
         let generic_ids = crate::model::builder::ts_node2_type::build_type_parameters(reg, ast, &type_params, text, &base_ctx);
         let declaring_class_sig_id = self.vt.declaring_class.as_ref().map(|c| c.get_class_sig_id()).unwrap_or(0);
         let mut ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&generic_ids, &[])
