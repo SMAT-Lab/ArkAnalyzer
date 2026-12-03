@@ -1112,3 +1112,14 @@ fn export_default_abstract_class_modifiers() {
     assert!(ir.contains("export abstract default class C extends Base"), "export default abstract class must keep all modifiers:\n{}", ir);
     assert!(!ir.contains("export {abstract as default}"), "abstract must not be parsed as an export-assignment identifier:\n{}", ir);
 }
+
+#[test]
+fn import_type_alias_rhs_prints_import_expr() {
+    let src = "declare type D = import('../api/mod').Desc;\ndeclare type C = import('../api/drawing').default.ColorFilter;\n";
+    let (mut scene, root) = build_project("import_type", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("#D = import('../api/mod').Desc"), "import type alias must print import('...').qualifier:\n{}", ir);
+    assert!(ir.contains("#C = import('../api/drawing').default.ColorFilter"), "qualified import type must print full qualifier:\n{}", ir);
+    assert!(!ir.contains("#D = Unknown"), "import type must not produce capital Unknown:\n{}", ir);
+}

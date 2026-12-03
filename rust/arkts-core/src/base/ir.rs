@@ -77,7 +77,7 @@ pub enum StmtKind {
     ReturnVoid,
     Throw { op: ValueId },
     Dummy { marker: String },
-    AliasTypeDefine { alias_type_id: u32, right_type_id: u32, modifiers: u32 },
+    AliasTypeDefine { alias_type_id: u32, right_type_id: u32, modifiers: u32, import_rhs: Option<String> },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -350,11 +350,15 @@ impl IrArena {
             StmtKind::ReturnVoid => "return".to_string(),
             StmtKind::Throw { op } => format!("throw {}", self.value_to_string(reg, *op, string_type_id)),
             StmtKind::Dummy { marker } => marker.clone(),
-            StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers } => {
+            StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers, import_rhs } => {
+                let rhs = match import_rhs {
+                    Some(text) => text.clone(),
+                    None => crate::base::r#type::type_to_string(reg, *right_type_id),
+                };
                 let mut s = format!(
                     "type {} = {}",
                     crate::base::r#type::type_to_string(reg, *alias_type_id),
-                    crate::base::r#type::type_to_string(reg, *right_type_id)
+                    rhs
                 );
                 if modifiers & crate::model::ark_base_model::modifier_type::DECLARE != 0 {
                     s = format!("declare {}", s);

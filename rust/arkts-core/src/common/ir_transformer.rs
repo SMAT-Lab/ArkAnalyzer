@@ -452,7 +452,28 @@ impl IrTransformer {
         let generic_opt = if generic_ids.is_empty() { None } else { Some(generic_ids) };
         let alias_type_id = reg.alias_type_id(method_sig_id, &alias_name, right_type_id, generic_opt, None);
         self.vt.alias_map.insert(alias_name.clone(), alias_type_id);
-        let stmt = arena.add_stmt(StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers });
+        let import_rhs = if ast.get(right_node).kind == 205 {
+            let from = ast.get(right_node).node_field("argument")
+                .map(|a| {
+                    let lit = ast.get(a).node_field("literal").unwrap_or(a);
+                    ast.get(lit).str_field("text").unwrap_or("").to_string()
+                }).unwrap_or_default();
+            let qualifier = ast.get(right_node).node_field("qualifier")
+                .map(|q| arkts_parser::utilities::get_text(ast, q, text))
+                .unwrap_or_default();
+            let mut s = format!("import('{}')", from);
+            if !qualifier.is_empty() {
+                s.push('.');
+                s.push_str(&qualifier);
+            }
+            if ast.get(right_node).bool_field("isTypeOf") {
+                s = format!("typeof {}", s);
+            }
+            Some(s)
+        } else {
+            None
+        };
+        let stmt = arena.add_stmt(StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers, import_rhs });
         arena.stmt_mut(stmt).common.origin_full_position = Some(crate::model::builder::method_builder::full_position_from_node(ast, node, text, &self.vt.line_starts));
         vec![stmt]
     }
