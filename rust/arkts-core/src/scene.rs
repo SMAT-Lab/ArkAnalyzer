@@ -56,6 +56,14 @@ impl Scene {
         }
         self.lower_closures();
         self.update_or_add_default_constructors();
+        for cfg in &mut self.cfgs {
+            cfg.stmt_to_block.clear();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_remap.clear();
+            cfg.block_remap.shrink_to_fit();
+            cfg.for_of_spliced.clear();
+            cfg.for_of_spliced.shrink_to_fit();
+        }
     }
 
     fn lower_closures(&mut self) {
