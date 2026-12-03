@@ -29,7 +29,7 @@ import {
     UNKNOWN_KEYWORD,
     VOID_KEYWORD,
 } from '../common/TSConst';
-import { Local } from './Local';
+import type { Local } from './Local';
 import { Constant } from './Constant';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { hashCombineOptionalU32, hashCombineU32, hashString32 } from '../../utils/HashUtils';
