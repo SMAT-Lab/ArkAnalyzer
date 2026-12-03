@@ -1,0 +1,3 @@
+[[..]] [ERROR] [..] - [SdkUtils] System component not found, fall back to default component. Please check sdk setting.
+[[..]] [ERROR] [..] - [ArkMethodBuilder] Can not find super class for class @inferType/exportAll/main/MyComponent.ets: MyComponent
+{"input":"tests/resources/inferType","format":"text","outputDir":"out/inferType-text","fileCount":66}

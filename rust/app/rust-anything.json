@@ -1,0 +1,6 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "dump-ir",
+  "commands": [],
+  "units": []
+}

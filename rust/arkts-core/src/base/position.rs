@@ -1,0 +1,167 @@
+const LOW_BITS_SIZE: u32 = 16;
+const LOW_BITS_MASK: u32 = 0xffff;
+const HIGH_BITS_MASK: u32 = 0xffff0000;
+const MAX_NUMBER: u32 = 0xffff;
+pub const INVALID_LINE: i32 = -1;
+
+pub type LineCol = i32;
+
+pub fn set_line(line_col: LineCol, line_no: u32) -> LineCol {
+    let line_no = line_no.min(MAX_NUMBER);
+    ((line_no << LOW_BITS_SIZE) | (line_col as u32 & LOW_BITS_MASK)) as i32
+}
+
+pub fn set_col(line_col: LineCol, col_no: u32) -> LineCol {
+    let col_no = col_no.min(MAX_NUMBER);
+    ((line_col as u32 & HIGH_BITS_MASK) | col_no) as i32
+}
+
+pub fn set_line_col(line_no: u32, col_no: u32) -> LineCol {
+    let lc = set_line(0, line_no);
+    set_col(lc, col_no)
+}
+
+pub fn get_line_no(line_col: LineCol) -> i32 {
+    let line = (line_col as u32) >> LOW_BITS_SIZE;
+    if line == 0 {
+        INVALID_LINE
+    } else {
+        line as i32
+    }
+}
+
+pub fn get_col_no(line_col: LineCol) -> i32 {
+    let col = (line_col as u32) & LOW_BITS_MASK;
+    if col == 0 {
+        INVALID_LINE
+    } else {
+        col as i32
+    }
+}
+
+pub fn line_index_of_position(line_starts: &[u32], position: u32) -> usize {
+    let mut lo = 0usize;
+    let mut hi = line_starts.len() - 1;
+    while lo < hi {
+        let mid = (lo + hi + 1) >> 1;
+        if line_starts[mid] <= position {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    lo
+}
+
+thread_local! {
+    static LINE_STARTS_CACHE: std::cell::RefCell<Option<(usize, usize, Vec<u32>)>> = std::cell::RefCell::new(None);
+}
+
+pub fn clear_line_starts_cache() {
+    LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = None);
+}
+
+pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
+    let key = (source_text.as_ptr() as usize, source_text.len());
+    if let Some(hit) = LINE_STARTS_CACHE.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| v.clone())) {
+        return hit;
+    }
+    let mut line_starts = vec![0u32];
+    let len = source_text.len();
+    let mut i = 0usize;
+    while i < len {
+        if source_text[i] == 10 {
+            line_starts.push(i as u32 + 1);
+        } else if source_text[i] == 13 && i + 1 < len && source_text[i + 1] == 10 {
+            line_starts.push(i as u32 + 2);
+            i += 1;
+        }
+        i += 1;
+    }
+    LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = Some((key.0, key.1, line_starts.clone())));
+    line_starts
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineColPosition {
+    line_col: LineCol,
+}
+
+impl LineColPosition {
+    pub const DEFAULT: LineColPosition = LineColPosition { line_col: 0 };
+
+    pub fn new(line_no: u32, col_no: u32) -> Self {
+        Self { line_col: set_line_col(line_no, col_no) }
+    }
+
+    pub fn get_line_no(&self) -> i32 {
+        get_line_no(self.line_col)
+    }
+
+    pub fn get_col_no(&self) -> i32 {
+        get_col_no(self.line_col)
+    }
+
+    pub fn build_from_offsets(line_starts: &[u32], start_offset: u32) -> Self {
+        let line = line_index_of_position(line_starts, start_offset);
+        Self::new(line as u32 + 1, start_offset - line_starts[line] + 1)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FullPosition {
+    first: LineCol,
+    last: LineCol,
+}
+
+impl Default for FullPosition {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl FullPosition {
+    pub const DEFAULT: FullPosition = FullPosition { first: 0, last: 0 };
+
+    pub fn new(first_line: u32, first_col: u32, last_line: u32, last_col: u32) -> Self {
+        Self { first: set_line_col(first_line, first_col), last: set_line_col(last_line, last_col) }
+    }
+
+    pub fn get_first_line(&self) -> i32 {
+        get_line_no(self.first)
+    }
+    pub fn get_last_line(&self) -> i32 {
+        get_line_no(self.last)
+    }
+    pub fn get_first_col(&self) -> i32 {
+        get_col_no(self.first)
+    }
+    pub fn get_last_col(&self) -> i32 {
+        get_col_no(self.last)
+    }
+    pub fn get_first_packed(&self) -> LineCol {
+        self.first
+    }
+    pub fn get_last_packed(&self) -> LineCol {
+        self.last
+    }
+
+    pub fn from_packed(first: LineCol, last: LineCol) -> Self {
+        Self { first, last }
+    }
+
+    pub fn build_from_offsets(line_starts: &[u32], start_offset: u32, end_offset: u32) -> Self {
+        let start_line = line_index_of_position(line_starts, start_offset);
+        let end_line = line_index_of_position(line_starts, end_offset);
+        Self::new(
+            start_line as u32 + 1,
+            start_offset - line_starts[start_line] + 1,
+            end_line as u32 + 1,
+            end_offset - line_starts[end_line] + 1,
+        )
+    }
+
+    pub fn merge(left: &FullPosition, right: &FullPosition) -> Self {
+        Self { first: left.first, last: right.last }
+    }
+}

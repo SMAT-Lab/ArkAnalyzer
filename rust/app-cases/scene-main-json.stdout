@@ -1,0 +1,2 @@
+[[..]] [ERROR] [..] - [SdkUtils] System component not found, fall back to default component. Please check sdk setting.
+{"input":"tests/resources/scene/mainModule","format":"json","outputDir":"out/scene-main-json","fileCount":47}

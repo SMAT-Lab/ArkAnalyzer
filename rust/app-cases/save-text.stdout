@@ -1,0 +1,2 @@
+[[..]] [ERROR] [..] - [SdkUtils] System component not found, fall back to default component. Please check sdk setting.
+{"input":"tests/resources/save","format":"text","outputDir":"out/save-text","fileCount":60}

@@ -1,0 +1,3 @@
+[[..]] [ERROR] [..] - [Ref] AbstractFieldRef: clear FieldSignature not interned (route) — routing to temp defensively: @applications_photos/demo/picker_demo/application1/src/main/ets/utils/CommonEventManager.ts: CommonEventManager.%createCB$init
+[[..]] [ERROR] [..] - [ArkMethodBuilder] Can not find super class for class @applications_photos/demo/picker_demo/application1/src/main/ets/utils/DayGridSlideHelper.ets: DayGridSlideHelper
+{"input":"/home/redx/Tests/hm/applications_photos","format":"text","outputDir":"out/photos-project-noinfer","fileCount":2903}

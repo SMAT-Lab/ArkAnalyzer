@@ -1,0 +1,3 @@
+[[..]] [ERROR] [..] - [Config] Your configJsonPath: "/nonexistent-config.json" is not exist.
+[[..]] [ERROR] [..] - [SdkUtils] System component not found, fall back to default component. Please check sdk setting.
+{"input":"/nonexistent-config.json","format":"text","outputDir":"out/err-bad-config","fileCount":46}

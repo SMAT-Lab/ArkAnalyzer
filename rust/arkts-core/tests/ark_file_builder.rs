@@ -1,0 +1,59 @@
+use arkts_core::base::ir::IrArena;
+use arkts_core::common::registry::Registry;
+use arkts_core::graph::cfg::Cfg;
+use arkts_core::model::ark_class::ArkClass;
+use arkts_core::model::ark_file::{language, ArkFile};
+use arkts_core::model::builder::ark_file_builder::build_ark_file;
+
+fn find_class_by_name(reg: &Registry, ark_file: &ArkFile, name: &str) -> Option<ArkClass> {
+    for &id in ark_file.get_top_class_sig_ids() {
+        if let Some(c) = reg.class_sig_canonicalizer.get_model(id as usize) {
+            if c.get_name(reg) == name {
+                return Some(c.clone());
+            }
+        }
+    }
+    None
+}
+
+#[test]
+fn file_with_classes() {
+    let src = "class A { x: number; } class B { foo(): void {} }";
+    let (arena, root) = arkts_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let mut reg = Registry::new();
+    let mut ark_file = ArkFile::new(language::TYPESCRIPT);
+    ark_file.file_sig_id = 1;
+    let mut ir_arena = IrArena::new();
+    let mut cfgs: Vec<Cfg> = Vec::new();
+    build_ark_file(&mut reg, &mut ir_arena, &mut cfgs, &arena, root, &utf16, &mut ark_file, 0);
+    assert!(ark_file.get_default_class_id() >= 0);
+    assert_eq!(ark_file.get_top_class_sig_ids().len(), 3);
+    let dc = ark_file.get_default_class(&reg).unwrap();
+    assert_eq!(dc.get_name(&reg), "%dflt");
+    let ca = find_class_by_name(&reg, &ark_file, "A").unwrap();
+    assert!(ca.get_field_with_name(&mut reg, "x").is_some());
+    let cb = find_class_by_name(&reg, &ark_file, "B").unwrap();
+    let mb = cb.get_method_with_name(&reg, "foo").unwrap();
+    assert!(mb.get_body().is_some());
+    assert_eq!(cfgs.len(), 5);
+}
+
+#[test]
+fn file_with_function_and_static_mark() {
+    let src = "\"use static\"; function top(): number { return 1; }";
+    let (arena, root) = arkts_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let mut reg = Registry::new();
+    let mut ark_file = ArkFile::new(language::TYPESCRIPT);
+    ark_file.file_sig_id = 1;
+    let mut ir_arena = IrArena::new();
+    let mut cfgs: Vec<Cfg> = Vec::new();
+    build_ark_file(&mut reg, &mut ir_arena, &mut cfgs, &arena, root, &utf16, &mut ark_file, 0);
+    assert_eq!(ark_file.get_language(), language::ARKTS1_2);
+    let dc = ark_file.get_default_class(&reg).unwrap();
+    assert!(dc.get_method_with_name(&reg, "top").is_some());
+    let mt = dc.get_method_with_name(&reg, "top").unwrap();
+    assert!(mt.get_body().is_some());
+    assert_eq!(cfgs.len(), 1);
+}

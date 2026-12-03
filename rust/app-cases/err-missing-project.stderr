@@ -1,0 +1,16 @@
+Error: ENOENT: no such file or directory, lstat '/nonexistent-xyz-project'
+    at Object.realpathSync (node:fs:2848:29)
+    at Scene.config (/home/redx/Projects/aa-rust-poc/lib/Scene.js:344:48)
+    at Scene.buildSceneFromProjectDir (/home/redx/Projects/aa-rust-poc/lib/Scene.js:252:14)
+    at main (/home/redx/Projects/aa-rust-poc/rust/app-cases/harness/dump_ir.js:57:11)
+    at Object.<anonymous> (/home/redx/Projects/aa-rust-poc/rust/app-cases/harness/dump_ir.js:77:5)
+    at Module._compile (node:internal/modules/cjs/loader:1872:14)
+    at Object..js (node:internal/modules/cjs/loader:2003:10)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19) {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'lstat',
+  path: '/nonexistent-xyz-project'
+}

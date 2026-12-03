@@ -1,0 +1,2 @@
+[[..]] [ERROR] [..] - [SdkUtils] System component not found, fall back to default component. Please check sdk setting.
+{"input":"case-config.json","format":"text","outputDir":"out/scene-config-text","fileCount":47}

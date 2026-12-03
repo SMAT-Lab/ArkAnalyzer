@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["ir", "./myapp", "-f", "dot", "-o", "./out"]
+status.code = 1
+fs.sandbox = true

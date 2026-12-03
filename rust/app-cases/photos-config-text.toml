@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--config", "tests/resources/AppTestConfig.local.json", "--format", "text", "--output", "out/photos-config-text", "--infer", "2"]
+status.code = 0
+fs.sandbox = true

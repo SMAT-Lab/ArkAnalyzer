@@ -1,0 +1,885 @@
+use crate::base::ir::IrArena;
+use crate::common::consts::DEFAULT_ARK_CLASS_NAME;
+use crate::common::registry::Registry;
+use crate::config::{SceneConfig, SceneOptions};
+use crate::graph::cfg::Cfg;
+use crate::graph::cfg_builder::CfgBuilder;
+use crate::model::ark_file::ArkFile;
+use crate::model::ark_signature::{ClassSignature, FileSignature};
+use crate::model::builder::ark_file_builder::build_ark_file;
+use crate::model::builder::ark_method_builder::wire_nested_into_class;
+use crate::utils::file_utils::{extname, get_file_language};
+use std::path::Path;
+
+pub struct Scene {
+    pub registry: Registry,
+    pub ir_arena: IrArena,
+    pub cfgs: Vec<Cfg>,
+    pub project_name: String,
+    pub real_project_dir: String,
+    pub options: SceneOptions,
+    pub include_dirs: Vec<String>,
+    pub built_file_order: Vec<i32>,
+    pub module_path2name_map: indexmap::IndexMap<String, String>,
+    pub overrides: indexmap::IndexMap<String, String>,
+    pub es_version: String,
+}
+
+impl Default for Scene {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Scene {
+    pub fn new() -> Self {
+        Self {
+            registry: Registry::new(),
+            ir_arena: IrArena::new(),
+            cfgs: Vec::new(),
+            project_name: String::new(),
+            real_project_dir: String::new(),
+            options: SceneOptions::default(),
+            include_dirs: Vec::new(),
+            built_file_order: Vec::new(),
+            module_path2name_map: indexmap::IndexMap::new(),
+            overrides: indexmap::IndexMap::new(),
+            es_version: "ES2021".to_string(),
+        }
+    }
+
+    pub fn build_scene_from_project_dir(&mut self, config: &SceneConfig) {
+        self.build_scene_sdk_only(config);
+        self.pre_register_components(config);
+        for project_file in config.get_project_files() {
+            self.build_project_file(project_file);
+        }
+        self.lower_closures();
+        self.update_or_add_default_constructors();
+        for cfg in &mut self.cfgs {
+            cfg.stmt_to_block.clear();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_remap.clear();
+            cfg.block_remap.shrink_to_fit();
+            cfg.for_of_spliced.clear();
+            cfg.for_of_spliced.shrink_to_fit();
+            cfg.blocks.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
+        }
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.cfgs.shrink_to_fit();
+        let r = &mut self.registry;
+        r.file_sig_canonicalizer.shrink_to_fit();
+        r.class_sig_canonicalizer.shrink_to_fit();
+        r.namespace_sig_canonicalizer.shrink_to_fit();
+        r.field_sig_canonicalizer.shrink_to_fit();
+        r.method_sig_canonicalizer.shrink_to_fit();
+        r.temp_class_sig_canonicalizer.shrink_to_fit();
+        r.temp_method_sig_canonicalizer.shrink_to_fit();
+        r.temp_field_sig_canonicalizer.shrink_to_fit();
+        r.type_canonicalizer.shrink_to_fit();
+    }
+
+    fn lower_closures(&mut self) {
+        let method_count = self.registry.method_sig_canonicalizer.size();
+        let mut closure_func_type_updates: std::collections::HashMap<i32, u32> = std::collections::HashMap::new();
+        let mut closure_type_updates: std::collections::HashMap<i32, u32> = std::collections::HashMap::new();
+        let mut nested_by_outer: std::collections::HashMap<u32, Vec<u32>> = std::collections::HashMap::new();
+        let mut outer_of: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        for nid in 1..method_count {
+            if let Some(m) = self.registry.method_sig_canonicalizer.get_model(nid) {
+                if let Some(oid) = m.get_outer_method_sig_id() {
+                    nested_by_outer.entry(oid).or_default().push(nid as u32);
+                    outer_of.insert(nid as u32, oid);
+                }
+            }
+        }
+        for id in 1..method_count {
+            if outer_of.contains_key(&(id as u32)) {
+                continue;
+            }
+            let outer = match self.registry.method_sig_canonicalizer.get_model(id).cloned() {
+                Some(m) => m,
+                None => continue,
+            };
+            let outer_sig_id = match outer.get_method_sig_id() {
+                Some(s) => s,
+                None => continue,
+            };
+            let outer_locals = match outer.get_body() {
+                Some(b) => b.get_locals().clone(),
+                None => continue,
+            };
+            let nested_ids: Vec<u32> = nested_by_outer.get(&(outer_sig_id as u32)).cloned().unwrap_or_default();
+            let mut closures_index = 0u32;
+            for nid in nested_ids {
+                closures_index = self.build_lexical_env(nid, outer_sig_id as u32, &outer_locals, &outer.captured_globals, closures_index, &nested_by_outer, &mut closure_func_type_updates, &mut closure_type_updates);
+            }
+        }
+        self.update_closure_field_types(&closure_func_type_updates);
+        self.update_closure_return_types(&closure_type_updates);
+        self.update_closure_value_types(&closure_func_type_updates);
+    }
+
+    fn map_closure_type(&mut self, type_id: u32, updates: &std::collections::HashMap<i32, u32>) -> u32 {
+        match self.registry.type_canonicalizer.get(type_id) {
+            Some(crate::base::r#type::TypeData::Function { method_sig_id, .. }) => updates.get(&method_sig_id).copied().unwrap_or(type_id),
+            Some(crate::base::r#type::TypeData::Union { type_ids, curr_type_id }) => {
+                let mapped: Vec<u32> = type_ids.iter().map(|&t| self.map_closure_type(t, updates)).collect();
+                if mapped == type_ids {
+                    type_id
+                } else {
+                    self.registry.union_type_id(&mapped, curr_type_id)
+                }
+            }
+            Some(crate::base::r#type::TypeData::Array { base_type_id, dimension, readonly_flag }) => {
+                let mb = self.map_closure_type(base_type_id, updates);
+                if mb == base_type_id {
+                    type_id
+                } else {
+                    self.registry.array_type_id(mb, dimension, readonly_flag)
+                }
+            }
+            _ => type_id,
+        }
+    }
+
+    fn update_closure_value_types(&mut self, updates: &std::collections::HashMap<i32, u32>) {
+        if updates.is_empty() {
+            return;
+        }
+        let count = self.ir_arena.values.len();
+        let mut changes: Vec<(usize, u32)> = Vec::new();
+        for idx in 0..count {
+            let type_id = match &self.ir_arena.values[idx] {
+                crate::base::ir::ValueData::Local(l) => Some(l.type_id),
+                crate::base::ir::ValueData::NewArrayExpr { base_type_id, .. } => Some(*base_type_id),
+                _ => None,
+            };
+            if let Some(tid) = type_id {
+                let new_tid = self.map_closure_type(tid, updates);
+                if new_tid != tid {
+                    changes.push((idx, new_tid));
+                }
+            }
+        }
+        for (idx, new_tid) in changes {
+            match &mut self.ir_arena.values[idx] {
+                crate::base::ir::ValueData::Local(l) => l.type_id = new_tid,
+                crate::base::ir::ValueData::NewArrayExpr { base_type_id, .. } => *base_type_id = new_tid,
+                _ => {}
+            }
+        }
+    }
+
+    fn update_closure_return_types(&mut self, closure_type_updates: &std::collections::HashMap<i32, u32>) {
+        if closure_type_updates.is_empty() {
+            return;
+        }
+        let method_count = self.registry.method_sig_canonicalizer.size();
+        for id in 1..method_count {
+            let (sig_id, cfg_id) = match self.registry.method_sig_canonicalizer.get_model(id) {
+                Some(m) => match (m.get_method_sig_id(), m.get_body().and_then(|b| b.get_cfg())) {
+                    (Some(s), Some(c)) => (s, c as usize),
+                    _ => continue,
+                },
+                None => continue,
+            };
+            let stmt_ids: Vec<u32> = self.cfgs[cfg_id].blocks.iter().flat_map(|b| b.stmts.iter().copied()).collect();
+            let mut new_return: Option<u32> = None;
+            for sid in stmt_ids {
+                if let crate::base::ir::StmtKind::Return { op } = self.ir_arena.stmt(sid).kind {
+                    if let crate::base::ir::ValueData::Local(l) = self.ir_arena.value(op) {
+                        if let Some(crate::base::r#type::TypeData::Function { method_sig_id, .. }) = self.registry.type_canonicalizer.get(l.type_id) {
+                            if let Some(&closure_t) = closure_type_updates.get(&method_sig_id) {
+                                if let crate::base::ir::ValueData::Local(lm) = self.ir_arena.value_mut(op) {
+                                    lm.type_id = closure_t;
+                                }
+                                new_return = Some(closure_t);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(closure_t) = new_return {
+                if let Some(sig) = self.registry.method_sig_canonicalizer.get_mut(sig_id as usize) {
+                    sig.method_sub_signature.return_type_id = closure_t;
+                }
+            }
+        }
+    }
+
+    fn build_lexical_env(
+        &mut self,
+        nid: u32,
+        parent_id: u32,
+        base_locals: &indexmap::IndexMap<String, u32>,
+        outer_captured: &indexmap::IndexMap<String, u32>,
+        mut index: u32,
+        nested_by_outer: &std::collections::HashMap<u32, Vec<u32>>,
+        closure_func_type_updates: &mut std::collections::HashMap<i32, u32>,
+        closure_type_updates: &mut std::collections::HashMap<i32, u32>,
+    ) -> u32 {
+        let mut nested = match self.registry.method_sig_canonicalizer.get_model(nid as usize).cloned() {
+            Some(m) => m,
+            None => return index,
+        };
+        let mut all_nested_locals = outer_captured.clone();
+        let captured: Vec<(String, u32)> = self.find_closures_used_in_nested(nid, base_locals, &mut all_nested_locals, nested_by_outer);
+        let mut current_id = nid;
+        if !captured.is_empty() {
+            let closure_name = format!("{}{}", crate::common::consts::LEXICAL_ENV_NAME_PREFIX, index);
+            index += 1;
+            if let Some(nested_sig) = nested.get_signature(&self.registry).cloned() {
+                let closure_type_id = self.registry.lexical_env_type_id(&nested_sig, captured.clone());
+                let closure_local = self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
+                    name: closure_name.clone(),
+                    type_id: closure_type_id,
+                    original_value: None,
+                    declaring_stmt: None,
+                    used_stmts: Vec::new(),
+                    const_flag: false,
+                }));
+                let old_nested_id = nested.get_method_sig_id();
+                if let (Some(new_nested_id), Some(old_id)) = (self.inject_closure_param(&mut nested, &closure_name, closure_type_id, &captured), old_nested_id) {
+                    self.update_outer_call_sites(parent_id, old_id, new_nested_id, closure_local);
+                    current_id = new_nested_id;
+                    if let Some(new_sig) = self.registry.method_sig_canonicalizer.get(new_nested_id as usize) {
+                        let new_func_type = self.registry.function_type_id(&new_sig, None);
+                        closure_func_type_updates.insert(old_id as i32, new_func_type);
+                        let closure_t = self.registry.closure_type_id(&new_sig, None, closure_type_id);
+                        closure_type_updates.insert(old_id as i32, closure_t);
+                    }
+                }
+            }
+        }
+        let child_ids: Vec<u32> = nested_by_outer.get(&nid).cloned().unwrap_or_default();
+        if !child_ids.is_empty() {
+            let new_base_locals = nested.get_body().map(|b| b.get_locals().clone()).unwrap_or_default();
+            let new_outer_captured = if captured.is_empty() { nested.captured_globals.clone() } else { indexmap::IndexMap::new() };
+            for cid in child_ids {
+                index = self.build_lexical_env(cid, current_id, &new_base_locals, &new_outer_captured, index, nested_by_outer, closure_func_type_updates, closure_type_updates);
+            }
+        }
+        index
+    }
+
+    fn find_closures_used_in_nested(
+        &self,
+        nid: u32,
+        base_locals: &indexmap::IndexMap<String, u32>,
+        all_nested_locals: &mut indexmap::IndexMap<String, u32>,
+        nested_by_outer: &std::collections::HashMap<u32, Vec<u32>>,
+    ) -> Vec<(String, u32)> {
+        let nested = match self.registry.method_sig_canonicalizer.get_model(nid as usize) {
+            Some(m) => m,
+            None => return Vec::new(),
+        };
+        let mut res: Vec<(String, u32)> = Vec::new();
+        for (name, _) in nested.captured_globals.iter() {
+            if !all_nested_locals.contains_key(name) && base_locals.contains_key(name) {
+                res.push((name.clone(), *base_locals.get(name).unwrap()));
+            }
+        }
+        let child_ids: Vec<u32> = nested_by_outer.get(&nid).cloned().unwrap_or_default();
+        if !child_ids.is_empty() {
+            let nested_locals = nested.get_body().map(|b| b.get_locals().clone()).unwrap_or_default();
+            for cid in child_ids {
+                for (k, v) in nested_locals.iter() {
+                    all_nested_locals.insert(k.clone(), *v);
+                }
+                res.extend(self.find_closures_used_in_nested(cid, base_locals, all_nested_locals, nested_by_outer));
+            }
+        }
+        res
+    }
+
+    fn update_closure_field_types(&mut self, updates: &std::collections::HashMap<i32, u32>) {
+        if updates.is_empty() {
+            return;
+        }
+        let mapped = |reg: &Registry, type_id: u32| -> Option<u32> {
+            match reg.type_canonicalizer.get(type_id) {
+                Some(crate::base::r#type::TypeData::Function { method_sig_id, .. }) => updates.get(&method_sig_id).copied(),
+                _ => None,
+            }
+        };
+        let field_count = self.registry.field_sig_canonicalizer.size();
+        for id in 0..field_count {
+            let type_id = match self.registry.field_sig_canonicalizer.get(id) {
+                Some(s) => s.type_id,
+                None => continue,
+            };
+            if let Some(new_type) = mapped(&self.registry, type_id) {
+                if let Some(fs) = self.registry.field_sig_canonicalizer.get_mut(id) {
+                    fs.type_id = new_type;
+                }
+            }
+        }
+        let temp_count = self.registry.temp_field_sig_canonicalizer.total_registered();
+        for id in 0..temp_count {
+            let type_id = match self.registry.temp_field_sig_canonicalizer.get(id) {
+                Some(s) => s.type_id,
+                None => continue,
+            };
+            if let Some(new_type) = mapped(&self.registry, type_id) {
+                if let Some(fs) = self.registry.temp_field_sig_canonicalizer.get_mut(id) {
+                    fs.type_id = new_type;
+                }
+            }
+        }
+    }
+
+    fn inject_closure_param(&mut self, nested: &mut crate::model::ark_method::ArkMethod, closure_name: &str, closure_type_id: u32, captured: &[(String, u32)]) -> Option<u32> {
+        let old_sig = nested.get_signature(&self.registry).cloned()?;
+        let mut new_sub = old_sig.method_sub_signature.clone();
+        let closure_param = crate::model::ark_signature::MethodParameter {
+            name: closure_name.to_string(),
+            type_id: closure_type_id,
+            optional: false,
+            rest_flag: false,
+            obj_elements: Vec::new(),
+            array_elements: Vec::new(),
+        };
+        new_sub.parameters.insert(0, closure_param);
+        let new_sig = crate::model::ark_signature::MethodSignature::new(old_sig.declaring_class_sig_id, new_sub, old_sig.declaring_class_temp_sig_id);
+        nested.set_implementation_signature(&mut self.registry, new_sig);
+        let body = nested.get_body()?.clone();
+        let cfg_id = body.get_cfg()? as usize;
+        let closure_local = self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
+            name: closure_name.to_string(),
+            type_id: closure_type_id,
+            original_value: None,
+            declaring_stmt: None,
+            used_stmts: Vec::new(),
+            const_flag: false,
+        }));
+        let param_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ParameterRef { index: 0, param_type_id: closure_type_id });
+        let param_assign = self.ir_arena.add_stmt(crate::base::ir::StmtKind::Assign { left: closure_local, right: param_ref });
+        let mut closure_reads = Vec::new();
+        let mut captured_locals: Vec<(String, crate::base::ir::ValueId)> = Vec::new();
+        for (name, type_id) in captured {
+            let local = match body.get_locals().get(name) {
+                Some(&lid) => {
+                    if let crate::base::ir::ValueData::Local(l) = self.ir_arena.value_mut(lid) {
+                        l.type_id = *type_id;
+                    }
+                    lid
+                }
+                None => self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
+                    name: name.clone(),
+                    type_id: *type_id,
+                    original_value: None,
+                    declaring_stmt: None,
+                    used_stmts: Vec::new(),
+                    const_flag: false,
+                })),
+            };
+            captured_locals.push((name.clone(), local));
+            let closure_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ClosureFieldRef { base: closure_local, field_name: name.clone(), type_id: *type_id });
+            closure_reads.push(self.ir_arena.add_stmt(crate::base::ir::StmtKind::Assign { left: local, right: closure_ref }));
+        }
+        let cfg = &mut self.cfgs[cfg_id];
+        let starting_block = cfg.get_starting_block()?;
+        let existing = cfg.blocks[starting_block as usize].stmts.clone();
+        let mut leading_params = Vec::new();
+        let mut rest_idx = 0;
+        for (i, &s) in existing.iter().enumerate() {
+            let right = match self.ir_arena.stmt(s).kind {
+                crate::base::ir::StmtKind::Assign { right, .. } => Some(right),
+                _ => None,
+            };
+            let is_param = match right {
+                Some(r) => matches!(self.ir_arena.value(r), crate::base::ir::ValueData::ParameterRef { .. }),
+                None => false,
+            };
+            if is_param {
+                if let Some(r) = right {
+                    if let crate::base::ir::ValueData::ParameterRef { index, .. } = self.ir_arena.value_mut(r) {
+                        *index += 1;
+                    }
+                }
+                leading_params.push(s);
+                rest_idx = i + 1;
+            } else {
+                break;
+            }
+        }
+        let mut combined = vec![param_assign];
+        combined.extend(leading_params);
+        combined.extend(closure_reads);
+        combined.extend(existing[rest_idx..].iter().copied());
+        cfg.blocks[starting_block as usize].stmts = combined.clone();
+        cfg.update_stmt_to_block(starting_block, &combined);
+        if let Some(&first) = combined.first() {
+            cfg.set_starting_stmt(first);
+        }
+        let mut new_locals = body.get_locals().clone();
+        new_locals.insert(closure_name.to_string(), closure_local);
+        for (name, lid) in captured_locals {
+            new_locals.insert(name, lid);
+        }
+        let new_body = crate::model::ark_body::ArkBody::new(new_locals, cfg_id as u32);
+        nested.set_body(new_body);
+        let new_id = nested.get_method_sig_id()?;
+        self.registry.register_method(new_id, nested.clone());
+        let class_id = nested.get_declaring_class_id();
+        if class_id > 0 {
+            if let Some(mut cls) = self.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                let name = nested.get_name(&self.registry);
+                let is_static = nested.is_static();
+                let index = if is_static { &mut cls.static_method_name_index } else { &mut cls.method_name_index };
+                if let Some(ids) = index.get_mut(&name) {
+                    if !ids.contains(&new_id) {
+                        *ids = vec![new_id];
+                    }
+                }
+                self.registry.register_class(class_id, cls);
+            }
+        }
+        Some(new_id)
+    }
+
+    fn update_outer_call_sites(&mut self, outer_sig_id: u32, old_nested_id: u32, new_nested_id: u32, closure_local: u32) {
+        let outer = match self.registry.method_sig_canonicalizer.get_model(outer_sig_id as usize).cloned() {
+            Some(m) => m,
+            None => return,
+        };
+        let body = match outer.get_body() {
+            Some(b) => b.clone(),
+            None => return,
+        };
+        let cfg_id = match body.get_cfg() {
+            Some(c) => c as usize,
+            None => return,
+        };
+        let stmt_ids: Vec<u32> = self.cfgs[cfg_id].blocks.iter().flat_map(|b| b.stmts.iter().copied()).collect();
+        let nested_name = self.registry.method_sig_canonicalizer.get_model(old_nested_id as usize).map(|m| m.get_name(&self.registry)).unwrap_or_default();
+        let mut assigned_from_nested: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for &sid in &stmt_ids {
+            if let crate::base::ir::StmtKind::Assign { left, right } = &self.ir_arena.stmt(sid).kind {
+                let right_name = match self.ir_arena.value(*right) { crate::base::ir::ValueData::Local(l) => l.name.as_str(), _ => "" };
+                if right_name == nested_name {
+                    if let crate::base::ir::ValueData::Local(l) = self.ir_arena.value(*left) {
+                        assigned_from_nested.insert(l.name.clone());
+                    }
+                }
+            }
+        }
+        for sid in stmt_ids {
+            let invoke_value = match self.ir_arena.stmt(sid).kind {
+                crate::base::ir::StmtKind::Invoke { invoke_expr } => Some(invoke_expr),
+                crate::base::ir::StmtKind::Assign { right, .. } => Some(right),
+                _ => None,
+            };
+            let iv = match invoke_value {
+                Some(v) => v,
+                None => continue,
+            };
+            let matches = match self.ir_arena.value(iv) {
+                crate::base::ir::ValueData::PtrInvokeExpr { ptr, invoke } => {
+                    let ptr_id = *ptr;
+                    let sig_match = invoke.method_sig_id == old_nested_id as i32;
+                    let ptr_func_match = match self.ir_arena.value(ptr_id) {
+                        crate::base::ir::ValueData::Local(l) => match self.registry.type_canonicalizer.get(l.type_id) {
+                            Some(crate::base::r#type::TypeData::Function { method_sig_id, .. }) => method_sig_id == old_nested_id as i32,
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    let name_chain_match = assigned_from_nested.contains(&match self.ir_arena.value(ptr_id) {
+                        crate::base::ir::ValueData::Local(l) => l.name.clone(),
+                        _ => String::new(),
+                    });
+                    ptr_func_match || sig_match || name_chain_match
+                }
+                crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } | crate::base::ir::ValueData::StaticInvokeExpr { invoke } => {
+                    invoke.method_sig_id == old_nested_id as i32
+                }
+                _ => false,
+            };
+            if matches {
+                if let crate::base::ir::ValueData::PtrInvokeExpr { invoke, .. } | crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } | crate::base::ir::ValueData::StaticInvokeExpr { invoke } = self.ir_arena.value_mut(iv) {
+                    invoke.method_sig_id = new_nested_id as i32;
+                    invoke.temp_method_sig_id = None;
+                    invoke.args.insert(0, closure_local);
+                }
+            }
+        }
+        let closure_name = match self.ir_arena.value(closure_local) {
+            crate::base::ir::ValueData::Local(l) => l.name.clone(),
+            _ => return,
+        };
+        let mut new_locals = body.get_locals().clone();
+        new_locals.insert(closure_name, closure_local);
+        let new_body = crate::model::ark_body::ArkBody::new(new_locals, cfg_id as u32);
+        let mut outer_mut = outer;
+        outer_mut.set_body(new_body);
+        self.registry.register_method(outer_sig_id, outer_mut);
+    }
+
+    fn update_or_add_default_constructors(&mut self) {
+        let class_count = self.registry.class_sig_canonicalizer.size();
+        for id in 0..class_count {
+            let mut cls = match self.registry.class_sig_canonicalizer.get_model(id).cloned() {
+                Some(c) => c,
+                None => continue,
+            };
+            let file_id = cls.get_declaring_file_id();
+            let is_library = if file_id >= 0 {
+                self.registry.file_sig_canonicalizer.get_model(file_id as usize).map(|f| !f.is_project_file()).unwrap_or(true)
+            } else {
+                true
+            };
+            let mut super_visited = std::collections::HashSet::new();
+            crate::model::builder::ark_method_builder::ensure_super_constructors(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &cls, &mut super_visited);
+            if crate::model::builder::ark_method_builder::need_default_constructor(&self.registry, &cls, is_library) {
+                crate::model::builder::ark_method_builder::build_default_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &mut cls);
+                self.registry.register_class(cls.get_class_sig_id(), cls.clone());
+            }
+            if cls.is_default_ark_class(&self.registry) {
+                continue;
+            }
+            if let Some(ctor) = cls.get_method_with_name(&self.registry, crate::common::ts_const::CONSTRUCTOR_NAME) {
+                crate::model::builder::ark_method_builder::replace_super_2_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
+                crate::model::builder::ark_method_builder::add_init_in_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
+            }
+        }
+    }
+
+    pub fn build_scene_sdk_only(&mut self, config: &SceneConfig) {
+        self.project_name = config.get_target_project_name().to_string();
+        self.real_project_dir = std::fs::canonicalize(config.get_target_project_directory())
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|_| config.get_target_project_directory().to_string());
+        self.options = config.options.clone();
+        self.include_dirs = config.include_dirs.clone();
+        self.parse_project_configs();
+        self.build_sdk_stage(config);
+        crate::common::sdk_inference::infer_sdk_signature_parameters(&mut self.registry);
+        self.registry.mark_project_file_boundary();
+    }
+
+    fn parse_project_configs(&mut self) {
+        let build_profile = Path::new(&self.real_project_dir).join("build-profile.json5");
+        if build_profile.exists() {
+            if let Ok(text) = std::fs::read_to_string(&build_profile) {
+                let v = crate::json5::parse_json5(&text);
+                self.set_es_version(&v);
+                if let Some(modules) = v["modules"].as_array() {
+                    for m in modules {
+                        let name = m["name"].as_str().unwrap_or("");
+                        let src_path = m["srcPath"].as_str().unwrap_or("");
+                        if name.is_empty() || src_path.is_empty() {
+                            continue;
+                        }
+                        let resolved = Path::new(&self.real_project_dir).join(src_path);
+                        let resolved = std::fs::canonicalize(&resolved).unwrap_or(resolved);
+                        self.module_path2name_map.insert(resolved.to_string_lossy().to_string(), name.to_string());
+                        let oh_pkg = resolved.join("oh-package.json5");
+                        if oh_pkg.exists() {
+                            if let Ok(txt) = std::fs::read_to_string(&oh_pkg) {
+                                let pv = crate::json5::parse_json5(&txt);
+                                if let Some(pkg_name) = pv["name"].as_str() {
+                                    if !pkg_name.is_empty() {
+                                        self.registry.module_name2path_map.insert(pkg_name.to_string(), resolved.to_string_lossy().to_string());
+                                        let entry = pv["types"].as_str().filter(|s| !s.is_empty()).or_else(|| pv["main"].as_str().filter(|s| !s.is_empty()));
+                                        if let Some(entry) = entry {
+                                            self.registry.module_name2main_map.insert(pkg_name.to_string(), entry.to_string());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let oh_package = Path::new(&self.real_project_dir).join("oh-package.json5");
+        if oh_package.exists() {
+            if let Ok(text) = std::fs::read_to_string(&oh_package) {
+                let v = crate::json5::parse_json5(&text);
+                if let Some(overrides) = v["overrides"].as_object() {
+                    for (k, val) in overrides {
+                        if let Some(s) = val.as_str() {
+                            self.overrides.insert(k.clone(), s.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn set_es_version(&mut self, build_profile: &serde_json::Value) {
+        let mut version: Option<String> = None;
+        if let Some(products) = build_profile["app"]["products"].as_array() {
+            let access = |p: &serde_json::Value| -> Option<String> {
+                p["buildOption"]["arkOptions"]["tscConfig"]["targetESVersion"].as_str().map(|s| s.to_string())
+            };
+            if let Some(default_product) = products.iter().find(|p| p["name"].as_str() == Some("default")) {
+                version = access(default_product);
+            }
+            if version.is_none() {
+                version = products.iter().find_map(access);
+            }
+        }
+        let version = version.unwrap_or_else(|| "ES2021".to_string());
+        if version == "ES2017" || version == "ES2021" {
+            self.es_version = version;
+        }
+    }
+
+    fn build_sdk_stage(&mut self, config: &SceneConfig) {
+        if self.options.enable_built_in {
+            let entry = crate::sdk::es_version_entry(&self.es_version);
+            for (name, content) in crate::sdk::fetch_built_in_files_with_entry(entry) {
+                let mut ark_file = ArkFile::new(get_file_language(&name));
+                ark_file.set_file_signature(&mut self.registry, &FileSignature::new(crate::sdk::BUILT_IN_NAME, &name));
+                ark_file.set_project_file(false);
+                let (ast, root) = arkts_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+                crate::base::position::clear_line_starts_cache();
+                let utf16: Vec<u16> = content.encode_utf16().collect();
+                let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
+                let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
+                    for &id in reg_file.get_top_class_sig_ids() {
+                        ark_file.top_class_sig_ids.insert(id);
+                    }
+                }
+                self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
+                crate::sdk::load_global_api(&mut self.registry, &ark_file);
+            }
+        }
+        for sdk in &config.sdks_obj {
+            if sdk.name == crate::sdk::BUILT_IN_NAME || !sdk.module_name.is_empty() {
+                continue;
+            }
+            self.build_sdk(&sdk.name, &sdk.path);
+        }
+    }
+
+    fn build_sdk(&mut self, sdk_name: &str, sdk_path: &str) {
+        let sdk_path_norm = std::fs::canonicalize(sdk_path).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| sdk_path.to_string());
+        let files = crate::utils::get_all_files::get_all_files(&sdk_path_norm, &self.options.support_file_exts, &self.options.ignore_file_names);
+        for file in files {
+            let lang = get_file_language(&file);
+            if lang == crate::model::ark_file::language::CXX {
+                continue;
+            }
+            let relative = path_relative(&sdk_path_norm, &file);
+            let mut ark_file = ArkFile::new(lang);
+            ark_file.set_file_path(&file);
+            ark_file.set_project_dir(&sdk_path_norm);
+            ark_file.set_file_signature(&mut self.registry, &FileSignature::new(sdk_name, &relative));
+            ark_file.set_project_file(false);
+            let is_ets = relative.ends_with(".ets");
+            let is_common = relative == "component/common.d.ts";
+            if let Ok(content) = std::fs::read_to_string(&file) {
+                let script_kind = if is_ets { 8 } else { 3 };
+                let components: Vec<String> = if is_ets { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+                let (ast, root) = arkts_parser::parser::parse_with_full_options(&file, &content, 99, script_kind, components, String::new(), String::new(), Vec::new());
+                crate::base::position::clear_line_starts_cache();
+                let utf16: Vec<u16> = content.encode_utf16().collect();
+                let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
+                let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
+                    for &id in reg_file.get_top_class_sig_ids() {
+                        ark_file.top_class_sig_ids.insert(id);
+                    }
+                }
+                self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
+                if crate::sdk::is_global_path(&file, &self.options.sdk_global_folders) {
+                    crate::sdk::load_global_api(&mut self.registry, &ark_file);
+                }
+                if is_common {
+                    if let Some(crate::common::registry::SdkGlobal::Class(common_cid)) = crate::sdk::get_sdk_global(&self.registry, "CommonMethod") {
+                        if let Some(mut common_cls) = self.registry.class_sig_canonicalizer.get_model(common_cid as usize).cloned() {
+                            let void_id = self.registry.void_type_id();
+                            let sub = crate::model::ark_signature::MethodSubSignature::new(crate::model::builder::ark_signature_builder::COMPONENT_POP_FUNCTION, Vec::new(), void_id, false);
+                            let sig = crate::model::ark_signature::MethodSignature::new(common_cid, sub, None);
+                            let mut mtd = crate::model::ark_method::ArkMethod::new(common_cid);
+                            mtd.set_implementation_signature(&mut self.registry, sig);
+                            mtd.set_generated(true);
+                            common_cls.add_method(&mut self.registry, &mtd);
+                            self.registry.register_class(common_cid, common_cls);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn pre_register_components(&mut self, config: &SceneConfig) {
+        for project_file in config.get_project_files() {
+            let ext = extname(project_file);
+            if !self.options.support_file_exts.iter().any(|e| e == &ext) {
+                continue;
+            }
+            let relative = path_relative(&self.real_project_dir, project_file);
+            if relative.starts_with("..") || Path::new(&relative).is_absolute() {
+                continue;
+            }
+            let source_text = match std::fs::read_to_string(project_file) {
+                Ok(t) => t,
+                Err(_) => continue,
+            };
+            let script_kind = if ext == ".ets" { 8 } else { 3 };
+            let components: Vec<String> = if ext == ".ets" { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+            let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
+            let extend_components: Vec<(String, String)> = if ext == ".ets" {
+                crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter()
+                    .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
+                    .map(|n| (n.to_string(), format!("{}Attribute", n)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let (ast, root) = arkts_parser::parser::parse_with_full_options(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+            crate::base::position::clear_line_starts_cache();
+            let utf16: Vec<u16> = source_text.encode_utf16().collect();
+            let statements = ast.get(root).nodes_field("statements");
+            for &child in &statements {
+                if !matches!(ast.get(child).kind, 264 | 265) {
+                    continue;
+                }
+                let decorators = crate::model::builder::builder_utils::build_decorators(&ast, child, &utf16);
+                if !decorators.iter().any(|d| crate::model::ark_base_model::COMPONENT_DECORATORS.contains(&d.get_kind())) {
+                    continue;
+                }
+                let name = ast.get(child).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("")).unwrap_or("");
+                if name.is_empty() || name.starts_with('%') {
+                    continue;
+                }
+                self.registry.custom_component_map.insert(name.to_string(), ClassSignature::new(name, 0, None));
+            }
+        }
+    }
+
+    fn build_project_file(&mut self, project_file: &str) {
+        let ext = extname(project_file);
+        if !self.options.support_file_exts.iter().any(|e| e == &ext) {
+            return;
+        }
+        let relative = path_relative(&self.real_project_dir, project_file);
+        if relative.starts_with("..") || Path::new(&relative).is_absolute() {
+            return;
+        }
+        let sig = FileSignature::new(&self.project_name, &relative);
+        let existing = self.registry.file_sig_canonicalizer.get_existing_id(&sig);
+        if existing >= 0 && self.registry.file_sig_canonicalizer.get_model(existing as usize).is_some() {
+            return;
+        }
+        let source_text = match std::fs::read_to_string(project_file) {
+            Ok(t) => t,
+            Err(_) => return,
+        };
+        let script_kind = if ext == ".ets" { 8 } else { 3 };
+        let components: Vec<String> = if ext == ".ets" { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+        let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
+        let extend_components: Vec<(String, String)> = if ext == ".ets" {
+            crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter()
+                .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
+                .map(|n| (n.to_string(), format!("{}Attribute", n)))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let (ast, root) = arkts_parser::parser::parse_with_full_options(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        crate::base::position::clear_line_starts_cache();
+        let utf16: Vec<u16> = source_text.encode_utf16().collect();
+        let mut ark_file = ArkFile::new(get_file_language(project_file));
+        ark_file.set_file_path(project_file);
+        ark_file.set_project_dir(&self.real_project_dir);
+        ark_file.set_file_signature(&mut self.registry, &sig);
+        let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
+        let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+        self.registry.defer_class_bodies = true;
+        self.registry.defer_function_bodies = true;
+        build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+        self.registry.defer_class_bodies = false;
+        self.registry.defer_function_bodies = false;
+        if self.options.enable_method_body_build {
+            self.build_default_method_body(&ast, root, &utf16, &mut ark_file, this_type_id);
+        }
+        let deferred_functions = std::mem::take(&mut self.registry.deferred_function_bodies);
+        if !deferred_functions.is_empty() {
+            if let Some(mut default_cls) = ark_file.get_default_class(&self.registry) {
+                for (node, mut mtd) in deferred_functions {
+                    crate::model::builder::ark_method_builder::build_deferred_method_body(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, node, &utf16, &mut default_cls, this_type_id, &mut mtd);
+                }
+                self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
+            }
+        }
+        crate::model::builder::ark_class_builder::build_deferred_class_bodies(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, &utf16);
+        ark_file.set_project_file(true);
+        if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
+            for &id in reg_file.get_top_class_sig_ids() {
+                ark_file.top_class_sig_ids.insert(id);
+            }
+            if reg_file.anonymous_class_number > ark_file.anonymous_class_number {
+                ark_file.anonymous_class_number = reg_file.anonymous_class_number;
+            }
+        }
+        self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
+        self.built_file_order.push(ark_file.get_file_sig_id());
+    }
+
+    fn build_default_method_body(&mut self, ast: &arkts_parser::ast::Arena, root: arkts_parser::ast::NodeId, text: &[u16], ark_file: &mut ArkFile, this_type_id: u32) {
+        let default_cls = match ark_file.get_default_class(&self.registry) {
+            Some(c) => c,
+            None => return,
+        };
+        let mut default_cls = default_cls;
+        let default_method_sig_id = match default_cls.default_method_sig_id {
+            Some(id) => id,
+            None => return,
+        };
+        let mut method = match self.registry.method_sig_canonicalizer.get_model(default_method_sig_id as usize) {
+            Some(m) => m.clone(),
+            None => return,
+        };
+        let statements = ast.get(root).nodes_field("statements");
+        let mut cb = CfgBuilder::new();
+        cb.declaring_method_sig_id = Some(default_method_sig_id);
+        cb.line_starts = crate::base::position::build_line_starts(text);
+        cb.build_statement_graph(&statements, ast, text);
+        let (cfg, locals, globals) = cb.build_cfg(&mut self.ir_arena, &mut self.registry, ast, text, &[], this_type_id);
+        let cfg_id = self.cfgs.len() as u32;
+        self.cfgs.push(cfg);
+        let nested = std::mem::take(&mut cb.nested_methods);
+        let nested_classes = std::mem::take(&mut cb.nested_classes);
+        wire_nested_into_class(&mut self.registry, &mut self.cfgs, &mut default_cls, nested, nested_classes);
+        crate::model::builder::ark_class_builder::sync_class_methods_from_registry(&mut self.registry, &mut default_cls);
+        self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
+        let body = crate::model::ark_body::ArkBody::new(locals, cfg_id);
+        method.set_body(body);
+        method.captured_globals = globals;
+        self.registry.register_method(default_method_sig_id, method);
+    }
+}
+
+fn path_relative(from: &str, to: &str) -> String {
+    let from_path = Path::new(from);
+    let to_path = Path::new(to);
+    let mut from_components = from_path.components().peekable();
+    let mut to_components = to_path.components().peekable();
+    while let (Some(f), Some(t)) = (from_components.peek(), to_components.peek()) {
+        if f == t {
+            from_components.next();
+            to_components.next();
+        } else {
+            break;
+        }
+    }
+    let mut result = std::path::PathBuf::new();
+    for _ in from_components {
+        result.push("..");
+    }
+    for component in to_components {
+        result.push(component);
+    }
+    result.to_string_lossy().to_string()
+}

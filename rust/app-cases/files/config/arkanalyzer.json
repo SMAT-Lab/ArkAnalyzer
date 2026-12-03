@@ -1,0 +1,44 @@
+{
+  "supportFileExts": [
+    ".ets",
+    ".ts",
+    ".js",
+    ".d.ets",
+    ".d.ts"
+  ],
+  "languages": {
+    "arkts": {
+      "enabled": false,
+      "extensions": [".ets", ".ts", ".js", ".d.ets", ".d.ts"]
+    },
+    "cpp": {
+      "enabled": false,
+      "sourceExtensions": [".cc", ".cpp", ".cxx", ".c", ".c++"],
+      "headerExtensions": [".hpp", ".h", ".hxx", ".hh"],
+      "maxParallelProcesses": -1,
+      "maxPendingAstResults": -1,
+      "logAstInfo": false
+    }
+  },
+  "enableLeadingComments": false,
+  "enableBuiltIn": true,
+  "enableOhModulesBody": false,
+  "saveSourceCodeByDefault": false,
+  "enableMethodBodyBuild": true,
+  "ignoreFileNames": [
+    "node_modules",
+    "build-tools",
+    "hvigorfile.ts",
+    "hvigorfile.js",
+    "hvigor-wrapper.js",
+    "build",
+    ".cxx",
+    ".test",
+    ".preview"
+  ],
+  "sdkGlobalFolders": [
+    "component",
+    "@internal"
+  ],
+  "tsconfig": "tsconfig.json"
+}

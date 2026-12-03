@@ -1,0 +1,19 @@
+node:internal/util/parse_args/parse_args:383
+        throw new ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL(token.value);
+        ^
+
+TypeError [ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL]: Unexpected argument 'ir'. This command does not take positional arguments
+    at node:internal/util/parse_args/parse_args:383:15
+    at Array.forEach (<anonymous>)
+    at parseArgs (node:internal/util/parse_args/parse_args:374:3)
+    at Object.<anonymous> (/home/redx/Projects/aa-rust-poc/rust/app-cases/harness/dump_ir.js:21:20)
+    at Module._compile (node:internal/modules/cjs/loader:1872:14)
+    at Object..js (node:internal/modules/cjs/loader:2003:10)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5) {
+  code: 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL'
+}
+
+Node.js v24.19.0

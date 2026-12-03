@@ -18,17 +18,17 @@ import { Scene } from '../../src';
 import { Logger, LOG_LEVEL, LOG_MODULE_TYPE } from '../../src';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.TOOL, 'APPTEST');
-Logger.configure('', LOG_LEVEL.ERROR, LOG_LEVEL.INFO, false);
+Logger.configure('out/apptest.log', LOG_LEVEL.ERROR, LOG_LEVEL.INFO, false);
 
 let config: SceneConfig = new SceneConfig();
 
 // build from json
-config.buildFromJson('./tests/resources/AppTestConfig.json');
+config.buildFromJson('./tests/resources/AppTestConfig.local.json');
 function runScene4Json(config: SceneConfig) {
     let projectScene: Scene = new Scene();
-    projectScene.buildBasicInfo(config);
-    projectScene.buildScene4HarmonyProject();
-    projectScene.inferTypes();
+    // projectScene.buildBasicInfo(config);
+    projectScene.buildSceneFromProjectDir(config);
+    projectScene.inferTypes(2);
     logger.info('runScene4Json exit.');
 }
 runScene4Json(config);

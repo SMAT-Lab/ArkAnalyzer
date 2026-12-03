@@ -1,0 +1,47 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "dump-ir",
+  "run": [
+    "node",
+    "--max-old-space-size=4096",
+    "rust/app-cases/harness/dump_ir.js"
+  ],
+  "normalize": [
+    "timestamps"
+  ],
+  "normalizers": {
+    "logts": "\\[\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d+\\]",
+    "pid": "\\[\\d+\\] \\[ArkAnalyzer\\]"
+  },
+  "timeout_secs": 180,
+  "fresh": [
+    "tests/resources",
+    "config",
+    "node_modules/ohos-typescript"
+  ],
+  "recorded": [
+    "example-001-cg",
+    "example-002-cg",
+    "example-003-cg",
+    "example-004-ir",
+    "example-005-ir",
+    "example-006-ir",
+    "scene-main-text",
+    "scene-main-json",
+    "scene-main-dot",
+    "scene-main-noinfer",
+    "type-text",
+    "reversetopo-text",
+    "save-text",
+    "infertype-text",
+    "scene-config-text",
+    "err-missing-project",
+    "err-bad-config",
+    "err-bad-format",
+    "err-no-args",
+    "photos-project-text",
+    "photos-config-text",
+    "photos-project-noinfer",
+    "photos-config-noinfer"
+  ]
+}
