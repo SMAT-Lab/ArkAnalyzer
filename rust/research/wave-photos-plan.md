@@ -149,6 +149,19 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 ## problem 1 重定性（2026-12-02，explore 取证 + 实证）
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
+## 性能专项内存诊断（2026-12-03，MEMDIAG 计数，release perf_scene 仪表测后回退）
+sbe 计数：formal class=82895 method=471140 field=274653 ns=617 file=11275；**temp class=399530 method=1792815 field=834267（temp 总 3.03M=formal 3.65×，无去重无 retire）**；type=593325 **values=10633297 stmts=5486509** cfgs=403626；cfg_blocks=707837 **stmt_to_block=5396602** removed_blocks=26102。photos：temp method=194315 values=1415678 stmts=755627 stmt_to_block=738203。
+粗估（计数×典型字节，非实测）：sbe values~811MB(18%)+stmts~502MB(11%)+temp_method~342MB(8%)+formal_method~270MB(6%)+stmt_to_block~165MB(4%)+temp_field/class~153MB，7项合计~2.2GB(50% RSS 4.35GiB)。**最大头=IrArena values/stmts（~1.3GB）**。
+**关键洞察**：①SDK/built-in IR 从不 dump（dump 仅 first_project_file_sig_id 起项目文件）却全量常驻 arena→跳过 SDK 方法体 IR 生成（仅留签名供解析）可大幅削 arena，需验证项目 IR 不依赖 SDK 体（noinfer 项目 invoke 引 SDK 签名非体）。②temp 签名 identity_sig_key=-temp_id-1（registry:272）→dedup 改类型 intern→IR-unsafe；IR-safe 路径=Rc<S> 内容共享（distinct id 保持，重复内容共享堆）。③stmt_to_block 每 stmt 一条 HashMap（5.4M），若 dump 不用可 build 后清。④无 String interning。**内存攻坚候选排序：SDK 体跳过（最大）> stmt_to_block 清理 > temp Rc 共享 > String interning**。日志 memdiag_{photos,sbe}.log。
+
+## 性能专项 item133-135：只读借用 + hash 免 Vec（2026-12-03，IR 零变化 eq168≡eq167，309/0，commit fa6ddcae）
+item133 property_access 字段查找内联（probe FieldSignature+get_existing_id+get_model 借用，免 base_class ArkClass 克隆+ArkField 克隆；原 get_field_with_name 需 &mut reg 与借用冲突故内联复现）；item134 build_array_method_signature scoped 借用提取 sig（免 builtin Array ArkClass 克隆）；item135 hash_string32 改 encode_utf16().peekable() 迭代免临时 Vec（hash 值逐字不变）。
+| 靶 | TS | item132 | item133-135 | vs item132 | vs TS |
+|---|---|---|---|---|---|
+| photos | 9.20s | 3.26s/0.795GiB | **3.06s/0.816GiB** | +6.1% | **3.01×快** |
+| sbe(user稳定口径) | 55.33s(wall) | 21.14s(user) | **21.57s(user)** | CPU持平 | wall受swap污染见下 |
+gdb photos(46样本)：ArkClass::clone incl 1/46、ArkField::clone 0、hash_string32/encode_utf16 0 命中（克隆与 hash 分配已消除）；memcpy self 10.9%、mi_ incl 21.7%、utf16→String 8.7%、__readlink 6.5%、IndexMap get_index_of 6.5%。**sbe wall 中位 35.86s 受环境 swap 压力污染**（swap used 9GB，run2/3 system time 14-17s，major faults/FS inputs 波动），user time 三次稳定 21.35-21.65s 为准；photos 干净（0 faults）3.06s 可信。内存专项待诊断计数定位常驻主因。日志 perf_item135_{photos,sbe}_{1,2,3}.log、gdbprof_item135_photos.log。
+
 ## 性能专项 item132：sync_class_methods_from_registry 克隆消除（2026-12-03，IR 零变化 eq167≡eq166，309/0）
 头号克隆热点（gdb inclusive photos 39%/sbe 24%）。原每次 sync 克隆 1 完整 ArkClass + get_methods K 个完整 ArkMethod（含 body.locals IndexMap）+ get_method_with_name 再克隆 K 个仅判存在后丢弃；8 调用点覆盖每方法签名/体/每 property/每字段 initializer，累计 N×K 级。修复：scoped 只读借用提取 anon 号+方法(id,name)列表（IndexSet 去重保序），存在性检查 method_name_index.get+get_model.is_some() 借用复现（仅查非 static 索引，与原 get_method_with_name 一致），仅罕见缺失路径保留单次 cloned()+add_method。语义逐字保持。
 | 靶 | TS | items123-131 | item132 | 提速 | vs TS | 内存vsTS |
