@@ -203,6 +203,20 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 C customView over/under **10** ｜ E CFG goto/label **13** ｜ D newarray/union 序 **8** ｜ G 类型解析/签名打印 **7**（原9，2个SDK d.ts已修）｜ F 编号/创建序 **4** ｜ H 大差异/杂项 **6**。合计 48。下一靶点：C（形态最明确、双向单条件疑点）。
 
 ### C. customView over/under 双向（10）
+**两侧判定链已完整取证（explore，2026-12-03）——分解为两个独立子根因：**
+
+**判定入口对照**：两侧 CallExpression + Identifier callee 才做组件判定；property/element access callee **两侧都不判定**。EtsComponentExpression(kind220) 路径两侧均**无条件展开**（非系统组件名即展开）。
+- **TS**（ArkValueTransformer.ts:1258-1265 `isCustomViewCall`）：`ts.isCallExpression` → `new ClassSignature(callerName, this.declaringFile.getFileSigID())`（**调用者文件 id**）→ `ModelUtils.getClass(declaringMethod, sig)` → `cls?.hasComponentDecorator() ?? false`。
+  `ModelUtils.getClass`（ModelUtils.ts:293-317）五跳：①`scene.getClass(sig)` **精确签名**(name+fileSigID，非全局名字搜索) ②`getImportInfoBy(name)`→`findExportInfo`→`arkExport instanceof ArkClass` ③declaring class 的 namespace `getClassWithName` ④文件下全部 namespaces ⑤`file.getClassWithName(name)`。
+  **TS 的 ArkValueTransformer 完全不读 customComponentMap**（该 map 只被 ViewTree 读：Scene.ts:742-747 / ViewTreeBuilder.ts:1176-1184）；**TS 无预扫描**，`registerCustomComponent` 仅在 ArkClassBuilder.ts:288-291 的 class/struct build 时调用。
+- **Rust**（value_transformer.rs:613-618 `is_custom_view_call`）：①**`reg.custom_component_map.contains_key(callee_name)` 全局纯名字命中即 true**（TS 无此捷径）②`resolve_imported_class(name).has_component_decorator()`。
+  `resolve_imported_class`(:588-611) **只查 import 链**，缺 TS 的①精确签名/③namespace/④全 namespaces/⑤同文件类查找。
+  Rust 另有 **TS 没有的 `pre_register_components`**（scene.rs:53/711-755，扫全部 project file 顶层 264/265 声明，键=声明名、值=name-only stub），故 map 含全工程组件名。
+
+**子根因 1（under 3 文件，ImageEditorMain）＝模块入口解析缺 main**：`ImageEditorMain` 工程内**无声明**，是 `EditorMain` 的导出别名（browserCommonPhone/index.ets:17-20 `export { EditorMain as ImageEditorMain, ... } from '@oh-image-editor/editor-phone'`）；`EditorMain` 是 `@Component export struct`（editor_phone/.../enter/EditorPage.ets:148-149）。需两跳模块解析，第二跳包 `editor_phone/oh-package.json5` main=**`Index.ets`（大写 I）**，而 Rust `resolve_import_file` 候选只有小写 `index.ts/index.ets`（ark_method_builder.rs:453-454）→ 失败。TS 用 `modulePath.main`（ModelUtils.ts:1139；ModuleUtils `addDependModule` 取 `content.types || content.main`）。→ **item142 修法**：Registry.module_name2main_map + scene 读 types||main + resolve_import_file 模块根导入时以 dir.join(main) 为首候选。
+**子根因 2（over 7 文件）＝Rust 多出全局名字捷径**：LongPressHintsDialog（@CustomDialog struct，common/.../view/dialog/LongPressHintsDialog.ets:22-23）、ExportProgressDialog（@CustomDialog，editor_pc/phone 各一份 + imageEditor/common 第三份同名）、SwiperView（@Component，feature/browserlibrary/.../SwiperView.ets:66-67）均在工程内有声明 → Rust map 命中即展开；TS 走 getClass 链**解析失败**故不展开（基线为 staticinvoke）。**注意不可简单删捷径**：Rust resolve_imported_class 缺同文件/namespace 查找，删后会漏展开同文件组件调用。忠实修法＝以 TS getClass 五跳替换捷径。**具体是 TS 哪一跳失败尚未确定**（explore 明示只读静态阅读无法判定，需 TS 侧运行期取证）；线索：over 样例调用点全部在**字段初始化器内 `builder: X({...})`**（CustomDialogController），导入含 `import lazy`、模块路径 `@ohos/common/...`、以及含字面 `...` 段的相对路径（SwiperView）。
+**两侧输出签名一致**：展开用的类签名都是 name-only stub（TS ArkSignatureBuilder.ts:47-57 `ClassSignature(name,0)`；Rust value_transformer.rs:861/1000），故 IR 均为 `@%unk/%unk`；`View.create` 两侧都是 stub（TS ModelUtils.ts:83-91；Rust component_method_sig:1000-1004），**不存在 get_sdk_global("View")**；`View.pop` 才查 CommonMethod。builder 第二实参仅 EtsComponentExpression 带 body/builder 字段时追加（TS:560-568 / Rust:877-881）。
+**IR 事实**：4 个组件名在两侧**调用点**全部 `@%unk/%unk`，具体文件前缀只出现在各自声明文件的 .ets.ir 内。
 **over（Rust 展开 new+constructor+View.create，TS 保持 staticinvoke %unk.X()）7**：ActionBarButton / ToolBar / ActionButton / SelectionAction（LongPressHintsDialog）、TopNavBar / TopToolbar（ExportProgressDialog）、SelectPhotoBrowserView（SwiperView）。
 **under（Rust 保持 staticinvoke，TS 展开 new+ctor+View.create）3**：PhotoBrowserView / PhotoBrowserComponent / ThirdSelectBrowserView（ImageEditorMain）。
 - browserCommon/src/main/ets/default/view/actionbar/ActionBarButton.ets.ir
