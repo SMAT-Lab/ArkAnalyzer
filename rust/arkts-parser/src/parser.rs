@@ -343,9 +343,10 @@ impl Parser {
             117 => self.parse_with_statement(),
             108 => self.parse_switch_statement(),
             112 | 83 | 97 => self.parse_try_statement(),
-            101 => self.parse_import_declaration(),
+            101 if !self.look_ahead(|p| { p.next_token(); p.token() == 20 }) => self.parse_import_declaration(),
             161 if self.look_ahead(|p| { p.next_token(); p.token() == 18 }) => self.parse_declaration(),
-            84 | 85 | 119 | 155 | 93 | 143 | 144 | 59 | 133 | 137 | 127 | 122 | 123 | 124 | 125 | 147 | 128 | 163 | 86 | 94 => self.parse_declaration(),
+            155 if self.look_ahead(|p| { p.next_token(); p.token() == 79 }) => self.parse_declaration(),
+            84 | 85 | 119 | 93 | 143 | 144 | 59 | 133 | 137 | 127 | 122 | 123 | 124 | 125 | 147 | 128 | 163 | 86 | 94 => self.parse_declaration(),
             _ => self.parse_expression_or_labeled_statement(),
         }
     }
@@ -3106,7 +3107,8 @@ impl Parser {
             self.set_nodes(id, "modifiers", modifiers);
         }
         self.set_node(id, "name", Some(name));
-        self.set_node(id, "questionToken", question.or(exclamation));
+        self.set_node(id, "questionToken", question);
+        self.set_node(id, "exclamationToken", exclamation);
         self.set_node(id, "type", ty);
         self.set_node(id, "initializer", init);
         self.finish(id, pos)

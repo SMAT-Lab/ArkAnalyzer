@@ -1051,3 +1051,54 @@ fn closure_name_chain_call_site() {
     assert!(ir.contains("%closures0"), "closure call-site must have %closures0 arg after name-chain matching:\n{}", ir);
     assert!(!ir.contains("%unk.fn()"), "closure call-site must resolve nested method signature (not unclear):\n{}", ir);
 }
+
+#[test]
+fn definite_assignment_exclamation_flag() {
+    let src = "class Foo<T> {\n  private data!: T;\n  private opt?: T;\n}\n";
+    let (mut scene, root) = build_project("excl_flag", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("data!: T"), "definite assignment must print `!`:\n{}", ir);
+    assert!(ir.contains("opt?: T"), "optional must print `?`:\n{}", ir);
+    assert!(!ir.contains("data?: T"), "definite assignment must not print `?`:\n{}", ir);
+}
+
+#[test]
+fn statement_position_dynamic_import() {
+    let src = "class C {\n  m() {\n    import('./mod').then((ns) => { console.log(ns); });\n  }\n}\n";
+    let (mut scene, root) = build_project("stmt_import", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("ptrinvoke import<"), "statement-position import() must produce ptrinvoke import:\n{}", ir);
+    assert!(!ir.contains("instanceinvoke .<"), "dynamic import .then must have a non-empty receiver:\n{}", ir);
+}
+
+#[test]
+fn type_identifier_assignment_not_alias() {
+    let src = "class C {\n  m() {\n    let type = 'system';\n    type = 'other';\n    this.set(type);\n  }\n}\n";
+    let (mut scene, root) = build_project("type_ident", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("type = 'other'"), "`type` as variable name must produce an assignment:\n{}", ir);
+    assert!(!ir.contains("= ThisType"), "`type = ...` must not be parsed as a type alias:\n{}", ir);
+}
+
+#[test]
+fn named_tuple_member_resolves_underlying_type() {
+    let src = "type T = [a: string, b?: number];\n";
+    let (mut scene, root) = build_project("named_tuple", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("#T = [string, number]"), "named tuple members must resolve to underlying types:\n{}", ir);
+    assert!(!ir.contains("[Unknown"), "named tuple must not produce capital Unknown placeholder:\n{}", ir);
+}
+
+#[test]
+fn constructor_type_resolves_unknown() {
+    let src = "type Ctor = new () => void;\n";
+    let (mut scene, root) = build_project("ctor_type", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("#Ctor = unknown"), "constructor type must resolve to lowercase unknown:\n{}", ir);
+    assert!(!ir.contains("#Ctor = Unknown"), "constructor type must not produce capital Unknown:\n{}", ir);
+}

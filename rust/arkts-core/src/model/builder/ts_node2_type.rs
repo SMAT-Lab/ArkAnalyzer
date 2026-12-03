@@ -269,6 +269,11 @@ pub fn ts_node2_type(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u1
         184 => build_type_from_function_type(reg, arena, node, text, ctx),
         198 => build_type_from_type_operator(reg, arena, node, text, ctx),
         186 => build_type_from_type_query(reg, arena, node, text, ctx),
+        202 => {
+            let inner = n.node_field("type").unwrap();
+            ts_node2_type(reg, arena, inner, text, ctx, None)
+        }
+        185 => reg.unknown_type_id(),
         _ => build_type_from_pre_str(reg, syntax_kind_name(n.kind)),
     }
 }

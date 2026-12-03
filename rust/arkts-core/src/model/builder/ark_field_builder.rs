@@ -77,13 +77,13 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
         let class_sig = cls.get_signature(reg).clone();
         field_type_id = reg.class_type_id(&class_sig, None);
     }
+    if kind == 171 && ast.get(member).node_field("exclamationToken").is_some() {
+        field.set_exclamation_token(true);
+    }
     let is_static = field.is_static();
     let field_sig = FieldSignature::new_class(&field_name, cls.get_class_sig_id(), field_type_id, is_static, None);
     field.set_signature(reg, &field_sig);
 
-    if kind == 171 && ast.get(member).node_field("exclamationToken").is_some() {
-        field.set_exclamation_token(true);
-    }
     cls.add_field(&field);
     field
 }
