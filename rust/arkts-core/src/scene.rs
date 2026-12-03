@@ -584,6 +584,10 @@ impl Scene {
                                 if let Some(pkg_name) = pv["name"].as_str() {
                                     if !pkg_name.is_empty() {
                                         self.registry.module_name2path_map.insert(pkg_name.to_string(), resolved.to_string_lossy().to_string());
+                                        let entry = pv["types"].as_str().filter(|s| !s.is_empty()).or_else(|| pv["main"].as_str().filter(|s| !s.is_empty()));
+                                        if let Some(entry) = entry {
+                                            self.registry.module_name2main_map.insert(pkg_name.to_string(), entry.to_string());
+                                        }
                                     }
                                 }
                             }

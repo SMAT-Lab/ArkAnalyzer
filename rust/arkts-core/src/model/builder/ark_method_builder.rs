@@ -427,6 +427,7 @@ pub(crate) fn find_class_in_file(reg: &Registry, file: &crate::model::ark_file::
 }
 
 pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model::ark_file::ArkFile, from: &str) -> Option<crate::model::ark_file::ArkFile> {
+    let mut module_main: Option<std::path::PathBuf> = None;
     let joined = if from.starts_with('.') {
         let parent = std::path::Path::new(declaring_file.get_absolute_file_path()).parent()?;
         parent.join(from)
@@ -441,9 +442,18 @@ pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model:
         }
         let (len, dir) = best?;
         let rest = from[len..].strip_prefix('/').unwrap_or(&from[len..]);
+        if rest.is_empty() {
+            if let Some(main) = reg.module_name2main_map.get(&from[..len]) {
+                module_main = Some(std::path::Path::new(dir).join(main));
+            }
+        }
         std::path::Path::new(dir).join(rest)
     };
-    let candidates = [
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(m) = module_main {
+        candidates.push(m);
+    }
+    candidates.extend([
         std::path::PathBuf::from(format!("{}.ts", joined.display())),
         std::path::PathBuf::from(format!("{}.ets", joined.display())),
         std::path::PathBuf::from(format!("{}.d.ts", joined.display())),
@@ -453,7 +463,7 @@ pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model:
         joined.join("index.ts"),
         joined.join("index.ets"),
         joined.clone(),
-    ];
+    ]);
     let size = reg.file_sig_canonicalizer.size();
     for cand in &candidates {
         if let Ok(canon) = std::fs::canonicalize(cand) {

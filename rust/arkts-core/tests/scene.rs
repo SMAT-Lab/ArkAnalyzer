@@ -45,3 +45,23 @@ fn namespace_anonymous_class_number_is_namespace_scoped() {
     let n = ir.lines().filter(|l| l.starts_with("  object %AC0$")).count();
     assert_eq!(n, 2, "each namespace should have its own anonymous class counter starting at 0:\n{}", ir);
 }
+
+#[test]
+fn module_main_entry_resolves_export_alias_component() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/moduleMainEntry");
+    let mut config = arkts_core::config::SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = arkts_core::scene::Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let start = scene.registry.first_project_file_sig_id();
+    assert!(start >= 0, "no project file built");
+    let size = scene.registry.file_sig_canonicalizer.size() as i32;
+    let mut ir = String::new();
+    for id in start..size {
+        if let Some(f) = scene.registry.file_sig_canonicalizer.get_model(id as usize).cloned() {
+            ir.push_str(&arkts_core::save::dump_file_to_ir(&mut scene, &f));
+        }
+    }
+    assert!(ir.contains("new @%unk/%unk: Alias"), "export-alias component via package main entry not expanded:\n{}", ir);
+    assert!(!ir.contains("%unk.Alias()"), "export-alias component fell back to staticinvoke:\n{}", ir);
+}
