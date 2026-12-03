@@ -1172,3 +1172,13 @@ fn object_literal_field_type_from_instanceof() {
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("isSupportTrashMsg: boolean"), "object literal field from instanceof must carry boolean type:\n{}", ir);
 }
+
+#[test]
+fn generic_arrow_static_field_initializer() {
+    let src = "export class PromiseUtil {\n  public static withResolvers = <T>() => {\n    let resolve: (data: T) => void = (data: T) => {};\n    return { resolve };\n  };\n}\n";
+    let (mut scene, root) = build_project("generic_arrow", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("%statInit<T>"), "generic arrow static field must build a %statInit<T> method:\n{}", ir);
+    assert!(ir.contains("static withResolvers:"), "generic arrow static field must carry a method type:\n{}", ir);
+}

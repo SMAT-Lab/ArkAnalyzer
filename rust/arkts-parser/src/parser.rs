@@ -1191,7 +1191,7 @@ impl Parser {
     }
 
     fn try_parse_parenthesized_arrow(&mut self) -> Option<NodeId> {
-        if self.token() != 20 && self.token() != 133 {
+        if self.token() != 20 && self.token() != 133 && self.token() != 29 {
             return None;
         }
         self.try_parse(|p| p.parse_parenthesized_arrow_worker())
@@ -1211,6 +1211,7 @@ impl Parser {
         } else {
             None
         };
+        let type_params = self.parse_type_parameters();
         self.parse_expected(20);
         if self.token() == 20 {
             return None;
@@ -1228,6 +1229,9 @@ impl Parser {
         let id = self.arena.alloc(K::ARROW_FUNCTION.0, pos, pos);
         if let Some(am) = async_mod {
             self.set_nodes(id, "modifiers", vec![am]);
+        }
+        if !type_params.is_empty() {
+            self.set_nodes(id, "typeParameters", type_params);
         }
         self.set_nodes(id, "parameters", params);
         self.set_node(id, "type", ty);
