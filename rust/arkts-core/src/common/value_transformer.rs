@@ -720,8 +720,10 @@ impl ValueTransformer {
         let mut field_sig = FieldSignature::new_class(&field_name, 0, reg.unknown_type_id(), false, None);
         if let Some(TypeData::Class { class_sig_id, .. }) = reg.type_canonicalizer.get(base_type_id) {
             if class_sig_id >= 0 {
-                if let Some(base_class) = reg.class_sig_canonicalizer.get_model(class_sig_id as usize).cloned() {
-                    if let Some(f) = base_class.get_field_with_name(reg, &field_name) {
+                let probe = FieldSignature::new_class(&field_name, class_sig_id, reg.unknown_type_id(), false, None);
+                let id = reg.field_sig_canonicalizer.get_existing_id(&probe);
+                if id >= 0 {
+                    if let Some(f) = reg.field_sig_canonicalizer.get_model(id as usize) {
                         field_sig = f.get_signature(reg).clone();
                     }
                 }
@@ -1854,12 +1856,12 @@ impl ValueTransformer {
 
     fn build_array_method_signature(&self, reg: &mut Registry, method_name: &str) -> (i32, Option<u32>) {
         if let Some(crate::common::registry::SdkGlobal::Class(cid)) = crate::sdk::get_sdk_global(reg, crate::common::type_inference::BUILTIN_ARRAY) {
-            if let Some(cls) = reg.class_sig_canonicalizer.get_model(cid as usize).cloned() {
-                if let Some(m) = cls.get_method_with_name(reg, method_name) {
-                    if let Some(sig) = m.get_signature(reg).cloned() {
-                        return reg.route_method_signature(&sig);
-                    }
-                }
+            let sig_opt = {
+                let cls = reg.class_sig_canonicalizer.get_model(cid as usize);
+                cls.and_then(|c| c.get_method_with_name(reg, method_name)).and_then(|m| m.get_signature(reg).cloned())
+            };
+            if let Some(sig) = sig_opt {
+                return reg.route_method_signature(&sig);
             }
         }
         let array_sig = crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_ARRAY);

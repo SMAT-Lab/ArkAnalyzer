@@ -2,8 +2,29 @@ const MIX: u32 = 0x85ebca6b;
 const GOLDEN: u32 = 0x9e3779b9;
 
 pub fn hash_string32(raw: &str) -> u32 {
-    let units: Vec<u16> = raw.encode_utf16().collect();
-    hash_string32_units(&units)
+    let mut h1: u32 = 0xdeadbeef;
+    let mut it = raw.encode_utf16().peekable();
+    while let Some(c) = it.next() {
+        let c = c as u32;
+        if (0xd800..=0xdbff).contains(&c) {
+            if let Some(&next) = it.peek() {
+                let next = next as u32;
+                if (0xdc00..=0xdfff).contains(&next) {
+                    it.next();
+                    let combined = (0x1f << 19) | ((c - 0xd800) << 10) | (next - 0xdc00);
+                    h1 = (h1 ^ combined).wrapping_mul(MIX);
+                    continue;
+                }
+            }
+        }
+        h1 = (h1 ^ c).wrapping_mul(MIX);
+    }
+    h1 ^= h1 >> 16;
+    h1 = h1.wrapping_mul(MIX);
+    h1 ^= h1 >> 13;
+    h1 = h1.wrapping_mul(MIX);
+    h1 ^= h1 >> 16;
+    h1
 }
 
 pub fn hash_string32_units(units: &[u16]) -> u32 {
