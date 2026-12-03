@@ -1,7 +1,7 @@
 # Photos noinfer 性能里程碑 item138（内存+耗时双收益）
 
 - 日期: 2026-12-03
-- 分支: photos-noinfer-95pct (未 push)
+- 分支: rust-poc (原 photos-noinfer-95pct, 未 push)
 - 主提交: fa3d52f6 (HEAD)
 - git tag: perf-milestone-item138
 - 性能代码提交链: 00632b6c(132) → fa6ddcae(133-135) → d016aa39(136) → cb9c474a(137) → 2bde3d6b(138)

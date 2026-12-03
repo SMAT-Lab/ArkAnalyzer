@@ -1,7 +1,7 @@
 # Photos noinfer 等价里程碑 95.44%
 
 - 日期: 2026-12-03
-- 分支: photos-noinfer-95pct (未 push)
+- 分支: rust-poc (原 photos-noinfer-95pct, 未 push)
 - 主提交: 8f51d2a5
 - 归一化等价: 1697/1778 = 95.44%
 - 测试: 296 passed / 0 failed

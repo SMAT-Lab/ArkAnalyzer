@@ -207,7 +207,7 @@ profiling（gdb 采样，perf_event_paranoid=4 阻断 perf）发现 build_line_s
 | sbe | 55.33s/4.912GiB | 78.35s/4.058GiB | **43.24s/4.058GiB** | 44.8%(1.81×) | **0.78×(Rust更快1.28×)** |
 build_line_starts 45%→0%。**Rust 逆转慢于TS局面，现快于TS**。新热点：malloc30.8%+memcpy7.7%+free7.7%≈46%分配开销（过度clone）。下一步：[profile.release] lto+codegen-units=1、mimalloc 分配器、减少 registry model clone。
 
-## 性能对比（2026-12-03，items 110-119 后，release perf_scene 无落盘，中位数，分支 photos-noinfer-95pct commit 8f51d2a5）靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读旧日志不重跑；当前 Rust 实测 /tmp/opencode/perf_now_{photos,sbe}_{1,2,3}.log。
+## 性能对比（2026-12-03，items 110-119 后，release perf_scene 无落盘，中位数，分支 rust-poc (原 photos-noinfer-95pct) commit 8f51d2a5）靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读旧日志不重跑；当前 Rust 实测 /tmp/opencode/perf_now_{photos,sbe}_{1,2,3}.log。
 | 靶 | TS 基线 | 上次 Rust(62-70) | 当前 Rust | 当前 vs TS | 当前 vs 上次 | 内存 |
 |---|---|---|---|---|---|---|
 | photos | 9.20s / 0.9702GiB | 14.49s / 0.5681GiB | **15.24s / 0.5929GiB** | 1.66×慢 | 1.05×慢(+5%) | 省 TS 38.9% / +4.4% vs 上次 |
