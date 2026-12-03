@@ -82,11 +82,7 @@ pub enum StmtKind {
 
 #[derive(Clone, Debug, Default)]
 pub struct StmtCommon {
-    pub text: Option<String>,
-    pub original_text: Option<String>,
-    pub source_code: Option<String>,
     pub origin_full_position: Option<crate::base::position::FullPosition>,
-    pub operand_positions_packed: Option<Vec<i32>>,
 }
 
 #[derive(Clone, Debug)]
