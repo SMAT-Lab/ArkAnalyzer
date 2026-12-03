@@ -39,6 +39,7 @@ pub struct Registry {
     pub deferred_class_bodies: Vec<(i32, u32, Vec<(arkts_parser::ast::NodeId, ArkMethod)>, Vec<(arkts_parser::ast::NodeId, ArkMethod, u32)>)>,
     pub defer_function_bodies: bool,
     pub deferred_function_bodies: Vec<(arkts_parser::ast::NodeId, ArkMethod)>,
+    pub pending_ns_class_ids: indexmap::IndexMap<i32, Vec<u32>>,
     first_project_file_sig_id: i32,
 }
 
@@ -63,6 +64,7 @@ impl Registry {
             deferred_class_bodies: Vec::new(),
             defer_function_bodies: false,
             deferred_function_bodies: Vec::new(),
+            pending_ns_class_ids: indexmap::IndexMap::new(),
             first_project_file_sig_id: -1,
         };
         reg.intern_defaults();

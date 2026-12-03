@@ -359,7 +359,19 @@ fn build_type_from_type_literal(reg: &mut Registry, arena: &Arena, node: NodeId,
     };
     cls.set_origin_full_position(origin);
     reg.register_class(cls.get_class_sig_id(), cls.clone());
-    if file_id > 0 {
+    let mut wired = false;
+    if let Some(ns_id) = ns {
+        if ns_id >= 0 {
+            if let Some(mut ns_model) = reg.namespace_sig_canonicalizer.get_model(ns_id as usize).cloned() {
+                ns_model.add_ark_class(&cls);
+                reg.register_namespace(ns_id, ns_model);
+            } else if cls.get_class_sig_id() >= 0 {
+                reg.pending_ns_class_ids.entry(ns_id).or_default().push(cls.get_class_sig_id() as u32);
+            }
+            wired = true;
+        }
+    }
+    if !wired && file_id > 0 {
         if let Some(mut file) = reg.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
             file.add_ark_class(&cls);
             reg.register_file(file_id, file);

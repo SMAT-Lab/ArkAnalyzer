@@ -92,6 +92,13 @@ pub fn build_and_collect_namespace(
             ns.anonymous_class_number = reg_ns.anonymous_class_number;
         }
     }
+    if let Some(pending) = reg.pending_ns_class_ids.shift_remove(&ns.namespace_sig_id) {
+        for cid in pending {
+            if let Some(c) = reg.class_sig_canonicalizer.get_model(cid as usize).cloned() {
+                ns.add_ark_class(&c);
+            }
+        }
+    }
     reg.register_namespace(ns.namespace_sig_id, ns.clone());
     if ns.is_exported() {
         let origin = full_position_from_node(ast, node, text, line_starts);

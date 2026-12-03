@@ -15,3 +15,18 @@ fn scene_main_module_ir() {
     let expected = "class %dflt {\n  %dflt(): void {\n    label0:\n      this = this: @mainModule/main.ts: %dflt\n      return\n  }\n\n  main(): void {\n    label0:\n      this = this: @mainModule/main.ts: %dflt\n      i = 0\n      return\n  }\n}\n";
     assert_eq!(ir, expected);
 }
+
+#[test]
+fn namespace_anonymous_object_class_nested_in_namespace_dump() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/nsAnonObject/mainModule");
+    let mut config = arkts_core::config::SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = arkts_core::scene::Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let fid = scene.registry.first_project_file_sig_id();
+    assert!(fid >= 0, "no project file built");
+    let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
+    let ir = arkts_core::save::dump_file_to_ir(&mut scene, &file);
+    assert!(ir.lines().any(|l| l.starts_with("  object %AC")), "anonymous object class not nested inside namespace:\n{}", ir);
+    assert!(!ir.lines().any(|l| l.starts_with("object %AC")), "anonymous object class leaked to file top level:\n{}", ir);
+}

@@ -362,11 +362,25 @@ pub fn wire_nested_into_class(reg: &mut Registry, cfgs: &mut Vec<Cfg>, cls: &mut
             }
         }
         reg.register_class(anon.get_class_sig_id(), anon.clone());
-        let file_id = anon.get_declaring_file_id();
-        if file_id >= 0 {
-            if let Some(mut file) = reg.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
-                file.add_ark_class(&anon);
-                reg.register_file(file_id, file);
+        let mut wired = false;
+        if let Some(ns_id) = anon.get_declaring_namespace_sig_id() {
+            if ns_id >= 0 {
+                if let Some(mut ns) = reg.namespace_sig_canonicalizer.get_model(ns_id as usize).cloned() {
+                    ns.add_ark_class(&anon);
+                    reg.register_namespace(ns_id, ns);
+                } else if anon.get_class_sig_id() >= 0 {
+                    reg.pending_ns_class_ids.entry(ns_id).or_default().push(anon.get_class_sig_id() as u32);
+                }
+                wired = true;
+            }
+        }
+        if !wired {
+            let file_id = anon.get_declaring_file_id();
+            if file_id >= 0 {
+                if let Some(mut file) = reg.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
+                    file.add_ark_class(&anon);
+                    reg.register_file(file_id, file);
+                }
             }
         }
     }
