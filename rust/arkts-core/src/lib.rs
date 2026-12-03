@@ -1,3 +1,6 @@
+#[global_allocator]
+static GLOBAL_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub mod base;
 pub mod common;
 pub mod config;
