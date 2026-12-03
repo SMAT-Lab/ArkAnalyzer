@@ -153,7 +153,12 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 
 等价 1716/1778=96.51%，62 文件按根因分 8 类（A5+B7+C10+D8+E13+F4+G9+H6=62）。推进顺序：A（最干净单根因）→ B/G → C → E/F → D（interning 序，item115 曾因此回退需定向）→ H（大差异）。
 
-### A. concat 参数类型缺 declaring-file 限定名（5，单一根因，进行中）
+### A. concat 参数类型缺 declaring-file 限定名（5）✅ 已修复 item139（commit c9021202，eq172）
+**结果：+5 文件 → 1721/1778 = 96.79%，0 回归，310 测试全绿（新增 sdk_inference_resolves_concat_parameter_qualifier）。D 类 8 文件全部无变化——interning 序风险未发生。** 额外修好 constants.ets 第 62 行 concat（该文件另有 G 类 56 行差异故未计入改善）。
+实现：新增 `common/sdk_inference.rs`，挂载于 `build_scene_sdk_only` 的 `build_sdk_stage` 之后、`mark_project_file_boundary` 之前（TS 等价时点）；遍历非 project 文件→top类(+默认类)→方法(instance index→static index→default/instInit/staticInit)→declare先impl后→逐参数；名字链＝同文件类(find_class_in_file)→import(resolve_import_file)→`!found && !has_import` 时 sdkGlobal 兜底；Array/Union/Intersection/Tuple 递归重建；`Array<X>` 名特例→ArrayType(X,1)；类类型 class_type_id(sig,类泛型)，带引用实参时重建。忠实化简：未移植 locals 查找故 found 只可能是类或 None，TS 兜底条件中「Local && built-in」分支自然不触发。
+
+<details><summary>根因调查存档（已确证）</summary>
+
 基线 `Array.concat(@built-in/lib.es5.d.ts: ConcatArray<T>[])` vs 当前 `Array.concat(ConcatArray<T>[])`——方法名**有** `@built-in/lib.es5.d.ts:` 前缀，参数类型**缺**。其他上下文（newarray union）类类型有 `@AppTest/...:` 前缀。
 
 **根因已确证（2026-12-03，TS 参考逐行核对）＝Rust 缺 SDK 推断子阶段**：
