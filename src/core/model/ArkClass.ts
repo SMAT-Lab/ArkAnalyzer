@@ -28,7 +28,7 @@ import { FullPosition, INVALID_LINE } from '../base/Position';
 import { ArkBaseModel, CLASS_SPECIFIC_TAG_SHIFT } from './ArkBaseModel';
 import { ArkError } from '../common/ArkError';
 import { ModelUtils } from '../common/ModelUtils';
-import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkClass');
@@ -120,8 +120,8 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     private staticInitMethodSigID?: number;
 
     /** @internal Get the Registry singleton. */
-    private get registry(): SignatureCanonicalizerRegistry {
-        return SignatureCanonicalizerRegistry.getInstance();
+    private get registry(): Registry {
+        return Registry.getInstance();
     }
 
     /**
@@ -411,11 +411,11 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public addHeritageClassName(className: string): void {
-        this.heritageClasses.set(className, undefined);
+        this.heritageClasses.set(Registry.internString(className), undefined);
     }
 
     public addHeritageClassNameWithInfo(className: string, classInfo: heritageClassWithInfo): void {
-        this.heritageClasses.set(className, classInfo);
+        this.heritageClasses.set(Registry.internString(className), classInfo);
     }
 
     /**
@@ -461,7 +461,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
             isVirtual: superClassWithInfo?.isVirtual ?? false,
             access: superClassWithInfo?.access ?? 'private',
         };
-        this.heritageClasses.set(heritageClassName, superClassWithInfo);
+        this.heritageClasses.set(Registry.internString(heritageClassName), superClassWithInfo);
         return superClassWithInfo?.baseClass || null;
     }
 
@@ -1137,7 +1137,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (this.defaultMethodSigID === undefined) {
             return null;
         }
-        return SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer.getModel(this.defaultMethodSigID) ?? null;
+        return Registry.getInstance().methodSigCanonicalizer.getModel(this.defaultMethodSigID) ?? null;
     }
 
     public setViewTree(viewTree: ViewTree): void {

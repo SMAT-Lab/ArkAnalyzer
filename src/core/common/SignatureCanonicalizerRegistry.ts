@@ -39,6 +39,7 @@ import { Canonicalizable } from './SignatureCanonicalizer';
 import { SignatureModelCanonicalizer } from './SignatureModelCanonicalizer';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
 import { TypeCanonicalizer } from './TypeCanonicalizer';
+import { Canonicalizer } from '../../utils/Canonicalizer';
 
 /**
  * Global singleton registry that centralizes all signature canonicalizers and model storage.
@@ -112,23 +113,26 @@ export class SignatureCanonicalizerRegistry {
      */
     public sdkGlobalMap: Map<string, ArkExport[]> = new Map();
 
-    private readonly stringPool: Map<string, string> = new Map();
+    private readonly stringCanonicalizer: Canonicalizer<string> = new Canonicalizer<string>();
 
-    /** @internal */
+    /**
+     * @internal
+     * 命中直接返回池中规范实例，避免每次调用 String(value)；仅 miss 时压平后入池，避免把 ConsString / SlicedString 存为规范实例。
+     */
     public static internString(value: string): string {
         const registry = SignatureCanonicalizerRegistry.getInstance();
-        const existing = registry.stringPool.get(value);
-        if (existing !== undefined) {
-            return existing;
+        const existingId = registry.stringCanonicalizer.getExistingId(value);
+        if (existingId !== -1) {
+            return registry.stringCanonicalizer.get(existingId)!;
         }
         const flat = String(value);
-        registry.stringPool.set(flat, flat);
-        return flat;
+        const id = registry.stringCanonicalizer.getId(flat);
+        return registry.stringCanonicalizer.get(id)!;
     }
 
     /** @internal */
     public static getStringPoolSize(): number {
-        return SignatureCanonicalizerRegistry.instance?.stringPool.size ?? 0;
+        return SignatureCanonicalizerRegistry.instance?.stringCanonicalizer.size() ?? 0;
     }
 
     // --- Project/SDK file ID boundary ---
@@ -205,7 +209,7 @@ export class SignatureCanonicalizerRegistry {
             reg.typeCanonicalizer.clear();
             reg.customComponentMap.clear();
             reg.sdkGlobalMap.clear();
-            reg.stringPool.clear();
+            reg.stringCanonicalizer.clear();
             SignatureCanonicalizerRegistry.instance = undefined;
         }
     }

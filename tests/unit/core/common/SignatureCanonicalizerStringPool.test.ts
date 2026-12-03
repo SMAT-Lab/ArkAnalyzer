@@ -27,7 +27,10 @@ import {
     MethodSubSignature,
     NamespaceSignature,
 } from '../../../../src/core/model/ArkSignature';
-import { MethodParameter, ObjectBindingPatternParameter } from '../../../../src/core/model/builder/ArkMethodBuilder';
+import { ArrayBindingPatternParameter, MethodParameter, ObjectBindingPatternParameter } from '../../../../src/core/model/builder/ArkMethodBuilder';
+import { ImportInfo } from '../../../../src/core/model/ArkImport';
+import { ExportInfo } from '../../../../src/core/model/ArkExport';
+import { ArkClass } from '../../../../src/core/model/ArkClass';
 import { SignatureCanonicalizerRegistry } from '../../../../src/core/common/SignatureCanonicalizerRegistry';
 
 describe('SignatureCanonicalizer StringPool Test', () => {
@@ -74,7 +77,7 @@ describe('SignatureCanonicalizer StringPool Test', () => {
         expect(SignatureCanonicalizerRegistry.getStringPoolSize()).toBe(afterConstructor + 1);
     });
 
-    it('GlobalRef and parameter classes route through the pool', () => {
+    it('GlobalRef, MethodParameter and binding patterns route through the pool', () => {
         const before = SignatureCanonicalizerRegistry.getStringPoolSize();
         new GlobalRef('globalName');
         new GlobalRef('globalName');
@@ -84,6 +87,33 @@ describe('SignatureCanonicalizer StringPool Test', () => {
         const objectElement = new ObjectBindingPatternParameter();
         objectElement.setName('elementName');
         objectElement.setPropertyName('propertyName');
+        const arrayElement = new ArrayBindingPatternParameter();
+        arrayElement.setName('arrayName');
+        arrayElement.setPropertyName('arrayProperty');
+        expect(SignatureCanonicalizerRegistry.getStringPoolSize()).toBe(before + 6);
+    });
+
+    it('ImportInfo, ExportInfo and heritage names route through the pool', () => {
+        const before = SignatureCanonicalizerRegistry.getStringPoolSize();
+        const importInfo = new ImportInfo();
+        importInfo.setImportClauseName('sharedName');
+        importInfo.setImportFrom('importFromPath');
+        importInfo.setNameBeforeAs('sharedBefore');
+        expect(importInfo.getFrom()).toBe('importFromPath');
+
+        const exportInfo = new ExportInfo.Builder()
+            .exportClauseName('sharedName')
+            .nameBeforeAs('sharedBefore')
+            .exportFrom('exportFromPath')
+            .build();
+        expect(exportInfo.getExportClauseName()).toBe('sharedName');
+        expect(exportInfo.getNameBeforeAs()).toBe('sharedBefore');
+        expect(exportInfo.getFrom()).toBe('exportFromPath');
+
+        const cls = new ArkClass();
+        cls.addHeritageClassName('sharedName');
+        cls.addHeritageClassName('BaseClass');
+        cls.addHeritageClassNameWithInfo('Iface', { baseClass: null, isVirtual: false, access: 'public' });
         expect(SignatureCanonicalizerRegistry.getStringPoolSize()).toBe(before + 4);
     });
 
