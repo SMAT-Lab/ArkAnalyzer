@@ -1912,6 +1912,13 @@ impl ValueTransformer {
             let (v, p) = self.generate_assign_stmt_for_value_into(arena, base_value, &base_positions, &mut stmts);
             base_value = v;
             base_positions = p;
+            if base_type_id != 0 {
+                if let ValueData::Local(l) = arena.value_mut(base_value) {
+                    if l.type_id == 0 {
+                        l.type_id = base_type_id;
+                    }
+                }
+            }
         }
         let arg_inner = self.ts_node_to_value_and_stmts(arena, reg, ast, argument_expression, text);
         stmts.extend(arg_inner.stmts);

@@ -1154,3 +1154,12 @@ fn type_alias_object_keyword_resolves_unknown() {
     assert!(ir.contains("unknown|string"), "alias object keyword must resolve to unknown:\n{}", ir);
     assert!(!ir.contains("object|string"), "alias must not keep object keyword as object:\n{}", ir);
 }
+
+#[test]
+fn object_literal_field_type_from_materialized_array_element() {
+    let src = "class MediaItem { uri: string = ''; }\nclass C {\n  private thumbnails: MediaItem[] = [];\n  getRawData(index: number): object {\n    return { data: this.thumbnails[index], pos: index };\n  }\n}\n";
+    let (mut scene, root) = build_project("arrayref_field", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("data: MediaItem"), "object literal field from array element access must carry the element type:\n{}", ir);
+}
