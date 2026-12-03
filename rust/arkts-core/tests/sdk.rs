@@ -22,3 +22,24 @@ fn scene_main_module_file_count() {
     assert_eq!(scene.registry.first_project_file_sig_id(), 46);
     assert_eq!(scene.built_file_order, vec![46]);
 }
+
+#[test]
+fn sdk_inference_resolves_concat_parameter_qualifier() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/scene/mainModule");
+    let mut config = SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let reg = &scene.registry;
+    let cid = match arkts_core::sdk::get_sdk_global(reg, "Array") {
+        Some(arkts_core::common::registry::SdkGlobal::Class(cid)) => cid,
+        other => panic!("Array sdk global missing or not class: {:?}", other),
+    };
+    let cls = reg.class_sig_canonicalizer.get_model(cid as usize).expect("Array class model");
+    let m = cls.get_method_with_name(reg, "concat").expect("concat method");
+    let sig = m.get_signature(reg).expect("concat signature");
+    assert!(!sig.method_sub_signature.parameters.is_empty(), "concat has no parameters");
+    let tid = sig.method_sub_signature.parameters[0].type_id;
+    let s = arkts_core::base::r#type::type_to_string(reg, tid);
+    assert_eq!(s, "@built-in/lib.es5.d.ts: ConcatArray<T>[]");
+}

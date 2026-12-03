@@ -557,6 +557,7 @@ impl Scene {
         self.include_dirs = config.include_dirs.clone();
         self.parse_project_configs();
         self.build_sdk_stage(config);
+        crate::common::sdk_inference::infer_sdk_signature_parameters(&mut self.registry);
         self.registry.mark_project_file_boundary();
     }
 

@@ -1,6 +1,7 @@
 pub mod consts;
 pub mod ir_transformer;
 pub mod registry;
+pub mod sdk_inference;
 pub mod signature_canonicalizer;
 pub mod temp_signature_canonicalizer;
 pub mod ts_const;
