@@ -9,6 +9,17 @@
 - 测试: 309 passed / 0 failed
 - 等价门禁: eq167→eq171 逐文件归一化全等 (每项 IR 零变化)
 
+## TS 基线溯源（迁移起点）
+
+此前文档未记录 ArkAnalyzer TS 核心 git commit 起点，现从 git 历史核定补记：
+
+- **ArkAnalyzer TS 源基线**: `f9c23e6ec778b948331bf45107ff2b559e518890`（2026-11-28 16:05:50 +0800, "fix: guard getDeclaringArkFile when file model is hollowed"）——src/ 最后一次改动; `git diff f9c23e6e HEAD -- src/` 为空, **HEAD 的 src/ 树与之逐字节相同**, 迁移期间 TS 留作参考未改（ADR-001）。
+- **迁移入库时 TS HEAD**: `8ac9038290c0a188299f79df6fc7b45892acfcea`（2026-11-28 16:48:02 +0800, "!1113 merge fix/scene-hollow-declaring-file into master"）= 首个 rust 提交 8f51d2a5 的父提交; `git describe --tags` = **2.0.2-beta.3-2-g8ac90382**（最近上游版本 tag 2.0.2-beta.3 之后 2 提交; package.json 名义版本 2.0.0-beta.2）。
+- **解析器 fork 基线**: ohos-typescript 安装副本 **4.9.5-r4**（node_modules/ohos-typescript/package.json）; ADR-006 记其确切 npm tarball 来源不可判定, 以安装副本行为为 record 基准。
+- **app-cases IR 基线**（photos-config-noinfer.out 等）由 harness dump_ir.js 自 lib/ prod build（上述 TS src/ + fork parser）录制, 首次入库于 8f51d2a5。
+- **首个 rust/ 提交**: `8f51d2a54c0d313e225853f223b31702d3b6a51f`（95.44% 里程碑, 826 路径一次性入库）; 此前迁移工作在工作树未提交, 故 rust/ 的 git 历史自 8f51d2a5 起。
+- 复现核定: `git rev-list -n1 2.0.0-beta.2`=b96a871d（HEAD 祖先, 旧版本）; `git merge-base --is-ancestor f9c23e6e 8f51d2a5`=YES; `git log 8f51d2a5..HEAD -- src/`=空。
+
 ## 冻结对比总表
 
 ### 耗时 (wall, release 中位数)
