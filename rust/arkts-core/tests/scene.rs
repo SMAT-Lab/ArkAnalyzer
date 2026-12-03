@@ -30,3 +30,18 @@ fn namespace_anonymous_object_class_nested_in_namespace_dump() {
     assert!(ir.lines().any(|l| l.starts_with("  object %AC")), "anonymous object class not nested inside namespace:\n{}", ir);
     assert!(!ir.lines().any(|l| l.starts_with("object %AC")), "anonymous object class leaked to file top level:\n{}", ir);
 }
+
+#[test]
+fn namespace_anonymous_class_number_is_namespace_scoped() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/resources/nsAnonNumbering/mainModule");
+    let mut config = arkts_core::config::SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = arkts_core::scene::Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let fid = scene.registry.first_project_file_sig_id();
+    assert!(fid >= 0, "no project file built");
+    let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
+    let ir = arkts_core::save::dump_file_to_ir(&mut scene, &file);
+    let n = ir.lines().filter(|l| l.starts_with("  object %AC0$")).count();
+    assert_eq!(n, 2, "each namespace should have its own anonymous class counter starting at 0:\n{}", ir);
+}

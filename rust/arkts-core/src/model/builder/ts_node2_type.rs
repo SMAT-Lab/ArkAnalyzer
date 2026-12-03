@@ -325,29 +325,7 @@ fn build_type_from_type_query(reg: &mut Registry, arena: &Arena, node: NodeId, t
 fn build_type_from_type_literal(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u16], ctx: &TypeBuildContext) -> u32 {
     let file_id = ctx.declaring_file_id;
     let ns = ctx.declaring_namespace_sig_id;
-    let num = if let Some(ns_id) = ns {
-        match reg.namespace_sig_canonicalizer.get_model(ns_id as usize).cloned() {
-            Some(mut ns_model) => {
-                let n = ns_model.anonymous_class_number;
-                ns_model.anonymous_class_number += 1;
-                reg.register_namespace(ns_id, ns_model);
-                n
-            }
-            None => 0,
-        }
-    } else if file_id > 0 {
-        match reg.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
-            Some(mut file) => {
-                let n = file.anonymous_class_number;
-                file.anonymous_class_number += 1;
-                reg.register_file(file_id, file);
-                n
-            }
-            None => 0,
-        }
-    } else {
-        0
-    };
+    let num = reg.next_anonymous_class_number(file_id, ns);
     let name = format!("{}{}", crate::common::consts::ANONYMOUS_CLASS_PREFIX, num);
     let mut cls = crate::model::ark_class::ArkClass::new(file_id, ns);
     crate::model::builder::ark_class_builder::build_type_literal_to_ark_class(reg, arena, node, text, &mut cls, &name, ctx.type_literal_generics);

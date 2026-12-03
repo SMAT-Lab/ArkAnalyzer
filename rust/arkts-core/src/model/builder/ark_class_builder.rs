@@ -444,20 +444,7 @@ pub fn build_object_literal_to_ark_class(
     declaring_method_class_name: Option<&str>,
     declaring_method_name: Option<&str>,
 ) {
-    let file_id = cls.get_declaring_file_id();
-    let num = if file_id >= 0 {
-        match reg.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
-            Some(mut file) => {
-                let n = file.anonymous_class_number;
-                file.anonymous_class_number += 1;
-                reg.register_file(file_id, file);
-                n
-            }
-            None => 0,
-        }
-    } else {
-        0
-    };
+    let num = reg.next_anonymous_class_number(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     let mut class_name = format!("{}{}", ANONYMOUS_CLASS_PREFIX, num);
     if let (Some(mc), Some(mn)) = (declaring_method_class_name, declaring_method_name) {
         class_name = format!("{}{}{}{}{}", class_name, crate::common::consts::ANONYMOUS_CLASS_DELIMITER, mc, crate::common::consts::NESTED_CLASS_METHOD_DELIMITER, mn);

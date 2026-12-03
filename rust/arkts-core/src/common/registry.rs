@@ -40,6 +40,7 @@ pub struct Registry {
     pub defer_function_bodies: bool,
     pub deferred_function_bodies: Vec<(arkts_parser::ast::NodeId, ArkMethod)>,
     pub pending_ns_class_ids: indexmap::IndexMap<i32, Vec<u32>>,
+    pub pending_ns_anon_numbers: indexmap::IndexMap<i32, u32>,
     first_project_file_sig_id: i32,
 }
 
@@ -65,6 +66,7 @@ impl Registry {
             defer_function_bodies: false,
             deferred_function_bodies: Vec::new(),
             pending_ns_class_ids: indexmap::IndexMap::new(),
+            pending_ns_anon_numbers: indexmap::IndexMap::new(),
             first_project_file_sig_id: -1,
         };
         reg.intern_defaults();
@@ -133,6 +135,32 @@ impl Registry {
         if namespace_sig_id > 0 {
             self.namespace_sig_canonicalizer.set_model(namespace_sig_id as usize, ns);
         }
+    }
+
+    pub fn next_anonymous_class_number(&mut self, file_id: i32, ns_id: Option<i32>) -> u32 {
+        if let Some(ns_id) = ns_id {
+            if ns_id >= 0 {
+                if let Some(mut ns) = self.namespace_sig_canonicalizer.get_model(ns_id as usize).cloned() {
+                    let n = ns.anonymous_class_number;
+                    ns.anonymous_class_number += 1;
+                    self.register_namespace(ns_id, ns);
+                    return n;
+                }
+                let slot = self.pending_ns_anon_numbers.entry(ns_id).or_insert(0);
+                let n = *slot;
+                *slot += 1;
+                return n;
+            }
+        }
+        if file_id > 0 {
+            if let Some(mut file) = self.file_sig_canonicalizer.get_model(file_id as usize).cloned() {
+                let n = file.anonymous_class_number;
+                file.anonymous_class_number += 1;
+                self.register_file(file_id, file);
+                return n;
+            }
+        }
+        0
     }
 
     pub fn route_class_signature(&mut self, class_sig: &ClassSignature) -> (i32, Option<u32>) {

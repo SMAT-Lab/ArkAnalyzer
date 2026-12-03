@@ -92,6 +92,11 @@ pub fn build_and_collect_namespace(
             ns.anonymous_class_number = reg_ns.anonymous_class_number;
         }
     }
+    if let Some(pending_num) = reg.pending_ns_anon_numbers.shift_remove(&ns.namespace_sig_id) {
+        if pending_num > ns.anonymous_class_number {
+            ns.anonymous_class_number = pending_num;
+        }
+    }
     if let Some(pending) = reg.pending_ns_class_ids.shift_remove(&ns.namespace_sig_id) {
         for cid in pending {
             if let Some(c) = reg.class_sig_canonicalizer.get_model(cid as usize).cloned() {
