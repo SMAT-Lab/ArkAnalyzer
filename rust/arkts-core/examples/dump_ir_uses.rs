@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 fn local(name: &str) -> ValueData {
-    ValueData::Local(LocalData { name: name.to_string(), type_id: 0, original_value: None, declaring_stmt: None, used_stmts: Vec::new(), const_flag: false })
+    ValueData::Local(LocalData { name: name.to_string(), type_id: 0, const_flag: false })
 }
 
 fn main() {
@@ -45,9 +45,9 @@ fn main() {
     let fld = add_v(&mut arena, &mut vname, &mut vlabel, "fld", ValueData::InstanceFieldRef { base: th, field, dynamic: false });
     let _p0 = add_v(&mut arena, &mut vname, &mut vlabel, "p0", ValueData::ParameterRef { index: 0, param_type_id: 3 });
 
-    let inv = InvokeExprData { method_sig_id: 1, temp_method_sig_id: None, args: vec![a, b], real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+    let inv = InvokeExprData { method_sig_id: 1, temp_method_sig_id: None, args: vec![a, b], real_generic_type_ids: None, spread_flags: None };
     let sinv = add_v(&mut arena, &mut vname, &mut vlabel, "sinv", ValueData::StaticInvokeExpr { invoke: inv.clone() });
-    let inv2 = InvokeExprData { method_sig_id: 1, temp_method_sig_id: None, args: vec![a, k5], real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+    let inv2 = InvokeExprData { method_sig_id: 1, temp_method_sig_id: None, args: vec![a, k5], real_generic_type_ids: None, spread_flags: None };
     let iinv = add_v(&mut arena, &mut vname, &mut vlabel, "iinv", ValueData::InstanceInvokeExpr { base: th, invoke: inv2 });
     let binop = add_v(&mut arena, &mut vname, &mut vlabel, "binop", ValueData::NormalBinopExpr { binop: BinopExprData { op1: a, op2: b, operator: "+".to_string(), type_id: 0 } });
     let cond = add_v(&mut arena, &mut vname, &mut vlabel, "cond", ValueData::ConditionExpr { binop: BinopExprData { op1: a, op2: b, operator: "<".to_string(), type_id: 0 } });

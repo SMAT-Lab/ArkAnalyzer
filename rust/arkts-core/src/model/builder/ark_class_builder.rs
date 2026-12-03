@@ -282,7 +282,7 @@ pub fn build_ark_class_members(
                 if let Some(sig) = reg.method_sig_canonicalizer.get(sig_id as usize) {
                     let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&sig);
                     let invoke = ir_arena.add_value(ValueData::StaticInvokeExpr {
-                        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+                        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
                     });
                     static_init_stmts.push(ir_arena.add_stmt(StmtKind::Invoke { invoke_expr: invoke }));
                 }

@@ -7,9 +7,6 @@ pub type StmtId = u32;
 pub struct LocalData {
     pub name: String,
     pub type_id: u32,
-    pub original_value: Option<ValueId>,
-    pub declaring_stmt: Option<StmtId>,
-    pub used_stmts: Vec<StmtId>,
     pub const_flag: bool,
 }
 
@@ -27,7 +24,6 @@ pub struct InvokeExprData {
     pub temp_method_sig_id: Option<u32>,
     pub args: Vec<ValueId>,
     pub real_generic_type_ids: Option<Box<Vec<u32>>>,
-    pub instantiated_type_id: Option<u32>,
     pub spread_flags: Option<Box<Vec<bool>>>,
 }
 

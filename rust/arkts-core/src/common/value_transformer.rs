@@ -133,9 +133,6 @@ impl ValueTransformer {
         let this_local = arena.add_value(ValueData::Local(crate::base::ir::LocalData {
             name: "this".to_string(),
             type_id: this_type_id,
-            original_value: None,
-            declaring_stmt: None,
-            used_stmts: Vec::new(),
             const_flag: false,
         }));
         let mut locals = IndexMap::new();
@@ -228,7 +225,7 @@ impl ValueTransformer {
         let ctor_sig = anon.get_method_with_name(reg, CONSTRUCTOR_NAME).and_then(|m| m.get_signature(reg).cloned());
         let ctor_sig = ctor_sig.unwrap_or_else(|| MethodSignature::new(0, MethodSubSignature::new(CONSTRUCTOR_NAME, Vec::new(), reg.unknown_type_id(), false), None));
         let (ctor_sig_id, ctor_temp_id) = reg.route_method_signature(&ctor_sig);
-        let invoke = InvokeExprData { method_sig_id: ctor_sig_id, temp_method_sig_id: ctor_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+        let invoke = InvokeExprData { method_sig_id: ctor_sig_id, temp_method_sig_id: ctor_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None };
         let ctor_invoke = arena.add_value(ValueData::InstanceInvokeExpr { base: new_local, invoke });
         stmts.push(arena.add_stmt(StmtKind::Assign { left: new_local, right: ctor_invoke }));
         let properties = ast.get(node).nodes_field("properties");
@@ -283,7 +280,7 @@ impl ValueTransformer {
                 let (v, _) = self.generate_assign_stmt_for_value_into(arena, placeholder, &[FullPosition::DEFAULT], &mut stmts);
                 placeholder = v;
             }
-            let invoke = InvokeExprData { method_sig_id: ts_sig_id, temp_method_sig_id: ts_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+            let invoke = InvokeExprData { method_sig_id: ts_sig_id, temp_method_sig_id: ts_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None };
             let to_string_expr = arena.add_value(ValueData::InstanceInvokeExpr { base: placeholder, invoke });
             let (ps_local, _) = self.generate_assign_stmt_for_value_into(arena, to_string_expr, &[FullPosition::DEFAULT], &mut stmts);
             if let ValueData::Local(l) = arena.value_mut(ps_local) {
@@ -470,9 +467,6 @@ impl ValueTransformer {
         let local = arena.add_value(ValueData::Local(crate::base::ir::LocalData {
             name: name.to_string(),
             type_id,
-            original_value: None,
-            declaring_stmt: None,
-            used_stmts: Vec::new(),
             const_flag: false,
         }));
         self.locals.insert(name.to_string(), local);
@@ -494,9 +488,6 @@ impl ValueTransformer {
         let local = arena.add_value(ValueData::Local(crate::base::ir::LocalData {
             name: name.clone(),
             type_id,
-            original_value: None,
-            declaring_stmt: None,
-            used_stmts: Vec::new(),
             const_flag: false,
         }));
         self.locals.insert(name, local);
@@ -752,7 +743,7 @@ impl ValueTransformer {
         let position = self.node_position(ast, node, text);
         let (create_sig_id, create_temp_id) = Self::component_method_sig(reg, component_name, crate::model::builder::ark_signature_builder::COMPONENT_CREATE_FUNCTION);
         let create_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.arg_values.clone(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) },
+            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.arg_values.clone(), real_generic_type_ids: None, spread_flags: args.spread_flags.clone().map(Box::new) },
         });
         let mut create_positions = vec![position];
         create_positions.extend(args.arg_positions.iter().copied());
@@ -764,7 +755,7 @@ impl ValueTransformer {
         }
         let (pop_sig_id, pop_temp_id) = Self::component_method_sig(reg, component_name, crate::model::builder::ark_signature_builder::COMPONENT_POP_FUNCTION);
         let pop_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: pop_sig_id, temp_method_sig_id: pop_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: pop_sig_id, temp_method_sig_id: pop_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
         });
         stmts.push(arena.add_stmt(StmtKind::Invoke { invoke_expr: pop_invoke }));
         ValueAndStmts { value: component_value, positions: component_positions, stmts }
@@ -868,7 +859,7 @@ impl ValueTransformer {
         let (ctor_sig_id, ctor_temp_id) = reg.route_method_signature(&ctor_sig);
         let ctor_invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: new_local,
-            invoke: InvokeExprData { method_sig_id: ctor_sig_id, temp_method_sig_id: ctor_temp_id, args: args.arg_values.clone(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) },
+            invoke: InvokeExprData { method_sig_id: ctor_sig_id, temp_method_sig_id: ctor_temp_id, args: args.arg_values.clone(), real_generic_type_ids: None, spread_flags: args.spread_flags.clone().map(Box::new) },
         });
         stmts.push(arena.add_stmt(StmtKind::Assign { left: new_local, right: ctor_invoke }));
         let new_pos = new_positions.first().copied().unwrap_or(FullPosition::DEFAULT);
@@ -888,7 +879,7 @@ impl ValueTransformer {
     fn generate_component_creation_stmts_full(&mut self, arena: &mut IrArena, reg: &mut Registry, component_name: &str, args: &[ValueId], arg_positions: &[FullPosition], position: FullPosition) -> (ValueId, Vec<FullPosition>, Vec<StmtId>) {
         let (create_sig_id, create_temp_id) = Self::component_method_sig(reg, component_name, crate::model::builder::ark_signature_builder::COMPONENT_CREATE_FUNCTION);
         let create_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.to_vec(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.to_vec(), real_generic_type_ids: None, spread_flags: None },
         });
         let mut positions = vec![position];
         positions.extend(arg_positions.iter().copied());
@@ -900,7 +891,7 @@ impl ValueTransformer {
     fn generate_component_creation_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, component_name: &str, args: &[ValueId], arg_positions: &[FullPosition], position: FullPosition) -> (ValueId, Vec<StmtId>) {
         let (create_sig_id, create_temp_id) = Self::component_method_sig(reg, component_name, crate::model::builder::ark_signature_builder::COMPONENT_CREATE_FUNCTION);
         let create_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.to_vec(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: args.to_vec(), real_generic_type_ids: None, spread_flags: None },
         });
         let mut positions = vec![position];
         positions.extend(arg_positions.iter().copied());
@@ -913,7 +904,7 @@ impl ValueTransformer {
         let (branch_sig_id, branch_temp_id) = Self::component_method_sig(reg, crate::model::builder::ark_signature_builder::COMPONENT_IF, crate::model::builder::ark_signature_builder::COMPONENT_BRANCH_FUNCTION);
         let index_const = arena.add_value(ValueData::Constant(Constant::number(&index.to_string(), reg.number_type_id())));
         let branch_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: branch_sig_id, temp_method_sig_id: branch_temp_id, args: vec![index_const], real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: branch_sig_id, temp_method_sig_id: branch_temp_id, args: vec![index_const], real_generic_type_ids: None, spread_flags: None },
         });
         arena.add_stmt(StmtKind::Invoke { invoke_expr: branch_invoke })
     }
@@ -921,7 +912,7 @@ impl ValueTransformer {
     fn generate_component_pop_stmt(&mut self, arena: &mut IrArena, reg: &mut Registry, component_name: &str) -> StmtId {
         let (pop_sig_id, pop_temp_id) = Self::component_method_sig(reg, component_name, crate::model::builder::ark_signature_builder::COMPONENT_POP_FUNCTION);
         let pop_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-            invoke: InvokeExprData { method_sig_id: pop_sig_id, temp_method_sig_id: pop_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: pop_sig_id, temp_method_sig_id: pop_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
         });
         arena.add_stmt(StmtKind::Invoke { invoke_expr: pop_invoke })
     }
@@ -955,7 +946,7 @@ impl ValueTransformer {
                     if Self::invoke_method_name(reg, invoke).as_deref() == Some(crate::model::builder::ark_signature_builder::COMPONENT_REPEAT) {
                         let (create_sig_id, create_temp_id) = Self::component_method_sig(reg, crate::model::builder::ark_signature_builder::COMPONENT_REPEAT, crate::model::builder::ark_signature_builder::COMPONENT_CREATE_FUNCTION);
                         let new_invoke = arena.add_value(ValueData::StaticInvokeExpr {
-                            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: invoke.args.clone(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: invoke.spread_flags.clone() },
+                            invoke: InvokeExprData { method_sig_id: create_sig_id, temp_method_sig_id: create_temp_id, args: invoke.args.clone(), real_generic_type_ids: None, spread_flags: invoke.spread_flags.clone() },
                         });
                         arena.stmt_mut(s).kind = StmtKind::Assign { left, right: new_invoke };
                         has_repeat = true;
@@ -1094,7 +1085,6 @@ impl ValueTransformer {
             temp_method_sig_id,
             args: args.arg_values.clone(),
             real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
-            instantiated_type_id: None,
             spread_flags: args.spread_flags.clone().map(Box::new),
         };
         let invoke_expr = if is_ptr_invoke {
@@ -1121,7 +1111,6 @@ impl ValueTransformer {
             temp_method_sig_id,
             args: args.arg_values.clone(),
             real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
-            instantiated_type_id: None,
             spread_flags: args.spread_flags.clone().map(Box::new),
         };
         let invoke_expr = arena.add_value(ValueData::PtrInvokeExpr { ptr: new_callee, invoke });
@@ -1156,7 +1145,7 @@ impl ValueTransformer {
             let (class_sig_id, temp_sig_id) = reg.route_class_signature(&object_sig);
             let msig = MethodSignature::new(class_sig_id, sub, temp_sig_id);
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&msig);
-            let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) };
+            let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), spread_flags: args.spread_flags.clone().map(Box::new) };
             let v = arena.add_value(ValueData::StaticInvokeExpr { invoke });
             (v, vec![invoke_position])
         } else {
@@ -1182,7 +1171,7 @@ impl ValueTransformer {
                 }
             }
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&msig);
-            let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) };
+            let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), spread_flags: args.spread_flags.clone().map(Box::new) };
             let v = arena.add_value(ValueData::InstanceInvokeExpr { base: base_local, invoke });
             let mut pos = vec![invoke_position];
             pos.extend(base_positions);
@@ -1219,7 +1208,7 @@ impl ValueTransformer {
         let sub = MethodSubSignature::new(&method_name, Vec::new(), reg.unknown_type_id(), false);
         let msig = MethodSignature::new(0, sub, None);
         let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&msig);
-        let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) };
+        let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new), spread_flags: args.spread_flags.clone().map(Box::new) };
         let v = arena.add_value(ValueData::InstanceInvokeExpr { base: base_local, invoke });
         let mut positions = vec![invoke_position];
         positions.extend(base_positions);
@@ -1572,7 +1561,7 @@ impl ValueTransformer {
         let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&constructor_sig);
         let argument_nodes = n.nodes_field("arguments");
         let args = self.parse_arguments(arena, reg, ast, &argument_nodes, text, &mut stmts);
-        let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: args.spread_flags.clone().map(Box::new) };
+        let invoke = InvokeExprData { method_sig_id, temp_method_sig_id, args: args.arg_values.clone(), real_generic_type_ids: None, spread_flags: args.spread_flags.clone().map(Box::new) };
         let instance_invoke = arena.add_value(ValueData::InstanceInvokeExpr { base: new_local, invoke });
         stmts.push(arena.add_stmt(StmtKind::Assign { left: new_local, right: instance_invoke }));
         let mut positions = vec![new_local_positions[0], new_local_positions[0]];
@@ -1613,7 +1602,7 @@ impl ValueTransformer {
                 let slice_sig = MethodSignature::new(array_sig_id, slice_sub, array_temp_id);
                 let (slice_sig_id, slice_temp_id) = reg.route_method_signature(&slice_sig);
                 let index_value = arena.add_value(ValueData::Constant(Constant::number(&i.to_string(), reg.number_type_id())));
-                let invoke = InvokeExprData { method_sig_id: slice_sig_id, temp_method_sig_id: slice_temp_id, args: vec![index_value], real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+                let invoke = InvokeExprData { method_sig_id: slice_sig_id, temp_method_sig_id: slice_temp_id, args: vec![index_value], real_generic_type_ids: None, spread_flags: None };
                 let slice_invoke = arena.add_value(ValueData::InstanceInvokeExpr { base: array_temp, invoke });
                 stmts.push(arena.add_stmt(StmtKind::Assign { left: target_local, right: slice_invoke }));
                 stmts.extend(stmts_inside_rest);
@@ -1837,7 +1826,7 @@ impl ValueTransformer {
                 let method_name = if array_length == 1 { "slice" } else { "concat" };
                 let args = if array_length == 1 { Vec::new() } else { element_values[1..].to_vec() };
                 let (sig_id, temp_id) = self.build_array_method_signature(reg, method_name);
-                let invoke = InvokeExprData { method_sig_id: sig_id, temp_method_sig_id: temp_id, args, real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+                let invoke = InvokeExprData { method_sig_id: sig_id, temp_method_sig_id: temp_id, args, real_generic_type_ids: None, spread_flags: None };
                 let invoke_expr = arena.add_value(ValueData::InstanceInvokeExpr { base: element_values[0], invoke });
                 let mut positions = vec![whole_position];
                 positions.extend(element_positions.iter().copied());
@@ -1845,7 +1834,7 @@ impl ValueTransformer {
             }
             let begin = self.generate_array_expr_from_literal(arena, reg, &element_values, &element_types, &element_positions, whole_position, 0, fs, stmts);
             let (sig_id, temp_id) = self.build_array_method_signature(reg, "concat");
-            let invoke = InvokeExprData { method_sig_id: sig_id, temp_method_sig_id: temp_id, args: element_values[fs..].to_vec(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None };
+            let invoke = InvokeExprData { method_sig_id: sig_id, temp_method_sig_id: temp_id, args: element_values[fs..].to_vec(), real_generic_type_ids: None, spread_flags: None };
             let invoke_expr = arena.add_value(ValueData::InstanceInvokeExpr { base: begin.value, invoke });
             let mut positions = vec![whole_position, begin.positions[0]];
             positions.extend(element_positions[fs..].iter().copied());
@@ -2097,9 +2086,6 @@ pub(crate) fn value_type_id_with_reg(arena: &IrArena, reg: &Registry, value: Val
             0
         }
         ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => {
-            if let Some(tid) = invoke.instantiated_type_id {
-                return tid;
-            }
             if invoke.method_sig_id >= 0 {
                 if let Some(sig) = reg.method_sig_canonicalizer.get(invoke.method_sig_id as usize) {
                     return sig.method_sub_signature.return_type_id;

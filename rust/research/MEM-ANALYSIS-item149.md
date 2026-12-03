@@ -73,6 +73,45 @@ sbe 本次 FS inputs 0/Swaps 0/Major 0 **干净**（wall 中位 26.04s 可信）
 
 **测量污染教训**：首次 photos 测量与 tester 并发 cargo test（编译+316 测试抢 CPU）→ user 3.21/wall 3.55（假 +14% 回归）。**MaxRSS 不受 CPU 竞争影响（可靠），但 user/wall 须待并发负载结束后干净重测**。清洁重测后 user 2.72/wall 3.01（实际 -3.5%/-3.2% 改善）。性能测量务必独占 CPU（无并发 cargo/test/dump）。
 
+## item150 实测结果（已提交，删死字段缩枚举 80→64B）
+
+全仓核实死字段（所有构造点 None/Vec::new()，零有效读取）：LocalData 的 `original_value`/`declaring_stmt`/`used_stmts`（40B）、InvokeExprData 的 `instantiated_type_id`（8B，value_type_id_with_reg:2100 死读块永不触发）。删除 + 机械修 27 个 InvokeExprData 构造点 + 9 个 LocalData 构造点 + 删死读块 3 行（field 分支 FieldRefData.instantiated_type_id 保留，删它不缩枚举）+ tests/value_transformer.rs:171 机械适配。
+
+size_of 验证：**ValueData 80→64B（优于预测 72B！）**、InvokeExprData 64→56B、LocalData 72→32B、FieldRefData 48B（保留）。
+**64B 而非 72B 的原因**：删字段后主导变体 InstanceInvokeExpr{base u32(4), invoke 56}=60B→align8=64B，其 base(u32) 后有 4B padding，枚举判别式(u8)落入该 padding，无需额外 8B tag 槽 → 枚举 64B。values 计数不变（photos 1415686 / sbe 10633297）。
+
+**IR 零变化门禁 eq184**：eq184 vs eq179 = **1778/1778 全等**，对基线仍 1742/36，**316 测试全绿**（exit 0）。
+
+**耗时/内存对比（release ×3 中位，干净测量）**：
+
+| 靶 | 指标 | item149 | item150 | 降幅 |
+|---|---|---|---|---|
+| photos | MaxRSS | 0.5918GiB | **0.5483GiB** | **-7.3%（-45MB）** |
+| photos | user | 2.72s | 2.75s | 持平 |
+| photos | wall | 3.01s | 3.04s | 持平 |
+| sbe | MaxRSS | 3.1662GiB | **3.0174GiB** | **-4.7%（-152MB）** |
+| sbe | user | 20.44s | 20.32s | 持平 |
+| sbe | wall | 26.04s | **23.79s** | -8.6% |
+| sbe | minor faults | ~598K | ~530K | -11% |
+
+sbe FSin0/Swaps0/Major0 干净；photos 干净。理论 16B×10.6M=-170MB，实测 sbe MaxRSS -152MB 吻合。
+
+## 本轮累计内存成果（P1 → item149 → item150）
+
+| 靶 | P1 前驱 | item149 | item150 | 累计降幅 | TS 基线 | Rust/TS |
+|---|---|---|---|---|---|---|
+| photos MaxRSS | 0.6242GiB | 0.5918 | **0.5483GiB** | **-12.2%（-79MB）** | 0.9702GiB | **56.5%** |
+| sbe MaxRSS | 3.5247GiB | 3.1662 | **3.0174GiB** | **-14.4%（-519MB）** | 4.9124GiB | **61.4%** |
+
+两项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec> 字段（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB。
+
+## 后续候选杠杆（较侵入，暂缓）
+
+- **ArkMethod 624B**（sbe 471K×624B≈294MB）：body Option<ArkBody>（ArkBody=locals IndexMap + used_globals/alias_type_map Option<IndexMap> + traps Option<Vec> + cfg Option<u32>）、declare_sig_ids/declare_origin_full_positions/generic_type_ids Option<Vec>、local_class_sig_ids Option<IndexMap>、source_code Option<String> 多稀有。Box 化潜在 -23~47MB，但访问点多（get_declare_sig_ids .as_deref() 等需适配），侵入。
+- **Stmt 56B**（sbe 5.49M×56B≈307MB）：StmtKind 由稀有 AliasTypeDefine{...import_rhs Option<String>}(40B) 主导，Box 稀有变体潜在收益，侵入。
+- 进一步缩 values 枚举 64→? 须改 temp_method_sig_id Option<u32> 为哨兵 u32（IR 核心机制，风险高），暂缓。
+- String interning / Rc 模型共享：降重复串与 transient 克隆，IR 风险（插入序敏感），暂缓。
+
 ## 方法学
 - 内存测量：主 agent `/usr/bin/time -v`（MaxRSS=峰值）；worker shell 仅 git/cargo 无法运行。
 - IR 零变化门禁：debug dump-ir → eqN 对比 eq179 参考须 1778/1778 全等 + 316 测试。
