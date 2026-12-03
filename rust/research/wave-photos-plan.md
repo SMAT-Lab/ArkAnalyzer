@@ -222,8 +222,32 @@ C customView over/under **10** ｜ E CFG goto/label **13** ｜ D newarray/union 
 **⚠ fixture 设计教训**：首版用 `lib`（字母序晚于 entry）导致依赖后建、解析必失败——**回归 fixture 必须让依赖模块字母序先于调用方**，否则测的是构建序缺陷而非目标修复。
 **环境事实**：tester 子代理 shell 权限拒绝 `mv`/`rm`/`unlink`/`cp`/`tar`/`python3`/内联 `node -e`，需经 `node <脚本文件>` 通道执行文件增删；后续 fixture 增删改宜由主 agent 直接操作或预授权。
 
-## 下一专项候选：构建序（架构级，最高杠杆）
-字母序 vs DFS 依赖序是 **C-under 残留(1) + D union/newarray 序(8) + F 创建序(4) + 部分 E CFG(13)** 的**上游共因**（这些此前分别归为「interning 序/创建序」）。移植 TS 依赖 DFS 构建序可能一次带动多类，但**改变全局 interning 时序 → 可能回归当前已 identical 的 1732 文件**，须先取证 TS 确切遍历/注册/两阶段时序再设计，单独门禁。
+## 构建序专项（架构级）——两侧取证已完成（explore ses_dc5ba2ac，2026-12-03）
+
+**TS 确切机制（src/frontend/SceneBuilder.ts + src/Scene.ts + src/Config.ts + src/utils/getAllFiles.ts）**：
+- 初始集合 `getAllFiles`（getAllFiles.ts:55-74）**不排序**，按 `fs.readdirSync` 文件系统原序收集；每目录递归，visited 用 realpath 去重。
+- `buildProjectFiles`（SceneBuilder.ts:243-250）：对 `getProjectFiles()` 每个根文件调 `getDependencyFilesDeeply`。
+- `getDependencyFilesDeeply`（SceneBuilder.ts:252-310）：**先构建当前文件**（parse 前 `setFileSignature`→`registerFile` 注册 file model，ArkFileBuilder.ts:75-76 / ArkFile.ts:125-133；再 buildArkFile 签名/类；再 `buildDefaultMethodBodies` 只建 `%dflt` 体；freeBodyBuildersInFile）→ **再递归 import/export 依赖**（findDependencyFiles:339-347 取 from → parseFrom:349-387 物理路径解析 → addFileNode2DependencyGrap:536-546 立即递归 getDependencyFilesDeeply）→ **最后** `scene.setFile`（Scene.ts:610-615）push `builtFileOrder`。
+- **两种顺序**：fileSigCanonicalizer 注册序 = DFS **前序**（进入即注册）；`builtFileOrder` = DFS **后序**（依赖先完成）。**`builtFileOrder` 只供 inferTypes**（Scene.ts:939-944），**不供 body 阶段**。
+- 防环：registry 已有 model 早退 + `unhandledFilePaths` add/delete + `repeatFroms` 同文件 from 去重 + fromResolutionCache。**无显式 DFS 栈/环检测/拓扑排序函数**。
+- **两阶段**：`genArkFiles`（Scene.ts:332-336）= buildProjectFiles（全部文件签名/类 + 仅 %dflt 体）→ buildAllMethodBodies（SceneBuilder.ts:686-697/760-792）。body 阶段 ArkTS 走 `scene.getFiles()`（Scene.ts:648-662 = fileSigID 升序 = **DFS 前序注册序**），**重新 parse 每文件**（FileBodyRemount.ts:44-86）按 `getImplOriginFullPosition` 定位节点 remount BodyBuilder 再 buildBody。C++ 走 methodSigCanonicalizer ID 升序。
+- 阶段枚举 SceneBuildStage：BUILD_INIT/SDK_INFERRED/CLASS_DONE/METHOD_DONE/TYPE_INFERRED；CLASS_DONE 在 buildAllMethodBody 首行（:761）设置，使 setBodyBuilder 立即 build。
+
+**Rust 现状（scene.rs / config.rs / utils/get_all_files.rs / ark_class_builder.rs / ark_file_builder.rs）**：
+- `get_all_files.rs:31-32` 每目录 `entries.sort_by(file_name)` **字母序**（TS 不排序）。
+- `build_scene_from_project_dir`（scene.rs:51-58）：build_scene_sdk_only → pre_register_components → **flat 循环** `for project_file { build_project_file }`，**无依赖递归、无独立 body 阶段、无 SceneBuildStage**。
+- `build_project_file`（scene.rs:761-828）单文件内串行：set_file_signature(:796 注册) → defer_class_bodies/defer_function_bodies=true → build_ark_file(:801) → 关 defer → build_default_method_body(:804-806 %dflt) → mem::take(deferred_function_bodies) 建顶层函数体(:807-815) → build_deferred_class_bodies(:816 建类方法体+字段初始化体) → register_file(:826) → built_file_order.push(:827)。
+- deferred 队列是 Registry 全局 Vec（registry.rs:38-42），但**每文件内立即消费**（build_deferred_class_bodies 唯一调用点 scene.rs:816）。队列元素含 **NodeId**（绑定 phase-1 AST）。
+- `resolve_import_file`（ark_method_builder.rs:429-481）**只查已注册 file model**，不注册/不递归构建依赖；目标未注册则 None。
+- `built_file_order` 在 src 内**无读取点**（仅 tests/sdk.rs:23、examples/debug_scene.rs:13 读）。
+
+**C-under PhotoBrowserView 确切机制（已证实）**：`feature/`(f) 字母序**先于** `imageEditor/`(i)。PhotoBrowserView body lowering 时，别名链第二跳 `@oh-image-editor/editor-phone`→editor_phone/Index.ets **尚未注册** → resolve_import_file None → 不展开。而 PhotoBrowserComponent/ThirdSelectBrowserView 在 `product/`(p>i)，依赖已注册 → item142 已修复。**TS 两阶段（body 时全部文件已注册）天然规避此问题**。
+
+**关键结论 / 顺序决策**：
+1. **E 类（13）与构建序无关**——是方法内 CFG 降低逻辑差异（块布局/goto 发射/for 空体/for-of/try-catch），独立修复（CFG 专项取证 ses_dc5b5fc2 进行中）。修正此前「部分 E 与构建序同源」假设。
+2. 忠实匹配 TS interning 序需**完整移植**：不排序 readdir 原序 + DFS 前序注册 + 两阶段 + body 阶段重新 parse 按位置 remount（因 deferred 队列持 NodeId 绑定 phase-1 AST，跨阶段须 remount；TS 正是为内存安全而 re-parse）。**仅做两阶段而保留字母序 ≠ TS 序**，D/F 的 interning 序残差未必能修，且可能扰动已 identical 文件。
+3. **风险**：全局注册/interning 时序变更 → 可能回归当前 1732 identical 文件（尤其 D 类 union 序、%AC/%AM 编号）。**高 effort 高 risk**。
+4. **顺序决策**：先做确定性高、与架构无关的 **E(13)/C-over(7)/G(7)/H(6)**（~33 文件，根因具体），把构建序完整移植留作**最后专项**（届时剩 C-under1+D8+F4 ~13 文件），单独设计 + 单独门禁 + 内存重测（re-parse  doubles parse cost；保持全 AST 会爆内存，须走 TS 的 remount 路线）。避免早期拿 1732 identical 冒险。
 **两侧输出签名一致**：展开用的类签名都是 name-only stub（TS ArkSignatureBuilder.ts:47-57 `ClassSignature(name,0)`；Rust value_transformer.rs:861/1000），故 IR 均为 `@%unk/%unk`；`View.create` 两侧都是 stub（TS ModelUtils.ts:83-91；Rust component_method_sig:1000-1004），**不存在 get_sdk_global("View")**；`View.pop` 才查 CommonMethod。builder 第二实参仅 EtsComponentExpression 带 body/builder 字段时追加（TS:560-568 / Rust:877-881）。
 **IR 事实**：4 个组件名在两侧**调用点**全部 `@%unk/%unk`，具体文件前缀只出现在各自声明文件的 .ets.ir 内。
 **over（Rust 展开 new+constructor+View.create，TS 保持 staticinvoke %unk.X()）7**：ActionBarButton / ToolBar / ActionButton / SelectionAction（LongPressHintsDialog）、TopNavBar / TopToolbar（ExportProgressDialog）、SelectPhotoBrowserView（SwiperView）。
