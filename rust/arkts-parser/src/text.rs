@@ -41,7 +41,13 @@ pub fn utf16_encode_as_string(code_point: u32) -> String {
 pub fn substring(text: &[u16], start: usize, end: usize) -> String {
     let end = end.min(text.len());
     let start = start.min(end);
-    String::from_utf16_lossy(&text[start..end])
+    let slice = &text[start..end];
+    if slice.iter().all(|&c| c < 0x80) {
+        let bytes: Vec<u8> = slice.iter().map(|&c| c as u8).collect();
+        unsafe { String::from_utf8_unchecked(bytes) }
+    } else {
+        String::from_utf16_lossy(slice)
+    }
 }
 
 pub fn is_line_break(ch: i32) -> bool {
