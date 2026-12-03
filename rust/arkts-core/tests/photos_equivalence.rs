@@ -1144,3 +1144,13 @@ fn new_expr_object_keyword_in_union_resolves_unknown() {
     assert!(ir.contains("Map<string,unknown|null>"), "object keyword in new-expr union type arg must resolve to unknown:\n{}", ir);
     assert!(!ir.contains("Map<string,object|null>"), "object keyword must not stay as object in the resolveTypeNode path:\n{}", ir);
 }
+
+#[test]
+fn type_alias_object_keyword_resolves_unknown() {
+    let src = "declare class Resource {}\nexport type T = Resource | object | string;\n";
+    let (mut scene, root) = build_project("alias_objkw", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("unknown|string"), "alias object keyword must resolve to unknown:\n{}", ir);
+    assert!(!ir.contains("object|string"), "alias must not keep object keyword as object:\n{}", ir);
+}

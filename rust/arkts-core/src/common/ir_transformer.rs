@@ -442,7 +442,8 @@ impl IrTransformer {
         let mut ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&generic_ids, &[])
             .with_declaring(file_id, ns)
             .with_class_sig_id(declaring_class_sig_id)
-            .with_alias_map(&self.vt.alias_map);
+            .with_alias_map(&self.vt.alias_map)
+            .with_object_as_unknown(true);
         if ast.get(right_node).kind == 187 {
             ctx = ctx.with_type_literal_generics(&generic_ids);
         }
