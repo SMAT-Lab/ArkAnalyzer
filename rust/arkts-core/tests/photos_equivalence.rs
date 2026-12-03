@@ -1134,3 +1134,13 @@ fn dotted_super_resolves_namespace_class() {
     assert!(ir.contains("rpc.RemoteObject.constructor(string)>(descriptor)"), "dotted super must resolve to the namespace class constructor:\n{}", ir);
     assert!(!ir.contains("%unk.super()"), "dotted super must not degrade to unclear super:\n{}", ir);
 }
+
+#[test]
+fn new_expr_object_keyword_in_union_resolves_unknown() {
+    let src = "class C {\n  private static appStorages = new Map<string, object | null>();\n}\n";
+    let (mut scene, root) = build_project("objkw_union", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("Map<string,unknown|null>"), "object keyword in new-expr union type arg must resolve to unknown:\n{}", ir);
+    assert!(!ir.contains("Map<string,object|null>"), "object keyword must not stay as object in the resolveTypeNode path:\n{}", ir);
+}

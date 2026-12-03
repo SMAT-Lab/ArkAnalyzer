@@ -1241,7 +1241,7 @@ impl ValueTransformer {
                 }
             }
         }
-        let mut ctx = TypeBuildContext::method(&[], &[]).with_alias_map(&self.alias_map);
+        let mut ctx = TypeBuildContext::method(&[], &[]).with_alias_map(&self.alias_map).with_object_as_unknown(true);
         if let Some(cls) = self.declaring_class.as_ref() {
             ctx = ctx.with_class_sig_id(cls.get_class_sig_id()).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
         }

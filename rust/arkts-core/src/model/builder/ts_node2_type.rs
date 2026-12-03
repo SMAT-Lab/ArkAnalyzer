@@ -23,17 +23,18 @@ pub struct TypeBuildContext<'a> {
     pub declaring_key: u32,
     pub alias_map: Option<&'a IndexMap<String, u32>>,
     pub type_literal_generics: &'a [u32],
+    pub object_as_unknown: bool,
 }
 
 impl<'a> TypeBuildContext<'a> {
     pub fn class(class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Class, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[] }
+        Self { kind: TypeContextKind::Class, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
     }
     pub fn method(method_generics: &'a [u32], class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Method, method_generics: Some(method_generics), class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[] }
+        Self { kind: TypeContextKind::Method, method_generics: Some(method_generics), class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
     }
     pub fn field(class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Field, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[] }
+        Self { kind: TypeContextKind::Field, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
     }
     pub fn with_declaring(mut self, file_id: i32, ns: Option<i32>) -> Self {
         self.declaring_file_id = file_id;
@@ -58,6 +59,10 @@ impl<'a> TypeBuildContext<'a> {
     }
     pub fn with_type_literal_generics(mut self, generics: &'a [u32]) -> Self {
         self.type_literal_generics = generics;
+        self
+    }
+    pub fn with_object_as_unknown(mut self, v: bool) -> Self {
+        self.object_as_unknown = v;
         self
     }
 }
@@ -264,7 +269,7 @@ pub fn ts_node2_type(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u1
             let inner = n.node_field("type").unwrap();
             ts_node2_type(reg, arena, inner, text, ctx, None)
         }
-        150 => reg.unclear_reference_type_id("object", None),
+        150 => if ctx.object_as_unknown { reg.unknown_type_id() } else { reg.unclear_reference_type_id("object", None) },
         187 => build_type_from_type_literal(reg, arena, node, text, ctx),
         184 => build_type_from_function_type(reg, arena, node, text, ctx),
         198 => build_type_from_type_operator(reg, arena, node, text, ctx),
