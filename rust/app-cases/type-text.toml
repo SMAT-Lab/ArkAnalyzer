@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--project", "tests/resources/type", "--format", "text", "--output", "out/type-text", "--infer", "1"]
+status.code = 0
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--project", "/home/redx/Tests/hm/applications_photos", "--ohos-sdk-home", "/home/redx/OH_SDK/6.1/default", "--format", "text", "--output", "out/photos-project-noinfer", "--infer", "0"]
+status.code = 0
+fs.sandbox = true
