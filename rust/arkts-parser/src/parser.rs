@@ -2632,7 +2632,7 @@ impl Parser {
     fn next_token_can_follow_default_keyword(&mut self) -> bool {
         self.next_token();
         let t = self.token();
-        t == 84 || (self.in_context(ETS_CONTEXT) && t == 85) || t == 99 || t == 119
+        t == 84 || (self.in_context(ETS_CONTEXT) && t == 85) || t == 99 || t == 119 || t == 127
     }
 
     fn parse_decorators(&mut self) -> Vec<NodeId> {

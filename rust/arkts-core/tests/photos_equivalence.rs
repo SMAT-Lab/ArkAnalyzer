@@ -1102,3 +1102,13 @@ fn constructor_type_resolves_unknown() {
     assert!(ir.contains("#Ctor = unknown"), "constructor type must resolve to lowercase unknown:\n{}", ir);
     assert!(!ir.contains("#Ctor = Unknown"), "constructor type must not produce capital Unknown:\n{}", ir);
 }
+
+#[test]
+fn export_default_abstract_class_modifiers() {
+    let src = "class Base {}\nexport default abstract class C extends Base {\n  x: number = 0;\n}\n";
+    let (mut scene, root) = build_project("dflt_abstract", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("export abstract default class C extends Base"), "export default abstract class must keep all modifiers:\n{}", ir);
+    assert!(!ir.contains("export {abstract as default}"), "abstract must not be parsed as an export-assignment identifier:\n{}", ir);
+}
