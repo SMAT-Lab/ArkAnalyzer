@@ -168,7 +168,7 @@ fn property_access_complex_base_generates_temp() {
 fn more_than_one_address_classification() {
     use arkts_core::base::ir::{LocalData, ValueData};
     use arkts_core::common::value_transformer::more_than_one_address;
-    let local = ValueData::Local(LocalData { name: "x".into(), type_id: 0, const_flag: false });
+    let local = ValueData::Local(LocalData { name: "x".into(), type_id: 0, original_value: None, declaring_stmt: None, used_stmts: vec![], const_flag: false });
     assert!(!more_than_one_address(&local));
     assert!(more_than_one_address(&ValueData::NormalBinopExpr { binop: arkts_core::base::ir::BinopExprData { op1: 0, op2: 0, operator: "+".into(), type_id: 0 } }));
 }

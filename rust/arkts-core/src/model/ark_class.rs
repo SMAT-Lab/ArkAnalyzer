@@ -29,6 +29,7 @@ pub struct HeritageClassWithInfo {
 #[derive(Clone, Debug)]
 pub struct ArkClass {
     pub base: BaseModel,
+    pub source_code: Option<String>,
     pub origin_full_position: Option<FullPosition>,
     pub declaring_file_id: i32,
     pub declaring_namespace_sig_id: Option<i32>,
@@ -52,6 +53,7 @@ impl Default for ArkClass {
     fn default() -> Self {
         Self {
             base: BaseModel::default(),
+            source_code: None,
             origin_full_position: None,
             declaring_file_id: -1,
             declaring_namespace_sig_id: None,

@@ -236,6 +236,9 @@ impl Scene {
                 let closure_local = self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
                     name: closure_name.clone(),
                     type_id: closure_type_id,
+                    original_value: None,
+                    declaring_stmt: None,
+                    used_stmts: Vec::new(),
                     const_flag: false,
                 }));
                 let old_nested_id = nested.get_method_sig_id();
@@ -347,6 +350,9 @@ impl Scene {
         let closure_local = self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
             name: closure_name.to_string(),
             type_id: closure_type_id,
+            original_value: None,
+            declaring_stmt: None,
+            used_stmts: Vec::new(),
             const_flag: false,
         }));
         let param_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ParameterRef { index: 0, param_type_id: closure_type_id });
@@ -364,6 +370,9 @@ impl Scene {
                 None => self.ir_arena.add_value(crate::base::ir::ValueData::Local(crate::base::ir::LocalData {
                     name: name.clone(),
                     type_id: *type_id,
+                    original_value: None,
+                    declaring_stmt: None,
+                    used_stmts: Vec::new(),
                     const_flag: false,
                 })),
             };

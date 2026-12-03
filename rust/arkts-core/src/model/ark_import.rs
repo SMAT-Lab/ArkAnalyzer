@@ -23,6 +23,7 @@ pub struct ImportInfo {
     pub declaring_file_id: i32,
     pub origin_full_position: FullPosition,
     pub item_origin_full_position: Option<FullPosition>,
+    pub source_code: Option<String>,
     pub lazy_export_info: Option<Box<ExportInfo>>,
 }
 

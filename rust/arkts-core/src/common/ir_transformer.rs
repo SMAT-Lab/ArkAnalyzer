@@ -236,7 +236,7 @@ impl IrTransformer {
         let (iterator_sig_id, iterator_temp_id) = reg.route_method_signature(&iterator_msig);
         let iterator_invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: iterable_value,
-            invoke: InvokeExprData { method_sig_id: iterator_sig_id, temp_method_sig_id: iterator_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: iterator_sig_id, temp_method_sig_id: iterator_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
         });
         let mut iterator_invoke_positions = vec![iterable_positions[0]];
         iterator_invoke_positions.extend(iterable_positions.iter().copied());
@@ -252,7 +252,7 @@ impl IrTransformer {
         let (next_sig_id, next_temp_id) = reg.route_method_signature(&next_msig);
         let next_invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: iterator_local,
-            invoke: InvokeExprData { method_sig_id: next_sig_id, temp_method_sig_id: next_temp_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
+            invoke: InvokeExprData { method_sig_id: next_sig_id, temp_method_sig_id: next_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
         });
         let mut next_invoke_positions = vec![iterator_positions[0]];
         next_invoke_positions.extend(iterator_positions.iter().copied());

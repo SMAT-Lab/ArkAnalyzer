@@ -45,7 +45,7 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&instance_init_sig);
     let invoke_expr = ir_arena.add_value(ValueData::InstanceInvokeExpr {
         base: this_local,
-        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, spread_flags: None },
+        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
     });
     let init_stmt = ir_arena.add_stmt(StmtKind::Invoke { invoke_expr });
     let cfg = &mut cfgs[cfg_id];
@@ -154,7 +154,7 @@ pub fn replace_super_2_constructor(reg: &mut Registry, ir_arena: &mut IrArena, c
     };
     let new_invoke = ir_arena.add_value(ValueData::InstanceInvokeExpr {
         base: this_local,
-        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args, real_generic_type_ids: None, spread_flags: None },
+        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args, real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
     });
     ir_arena.stmt_mut(super_stmt_id).kind = StmtKind::Invoke { invoke_expr: new_invoke };
 }
@@ -613,7 +613,7 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
     let cid = cls.get_class_sig_id();
     let super_ctor = resolve_super_class(reg, cls).and_then(|sc| sc.get_method_with_name(reg, CONSTRUCTOR_NAME));
     let parameters = super_ctor.as_ref().map(|sc| sc.get_parameters(reg)).unwrap_or_default();
-    let this_local = ir_arena.add_value(ValueData::Local(LocalData { name: "this".to_string(), type_id: class_type_id, const_flag: false }));
+    let this_local = ir_arena.add_value(ValueData::Local(LocalData { name: "this".to_string(), type_id: class_type_id, original_value: None, declaring_stmt: None, used_stmts: Vec::new(), const_flag: false }));
     let this_ref = ir_arena.add_value(ValueData::ThisRef { type_id: class_type_id });
     let this_def = ir_arena.add_stmt(StmtKind::Assign { left: this_local, right: this_ref });
     let ret = ir_arena.add_stmt(StmtKind::Return { op: this_local });
@@ -624,7 +624,7 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
     let mut first_stmt = this_def;
     for (index, p) in parameters.iter().enumerate() {
         let param_ref = ir_arena.add_value(ValueData::ParameterRef { index: index as u32, param_type_id: p.type_id });
-        let param_local = ir_arena.add_value(ValueData::Local(LocalData { name: p.name.clone(), type_id: p.type_id, const_flag: false }));
+        let param_local = ir_arena.add_value(ValueData::Local(LocalData { name: p.name.clone(), type_id: p.type_id, original_value: None, declaring_stmt: None, used_stmts: Vec::new(), const_flag: false }));
         let assign = ir_arena.add_stmt(StmtKind::Assign { left: param_local, right: param_ref });
         if index == 0 {
             first_stmt = assign;
@@ -639,7 +639,7 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&super_sig);
             let super_invoke = ir_arena.add_value(ValueData::InstanceInvokeExpr {
                 base: this_local,
-                invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: parameter_args, real_generic_type_ids: None, spread_flags: None },
+                invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: parameter_args, real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
             });
             block.add_stmt(ir_arena.add_stmt(StmtKind::Invoke { invoke_expr: super_invoke }));
         }

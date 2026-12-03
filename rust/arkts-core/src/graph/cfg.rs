@@ -1,3 +1,4 @@
+use crate::base::def_use_chain::DefUseChain;
 use crate::base::ir::StmtId;
 use std::collections::HashMap;
 
@@ -123,6 +124,7 @@ pub struct Cfg {
     pub block_order: Vec<BlockId>,
     pub stmt_to_block: HashMap<StmtId, BlockId>,
     pub starting_stmt: Option<StmtId>,
+    pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
     pub entry_block: u32,
     pub block_remap: std::collections::HashMap<BlockId, BlockId>,
