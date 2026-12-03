@@ -74,6 +74,17 @@ impl TypeCanonicalizer {
         self.temp_inner.size()
     }
 
+    pub fn shrink_to_fit(&mut self) {
+        self.formal_inner.shrink_to_fit();
+        self.temp_inner.shrink_to_fit();
+        if let Some(v) = &mut self.temp_counts {
+            v.shrink_to_fit();
+        }
+        if let Some(v) = &mut self.formal_counts {
+            v.shrink_to_fit();
+        }
+    }
+
     pub fn add_use(&mut self, type_id: u32) {
         if type_id == 0 {
             self.temp_counts.as_mut().unwrap()[0] += 1;

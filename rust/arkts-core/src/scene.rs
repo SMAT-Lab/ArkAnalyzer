@@ -63,7 +63,22 @@ impl Scene {
             cfg.block_remap.shrink_to_fit();
             cfg.for_of_spliced.clear();
             cfg.for_of_spliced.shrink_to_fit();
+            cfg.blocks.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
         }
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.cfgs.shrink_to_fit();
+        let r = &mut self.registry;
+        r.file_sig_canonicalizer.shrink_to_fit();
+        r.class_sig_canonicalizer.shrink_to_fit();
+        r.namespace_sig_canonicalizer.shrink_to_fit();
+        r.field_sig_canonicalizer.shrink_to_fit();
+        r.method_sig_canonicalizer.shrink_to_fit();
+        r.temp_class_sig_canonicalizer.shrink_to_fit();
+        r.temp_method_sig_canonicalizer.shrink_to_fit();
+        r.temp_field_sig_canonicalizer.shrink_to_fit();
+        r.type_canonicalizer.shrink_to_fit();
     }
 
     fn lower_closures(&mut self) {

@@ -16,6 +16,12 @@ impl<S: Clone> TempSignatureCanonicalizer<S> {
         id
     }
 
+    pub fn shrink_to_fit(&mut self) {
+        self.list.shrink_to_fit();
+        self.retire_slots.shrink_to_fit();
+        self.pin_slots.shrink_to_fit();
+    }
+
     pub fn get(&self, id: usize) -> Option<S> {
         if id >= self.list.len() {
             return None;

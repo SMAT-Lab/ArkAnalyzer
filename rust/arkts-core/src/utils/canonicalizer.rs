@@ -104,6 +104,10 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         self.list.len()
     }
 
+    pub fn shrink_to_fit(&mut self) {
+        self.list.shrink_to_fit();
+    }
+
     pub fn get_stats(&self) -> CanonicalizerStats {
         CanonicalizerStats {
             size: self.list.len(),

@@ -29,6 +29,9 @@ impl<S: CanonKey + Clone> SignatureCanonicalizer<S> {
     pub fn clear(&mut self) {
         self.canonicalizer.clear();
     }
+    pub fn shrink_to_fit(&mut self) {
+        self.canonicalizer.shrink_to_fit();
+    }
 }
 
 impl<S: CanonKey + Clone> Default for SignatureCanonicalizer<S> {
@@ -77,6 +80,10 @@ impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
         if id < self.models.len() {
             self.models[id] = None;
         }
+    }
+    pub fn shrink_to_fit(&mut self) {
+        self.sig.shrink_to_fit();
+        self.models.shrink_to_fit();
     }
     pub fn clear_models(&mut self) {
         self.models.clear();
