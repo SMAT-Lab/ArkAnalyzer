@@ -1547,7 +1547,7 @@ impl CfgBuilder {
                 }
             }
             let excs = cfg.block(source).exceptional_successor_blocks.clone().unwrap_or_default();
-            for exc in excs {
+            for exc in *excs {
                 if let Some(&target_exc) = source_to_target.get(&exc) {
                     cfg.link_exceptional_basic_block(target, target_exc);
                 }
@@ -1911,7 +1911,7 @@ impl CfgBuilder {
                     queue.push_back(succ);
                 }
             }
-            for succ in exceptional {
+            for succ in *exceptional {
                 if Some(succ) != end {
                     queue.push_back(succ);
                 } else if !tails.contains(&curr) {

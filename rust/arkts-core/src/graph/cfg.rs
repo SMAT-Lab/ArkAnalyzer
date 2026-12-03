@@ -1,4 +1,3 @@
-use crate::base::def_use_chain::DefUseChain;
 use crate::base::ir::StmtId;
 use std::collections::HashMap;
 
@@ -10,8 +9,8 @@ pub struct BasicBlock {
     pub stmts: Vec<StmtId>,
     pub predecessor_blocks: Vec<BlockId>,
     pub successor_blocks: Vec<BlockId>,
-    pub exceptional_successor_blocks: Option<Vec<BlockId>>,
-    pub exceptional_predecessor_blocks: Option<Vec<BlockId>>,
+    pub exceptional_successor_blocks: Option<Box<Vec<BlockId>>>,
+    pub exceptional_predecessor_blocks: Option<Box<Vec<BlockId>>>,
 }
 
 impl Default for BasicBlock {
@@ -111,10 +110,10 @@ impl BasicBlock {
         }
     }
     pub fn add_exceptional_successor_block(&mut self, block: BlockId) {
-        self.exceptional_successor_blocks.get_or_insert_with(Vec::new).push(block);
+        self.exceptional_successor_blocks.get_or_insert_with(|| Box::new(Vec::new())).push(block);
     }
     pub fn add_exceptional_predecessor_block(&mut self, block: BlockId) {
-        self.exceptional_predecessor_blocks.get_or_insert_with(Vec::new).push(block);
+        self.exceptional_predecessor_blocks.get_or_insert_with(|| Box::new(Vec::new())).push(block);
     }
 }
 
@@ -124,7 +123,6 @@ pub struct Cfg {
     pub block_order: Vec<BlockId>,
     pub stmt_to_block: HashMap<StmtId, BlockId>,
     pub starting_stmt: Option<StmtId>,
-    pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
     pub entry_block: u32,
     pub block_remap: std::collections::HashMap<BlockId, BlockId>,

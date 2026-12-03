@@ -116,14 +116,35 @@ size_of 验证：**ArkMethod 624→528B（-96B：local_class_sig_ids 的 Option<
 
 sbe FSin0/Swaps0/Major0 干净。理论 ArkMethod -96B×471K=-45MB + ArkClass -2MB + ArkField -6.6MB=-54MB，实测 sbe -61MB 吻合（含克隆/分配器效应）。ArkMethod 克隆频繁，缩小亦降克隆成本。
 
-## 本轮累计内存成果（P1 → item149 → item150 → item151）
+## item152 实测结果（已提交，graph 内存：删 def_use_chains + BasicBlock exceptional Box）
 
-| 靶 | P1 前驱 | item149 | item150 | item151 | 累计降幅 | TS 基线 | Rust/TS |
-|---|---|---|---|---|---|---|---|
-| photos MaxRSS | 0.6242GiB | 0.5918 | 0.5483 | **0.5265GiB** | **-15.7%（-100MB）** | 0.9702GiB | **54.3%** |
-| sbe MaxRSS | 3.5247GiB | 3.1662 | 3.0174 | **2.9575GiB** | **-16.1%（-581MB）** | 4.9124GiB | **60.2%** |
+(A) Cfg.def_use_chains 死字段（全仓零 insert/read，DefUseChain 仅被此字段引用）→ 删字段 + import + 整个死模块 src/base/def_use_chain.rs + base/mod.rs 声明。(B) BasicBlock.exceptional_successor_blocks/exceptional_predecessor_blocks（Option<Vec<BlockId>> 各 24B，仅 try/catch 块有，绝大多数 None）→ Option<Box<Vec<BlockId>>>（8B，item149 模式）。get_or_insert_with(|| Box::new(Vec::new())) 适配；cfg_builder 仅 2 处按值迭代改 *excs/*exceptional（deref 移动）；其余 .as_ref().map 读取与 tests 经 deref/Debug 兼容零改动。
 
-三项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec> 字段（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB；item151 删模型死字段（ArkMethod 624→528B 等）→ formal 模型 sbe -54MB。
+size_of 验证：**Cfg 280→256B（-24B def_use_chains）**、**BasicBlock 128→96B（-32B exceptional Box）**、ValueData 64B/ArkMethod 528B（不变）。sbe cfgs 403626 / blocks 707839。
+
+**IR 零变化门禁 eq186**：eq186 vs eq179 = **1778/1778 全等**，对基线仍 1742/36，**316 测试全绿**（exit 0）。
+
+**耗时/内存对比（release ×3 中位，干净测量）**：
+
+| 靶 | 指标 | item151 | item152 | 降幅 |
+|---|---|---|---|---|
+| sbe | MaxRSS | 2.9575GiB | **2.9010GiB** | **-1.9%（-58MB）** |
+| sbe | user/wall | 20.60/23.99s | 20.41/23.91s | 持平 |
+| sbe | minor faults | ~497K | ~477K | -4% |
+| photos | MaxRSS 中位 | 0.5265GiB | 0.5349GiB | 均值持平（见下） |
+
+sbe FSin0/Swaps0/Major0 干净。理论 Cfg -24B×403K=-9.7MB + BasicBlock -32B×707K=-22.6MB=-32MB，实测 sbe -58MB（含 mimalloc 尺寸类 96B 比 128B  packing 更优 + Vec 容量效应）。
+**photos 中位 +1.6% 是噪声**：item151 三 run 578496/552044/551984（均值 560841，1 高 2 低双峰→中位偏低 552044），item152 三 run 562768/560700/560840（均值 561436）；**均值差 +0.1%（持平）**。photos 理论仅 -5MB（cfgs 59K/blocks 115K 小），低于 ±10MB run 方差底。判定 photos 持平、sbe 清晰 -58MB 收益。
+
+## 本轮累计内存成果（P1 → item149 → item150 → item151 → item152）
+
+| 靶 | P1 前驱 | item149 | item150 | item151 | item152 | 累计降幅 | TS 基线 | Rust/TS |
+|---|---|---|---|---|---|---|---|---|
+| photos MaxRSS | 0.6242GiB | 0.5918 | 0.5483 | 0.5265 | **0.5349GiB** | **-14.3%（-93MB）** | 0.9702GiB | **55.1%** |
+| sbe MaxRSS | 3.5247GiB | 3.1662 | 3.0174 | 2.9575 | **2.9010GiB** | **-17.7%（-638MB）** | 4.9124GiB | **59.1%** |
+
+四项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec>（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB；item151 删模型死字段（ArkMethod 624→528B 等）；item152 删 Cfg 死字段 + BasicBlock exceptional Box（Cfg 280→256B、BasicBlock 128→96B）。sbe 峰值跌破 3GB 至 2.90GiB。
+（photos 中位在 item151/152 间 ±9MB 波动属 run 方差，均值持平；累计以 P1→item152 中位计 -14.3%。）
 
 ## 后续候选杠杆（较侵入，暂缓）
 
