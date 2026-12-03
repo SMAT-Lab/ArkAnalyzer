@@ -2,9 +2,9 @@
 
 - 日期: 2026-12-03
 - 分支: rust-poc (原 photos-noinfer-95pct, 未 push)
-- 主提交: fa3d52f6 (HEAD)
+- 主提交: f877f966 (item136-138 实测记录); 冻结锚点 = tag perf-milestone-item138
 - git tag: perf-milestone-item138
-- 性能代码提交链: 00632b6c(132) → fa6ddcae(133-135) → d016aa39(136) → cb9c474a(137) → 2bde3d6b(138)
+- 性能代码提交链: c73442f8(132) → 8800e3c8(133-135) → 112b28b1(136) → ccad232b(137) → 7c74e60e(138)
 - 归一化等价: 1716/1778 = 96.51% (62 文件差异分析按指令暂停)
 - 测试: 309 passed / 0 failed
 - 等价门禁: eq167→eq171 逐文件归一化全等 (每项 IR 零变化)
@@ -14,11 +14,11 @@
 此前文档未记录 ArkAnalyzer TS 核心 git commit 起点，现从 git 历史核定补记：
 
 - **ArkAnalyzer TS 源基线**: `f9c23e6ec778b948331bf45107ff2b559e518890`（2026-11-28 16:05:50 +0800, "fix: guard getDeclaringArkFile when file model is hollowed"）——src/ 最后一次改动; `git diff f9c23e6e HEAD -- src/` 为空, **HEAD 的 src/ 树与之逐字节相同**, 迁移期间 TS 留作参考未改（ADR-001）。
-- **迁移入库时 TS HEAD**: `8ac9038290c0a188299f79df6fc7b45892acfcea`（2026-11-28 16:48:02 +0800, "!1113 merge fix/scene-hollow-declaring-file into master"）= 首个 rust 提交 8f51d2a5 的父提交; `git describe --tags` = **2.0.2-beta.3-2-g8ac90382**（最近上游版本 tag 2.0.2-beta.3 之后 2 提交; package.json 名义版本 2.0.0-beta.2）。
+- **迁移入库时 TS HEAD**: `8ac9038290c0a188299f79df6fc7b45892acfcea`（2026-11-28 16:48:02 +0800, "!1113 merge fix/scene-hollow-declaring-file into master"）= 首个 rust 提交 045fc005 的父提交; `git describe --tags` = **2.0.2-beta.3-2-g8ac90382**（最近上游版本 tag 2.0.2-beta.3 之后 2 提交; package.json 名义版本 2.0.0-beta.2）。
 - **解析器 fork 基线**: ohos-typescript 安装副本 **4.9.5-r4**（node_modules/ohos-typescript/package.json）; ADR-006 记其确切 npm tarball 来源不可判定, 以安装副本行为为 record 基准。
-- **app-cases IR 基线**（photos-config-noinfer.out 等）由 harness dump_ir.js 自 lib/ prod build（上述 TS src/ + fork parser）录制, 首次入库于 8f51d2a5。
-- **首个 rust/ 提交**: `8f51d2a54c0d313e225853f223b31702d3b6a51f`（95.44% 里程碑, 826 路径一次性入库）; 此前迁移工作在工作树未提交, 故 rust/ 的 git 历史自 8f51d2a5 起。
-- 复现核定: `git rev-list -n1 2.0.0-beta.2`=b96a871d（HEAD 祖先, 旧版本）; `git merge-base --is-ancestor f9c23e6e 8f51d2a5`=YES; `git log 8f51d2a5..HEAD -- src/`=空。
+- **app-cases IR 基线**（photos-config-noinfer.out 等）由 harness dump_ir.js 自 lib/ prod build（上述 TS src/ + fork parser）录制, 首次入库于 045fc005。
+- **首个 rust/ 提交**: `045fc0051e45f5fc7da90c040314059841d045aa`（95.44% 里程碑, 826 路径一次性入库）; 此前迁移工作在工作树未提交, 故 rust/ 的 git 历史自 045fc005 起。
+- 复现核定: `git rev-list -n1 2.0.0-beta.2`=b96a871d（HEAD 祖先, 旧版本）; `git merge-base --is-ancestor f9c23e6e 045fc005`=YES; `git log 045fc005..HEAD -- src/`=空。
 
 ## 冻结对比总表
 
@@ -51,13 +51,13 @@
 
 | item | 机制 | 提交 | 门禁 |
 |---|---|---|---|
-| 132 | sync_class_methods_from_registry 克隆消除 (scoped borrow 替代 1 ArkClass+2K ArkMethod 克隆/sync) | 00632b6c | eq167 |
-| 133 | property_access 字段查找内联 probe (免 base_class ArkClass+ArkField 克隆) | fa6ddcae | eq168 |
-| 134 | build_array_method_signature scoped 借用 (免 builtin Array ArkClass 克隆) | fa6ddcae | eq168 |
-| 135 | hash_string32 encode_utf16 peekable 迭代免临时 Vec (hash 值逐字不变) | fa6ddcae | eq168 |
-| 136 | StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段 (Stmt 152→56B) | d016aa39 | eq169 |
-| 137 | build 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced (dump 仅用 block_order+blocks) | cb9c474a | eq170 |
-| 138 | Vec shrink_to_fit 容量回收 (ir_arena.values/stmts, cfgs, 各 canonicalizer list/models) | 2bde3d6b | eq171 |
+| 132 | sync_class_methods_from_registry 克隆消除 (scoped borrow 替代 1 ArkClass+2K ArkMethod 克隆/sync) | c73442f8 | eq167 |
+| 133 | property_access 字段查找内联 probe (免 base_class ArkClass+ArkField 克隆) | 8800e3c8 | eq168 |
+| 134 | build_array_method_signature scoped 借用 (免 builtin Array ArkClass 克隆) | 8800e3c8 | eq168 |
+| 135 | hash_string32 encode_utf16 peekable 迭代免临时 Vec (hash 值逐字不变) | 8800e3c8 | eq168 |
+| 136 | StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段 (Stmt 152→56B) | 112b28b1 | eq169 |
+| 137 | build 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced (dump 仅用 block_order+blocks) | ccad232b | eq170 |
+| 138 | Vec shrink_to_fit 容量回收 (ir_arena.values/stmts, cfgs, 各 canonicalizer list/models) | 7c74e60e | eq171 |
 
 ## 原始实测证据 (冻结, *.log 被 gitignore 故嵌入本文档)
 

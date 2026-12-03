@@ -150,10 +150,10 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
 ## 性能专项内存攻坚 item136-138（2026-12-03，IR 零变化，逐项门禁）
-**item136（commit d016aa39，eq169≡eq168）**：StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段（grep 全仓仅定义+add_stmt default，save/ 无读取，仅 origin_full_position 活）。Stmt 160B→64B（省 96B×5.5M stmts≈528MB；stmts cap 8.4M×160=1.34GB→×64=536MB）。
-**item137（commit cb9c474a，eq170≡eq169）**：build_scene_from_project_dir 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced（clear+shrink_to_fit）。依据：dump 仅用 block_order+blocks，get_starting_block 调用点全在 build 期+passes，返回后无消费者。sbe stmt_to_block 5.4M≈165MB。std HashMap shrink_to_fit 当前工具链已稳定（编译通过证实）。
+**item136（commit 112b28b1，eq169≡eq168）**：StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段（grep 全仓仅定义+add_stmt default，save/ 无读取，仅 origin_full_position 活）。Stmt 160B→64B（省 96B×5.5M stmts≈528MB；stmts cap 8.4M×160=1.34GB→×64=536MB）。
+**item137（commit ccad232b，eq170≡eq169）**：build_scene_from_project_dir 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced（clear+shrink_to_fit）。依据：dump 仅用 block_order+blocks，get_starting_block 调用点全在 build 期+passes，返回后无消费者。sbe stmt_to_block 5.4M≈165MB。std HashMap shrink_to_fit 当前工具链已稳定（编译通过证实）。
 **item138（eq171 门禁中）**：Vec 倍增扩容容量回收。各 canonicalizer 加 pub shrink_to_fit（Canonicalizer.list、SignatureModelCanonicalizer.models+sig、TempSignatureCanonicalizer.list/retire/pin、TypeCanonicalizer.formal/temp_inner+counts）；scene 末尾调 ir_arena.values/stmts.shrink_to_fit + cfgs + 各 canonicalizer + cfg.blocks/block_order。**关键洞察**：Rust Vec 倍增→sbe values 10.6M 但 cap 16.8M（浪费 6.1M×104B≈640MB），stmts cap 8.4M×64（浪费 186MB）。shrink 仅缩 cap→len，不改内容/顺序/len，IR-safe。
-**累积实测（item136+137+138 vs item133-135 基线，commit 2bde3d6b，release ×3，本轮 sbe 干净无 swap 污染 Major faults=0）**：
+**累积实测（item136+137+138 vs item133-135 基线，commit 7c74e60e，release ×3，本轮 sbe 干净无 swap 污染 Major faults=0）**：
 | 靶 | TS | item135峰值 | item136-138峰值(MaxRSS) | item136-138末尾(VmRSS) | 峰值降幅 | 末尾vsTS |
 |---|---|---|---|---|---|---|
 | photos | 9.20s/0.9702GiB | 3.06s/0.8161 | **3.03s/0.6489** | 0.6490 | **-20.5%** | **-33.1%** |
@@ -167,7 +167,7 @@ sbe 计数：formal class=82895 method=471140 field=274653 ns=617 file=11275；*
 粗估（计数×典型字节，非实测）：sbe values~811MB(18%)+stmts~502MB(11%)+temp_method~342MB(8%)+formal_method~270MB(6%)+stmt_to_block~165MB(4%)+temp_field/class~153MB，7项合计~2.2GB(50% RSS 4.35GiB)。**最大头=IrArena values/stmts（~1.3GB）**。
 **关键洞察**：①SDK/built-in IR 从不 dump（dump 仅 first_project_file_sig_id 起项目文件）却全量常驻 arena→跳过 SDK 方法体 IR 生成（仅留签名供解析）可大幅削 arena，需验证项目 IR 不依赖 SDK 体（noinfer 项目 invoke 引 SDK 签名非体）。②temp 签名 identity_sig_key=-temp_id-1（registry:272）→dedup 改类型 intern→IR-unsafe；IR-safe 路径=Rc<S> 内容共享（distinct id 保持，重复内容共享堆）。③stmt_to_block 每 stmt 一条 HashMap（5.4M），若 dump 不用可 build 后清。④无 String interning。**内存攻坚候选排序：SDK 体跳过（最大）> stmt_to_block 清理 > temp Rc 共享 > String interning**。日志 memdiag_{photos,sbe}.log。
 
-## 性能专项 item133-135：只读借用 + hash 免 Vec（2026-12-03，IR 零变化 eq168≡eq167，309/0，commit fa6ddcae）
+## 性能专项 item133-135：只读借用 + hash 免 Vec（2026-12-03，IR 零变化 eq168≡eq167，309/0，commit 8800e3c8）
 item133 property_access 字段查找内联（probe FieldSignature+get_existing_id+get_model 借用，免 base_class ArkClass 克隆+ArkField 克隆；原 get_field_with_name 需 &mut reg 与借用冲突故内联复现）；item134 build_array_method_signature scoped 借用提取 sig（免 builtin Array ArkClass 克隆）；item135 hash_string32 改 encode_utf16().peekable() 迭代免临时 Vec（hash 值逐字不变）。
 | 靶 | TS | item132 | item133-135 | vs item132 | vs TS |
 |---|---|---|---|---|---|
@@ -183,7 +183,7 @@ gdb photos(46样本)：ArkClass::clone incl 1/46、ArkField::clone 0、hash_stri
 | sbe | 55.33s/4.912GiB | 33.09s/4.353GiB | **25.76s/4.392GiB** | +22.2% | **2.15×快** | 89.4% |
 gdb photos：sync incl 39%→12.8%，ArkMethod::clone 仅 1 样本，memcpy self 11.3%→10.6%。内存持平（瞬态克隆削减，峰值由 registry 常驻决定）。**内存专项需另攻常驻保留**（temp 签名无去重/retire、方法模型跨 declare id 重复、IrArena 全量含 SDK IR、Cfg 辅助 map、无 String interning）。日志 perf_item132_{photos,sbe}_{1,2,3}.log、gdbprof_item132_photos.log。
 
-## 性能对比（2026-12-03，items123-131 等价修复后，commit 976d863d，release perf_scene 中位数）
+## 性能对比（2026-12-03，items123-131 等价修复后，commit e1cb2fb7，release perf_scene 中位数）
 等价修复（parser 守卫/泛型箭头、类型分支、super 解析、物化 Local 类型传播）对性能影响测量。photos 3次 4.08/3.99/4.22s，sbe 3次 34.12/40.19/38.03s。
 | 靶 | TS基线 | 缓存前(110-119) | item121 | item122 | items123-131 | vs TS倍率 | 内存vsTS |
 |---|---|---|---|---|---|---|---|
@@ -207,7 +207,7 @@ profiling（gdb 采样，perf_event_paranoid=4 阻断 perf）发现 build_line_s
 | sbe | 55.33s/4.912GiB | 78.35s/4.058GiB | **43.24s/4.058GiB** | 44.8%(1.81×) | **0.78×(Rust更快1.28×)** |
 build_line_starts 45%→0%。**Rust 逆转慢于TS局面，现快于TS**。新热点：malloc30.8%+memcpy7.7%+free7.7%≈46%分配开销（过度clone）。下一步：[profile.release] lto+codegen-units=1、mimalloc 分配器、减少 registry model clone。
 
-## 性能对比（2026-12-03，items 110-119 后，release perf_scene 无落盘，中位数，分支 rust-poc (原 photos-noinfer-95pct) commit 8f51d2a5）靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读旧日志不重跑；当前 Rust 实测 /tmp/opencode/perf_now_{photos,sbe}_{1,2,3}.log。
+## 性能对比（2026-12-03，items 110-119 后，release perf_scene 无落盘，中位数，分支 rust-poc (原 photos-noinfer-95pct) commit 045fc005）靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读旧日志不重跑；当前 Rust 实测 /tmp/opencode/perf_now_{photos,sbe}_{1,2,3}.log。
 | 靶 | TS 基线 | 上次 Rust(62-70) | 当前 Rust | 当前 vs TS | 当前 vs 上次 | 内存 |
 |---|---|---|---|---|---|---|
 | photos | 9.20s / 0.9702GiB | 14.49s / 0.5681GiB | **15.24s / 0.5929GiB** | 1.66×慢 | 1.05×慢(+5%) | 省 TS 38.9% / +4.4% vs 上次 |
