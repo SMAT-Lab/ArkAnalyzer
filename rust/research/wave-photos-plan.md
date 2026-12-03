@@ -190,6 +190,18 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 - tools/src/ohosTest/ets/TestConstants.ets.ir
 - common/src/main/ets/default/view/swiper/Previewer.ets.ir
 
+### 编号/类型字面量子簇进展（item141，commit 62ce0894，eq175）
+**+2 → 1730/1778 = 97.30%，0 回归，312 测试全绿**（新增 namespace_anonymous_class_number_is_namespace_scoped + fixture tests/resources/nsAnonNumbering：两 namespace 各一对象字面量，断言两个 `  object %AC0$`）。
+修法：`Registry.next_anonymous_class_number(file_id, ns_id)` 统一计数器归属（有 ns 用 ns 计数器，模型未注册则用 `pending_ns_anon_numbers` 在途计数器），对象字面量与类型字面量两路径均改调；namespace 注册前 reconciliation 取 max。依据 TS ArkClassBuilder.ts:398 + ArkNamespace.ts:603-604（read-and-increment）。
+**改善**：@ohos.uiExtensionHost.d.ts、@ohos.util.d.ts（缺失 typeliteral 补齐，编号对齐）。
+**残留精确定位**：
+- Obj.e.ts：编号偏移由 3 缩到 1（now object %AC2/%AC3 vs baseline %AC3/%AC4）。基线 5 个 AC 声明（typeliteral %AC0 空`{}`@65、object %AC3@67、typeliteral %AC1 `{[k:string]:T}`@81、typeliteral %AC2 空@84、object %AC4@86），now 仅 4 个 → **仍缺一个空 typeliteral `{}`**。且基线创建序≠dump 序（dump 按源行排序）：TS 创建序为 tl0→tl1→tl2→obj3→obj4。
+- variable.ets：**item141 完全未改变它** → 证明其残留是**创建顺序**而非计数器归属（`%AC0$%dflt-overwrite` 在 Rust 先创建得 0 但 dump 在末行 209；基线 overwrite 得 4 即最后创建）。
+- 另 ObjectUtil.ts/Obj.e.ts 共有 `T extends @%unk/%unk: %AC0` vs 基线 `T extends @AppTest/...: Obj.%AC0` → 泛型约束的类型字面量类签名落成 stub（declaring_file=0、无 namespace），属 G 类。
+
+## 剩余 48 文件分类（item141 后刷新）
+C customView over/under **10** ｜ E CFG goto/label **13** ｜ D newarray/union 序 **8** ｜ G 类型解析/签名打印 **7**（原9，2个SDK d.ts已修）｜ F 编号/创建序 **4** ｜ H 大差异/杂项 **6**。合计 48。下一靶点：C（形态最明确、双向单条件疑点）。
+
 ### C. customView over/under 双向（10）
 **over（Rust 展开 new+constructor+View.create，TS 保持 staticinvoke %unk.X()）7**：ActionBarButton / ToolBar / ActionButton / SelectionAction（LongPressHintsDialog）、TopNavBar / TopToolbar（ExportProgressDialog）、SelectPhotoBrowserView（SwiperView）。
 **under（Rust 保持 staticinvoke，TS 展开 new+ctor+View.create）3**：PhotoBrowserView / PhotoBrowserComponent / ThirdSelectBrowserView（ImageEditorMain）。
