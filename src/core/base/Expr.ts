@@ -42,7 +42,7 @@ import {
     resolveChild,
     getExistingID,
 } from './Type';
-import { EMPTY_USES, Value } from './Value';
+import { EMPTY_VALUES, Value } from './Value';
 import { AbstractFieldRef, AbstractRef, ArkInstanceFieldRef, ArkStaticFieldRef } from './Ref';
 import { EMPTY_STRING, ValueUtil } from '../common/ValueUtil';
 import { ArkMethod } from '../model/ArkMethod';
@@ -112,7 +112,8 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypeIDs?: number[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
-        this.args = args;
+        this.invokeFullPosition = undefined;
+        this.args = args.length === 0 ? EMPTY_VALUES : args;
         if (realGenericArgs !== undefined) {
             if (typeof realGenericArgs[0] === 'number') {
                 this.realGenericTypeIDs = [...(realGenericArgs as number[])];
@@ -253,7 +254,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     }
 
     public setArgs(newArgs: Value[]): void {
-        this.args = newArgs;
+        this.args = newArgs.length === 0 ? EMPTY_VALUES : newArgs;
     }
 
     public getType(): Type {
@@ -576,7 +577,7 @@ export class ArkNewExpr extends AbstractExpr {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public getType(): Type {

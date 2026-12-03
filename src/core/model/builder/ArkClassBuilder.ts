@@ -37,7 +37,7 @@ import {
     STATIC_INIT_METHOD_NAME,
 } from '../../common/Const';
 import { IRUtils } from '../../common/IRUtils';
-import { ClassSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
+import { ClassSignature, EMPTY_METHOD_PARAMETERS, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkSignatureBuilder } from './ArkSignatureBuilder';
 import { FullPosition } from '../../base/Position';
 import { resolveChild, UnknownType, VoidType } from '../../base/Type';
@@ -229,9 +229,7 @@ function buildStruct2ArkClass(clsNode: ts.StructDeclaration, cls: ArkClass, sour
     cls.setSignature(classSignature);
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -254,9 +252,7 @@ function buildClass2ArkClass(clsNode: ts.ClassDeclaration | ts.ClassExpression, 
     }
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -296,9 +292,7 @@ function buildInterface2ArkClass(clsNode: ts.InterfaceDeclaration, cls: ArkClass
     cls.setSignature(classSignature);
 
     if (clsNode.typeParameters) {
-        buildTypeParameters(clsNode.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(clsNode.typeParameters, sourceFile, cls));
     }
 
     initHeritage(buildHeritageClauses(clsNode.heritageClauses, sourceFile), cls);
@@ -347,9 +341,7 @@ function buildTypeLiteralNode2ArkClass(clsNode: ts.TypeLiteralNode, cls: ArkClas
     const enclosingAlias =
         typeAliasOfTypeLiteral.get(clsNode) ?? (clsNode.parent !== undefined && ts.isTypeAliasDeclaration(clsNode.parent) ? clsNode.parent : undefined);
     if (enclosingAlias?.typeParameters) {
-        buildTypeParameters(enclosingAlias.typeParameters, sourceFile, cls).forEach(typeParameter => {
-            cls.addGenericType(typeParameter);
-        });
+        cls.setGenericsTypes(buildTypeParameters(enclosingAlias.typeParameters, sourceFile, cls));
     }
     buildArkClassMembers(clsNode, cls, sourceFile);
 }
@@ -473,6 +465,7 @@ function buildArkClassMembers(clsNode: ClassLikeNode, cls: ArkClass, sourceFile:
     if (ts.isEnumDeclaration(clsNode)) {
         buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
     }
+    cls.compactOccupiedMemory();
 }
 
 function isClassMethod(member: ClassElement | TypeElement | EnumMember): boolean {
@@ -555,7 +548,7 @@ function buildStaticBlocksForClass(clsNode: ClassLikeNodeWithMethod, cls: ArkCla
         if (ts.isClassStaticBlockDeclaration(member)) {
 
             const methodName = STATIC_BLOCK_METHOD_NAME_PREFIX + staticInitBlockId++;
-            const methodSubSignature = new MethodSubSignature(methodName, [], VoidType.getInstanceID(), true);
+            const methodSubSignature = new MethodSubSignature(methodName, EMPTY_METHOD_PARAMETERS, VoidType.getInstanceID(), true);
             const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
             staticBlockMethodSignatures.push(methodSignature);
             const staticBlockMethod = new ArkMethod(cls.getClassSigID(), methodSignature);

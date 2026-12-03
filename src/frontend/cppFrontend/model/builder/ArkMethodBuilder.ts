@@ -130,12 +130,11 @@ export function buildArkMethodFromArkClass(
         methodNode = methodNode.inner[0];
     }
     const methodName = buildMethodName(methodNode, declaringClass, sourceFile, declaringMethod);
-    const methodParameters: MethodParameter[] = [];
     const parameters = getSpecificNodes(methodNode, AstKind.ParmVarDecl);
-    buildParameters(parameters, mtd, sourceFile).forEach(parameter => {
-        buildGenericType(parameter.getTypeID(), mtd);
-        methodParameters.push(parameter);
-    });
+    const methodParameters = buildParameters(parameters, mtd, sourceFile);
+    for (let i = 0; i < methodParameters.length; i++) {
+        buildGenericType(methodParameters[i].getTypeID(), mtd);
+    }
     let returnTypeID: number = UnknownType.getInstanceID();
     if (methodNode.type) {
         returnTypeID = buildGenericType(internChild(buildReturnType(methodNode, sourceFile, mtd)), mtd);
@@ -310,11 +309,12 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
     const superConstructor = arkClass.getSuperClass()?.getMethodWithName(CONSTRUCTOR_NAME);
     if (superConstructor) {
         parameters = superConstructor.getParameters();
+        parameterArgs = new Array<Value>(parameters.length);
         for (let index = 0; index < parameters.length; index++) {
             const parameterRef = new ArkParameterRef(index, parameters[index].getType());
             const parameterLocal = new Local(parameters[index].getName(), parameterRef.getType());
             locals.add(parameterLocal);
-            parameterArgs.push(parameterLocal);
+            parameterArgs[index] = parameterLocal;
             basicBlock.addStmt(new ArkAssignStmt(parameterLocal, parameterRef));
         }
     }
@@ -341,6 +341,7 @@ export function buildDefaultConstructor(arkClass: ArkClass): boolean {
     cfg.getStmts().forEach(s => s.setCfg(cfg));
 
     defaultConstructor.setBody(new ArkBody(locals, cfg));
+    defaultConstructor.compactOccupiedMemory();
     checkAndUpdateCxxMethod(defaultConstructor, arkClass);
     arkClass.addMethod(defaultConstructor);
 
@@ -369,6 +370,7 @@ export function buildInitMethod(initMethod: ArkMethod, fieldInitializerStmts: St
     cfg.buildDefUseStmt(locals);
     cfg.setDeclaringMethod(initMethod);
     initMethod.setBody(new ArkBody(locals, cfg));
+    initMethod.compactOccupiedMemory();
 }
 
 export function addInitInConstructor(constructor: ArkMethod): void {

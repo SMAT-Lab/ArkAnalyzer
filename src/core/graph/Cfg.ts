@@ -28,6 +28,8 @@ import { AbstractFieldRef, GlobalRef } from '../base/Ref';
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'BasicBlock');
 const defUseStmtUsesScratch: Value[] = [null as unknown as Value];
 const defUseChainUsesScratch: Value[] = [null as unknown as Value];
+// Frozen shared empty: production CFGs normally never build def-use chains.
+const EMPTY_DEF_USE_CHAINS: DefUseChain[] = Object.freeze([]) as unknown as DefUseChain[];
 
 /**
  * @category core/graph
@@ -37,7 +39,7 @@ export class Cfg {
     private stmtToBlock: Map<Stmt, BasicBlock> = new Map();
     private startingStmt!: Stmt;
 
-    private defUseChains: DefUseChain[] = [];
+    private defUseChains?: DefUseChain[];
     private declaringMethod!: ArkMethod;
 
     constructor() {}
@@ -174,7 +176,14 @@ export class Cfg {
     }
 
     public getDefUseChains(): DefUseChain[] {
-        return this.defUseChains;
+        return this.defUseChains ?? EMPTY_DEF_USE_CHAINS;
+    }
+
+    /** @internal Reclaims redundant memory occupied by this CFG once it is fully built. */
+    public compactOccupiedMemory(): void {
+        for (const block of this.blocks) {
+            block.compactOccupiedMemory();
+        }
     }
 
     // TODO: 整理成类似jimple的输出
@@ -241,7 +250,7 @@ export class Cfg {
         }
         // 本block有对应def直接结束,否则找所有的前序block
         if (defStmts.length !== 0) {
-            this.defUseChains.push(new DefUseChain(value, defStmts[0], stmt));
+            (this.defUseChains ??= []).push(new DefUseChain(value, defStmts[0], stmt));
             return;
         }
         const needWalkBlocks: BasicBlock[] = [...block.getPredecessors()];
@@ -272,7 +281,7 @@ export class Cfg {
             }
         }
         for (const def of defStmts) {
-            this.defUseChains.push(new DefUseChain(value, def, stmt));
+            (this.defUseChains ??= []).push(new DefUseChain(value, def, stmt));
         }
     }
 

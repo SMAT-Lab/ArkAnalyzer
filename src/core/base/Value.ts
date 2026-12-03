@@ -17,17 +17,19 @@ import type { Stmt } from './Stmt';
 import { Type } from './Type';
 
 /**
- * The one shared read-only empty array documented at {@link Value.getUses}. Every implementation
- * hands back this same instance when it has nothing to report, so callers must never append to it.
+ * Shared frozen empty Value list, used by `getUses()` and zero-argument invoke expressions.
+ * Frozen: any mutation attempt throws instead of leaking into every consumer.
  */
-export const EMPTY_USES: Value[] = [];
+export const EMPTY_VALUES: Value[] = Object.freeze([]) as unknown as Value[];
 
 /**
- * The one shared read-only empty array handed back when no using-statement has been recorded, e.g.
- * by `Local.getUsedStmts` and `GlobalRef.getUsedStmts`. Every value shares this instance, so
- * callers must never append to it.
+ * Shared frozen empty Stmt list, used by used-stmt lists, field initializers and no-change
+ * inference paths. Frozen: any mutation attempt throws instead of leaking into every consumer.
+ *
+ * Lives here with a type-only Stmt import so Local/ArkField can reference it without pulling
+ * Stmt.ts into their runtime dependency cycle.
  */
-export const EMPTY_USED_STMTS: Stmt[] = [];
+export const EMPTY_STMTS: Stmt[] = Object.freeze([]) as unknown as Stmt[];
 
 /**
  * @category core/base

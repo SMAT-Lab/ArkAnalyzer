@@ -70,6 +70,7 @@ export function buildArkNamespace(node: CxxAstNode, declaringInstance: ArkFile |
         logger.warn('JSDocNamespaceDeclaration found.');
     }
     declaringInstance.addNamespace(ns);
+    ns.compactOccupiedMemory();
 }
 
 function genNamespaceName(name: string, declaringInstance: ArkFile | ArkNamespace): string {

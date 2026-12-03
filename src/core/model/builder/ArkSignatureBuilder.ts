@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { ClassSignature, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
+import { ClassSignature, EMPTY_METHOD_PARAMETERS, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { UnknownType } from '../../base/Type';
 import { COMPONENT_CUSTOMVIEW, COMPONENT_IF, COMPONENT_REPEAT, isEtsSystemComponent } from '../../common/EtsConst';
 
@@ -41,7 +41,7 @@ export class ArkSignatureBuilder {
     }
 
     public static buildMethodSubSignatureFromMethodName(methodName: string, staticFlag: boolean = false): MethodSubSignature {
-        return new MethodSubSignature(methodName, [], UnknownType.getInstanceID(), staticFlag);
+        return new MethodSubSignature(methodName, EMPTY_METHOD_PARAMETERS, UnknownType.getInstanceID(), staticFlag);
     }
 
     public static buildClassSignatureFromClassName(className: string): ClassSignature {

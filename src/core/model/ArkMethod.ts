@@ -126,6 +126,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         outerMethodSigID?: number
     ) {
         super();
+        this.body = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
@@ -926,6 +927,15 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
                 }
             }
         }
+        this.compactOccupiedMemory();
+    }
+
+    /** @internal Reclaims redundant memory occupied by this method once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
+            this.declareSigIDs = this.declareSigIDs.slice();
+        }
+        this.getBody()?.compactOccupiedMemory();
     }
 
     public isGenerated(): boolean {

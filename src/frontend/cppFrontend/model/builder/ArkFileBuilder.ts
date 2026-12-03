@@ -386,6 +386,7 @@ function buildArkFile(arkFile: ArkFile, astRoot: CxxAstNode): void {
                 break;
         }
     });
+    arkFile.compactOccupiedMemory();
 }
 
 // Get ArkClass of 'CXXMethodDecl'/'CXXConstructorDecl'/'CXXDestructorDecl'

@@ -30,7 +30,7 @@ import {
     Type,
     UnknownType,
 } from './Type';
-import { EMPTY_USED_STMTS, EMPTY_USES, Value } from './Value';
+import { EMPTY_STMTS, EMPTY_VALUES, Value } from './Value';
 import { TypeInference } from '../common/TypeInference';
 import { ArkMethod } from '../model/ArkMethod';
 import { Stmt } from './Stmt';
@@ -505,7 +505,7 @@ export class ArkStaticFieldRef extends AbstractFieldRef {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public toString(): string {
@@ -563,7 +563,7 @@ export class ArkParameterRef extends AbstractRef {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public toString(): string {
@@ -599,7 +599,7 @@ export class ArkThisRef extends AbstractRef {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public toString(): string {
@@ -643,7 +643,7 @@ export class ArkCaughtExceptionRef extends AbstractRef {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public toString(): string {
@@ -695,11 +695,11 @@ export class GlobalRef extends AbstractRef {
      * directly keep seeing an array; same value and same lazy backing list as {@link getUsedStmts}.
      */
     public get usedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_USED_STMTS;
+        return this._usedStmts ?? EMPTY_STMTS;
     }
 
     public getUsedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_USED_STMTS;
+        return this._usedStmts ?? EMPTY_STMTS;
     }
 
     public addUsedStmts(usedStmts: Stmt | Stmt[]): void {
@@ -709,6 +709,13 @@ export class GlobalRef extends AbstractRef {
             for (const stmt of usedStmts) {
                 (this._usedStmts ??= []).push(stmt);
             }
+        }
+    }
+
+    /** @internal Reclaims redundant memory occupied by this global ref once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
+            this._usedStmts = this._usedStmts.slice();
         }
     }
 
@@ -736,7 +743,7 @@ export class ClosureFieldRef extends AbstractRef {
     }
 
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public getBase(): Local {

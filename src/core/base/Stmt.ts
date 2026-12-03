@@ -17,7 +17,7 @@ import { StmtUseReplacer } from '../common/StmtUseReplacer';
 import { Cfg } from '../graph/Cfg';
 import { AbstractExpr, AbstractInvokeExpr, AliasTypeExpr, ArkConditionExpr } from './Expr';
 import { AbstractFieldRef, ArkArrayRef } from './Ref';
-import { EMPTY_USES, Value } from './Value';
+import { EMPTY_VALUES, Value } from './Value';
 import { FullPosition, LineColPosition } from './Position';
 import { ArkMetadata, ArkMetadataKind, ArkMetadataType } from '../model/ArkMetadata';
 import { StmtDefReplacer } from '../common/StmtDefReplacer';
@@ -44,6 +44,12 @@ export abstract class Stmt {
     // corresponding with def and uses one by one
     metadata?: ArkMetadata;
 
+    public constructor() {
+        this.cfg = undefined as unknown as Cfg;
+        this.originFullPosition = undefined;
+        this.operandPositionsPacked = undefined;
+    }
+
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
         return this.metadata?.getMetadata(kind);
     }
@@ -57,7 +63,7 @@ export abstract class Stmt {
 
     /** Return a list of values which are uesd in this statement */
     public getUses(acc?: Value[]): Value[] {
-        return acc ?? EMPTY_USES;
+        return acc ?? EMPTY_VALUES;
     }
 
     public replaceUse(oldUse: Value, newUse: Value): void {
@@ -434,6 +440,13 @@ export abstract class Stmt {
     /** @internal Compact interleaved [first, last] storage; splice in pairs. */
     public getOperandPositionsPacked(): number[] | undefined {
         return this.operandPositionsPacked;
+    }
+
+    /** @internal Re-points the packed storage at an exact-capacity copy, dropping splice slack. */
+    public trimOperandPositionsPacked(): void {
+        if (this.operandPositionsPacked !== undefined && this.operandPositionsPacked.length > 0) {
+            this.operandPositionsPacked = this.operandPositionsPacked.slice();
+        }
     }
 
     public getOperandOriginalPosition(indexOrOperand: number | Value): FullPosition | null {

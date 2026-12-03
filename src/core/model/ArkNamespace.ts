@@ -48,12 +48,10 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     private defaultClassSigID: number = -1;
 
     /** @internal SigIDs of direct (top-level) child classes. undefined = no classes allocated yet. */
-    private topClassSigIDs?: Int32Array;
-    private topClassCount: number = 0;
+    private topClassSigIDs?: number[];
 
     /** @internal SigIDs of direct (top-level) child namespaces. undefined = no namespaces allocated yet. */
-    private topNamespaceSigIDs?: Int32Array;
-    private topNamespaceCount: number = 0;
+    private topNamespaceSigIDs?: number[];
 
     /** @internal Get the Registry singleton. */
     private get registry(): SignatureCanonicalizerRegistry {
@@ -144,7 +142,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         }
         const reg = this.registry;
         const result: ArkNamespace[] = [];
-        for (let i = 0; i < this.topNamespaceCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const ns = reg.namespaceSigCanonicalizer.getModel(arr[i]);
             if (ns) {
                 result.push(ns);
@@ -154,13 +152,13 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     }
 
     /** @internal Returns the SigIDs of direct child namespaces, or null if no namespaces exist. */
-    public getTopNamespaceSigIDs(): Int32Array | null {
-        return this.topNamespaceSigIDs?.subarray(0, this.topNamespaceCount) ?? null;
+    public getTopNamespaceSigIDs(): number[] | null {
+        return this.topNamespaceSigIDs ?? null;
     }
 
     /** @internal Returns the number of direct child namespaces. */
     public getTopNamespaceCount(): number {
-        return this.topNamespaceCount;
+        return this.topNamespaceSigIDs?.length ?? 0;
     }
 
     /** @internal Checks whether a namespace with the given SigID is a direct child of this namespace. */
@@ -169,8 +167,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return false;
         }
-        const count = this.topNamespaceCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -186,24 +183,9 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         return undefined;
     }
 
-    /** @internal Ensures the Int32Array has at least minCapacity slots. */
-    private ensureTopNamespaceCapacity(minCapacity: number): void {
-        if (!this.topNamespaceSigIDs) {
-            this.topNamespaceSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.topNamespaceSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.topNamespaceSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.topNamespaceSigIDs.subarray(0, this.topNamespaceCount));
-            this.topNamespaceSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends a namespace SigID to the parallel index. */
     private addTopNamespaceSigID(id: number): void {
-        this.ensureTopNamespaceCapacity(this.topNamespaceCount + 1);
-        this.topNamespaceSigIDs![this.topNamespaceCount++] = id;
+        (this.topNamespaceSigIDs ??= []).push(id);
     }
 
     /** @internal Removes a namespace SigID from the parallel index (swap-remove). */
@@ -212,23 +194,23 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return;
         }
-        const count = this.topNamespaceCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.topNamespaceCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
             }
         }
     }
 
     /** @internal Returns the SigIDs of direct child classes, or null if no classes exist. */
-    public getTopClassSigIDs(): Int32Array | null {
-        return this.topClassSigIDs?.subarray(0, this.topClassCount) ?? null;
+    public getTopClassSigIDs(): number[] | null {
+        return this.topClassSigIDs ?? null;
     }
 
     /** @internal Returns the number of direct child classes. */
     public getTopClassCount(): number {
-        return this.topClassCount;
+        return this.topClassSigIDs?.length ?? 0;
     }
 
     /** @internal Checks whether a class with the given SigID is a direct child of this namespace. */
@@ -237,8 +219,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return false;
         }
-        const count = this.topClassCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
                 return true;
             }
@@ -254,24 +235,9 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         return undefined;
     }
 
-    /** @internal Ensures the class Int32Array has at least minCapacity slots. */
-    private ensureTopClassCapacity(minCapacity: number): void {
-        if (!this.topClassSigIDs) {
-            this.topClassSigIDs = new Int32Array(Math.max(minCapacity, 8));
-            return;
-        }
-        if (this.topClassSigIDs.length < minCapacity) {
-            const newCapacity = Math.max(minCapacity, this.topClassSigIDs.length * 2);
-            const newArray = new Int32Array(newCapacity);
-            newArray.set(this.topClassSigIDs.subarray(0, this.topClassCount));
-            this.topClassSigIDs = newArray;
-        }
-    }
-
     /** @internal Appends a class SigID to the index. */
     private addTopClassSigID(id: number): void {
-        this.ensureTopClassCapacity(this.topClassCount + 1);
-        this.topClassSigIDs![this.topClassCount++] = id;
+        (this.topClassSigIDs ??= []).push(id);
     }
 
     /** @internal Removes a class SigID from the index (swap-remove). */
@@ -280,10 +246,10 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         if (!arr) {
             return;
         }
-        const count = this.topClassCount;
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < arr.length; i++) {
             if (arr[i] === id) {
-                arr[i] = arr[--this.topClassCount];
+                arr[i] = arr[arr.length - 1];
+                arr.pop();
                 return;
             }
         }
@@ -521,7 +487,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         }
         const reg = this.registry;
         const result: ArkClass[] = [];
-        for (let i = 0; i < this.topClassCount; i++) {
+        for (let i = 0; i < arr.length; i++) {
             const cls = reg.classSigCanonicalizer.getModel(arr[i]);
             if (cls) {
                 result.push(cls);
@@ -636,6 +602,16 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
         return this.validateFields(['declaringFileID', 'namespaceSigID', 'defaultClassSigID']);
     }
 
+    /** @internal Reclaims redundant memory occupied by this namespace once it is fully built. */
+    public compactOccupiedMemory(): void {
+        if (this.topClassSigIDs !== undefined && this.topClassSigIDs.length > 0) {
+            this.topClassSigIDs = this.topClassSigIDs.slice();
+        }
+        if (this.topNamespaceSigIDs !== undefined && this.topNamespaceSigIDs.length > 0) {
+            this.topNamespaceSigIDs = this.topNamespaceSigIDs.slice();
+        }
+    }
+
     public clearAllReferences(): void {
         for (const cls of this.getClasses()) {
             cls.clearAllReferences();
@@ -647,9 +623,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
             exp.clearAllReferences();
         }
         this.topClassSigIDs = undefined;
-        this.topClassCount = 0;
         this.topNamespaceSigIDs = undefined;
-        this.topNamespaceCount = 0;
         this.exportInfos.clear();
         this.defaultClassSigID = -1;
         this.declaringFileID = -1;
