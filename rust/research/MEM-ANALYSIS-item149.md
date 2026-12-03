@@ -41,7 +41,7 @@ temp 签名（item138 MEMDIAG，结构同）：sbe temp class≈399530 method≈
 **values Vec 是最大单一消费者（31%）**。ValueData 104B 由 InvokeExprData(96B) 主导（InstanceInvokeExpr{base4,invoke96}=100→枚举104）；LocalData 72B 次之。global/phi 变体计数=0（死变体，但非最大，删之不缩枚举）。
 
 ## 杠杆评估
-- **item149（最大清洁杠杆，实施中）= InvokeExprData 稀有字段 Box 化**：`real_generic_type_ids: Option<Vec<u32>>`(24B) 与 `spread_flags: Option<Vec<bool>>`(24B) 绝大多数 None → 改 `Option<Box<Vec<...>>>`(8B)。InvokeExprData 96→64B → InstanceInvokeExpr 变体 4+64→72B（对齐）→ 枚举由 LocalData 72B 主导 → **ValueData 104→80B（-24B/值）**。sbe values -254MB（-23% values，**-7% 峰值**），photos -34MB（-5% 峰值）。常见 invoke 无额外堆分配（None→空指针）；仅稀有 Some 时 +1 Box 间接。数据不变 → IR 零变化（读取经 deref）。改动：2 字段类型 + ~10 个 CallArgs 克隆点 .map(Box::new)；None 点/invoke-to-invoke 克隆点不变。
+- **item149（最大清洁杠杆，已提交）= InvokeExprData 稀有字段 Box 化**：`real_generic_type_ids: Option<Vec<u32>>`(24B) 与 `spread_flags: Option<Vec<bool>>`(24B) 绝大多数 None → 改 `Option<Box<Vec<...>>>`(8B)。InvokeExprData 96→64B → InstanceInvokeExpr 变体 4+64→72B（对齐）→ 枚举由 LocalData 72B 主导 → **ValueData 104→80B（-24B/值）**。常见 invoke 无额外堆分配（None→空指针）；仅稀有 Some 时 +1 Box 间接。数据不变 → IR 零变化（读取经 deref）。改动：ir.rs 2 字段类型 + value_transformer.rs 10 个 CallArgs 克隆点 .map(Box::new)（None 点/invoke-to-invoke 克隆点不变）+ tests/value_transformer.rs:194 断言机械适配 Some(Box::new(vec![false,true]))（值/语义不变）。读取点 0 适配（ir.rs:324 flags.get(i) 经 Box deref 兼容）。
   - 注：仅删 instantiated_type_id(8B) 不够——InvokeExprData 96→88 仍使枚举 104（对齐后 invoke 变体 96+tag）；须降到 ≤64B 让 LocalData 主导才缩枚举。
 - Box 整个 InvokeExprData（不拆稀有字段）：枚举→80B 但每 invoke +96B 堆 → 净仅 -36MB 且 +2M 分配 churn（P1 教训：churn→minor faults→时间回归），**不值**。
 - Box 所有大变体（Local+invoke+constant+...）：枚举→~16B 但 +9M 堆分配 → 净 -153MB 且巨量 churn 时间回归，**不值**。
@@ -49,6 +49,29 @@ temp 签名（item138 MEMDIAG，结构同）：sbe temp class≈399530 method≈
 - temp 签名 retire/dedup：dedup 改类型 intern → IR-unsafe（identity_sig_key=-temp_id-1）；retire 须确认 dump 不引用，风险。
 - Rc 模型共享 / String interning：降 transient 克隆与重复串，侵入 40+ 点，IR 风险，暂缓。
 - ArkMethod 624B / Cfg 280B 死字段排查：潜在但需逐字段验证读取点。
+
+## item149 实测结果（已提交，清晰双降收益）
+
+size_of 验证（临时 perf_scene 仪表，测后回退）：**ValueData 104→80B、InvokeExprData 96→64B、LocalData 72B（转为主导）、FieldRefData 48B**；values 计数不变（photos 1415686 / sbe 10633297）。
+
+**IR 零变化门禁 eq183**：eq183 vs eq179 参考 = **1778/1778 全等**，对基线仍 1742/36，**316 测试全绿**（exit 0）。
+
+**耗时/内存对比（release perf_scene + /usr/bin/time -v ×3 中位数，干净测量）**：
+
+| 靶 | 指标 | P1 前驱 | item149 | 降幅 |
+|---|---|---|---|---|
+| photos | MaxRSS | 0.6242GiB | **0.5918GiB** | **-5.2%（-33MB）** |
+| photos | user | 2.82s | **2.72s** | -3.5% |
+| photos | wall | 3.11s | **3.01s** | -3.2% |
+| photos | minor faults | ~7K | ~6.6K | 持平 |
+| sbe | MaxRSS | 3.5247GiB | **3.1662GiB** | **-10.2%（-367MB）** |
+| sbe | user | 22.31s | **20.44s** | -8.4% |
+| sbe | minor faults | ~719K | ~598K | -17% |
+
+sbe 本次 FS inputs 0/Swaps 0/Major 0 **干净**（wall 中位 26.04s 可信）；photos Major0/FSin0 干净。
+机制：枚举 104→80B 直接缩 values Vec（sbe -254MB 理论，实测 MaxRSS -367MB 含分配器/页效应 + churn 减少）；更小枚举→更好缓存局部性→user/wall 同步改善（非仅内存）。常见 invoke 无额外堆分配，故无 P1 式 churn 回归。
+
+**测量污染教训**：首次 photos 测量与 tester 并发 cargo test（编译+316 测试抢 CPU）→ user 3.21/wall 3.55（假 +14% 回归）。**MaxRSS 不受 CPU 竞争影响（可靠），但 user/wall 须待并发负载结束后干净重测**。清洁重测后 user 2.72/wall 3.01（实际 -3.5%/-3.2% 改善）。性能测量务必独占 CPU（无并发 cargo/test/dump）。
 
 ## 方法学
 - 内存测量：主 agent `/usr/bin/time -v`（MaxRSS=峰值）；worker shell 仅 git/cargo 无法运行。

@@ -26,9 +26,9 @@ pub struct InvokeExprData {
     pub method_sig_id: i32,
     pub temp_method_sig_id: Option<u32>,
     pub args: Vec<ValueId>,
-    pub real_generic_type_ids: Option<Vec<u32>>,
+    pub real_generic_type_ids: Option<Box<Vec<u32>>>,
     pub instantiated_type_id: Option<u32>,
-    pub spread_flags: Option<Vec<bool>>,
+    pub spread_flags: Option<Box<Vec<bool>>>,
 }
 
 #[derive(Clone, Debug)]

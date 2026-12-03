@@ -191,7 +191,7 @@ fn call_with_args_and_spread() {
     let (_reg, arena, result) = transform_full("const x = foo(a, ...arr);");
     if let arkts_core::base::ir::ValueData::StaticInvokeExpr { invoke } = arena.value(result.value) {
         assert_eq!(invoke.args.len(), 2);
-        assert_eq!(invoke.spread_flags, Some(vec![false, true]));
+        assert_eq!(invoke.spread_flags, Some(Box::new(vec![false, true])));
     } else {
         panic!("expected static invoke");
     }
