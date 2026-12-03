@@ -176,8 +176,12 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 - feature/dataProvider/src/main/ets/database/service/FaCardAlbumService.ets.ir
 - feature/dataProvider/src/main/ets/database/service/ReminderService.ets.ir
 
-### B. object/typeliteral 声明序或多余 `}`（7）
-当前在 object 声明前多一个 `}`（或声明位置偏移）：AgreementConfig / PermissionPopup / Contexts.ts / Routers.ets / PrivacyGlobal.ets / TestConstants.ets；Previewer.ets 为 object 字段块缺失。
+### B. object/typeliteral 声明序或多余 `}`（7）✅ 已修复 item140（commit 45fd3827，eq174）
+**结果：+7 文件 → 1728/1778 = 97.19%，0 回归，311 测试全绿（新增 namespace_anonymous_object_class_nested_in_namespace_dump + fixture tests/resources/nsAnonObject）。**
+**真实根因（非「类内嵌套」，explore 用 IR 原文纠正）＝匿名类注册容器错误**：外层容器是 **namespace**（基线 `^  object %AC` 缩进2 命中9文件，`^    object %AC` 缩进4 命中0）。TS ArkValueTransformer.ts:369-371/2533-2535/658-660 有 declaringNamespace 时只 `namespace.addArkClass`，**不加 file 顶层**；Rust 一律 `file.add_ark_class` → 匿名类被当作文件顶层同级块、在 namespace 闭合后输出，缩进少一级。两侧打印器同构（都只按容器列表输出、无嵌套递归），故只需修注册容器。
+**第一版无效（eq173 与 eq172 逐字节相同，单测失败）**：`ark_namespace_builder.rs:89` 先 build_ark_namespace（成员方法体→wire），**:95 才 register_namespace**，故 wire 时 `get_model(ns_id)`=None → 回落 file；且 :95 会用本地 ns 覆盖。**回归用例识破了「0改善0回归」的无效改动**。
+**有效修法 item140b＝待注册队列**：`Registry.pending_ns_class_ids: IndexMap<i32,Vec<u32>>`；wire/type-literal 路径 ns 模型已存在→直接 add+register，**不存在→入队**（不回落 file）；`ark_namespace_builder` 在 register_namespace 前 `shift_remove` 本 ns 条目排入本地 ns。覆盖初始构建期与延迟体构建期两种时序。
+**4 个中性变化文件**（匿名类已移入 namespace、结构靠近基线但仍非 identical，非净回归）：variable.ets（%AC 编号 baseline 0,1,2,3,4 vs now 1,2,3,4,0）、Obj.e.ts（baseline %AC3/%AC4 vs now %AC0/%AC1）、@ohos.uiExtensionHost.d.ts（baseline 有 %AC0+%AC1 typeliteral，now 仅 %AC0）、@ohos.util.d.ts（baseline %AC0/%AC1/%AC2，now 仅 %AC0）→ 暴露下一批靶点：**%AC 编号计数器归属** 与 **typeliteral 缺失**。
 - feature/privacy/src/main/ets/about/AgreementConfig.ets.ir
 - feature/privacy/src/main/ets/about/consent/PermissionPopup.ets.ir
 - tools/src/main/global/Contexts.ts.ir
