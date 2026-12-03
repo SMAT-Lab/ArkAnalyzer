@@ -19,11 +19,12 @@ import fs from 'fs';
 
 const PHOTOS_REPO = 'https://gitcode.com/openharmony/applications_photos.git';
 const OPENCV_REPO = 'https://gitee.com/opencv/opencv.git';
+const SCENE_BOARD_REPO = 'https://gitcode.com/ProgramAnalysis/scene_board_ext.git';
 export const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 export const BASELINE_DIR = path.join(__dirname, 'baseline');
 export const RAW_DIR = path.resolve(process.cwd(), 'output', 'raw');
 export const REPORTS_DIR = path.resolve(process.cwd(), 'output', 'reports');
-export type PerfTarget = 'photos' | 'opencv';
+export type PerfTarget = 'photos' | 'opencv' | 'scene_board';
 
 /** Built-in perf fixture: clone URL, local path, baseline summary path, optional C++ compile_commands.json. */
 export type PerfProjectConfig = {
@@ -49,11 +50,20 @@ export const OPENCV_PROJECT: PerfProjectConfig = {
     ccJsonPath: path.join(FIXTURES_DIR, 'opencv', 'build_ninja_ccdb', 'compile_commands.json'),
 };
 
+export const SCENE_BOARD_PROJECT: PerfProjectConfig = {
+    url: SCENE_BOARD_REPO,
+    project: 'scene_board',
+    path: path.join(FIXTURES_DIR, 'scene_board'),
+    baseline: path.join(BASELINE_DIR, 'scene_board.json'),
+};
+
 export const PROJECTS: PerfProjectConfig[] = [
     PHOTOS_PROJECT,
     OPENCV_PROJECT,
+    SCENE_BOARD_PROJECT,
 ];
 
+export const PERF_TARGETS: PerfTarget[] = PROJECTS.map((project) => project.project as PerfTarget);
 
 export function ensureDir(dir: string): void {
     if (!fs.existsSync(dir)) {
