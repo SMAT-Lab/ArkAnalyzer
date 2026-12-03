@@ -53,7 +53,19 @@ pub fn line_index_of_position(line_starts: &[u32], position: u32) -> usize {
     lo
 }
 
+thread_local! {
+    static LINE_STARTS_CACHE: std::cell::RefCell<Option<(usize, usize, Vec<u32>)>> = std::cell::RefCell::new(None);
+}
+
+pub fn clear_line_starts_cache() {
+    LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = None);
+}
+
 pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
+    let key = (source_text.as_ptr() as usize, source_text.len());
+    if let Some(hit) = LINE_STARTS_CACHE.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| v.clone())) {
+        return hit;
+    }
     let mut line_starts = vec![0u32];
     let len = source_text.len();
     let mut i = 0usize;
@@ -66,6 +78,7 @@ pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
         }
         i += 1;
     }
+    LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = Some((key.0, key.1, line_starts.clone())));
     line_starts
 }
 

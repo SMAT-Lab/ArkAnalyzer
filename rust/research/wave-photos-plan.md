@@ -149,6 +149,24 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 ## problem 1 重定性（2026-12-02，explore 取证 + 实证）
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
+## 性能优化 item121：build_line_starts 缓存（2026-12-03，等价零变化，296/0）
+profiling（gdb 采样，perf_event_paranoid=4 阻断 perf）发现 build_line_starts 占 45% self-time——对同一文件 text 被 13 处调用点（每方法签名/字段/类）反复全量扫描 u16。修复：position.rs thread-local 单条目缓存 keyed by (ptr,len)，命中返回 clone；scene.rs 4 处 encode_utf16 前 clear_line_starts_cache（文件边界防指针复用）。纯性能优化，IR 零变化（eq154≡eq152）。
+| 靶 | TS基线 | 缓存前 | 缓存后 | 提速 | 缓存后vsTS |
+|---|---|---|---|---|---|
+| photos | 9.20s/0.970GiB | 15.24s/0.593GiB | **6.42s/0.593GiB** | 57.9%(2.37×) | **0.70×(Rust更快1.43×)** |
+| sbe | 55.33s/4.912GiB | 78.35s/4.058GiB | **43.24s/4.058GiB** | 44.8%(1.81×) | **0.78×(Rust更快1.28×)** |
+build_line_starts 45%→0%。**Rust 逆转慢于TS局面，现快于TS**。新热点：malloc30.8%+memcpy7.7%+free7.7%≈46%分配开销（过度clone）。下一步：[profile.release] lto+codegen-units=1、mimalloc 分配器、减少 registry model clone。
+
+## 性能对比（2026-12-03，items 110-119 后，release perf_scene 无落盘，中位数，分支 photos-noinfer-95pct commit 8f51d2a5）靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读旧日志不重跑；当前 Rust 实测 /tmp/opencode/perf_now_{photos,sbe}_{1,2,3}.log。
+| 靶 | TS 基线 | 上次 Rust(62-70) | 当前 Rust | 当前 vs TS | 当前 vs 上次 | 内存 |
+|---|---|---|---|---|---|---|
+| photos | 9.20s / 0.9702GiB | 14.49s / 0.5681GiB | **15.24s / 0.5929GiB** | 1.66×慢 | 1.05×慢(+5%) | 省 TS 38.9% / +4.4% vs 上次 |
+| sbe | 55.33s / 4.9124GiB | 94.46s / 3.9955GiB | **78.35s / 4.0574GiB** | 1.42×慢 | **0.83×(快17%)** | 省 TS 17.4% / +1.5% vs 上次 |
+photos 3 次 15.12/15.30/15.24s RSS~621752KB；sbe 3 次 78.01/78.35/78.48s RSS~4254488KB。**sbe 较上次提速 17%（94.46→78.35s），photos 略慢 5%**。内存仍显著优于 TS。等价精修至 95.44% 未显著恶化性能，sbe 反而改善。rustfmt 组件未安装。
+
+## 剩余 81 文件 IR 差异性质判定（2026-12-03，主 agent 复核 worker 取证，/tmp/opencode/remaining81_analysis.txt）
+ACCEPTABLE 23（语义等价：纯编号2/namespace排版编号8/union-newarray序9/concat限定符5）；ERROR 37（类型实质11/标志2/super2/customView10/typeliteral2/控制流1/IR污染4/it()序2/extra语句4）；MIXED 4；UNCERTAIN 17（CFG块序goto9/qualified-access3/注解折叠等5）。**计入 ACCEPTABLE 真实语义等价率=(1697+23)/1778=96.74%**。95.44% 字节等价低估语义正确性。修复优先：低成本定向（标志/super/类型实质）→中成本（extra语句/IR污染/typeliteral）→架构专项（customView/it()序/interning序）。
+
 ## 性能对比（2026-12-02，items 62-70 后，release perf_scene 无落盘，中位数）
 靶：photos（fileCount 2903）/ sbe（SceneBoardExt，Rust 11275 / TS 11276）。TS 基线读 2026-12-01 记录（/tmp/opencode/perf_compare.log + perf_compare_sbe.log，不重跑）；当前 Rust 实测 /tmp/opencode/perf_cur_{photos,sbe}_{1,2,3}.log。
 | 靶 | TS 基线 | 旧 Rust（62-70 前） | 当前 Rust | 当前 vs TS | 当前 vs 旧 |

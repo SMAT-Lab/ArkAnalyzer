@@ -610,6 +610,7 @@ impl Scene {
                 ark_file.set_file_signature(&mut self.registry, &FileSignature::new(crate::sdk::BUILT_IN_NAME, &name));
                 ark_file.set_project_file(false);
                 let (ast, root) = arkts_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+                crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
@@ -651,6 +652,7 @@ impl Scene {
                 let script_kind = if is_ets { 8 } else { 3 };
                 let components: Vec<String> = if is_ets { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
                 let (ast, root) = arkts_parser::parser::parse_with_full_options(&file, &content, 99, script_kind, components, String::new(), String::new(), Vec::new());
+                crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
@@ -708,6 +710,7 @@ impl Scene {
                 Vec::new()
             };
             let (ast, root) = arkts_parser::parser::parse_with_full_options(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+            crate::base::position::clear_line_starts_cache();
             let utf16: Vec<u16> = source_text.encode_utf16().collect();
             let statements = ast.get(root).nodes_field("statements");
             for &child in &statements {
@@ -757,6 +760,7 @@ impl Scene {
             Vec::new()
         };
         let (ast, root) = arkts_parser::parser::parse_with_full_options(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        crate::base::position::clear_line_starts_cache();
         let utf16: Vec<u16> = source_text.encode_utf16().collect();
         let mut ark_file = ArkFile::new(get_file_language(project_file));
         ark_file.set_file_path(project_file);
