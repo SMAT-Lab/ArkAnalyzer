@@ -149,6 +149,97 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 ## problem 1 重定性（2026-12-02，explore 取证 + 实证）
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
+## 剩余 62 文件等价分类（2026-12-03 恢复精修；证据 /tmp/opencode/rem62_hunks.txt + eq171_compare_report.txt，易失故固化于此）
+
+等价 1716/1778=96.51%，62 文件按根因分 8 类（A5+B7+C10+D8+E13+F4+G9+H6=62）。推进顺序：A（最干净单根因）→ B/G → C → E/F → D（interning 序，item115 曾因此回退需定向）→ H（大差异）。
+
+### A. concat 参数类型缺 declaring-file 限定名（5，单一根因，进行中）
+基线 `Array.concat(@built-in/lib.es5.d.ts: ConcatArray<T>[])` vs 当前 `Array.concat(ConcatArray<T>[])`——方法名**有** `@built-in/lib.es5.d.ts:` 前缀，参数类型**缺**。其他上下文（newarray union）类类型有 `@AppTest/...:` 前缀。
+- common/src/main/ets/default/utils/BasePeriodReport.ets.ir
+- common/src/main/ets/default/view/browserOperation/BatchRemoveMenuOperation.ets.ir
+- common/src/main/ets/default/view/browserOperation/RemoveAlbumMenuOperation.ets.ir
+- feature/dataProvider/src/main/ets/database/service/FaCardAlbumService.ets.ir
+- feature/dataProvider/src/main/ets/database/service/ReminderService.ets.ir
+
+### B. object/typeliteral 声明序或多余 `}`（7）
+当前在 object 声明前多一个 `}`（或声明位置偏移）：AgreementConfig / PermissionPopup / Contexts.ts / Routers.ets / PrivacyGlobal.ets / TestConstants.ets；Previewer.ets 为 object 字段块缺失。
+- feature/privacy/src/main/ets/about/AgreementConfig.ets.ir
+- feature/privacy/src/main/ets/about/consent/PermissionPopup.ets.ir
+- tools/src/main/global/Contexts.ts.ir
+- tools/src/main/global/pages/Routers.ets.ir
+- tools/src/main/variables/PrivacyGlobal.ets.ir
+- tools/src/ohosTest/ets/TestConstants.ets.ir
+- common/src/main/ets/default/view/swiper/Previewer.ets.ir
+
+### C. customView over/under 双向（10）
+**over（Rust 展开 new+constructor+View.create，TS 保持 staticinvoke %unk.X()）7**：ActionBarButton / ToolBar / ActionButton / SelectionAction（LongPressHintsDialog）、TopNavBar / TopToolbar（ExportProgressDialog）、SelectPhotoBrowserView（SwiperView）。
+**under（Rust 保持 staticinvoke，TS 展开 new+ctor+View.create）3**：PhotoBrowserView / PhotoBrowserComponent / ThirdSelectBrowserView（ImageEditorMain）。
+- browserCommon/src/main/ets/default/view/actionbar/ActionBarButton.ets.ir
+- browserCommon/src/main/ets/default/view/actionbar/ToolBar.ets.ir
+- common/src/main/ets/default/view/actionbar/ActionButton.ets.ir
+- common/src/main/ets/default/view/actionbar/SelectionAction.ets.ir
+- imageEditor/product/editor_pc/src/main/ets/component/menu/TopNavBar.ets.ir
+- imageEditor/product/editor_phone/src/main/ets/component/menu/TopToolbar.ets.ir
+- product/phone/src/main/ets/MainAbility/view/SelectPhotoBrowserView.ets.ir
+- feature/browserlibrary/src/main/ets/view/PhotoBrowserView.ets.ir
+- product/phone/src/main/ets/MainAbility/view/PhotoBrowserComponent.ets.ir
+- product/phone/src/main/ets/pickerability/view/ThirdSelectBrowserView.ets.ir
+
+### D. newarray/union 成员序（8，interning 序根因）
+newarray union 成员顺序 6：browserCommonPC/EditorController、browserCommonPhone/EditorController、DeleteGroupMenuOperation、RemoveFromGroupOperation、AnalysisServiceToggle、GallerySettingsBasePage。签名 union 序 2：BrowserDataInterface（`QueryAlbumParam|QueryParam` vs `QueryParam|QueryAlbumParam`）、SmartAlbumBaseDataSource（`AlbumSetDataInfo|ViewData` vs `ViewData|AlbumSetDataInfo`）。**item115 曾因 union 序回归回退，需定向 approach。**
+- browserCommonPC/src/main/ets/controller/EditorController.ets.ir
+- browserCommonPhone/src/main/ets/controller/EditorController.ets.ir
+- common/src/main/ets/default/view/browserOperation/DeleteGroupMenuOperation.ets.ir
+- common/src/main/ets/default/view/browserOperation/RemoveFromGroupOperation.ets.ir
+- feature/privacy/src/main/ets/components/extendedService/AnalysisServiceToggle.ets.ir
+- feature/privacy/src/main/ets/setting/GallerySettingsBasePage.ets.ir
+- common/src/main/ets/default/interface/BrowserDataInterface.ets.ir
+- common/src/main/ets/default/model/browser/album/SmartAlbumBaseDataSource.ets.ir
+
+### E. CFG goto/label/块结构（13）
+块分裂差（CalcSubjectUtil `if..goto label3 label2`+label3 vs `if`+`goto label2`）、goto 目标编号差（ExifUtil×2 label4 vs label1）、多余/缺失 goto+label（PhotoSwiper / AlbumDataSource / SelectManager / TimelineDataManager / ImageRequest / FavorAction / SwiperVM / FormController / BottomToolbar）、return vs goto+label（BackupExtensionCommon）。
+- browserCommon/src/main/ets/default/utils/CalcSubjectUtil.ets.ir
+- browserCommon/src/main/ets/default/utils/ExifUtil.ets.ir
+- imageEditor/common/src/main/ets/common/util/ExifUtil.ets.ir
+- browserCommon/src/main/ets/default/view/PhotoSwiper.ets.ir
+- common/src/main/ets/default/model/AlbumDataSource.ets.ir
+- common/src/main/ets/default/model/browser/SelectManager.ets.ir
+- common/src/main/ets/default/model/browser/photo/TimelineDataManager.ets.ir
+- common/src/main/ets/default/model/browser/photo/pipeline/ImageRequest.ets.ir
+- common/src/main/ets/default/view/actionbar/FavorAction.ets.ir
+- feature/browserlibrary/src/main/ets/model/SwiperVM.ets.ir
+- feature/dataProvider/src/main/ets/controller/FormController.ets.ir
+- imageEditor/product/editor_phone/src/main/ets/component/menu/BottomToolbar.ets.ir
+- feature/extensions/src/main/ets/default/BackupExtensionCommon.ets.ir
+
+### F. AC/AM 匿名编号序（4）
+variable.ets（%AC0 vs %AC1 匿名类计数偏移）、ComposeUtil（%AM3$%AM0 vs %AM1$%AM0）、Timer.test（%AM9$%AM1 vs %AM2$%AM1）、steps.ets（async 展开 + %AM 编号）。
+- common/src/main/ets/default/model/browser/photo/pipeline/variable.ets.ir
+- imageEditor/common/src/main/ets/common/util/ComposeUtil.ets.ir
+- product/phone/src/ohosTest/ets/test/browser/UT/Timer.test.ets.ir
+- product/phone/src/ohosTest/ets/test/imageEditor/tools/steps.ets.ir
+
+### G. 类型解析落 unknown / 签名打印（9）
+泛型约束 declaring class 未解析 2：ObjectUtil.ts / Obj.e.ts（`T extends @AppTest/...: %AC0` vs `@%unk/%unk: %AC0`）；AbstractFsm.ts（`Constructor<ST,S=@AppT...` vs `@%unk`）；DateUtil.ts（`keyof typeof @AppTest/...` vs `keyof typeof unknown`）；BasePhotoBrowserController（`closures: @AppTest/...` vs `Function`）；export type 打印 2：AsyncCallback.ets / constants.ets；SDK 声明 callback 类型 2：@ohos.uiExtensionHost.d.ts / @ohos.util.d.ts。
+- common/src/main/ets/default/utils/ObjectUtil.ts.ir
+- tools/tsIgnore/standardLibrary/Obj.e.ts.ir
+- common/src/main/ets/default/model/AbstractFsm.ts.ir
+- demo/picker_demo/application1/src/main/ets/utils/DateUtil.ts.ir
+- feature/browserlibrary/src/main/ets/model/BasePhotoBrowserController.ets.ir
+- common/src/main/ets/default/model/common/AsyncCallback.ets.ir
+- product/phone/src/ohosTest/ets/test/imageEditor/tools/constants.ets.ir
+- common/src/main/ets/sdk/openharmony/ets/api/@ohos.uiExtensionHost.d.ts.ir
+- common/src/main/ets/sdk/openharmony/ets/api/@ohos.util.d.ts.ir
+
+### H. 大差异/杂项（6）
+FaCardAlbumUtils.test×2（各 470 hunks，Level.LEVEL0 + it() 调用结构）、PhotoPickerComponent（51 hunks，customView + BarPosition）、share-plugin.ts（`%instInit(): void` vs `constructor(): ...%AM0$apply`）、MediaItemUtil（多 instanceinvoke release + throw）、DataTypes.ts（`%dflt(): void` vs `%AM0(: unknown): any`）。
+- product/phone/src/ohosTest/ets/test/browser/util/FaCardAlbumUtils.test.ets.ir
+- product/phone/src/ohosTest/ets/test/picker/util/FaCardAlbumUtils.test.ets.ir
+- demo/picker_demo/application1/src/main/ets/pages/PhotoPickerComponent.ets.ir
+- common/lib/share-plugin.ts.ir
+- common/src/main/ets/default/utils/MediaItemUtil.ets.ir
+- tools/src/main/model/common/DataTypes.ts.ir
+
 ## 性能专项内存攻坚 item136-138（2026-12-03，IR 零变化，逐项门禁）
 **item136（commit 112b28b1，eq169≡eq168）**：StmtCommon 删除 text/original_text/source_code/operand_positions_packed 四死字段（grep 全仓仅定义+add_stmt default，save/ 无读取，仅 origin_full_position 活）。Stmt 160B→64B（省 96B×5.5M stmts≈528MB；stmts cap 8.4M×160=1.34GB→×64=536MB）。
 **item137（commit ccad232b，eq170≡eq169）**：build_scene_from_project_dir 末尾清 cfg.stmt_to_block/block_remap/for_of_spliced（clear+shrink_to_fit）。依据：dump 仅用 block_order+blocks，get_starting_block 调用点全在 build 期+passes，返回后无消费者。sbe stmt_to_block 5.4M≈165MB。std HashMap shrink_to_fit 当前工具链已稳定（编译通过证实）。
