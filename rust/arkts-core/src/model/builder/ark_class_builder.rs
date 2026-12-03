@@ -134,13 +134,41 @@ pub(crate) fn sync_class_methods_from_registry(reg: &mut Registry, cls: &mut Ark
     if cid < 0 {
         return;
     }
-    if let Some(reg_cls) = reg.class_sig_canonicalizer.get_model(cid as usize).cloned() {
-        if reg_cls.anonymous_method_number > cls.anonymous_method_number {
-            cls.anonymous_method_number = reg_cls.anonymous_method_number;
+    let (reg_anon, candidates) = {
+        let reg_cls = match reg.class_sig_canonicalizer.get_model(cid as usize) {
+            Some(c) => c,
+            None => return,
+        };
+        let anon = reg_cls.anonymous_method_number;
+        let mut ids: indexmap::IndexSet<u32> = indexmap::IndexSet::new();
+        for entry in reg_cls.method_name_index.values() {
+            for &id in entry {
+                ids.insert(id);
+            }
         }
-        for m in reg_cls.get_methods(reg, true) {
-            let name = m.get_name(reg);
-            if cls.get_method_with_name(reg, &name).is_none() {
+        for entry in reg_cls.static_method_name_index.values() {
+            for &id in entry {
+                ids.insert(id);
+            }
+        }
+        let mut cands = Vec::new();
+        for id in ids {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+                cands.push((id, m.get_name(reg)));
+            }
+        }
+        (anon, cands)
+    };
+    if reg_anon > cls.anonymous_method_number {
+        cls.anonymous_method_number = reg_anon;
+    }
+    for (id, name) in candidates {
+        let exists = match cls.method_name_index.get(&name) {
+            Some(ids) => ids.iter().any(|&i| reg.method_sig_canonicalizer.get_model(i as usize).is_some()),
+            None => false,
+        };
+        if !exists {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize).cloned() {
                 cls.add_method(reg, &m);
             }
         }

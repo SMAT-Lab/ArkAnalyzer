@@ -149,6 +149,14 @@ A1（json5/配置）+ A2（SDK 加载）。err-* 错误路径顺手做（非前�
 ## problem 1 重定性（2026-12-02，explore 取证 + 实证）
 **原「@%unk vs formal 232 文件」分类大部分为假阳性**（crude diff 块配对误匹配无关行）。实证：CommonEventManager.ets.ir 基线(TS noinfer) vs eq91(Rust noinfer) **byte-identical**——Log.info/BroadCastManager.getInstance/global.terminateSelf/CommonEventMg.Support 等全局/import 调用**两侧均 @%unk**。explore 决定性结论：**TS 全局/import 正式签名解析是 inference-only**（--infer 开启后 LocalInference→inferBaseTypeID→findGlobalRef/getSdkGlobal + IRInference.inferStaticInvokeExprByMethodName/inferInstanceInvokeExpr）；build 阶段 handleLocalInvoke/handleDefaultInvoke/propertyAccessCallee 同样构造 class-0 name-only stub（ArkValueTransformer.ts:1230-1246/1271-1301/1126-1136），noinfer 两侧一致 %unk。**故 problem 1 无独立 noinfer 修复靶**——若强行为 Rust 加全局/import 正式解析反而会制造回归。真实 @%unk 差异是**其他根因的下游症状**：①闭包捕获残留（GridAutoScrollerUtil：TS 闭包捕获 [utils,Reflect] 入 %closures6，Rust 未捕获→this+直接 Reflect.get；ptrinvoke run 正式 vs unk 亦源于闭包 function-type）；②customView 实例化降低（problem 2）；③ptrinvoke-to-local-closure 正式签名（与闭包机制纠缠）。**修正待修清单②**：删除「通用全局/import GlobalRef.ref 解析（unk ~260）」作为独立靶；归入闭包/customView 专项。
 
+## 性能专项 item132：sync_class_methods_from_registry 克隆消除（2026-12-03，IR 零变化 eq167≡eq166，309/0）
+头号克隆热点（gdb inclusive photos 39%/sbe 24%）。原每次 sync 克隆 1 完整 ArkClass + get_methods K 个完整 ArkMethod（含 body.locals IndexMap）+ get_method_with_name 再克隆 K 个仅判存在后丢弃；8 调用点覆盖每方法签名/体/每 property/每字段 initializer，累计 N×K 级。修复：scoped 只读借用提取 anon 号+方法(id,name)列表（IndexSet 去重保序），存在性检查 method_name_index.get+get_model.is_some() 借用复现（仅查非 static 索引，与原 get_method_with_name 一致），仅罕见缺失路径保留单次 cloned()+add_method。语义逐字保持。
+| 靶 | TS | items123-131 | item132 | 提速 | vs TS | 内存vsTS |
+|---|---|---|---|---|---|---|
+| photos | 9.20s/0.970GiB | 4.08s/0.796GiB | **3.26s/0.795GiB** | +20.1% | **2.82×快** | 81.9% |
+| sbe | 55.33s/4.912GiB | 33.09s/4.353GiB | **25.76s/4.392GiB** | +22.2% | **2.15×快** | 89.4% |
+gdb photos：sync incl 39%→12.8%，ArkMethod::clone 仅 1 样本，memcpy self 11.3%→10.6%。内存持平（瞬态克隆削减，峰值由 registry 常驻决定）。**内存专项需另攻常驻保留**（temp 签名无去重/retire、方法模型跨 declare id 重复、IrArena 全量含 SDK IR、Cfg 辅助 map、无 String interning）。日志 perf_item132_{photos,sbe}_{1,2,3}.log、gdbprof_item132_photos.log。
+
 ## 性能对比（2026-12-03，items123-131 等价修复后，commit 976d863d，release perf_scene 中位数）
 等价修复（parser 守卫/泛型箭头、类型分支、super 解析、物化 Local 类型传播）对性能影响测量。photos 3次 4.08/3.99/4.22s，sbe 3次 34.12/40.19/38.03s。
 | 靶 | TS基线 | 缓存前(110-119) | item121 | item122 | items123-131 | vs TS倍率 | 内存vsTS |
