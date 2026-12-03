@@ -290,6 +290,15 @@ newarray union 成员顺序 6：browserCommonPC/EditorController、browserCommon
 - imageEditor/product/editor_phone/src/main/ets/component/menu/BottomToolbar.ets.ir
 - feature/extensions/src/main/ets/default/BackupExtensionCommon.ets.ir
 
+### E 类 CFG 取证结论（explore ses_dc5b5fc2，2026-12-03）——3 确切根因 + 锚点形态纠正
+**锚点纠正**：AlbumDataSource/ImageRequest 的「then/else/merge」实为**条件表达式** `cond?{...}:{...}` lowering（非 if/else 语句）；ExifUtil×2 实为**经典 for** `for(let it=iterator.next(); !it.done; it=iterator.next())`（非 for-of）；CalcSubjectUtil 是空体经典 for（i++ 在 incrementor）。
+**两侧通用机制**：均无语句级 GotoStmt/LabelStmt；控制流边只存 BasicBlock.successor/predecessor；printer（TS ArkIRMethodPrinter.ts:142-168 / Rust save/mod.rs:393-433）按 successors 长度合成 `goto`/`if..goto X Y`（1 succ→stmts+goto；2 succ→IfStmt 带双目标；0 succ→仅 stmts）。块 ID：build 时按 blocks.len()，最终 TS 按 basicBlockSet 插入序重排（createCfg:1422-1437）/ Rust 按物理 Vec 下标重排（cfg_builder.rs:1097-1105）；打印序 TS cfg.getBlocks() / Rust block_order，**全部 live 块可达时才被拓扑 DFS 替换**（TS topologicalSortBlock:1440-1473 result.size==blocks.size / Rust cfg.rs:287-332 result.len()==live_count），否则保留插入序。
+- **E-RC1 条件表达式 temp 替换失败分支（~7 文件：AlbumDataSource/ImageRequest/PhotoSwiper/SwiperVM/BottomToolbar/FavorAction/SelectManager）**：TS `resolveBottomBlocksForTempReassign`（ConditionBuilder.ts:282-289）replaceSuccess=false 且块非空时返回 **[]**（丢分支→merge 边）；Rust `resolve_bottom_blocks_for_temp_reassign`（cfg_builder.rs:2183-2185）返回 **vec![block_idx]**（保留边）。调用链 remove_unnecessary_conditional_block:2092-2129 收集 new_preds→unlink_predecessors(bottom)→仅 relink new_preds，故返回 [] 即丢边；merge 失全部前驱→不可达→拓扑保留 add_block 序（复现基线 AlbumDataSource 0,1,2,3 无 goto；ImageRequest true 保留 goto/false 无 goto）。**修法＝:2184 `vec![block_idx]`→`vec![]` 一行**（item144 候选，高置信）。
+- **E-RC2 空体 for 增量丢弃（CalcSubjectUtil，真语义 bug）**：TS LoopBuilder 有 emptyLoopBody 特判（nexts.length==1→条件块自环 + 增量入新建块，LoopBuilder.ts:39-88/342-360），基线 `label1: if i<%0 goto label3 label2`+`label3: i=i+1; goto label1`。Rust rebuild_loop_block（cfg_builder.rs:1159-1162）stmts_after 非空但 reenter_preds 空→**直接 return 丢弃 i++**，条件块只剩 [length,IfStmt] 单 successor→printer 打 `if i<%0`（无目标）+`goto label2`。**修法＝移植 emptyLoopBody：reenter_preds 空时建增量块（stmts_after）+条件块 successors=[增量,exit]、增量 successors=[条件]、互为前驱**（item145 候选，中等复杂）。
+- **E-RC3 next() 取首 vs 取尾（ExifUtil×2）**：TS findIteratorIdx（LoopBuilder.ts:291-325）**无 break 取最后一个** next()（incrementor）；Rust find_iterator_next_idx（cfg_builder.rs:1190-1202）**首个即 return**（initializer）。**但复核发现两侧 rebuild_loop_block 对 iterator-next 的块移动策略结构不同（TS 把条件前语句移入追加新块、原块删除；Rust 条件留原块仅移增量），非简单 first→last 一行可修，暂缓**，需更细设计。
+- **E-trycatch（FormController/BackupExtensionCommon/TimelineDataManager + H 的 MediaItemUtil）**：try/catch/finally 降低差，本次取证未覆盖（聚焦 if/for/条件表达式），需单独取证。
+**E 攻坚顺序**：E-RC1（一行，~7）→ E-RC2（空体 for，1）→ E-RC3/trycatch（需再设计/取证）。
+
 ### F. AC/AM 匿名编号序（4）
 variable.ets（%AC0 vs %AC1 匿名类计数偏移）、ComposeUtil（%AM3$%AM0 vs %AM1$%AM0）、Timer.test（%AM9$%AM1 vs %AM2$%AM1）、steps.ets（async 展开 + %AM 编号）。
 - common/src/main/ets/default/model/browser/photo/pipeline/variable.ets.ir
