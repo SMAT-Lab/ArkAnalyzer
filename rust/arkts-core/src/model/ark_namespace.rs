@@ -9,7 +9,6 @@ use indexmap::IndexMap;
 #[derive(Clone, Debug)]
 pub struct ArkNamespace {
     pub base: BaseModel,
-    pub source_codes: Option<Vec<String>>,
     pub origin_full_positions: Vec<FullPosition>,
     pub declaring_file_id: i32,
     pub declaring_namespace_sig_id: Option<i32>,
@@ -26,7 +25,6 @@ impl Default for ArkNamespace {
     fn default() -> Self {
         Self {
             base: BaseModel::default(),
-            source_codes: None,
             origin_full_positions: Vec::new(),
             declaring_file_id: -1,
             declaring_namespace_sig_id: None,

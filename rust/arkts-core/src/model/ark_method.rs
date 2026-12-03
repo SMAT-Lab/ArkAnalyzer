@@ -12,11 +12,9 @@ pub struct ArkMethod {
     pub outer_method_sig_id: Option<u32>,
     pub implement_sig_id: Option<u32>,
     pub declare_sig_ids: Option<Vec<u32>>,
-    pub local_class_sig_ids: Option<IndexMap<String, u32>>,
     pub impl_origin_full_position: Option<FullPosition>,
     pub declare_origin_full_positions: Option<Vec<FullPosition>>,
     pub generic_type_ids: Option<Vec<u32>>,
-    pub source_code: Option<String>,
     pub body: Option<ArkBody>,
     pub captured_globals: IndexMap<String, u32>,
 }
@@ -29,11 +27,9 @@ impl Default for ArkMethod {
             outer_method_sig_id: None,
             implement_sig_id: None,
             declare_sig_ids: None,
-            local_class_sig_ids: None,
             impl_origin_full_position: None,
             declare_origin_full_positions: None,
             generic_type_ids: None,
-            source_code: None,
             body: None,
             captured_globals: IndexMap::new(),
         }

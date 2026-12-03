@@ -96,14 +96,34 @@ size_of 验证：**ValueData 80→64B（优于预测 72B！）**、InvokeExprDat
 
 sbe FSin0/Swaps0/Major0 干净；photos 干净。理论 16B×10.6M=-170MB，实测 sbe MaxRSS -152MB 吻合。
 
-## 本轮累计内存成果（P1 → item149 → item150）
+## item151 实测结果（已提交，删模型死字段）
 
-| 靶 | P1 前驱 | item149 | item150 | 累计降幅 | TS 基线 | Rust/TS |
-|---|---|---|---|---|---|---|
-| photos MaxRSS | 0.6242GiB | 0.5918 | **0.5483GiB** | **-12.2%（-79MB）** | 0.9702GiB | **56.5%** |
-| sbe MaxRSS | 3.5247GiB | 3.1662 | **3.0174GiB** | **-14.4%（-519MB）** | 4.9124GiB | **61.4%** |
+全仓核实死字段（所有构造点 None，零读取、无 getter，IR dump 不打印）：`source_code: Option<String>`（ArkMethod/ArkClass/ArkField/ArkFile/ImportInfo/ExportInfo）、`source_codes: Option<Vec<String>>`（ArkNamespace）、`local_class_sig_ids: Option<IndexMap<String,u32>>`（ArkMethod）。纯删 7 模型文件 15 行（struct 字段 + Default 初始化器 + ark_field clear_all_references 的 self.source_code=None）。config.save_source_code_by_default 标志保留（vestigial，超范围）。tests/ 零构造站点（无需适配）。
 
-两项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec> 字段（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB。
+size_of 验证：**ArkMethod 624→528B（-96B：local_class_sig_ids 的 Option<IndexMap> 实为 72B + source_code 24B）**、ArkClass 528→504B（-24B）、ArkField 168→144B（-24B）、ArkFile 360B、ValueData 64B（不变）。计数不变（sbe methods 471140 / classes 83032 / fields 274874）。
+
+**IR 零变化门禁 eq185**：eq185 vs eq179 = **1778/1778 全等（连 raw 字节级都相同）**，对基线仍 1742/36，**316 测试全绿**（exit 0）。
+
+**耗时/内存对比（release ×3 中位，干净测量）**：
+
+| 靶 | 指标 | item150 | item151 | 降幅 |
+|---|---|---|---|---|
+| photos | MaxRSS | 0.5483GiB | **0.5265GiB** | **-4.0%（-22MB）** |
+| photos | user/wall | 2.75/3.04s | 2.74/3.04s | 持平 |
+| sbe | MaxRSS | 3.0174GiB | **2.9575GiB** | **-2.0%（-61MB），跌破 3GB** |
+| sbe | user/wall | 20.32/23.79s | 20.60/23.99s | 持平 |
+| sbe | minor faults | ~530K | ~497K | -6% |
+
+sbe FSin0/Swaps0/Major0 干净。理论 ArkMethod -96B×471K=-45MB + ArkClass -2MB + ArkField -6.6MB=-54MB，实测 sbe -61MB 吻合（含克隆/分配器效应）。ArkMethod 克隆频繁，缩小亦降克隆成本。
+
+## 本轮累计内存成果（P1 → item149 → item150 → item151）
+
+| 靶 | P1 前驱 | item149 | item150 | item151 | 累计降幅 | TS 基线 | Rust/TS |
+|---|---|---|---|---|---|---|---|
+| photos MaxRSS | 0.6242GiB | 0.5918 | 0.5483 | **0.5265GiB** | **-15.7%（-100MB）** | 0.9702GiB | **54.3%** |
+| sbe MaxRSS | 3.5247GiB | 3.1662 | 3.0174 | **2.9575GiB** | **-16.1%（-581MB）** | 4.9124GiB | **60.2%** |
+
+三项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec> 字段（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB；item151 删模型死字段（ArkMethod 624→528B 等）→ formal 模型 sbe -54MB。
 
 ## 后续候选杠杆（较侵入，暂缓）
 

@@ -29,7 +29,6 @@ pub struct ExportInfo {
     pub ark_export: Option<ExportRef>,
     pub export_from: Option<String>,
     pub origin_full_position: FullPosition,
-    pub source_code: Option<String>,
     pub declaring_file_id: i32,
     pub declaring_namespace_sig_id: Option<u32>,
 }

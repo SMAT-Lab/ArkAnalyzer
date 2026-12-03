@@ -25,7 +25,6 @@ pub struct ArkField {
     pub declaring_class_id: i32,
     pub field_sig_id: i32,
     pub origin_full_position: FullPosition,
-    pub source_code: Option<String>,
     pub initializer: Vec<u32>,
 }
 
@@ -36,7 +35,6 @@ impl Default for ArkField {
             declaring_class_id: -1,
             field_sig_id: -1,
             origin_full_position: FullPosition::DEFAULT,
-            source_code: None,
             initializer: Vec::new(),
         }
     }
@@ -158,6 +156,5 @@ impl ArkField {
     pub fn clear_all_references(&mut self) {
         self.initializer.clear();
         self.declaring_class_id = -1;
-        self.source_code = None;
     }
 }
