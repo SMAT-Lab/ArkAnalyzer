@@ -146,12 +146,14 @@ sbe FSin0/Swaps0/Major0 干净。理论 Cfg -24B×403K=-9.7MB + BasicBlock -32B�
 四项均 IR 零变化 + 316 测试 + 时间持平或改善（无 churn 回归）。机制：item149 Box 稀有 Option<Vec>（InvokeExprData 96→64B）；item150 删死字段（LocalData 72→32B + InvokeExprData 64→56B）→ 枚举 104→80→64B（-38%），values Vec sbe 1.1GB→680MB；item151 删模型死字段（ArkMethod 624→528B 等）；item152 删 Cfg 死字段 + BasicBlock exceptional Box（Cfg 280→256B、BasicBlock 128→96B）。sbe 峰值跌破 3GB 至 2.90GiB。
 （photos 中位在 item151/152 间 ±9MB 波动属 run 方差，均值持平；累计以 P1→item152 中位计 -14.3%。）
 
-## 后续候选杠杆（较侵入，暂缓）
+## 后续候选杠杆（较侵入/已否定，暂缓）
 
-- **ArkMethod 624B**（sbe 471K×624B≈294MB）：body Option<ArkBody>（ArkBody=locals IndexMap + used_globals/alias_type_map Option<IndexMap> + traps Option<Vec> + cfg Option<u32>）、declare_sig_ids/declare_origin_full_positions/generic_type_ids Option<Vec>、local_class_sig_ids Option<IndexMap>、source_code Option<String> 多稀有。Box 化潜在 -23~47MB，但访问点多（get_declare_sig_ids .as_deref() 等需适配），侵入。
-- **Stmt 56B**（sbe 5.49M×56B≈307MB）：StmtKind 由稀有 AliasTypeDefine{...import_rhs Option<String>}(40B) 主导，Box 稀有变体潜在收益，侵入。
+- **stmt_to_block 提前清理（已排查否定）**：Cfg.stmt_to_block HashMap（sbe ~5.49M 条目≈88MB）现在 scene.rs:59-68 于 build 末尾 clear+shrink。设想每文件 build 后即清以降峰值——**否定**：scene.rs:375 `cfg.get_starting_block()`（→stmt_to_block.get）在 **lower_closures** post-build 相位使用，提前清会使 `?` 早退跳过闭包 lowering → IR 变化。ir_transformer 不用 stmt_to_block，但 lower_closures 用。现有末尾清理已在最早安全点（lower_closures+update_constructors 之后），~88MB 峰值时必需存活，无可行杠杆。
+- **ArkMethod 528B**（item151 后，sbe 471K×528B≈249MB）：body Option<ArkBody>（ArkBody=locals IndexMap + used_globals/alias_type_map Option<IndexMap> + traps Option<Vec> + cfg Option<u32>）、declare_sig_ids/declare_origin_full_positions/generic_type_ids Option<Vec> 多稀有。Box 化潜在 -20~40MB，但访问点多（get_declare_sig_ids .as_deref()、body 频繁访问），侵入；Box body 对 Some body 反增堆分配（churn 风险）。
+- **Stmt 56B**（sbe 5.49M×56B≈307MB）：StmtKind 由稀有 AliasTypeDefine{...import_rhs Option<String>}(40B) 主导，Box 稀有变体潜在收益，侵入（StmtKind match 点多）。
 - 进一步缩 values 枚举 64→? 须改 temp_method_sig_id Option<u32> 为哨兵 u32（IR 核心机制，风险高），暂缓。
 - String interning / Rc 模型共享：降重复串与 transient 克隆，IR 风险（插入序敏感），暂缓。
+- **结论**：清洁死字段/稀有 Box 杠杆已枯竭（values 枚举 64B 近最优、ArkMethod/Cfg/BasicBlock 死字段已删、exceptional 已 Box）。本轮 4 项累计 sbe -17.7%（-638MB）/photos -14.3%。进一步须承担侵入/IR 风险，收益递减（各 ~0.7-1.5%），暂缓。
 
 ## 方法学
 - 内存测量：主 agent `/usr/bin/time -v`（MaxRSS=峰值）；worker shell 仅 git/cargo 无法运行。
