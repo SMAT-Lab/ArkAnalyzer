@@ -36,7 +36,6 @@ const EMPTY_DEF_USE_CHAINS: DefUseChain[] = Object.freeze([]) as unknown as DefU
  */
 export class Cfg {
     private blocks: Set<BasicBlock> = new Set();
-    private stmtToBlock: Map<Stmt, BasicBlock> = new Map();
     private startingStmt!: Stmt;
 
     private defUseChains?: DefUseChain[];
@@ -44,8 +43,18 @@ export class Cfg {
 
     constructor() {}
 
+    /**
+     * @deprecated Use `stmt.block` for the owning block, or iterate `getBlocks()` for the whole view.
+     * This now rebuilds the map on every call and keeps no resident cache.
+     */
     public getStmtToBlock(): Map<Stmt, BasicBlock> {
-        return this.stmtToBlock;
+        const stmtToBlock = new Map<Stmt, BasicBlock>();
+        for (const block of this.blocks) {
+            for (const stmt of block.getStmts()) {
+                stmtToBlock.set(stmt, block);
+            }
+        }
+        return stmtToBlock;
     }
 
     public getStmts(): Stmt[] {
@@ -66,12 +75,11 @@ export class Cfg {
      * @returns The number of successfully inserted statements
      */
     public insertAfter(toInsert: Stmt | Stmt[], point: Stmt): number {
-        const block = this.stmtToBlock.get(point);
+        const block = point.block;
         if (!block) {
             return 0;
         }
 
-        this.updateStmt2BlockMap(block, toInsert);
         return block.insertAfter(toInsert, point);
     }
 
@@ -82,12 +90,11 @@ export class Cfg {
      * @returns The number of successfully inserted statements
      */
     public insertBefore(toInsert: Stmt | Stmt[], point: Stmt): number {
-        const block = this.stmtToBlock.get(point);
+        const block = point.block;
         if (!block) {
             return 0;
         }
 
-        this.updateStmt2BlockMap(block, toInsert);
         return block.insertBefore(toInsert, point);
     }
 
@@ -97,50 +104,61 @@ export class Cfg {
      * @returns
      */
     public remove(stmt: Stmt): void {
-        const block = this.stmtToBlock.get(stmt);
+        const block = stmt.block;
         if (!block) {
             return;
         }
-        this.stmtToBlock.delete(stmt);
         block.remove(stmt);
     }
 
     /**
-     * Update stmtToBlock Map
-     * @param block
-     * @param changed
+     * @deprecated Statements are stamped with their owning block by {@link BasicBlock} mutations;
+     * this method only refreshes that stamp and invalidates the derived view.
      */
     public updateStmt2BlockMap(block: BasicBlock, changed?: Stmt | Stmt[]): void {
         if (!changed) {
             for (const stmt of block.getStmts()) {
-                this.stmtToBlock.set(stmt, block);
+                stmt.block = block;
             }
         } else if (changed instanceof Stmt) {
-            this.stmtToBlock.set(changed, block);
+            changed.block = block;
         } else {
             for (const insert of changed) {
-                this.stmtToBlock.set(insert, block);
+                insert.block = block;
             }
         }
     }
 
-    // TODO: 添加block之间的边
+    /**
+     * @internal Registers a block that is already bound to this CFG.
+     */
+    public registerBlock(block: BasicBlock): void {
+        this.blocks.add(block);
+    }
+
+    /**
+     * @deprecated Pass the owning CFG to the {@link BasicBlock} constructor; blocks are registered automatically.
+     */
     public addBlock(block: BasicBlock): void {
         this.blocks.add(block);
+        block.setCfg(this);
 
         for (const stmt of block.getStmts()) {
-            this.stmtToBlock.set(stmt, block);
+            stmt.block = block;
         }
     }
 
-    public setBlocks(blocks: Set<BasicBlock>, resetStmtToBlock: boolean = true): void {
+    /**
+     * Binds the given blocks to this Cfg. Statement ownership (`stmt.block`) is maintained by the
+     * {@link BasicBlock} mutation methods and is not re-stamped here.
+     * @param blocks
+     * @param _resetStmtToBlock Deprecated and ignored.
+     */
+    public setBlocks(blocks: Set<BasicBlock>, _resetStmtToBlock: boolean = true): void {
         this.blocks = blocks;
-        if (resetStmtToBlock) {
-            this.stmtToBlock.clear();
-            for (const block of this.blocks) {
-                for (const stmt of block.getStmts()) {
-                    this.stmtToBlock.set(stmt, block);
-                }
+        for (const block of this.blocks) {
+            if (block.getCfg() !== this) {
+                block.setCfg(this);
             }
         }
     }
@@ -154,7 +172,7 @@ export class Cfg {
     }
 
     public getStartingBlock(): BasicBlock | undefined {
-        const startingBlock = this.stmtToBlock.get(this.startingStmt);
+        const startingBlock = this.startingStmt.block;
         ValueAsserts.assertDefined(startingBlock, 'starting block getting with starting stmt is undefined');
         return startingBlock;
     }

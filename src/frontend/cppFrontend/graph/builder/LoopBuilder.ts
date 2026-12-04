@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import type { Cfg } from '../../../../core/graph/Cfg';
 import { ArkAssignStmt, ArkIfStmt, Stmt } from '../../../../core/base/Stmt';
 import { AbstractInvokeExpr, ArkInstanceInvokeExpr } from '../../../../core/base/Expr';
 import { BuiltinCxx } from '../../common/Builtin';
@@ -25,6 +26,12 @@ import { ArkCxxIRTransformer } from '../../common/ArkIRTransformer';
  * Builder for loop in CFG
  */
 export class CxxLoopBuilder {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
     public rebuildBlocksInLoop(
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         blocksContainLoopCondition: Set<BlockBuilder>,
@@ -43,6 +50,13 @@ export class CxxLoopBuilder {
             const { ifStmtIdx, iteratorNextStmtIdx, dummyInitializerStmtIdx } = this.findIteratorIdx(stmts);
             if (iteratorNextStmtIdx !== -1 || dummyInitializerStmtIdx !== -1) {
                 const stmtsInsertBeforeCondition = stmts.slice(0, dummyInitializerStmtIdx);
+                const firstStmtIdxInCondition = dummyInitializerStmtIdx + 1;
+                const conditionStmts = new Set(stmts.slice(firstStmtIdxInCondition, ifStmtIdx + 1));
+                const stmtsAfterCondition =
+                    iteratorNextStmtIdx !== -1 && dummyInitializerStmtIdx !== -1 ? stmts.slice(iteratorNextStmtIdx + 1) : undefined;
+                const iteratorStmts = iteratorNextStmtIdx !== -1 ? stmts[iteratorNextStmtIdx] : undefined;
+                const stmtsReenterCondition =
+                    dummyInitializerStmtIdx !== -1 && ifStmtIdx !== stmtsCnt - 1 ? stmts.slice(ifStmtIdx + 1) : undefined;
 
                 // If the loop body is empty, the loop conditional block should contain its own
                 const emptyLoopBody = blockBuilder.nexts.length === 1;
@@ -67,21 +81,18 @@ export class CxxLoopBuilder {
                 } else {
                     const blockBuilderBeforeCondition = blockBuilder.lasts[0];
                     const blockBeforeCondition = blockBuilderToCfgBlock.get(blockBuilderBeforeCondition) as BasicBlock;
-                    stmtsInsertBeforeCondition.forEach(stmt => blockBeforeCondition?.getStmts().push(stmt));
+                    stmtsInsertBeforeCondition.forEach(stmt => blockBeforeCondition?.addStmt(stmt));
                 }
-                if (iteratorNextStmtIdx !== -1 && dummyInitializerStmtIdx !== -1) {
+                if (stmtsAfterCondition !== undefined && iteratorStmts !== undefined) {
                     // put statements which get value of iterator into block after condition
                     const blockBuilderAfterCondition = blockBuilder.nexts[0];
                     const blockAfterCondition = blockBuilderToCfgBlock.get(blockBuilderAfterCondition) as BasicBlock;
-                    const stmtsAfterCondition = stmts.slice(iteratorNextStmtIdx + 1);
-                    blockAfterCondition?.getStmts().splice(0, 0, ...stmtsAfterCondition);
-                    const iteratorStmts = stmts[iteratorNextStmtIdx];
-                    blockAfterCondition?.getStmts().push(iteratorStmts);
-                } else if (dummyInitializerStmtIdx !== -1 && ifStmtIdx !== stmtsCnt - 1) {
+                    blockAfterCondition?.addHead(stmtsAfterCondition);
+                    blockAfterCondition?.addStmt(iteratorStmts);
+                } else if (stmtsReenterCondition !== undefined) {
                     // put incrementor statements into block which reenters condition
                     this.adjustIncrementorStmts(
-                        stmts,
-                        ifStmtIdx,
+                        stmtsReenterCondition,
                         blockBuilder,
                         blockId,
                         blockBuilderToCfgBlock,
@@ -91,10 +102,15 @@ export class CxxLoopBuilder {
                         blockBuilders,
                     );
                 }
-                // remove statements which should not in condition
-                const firstStmtIdxInCondition = dummyInitializerStmtIdx + 1;
-                stmts.splice(0, firstStmtIdxInCondition);
-                stmts.splice(ifStmtIdx - firstStmtIdxInCondition + 1);
+                this.removeStmtsOutsideCondition(block, conditionStmts);
+            }
+        }
+    }
+
+    private removeStmtsOutsideCondition(block: BasicBlock, conditionStmts: Set<Stmt>): void {
+        for (const stmt of [...block.getStmts()]) {
+            if (!conditionStmts.has(stmt)) {
+                block.remove(stmt);
             }
         }
     }
@@ -238,8 +254,8 @@ export class CxxLoopBuilder {
         const blockBuilderInsertBeforeCondition = new BlockBuilder(-1, []);
         blockBuilderInsertBeforeCondition.lasts.push(...collectedBlockBuilders);
         blockBuilderInsertBeforeCondition.nexts.push(conditionBlockBuilder);
-        const blockInsertBeforeCondition = new BasicBlock();
-        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.getStmts().push(stmt));
+        const blockInsertBeforeCondition = new BasicBlock(-1, this.cfg);
+        stmtsInsertBeforeCondition.forEach(stmt => blockInsertBeforeCondition.addStmt(stmt));
         blockInsertBeforeCondition.addPredecessorBlocks(collectedBlocks);
         blockInsertBeforeCondition.addSuccessorBlock(block);
         return { blockBuilderInsertBeforeCondition, blockInsertBeforeCondition };
@@ -351,8 +367,7 @@ export class CxxLoopBuilder {
     }
 
     private adjustIncrementorStmts(
-        stmts: Stmt[],
-        ifStmtIdx: number,
+        stmtsReenterCondition: Stmt[],
         currBlockBuilder: BlockBuilder,
         currBlockId: number,
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
@@ -361,16 +376,15 @@ export class CxxLoopBuilder {
         emptyLoopBody: boolean,
         blockBuilders: BlockBuilder[],
     ): void {
-        const stmtsReenterCondition = stmts.slice(ifStmtIdx + 1);
         if (emptyLoopBody) {
             const incrementorBlockBuilder = new BlockBuilder(-1, []);
             incrementorBlockBuilder.lasts.push(currBlockBuilder);
             currBlockBuilder.nexts[0] = incrementorBlockBuilder;
             incrementorBlockBuilder.nexts.push(currBlockBuilder);
             currBlockBuilder.lasts[1] = incrementorBlockBuilder;
-            const incrementorBlock = new BasicBlock();
+            const incrementorBlock = new BasicBlock(-1, this.cfg);
             blockBuilderToCfgBlock.set(incrementorBlockBuilder, incrementorBlock);
-            stmtsReenterCondition.forEach(stmt => incrementorBlock.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => incrementorBlock.addStmt(stmt));
             const currBlock = blockBuilderToCfgBlock.get(currBlockBuilder) as BasicBlock;
             incrementorBlock.addPredecessorBlock(currBlock);
             currBlock.setPredecessorBlock(1, incrementorBlock);
@@ -399,7 +413,7 @@ export class CxxLoopBuilder {
         } else {
             // put incrementor statements into prev reenter block
             const blockReenterCondition = blockBuilderToCfgBlock.get(blockBuildersReenterCondition[0]) as BasicBlock;
-            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.getStmts().push(stmt));
+            stmtsReenterCondition.forEach(stmt => blockReenterCondition?.addStmt(stmt));
         }
     }
 }

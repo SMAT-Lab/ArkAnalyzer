@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import type { Cfg } from '../../../../core/graph/Cfg';
 import { ArkIRTransformer, ValueAndStmts } from '../../../../core/common/ArkIRTransformer';
 import { Stmt } from '../../../../core/base/Stmt';
 import { BlockBuilder, SwitchStatementBuilder } from '../../../../core/graph/builder/CfgBuilder';
@@ -25,12 +26,18 @@ const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'SwitchBuilder');
  * Builder for switch statement in CFG
  */
 export class CxxSwitchBuilder {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
     public buildSwitch(
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         blockBuildersContainSwitch: BlockBuilder[],
         valueAndStmtsOfSwitchAndCasesAll: ValueAndStmts[][],
         arkIRTransformer: ArkIRTransformer,
-        basicBlockSet: Set<BasicBlock>
+        basicBlockSet: Set<BasicBlock>,
     ): void {
         for (let i = 0; i < blockBuildersContainSwitch.length; i++) {
             const blockBuilderContainSwitch = blockBuildersContainSwitch[i];
@@ -41,11 +48,6 @@ export class CxxSwitchBuilder {
             }
 
             const blockContainSwitch = blockBuilderToCfgBlock.get(blockBuilderContainSwitch)!;
-            const valueAndStmtsOfSwitch = valueAndStmtsOfSwitchAndCasesAll[i][0];
-            const stmtsOfSwitch = valueAndStmtsOfSwitch.stmts;
-            stmtsOfSwitch.forEach((stmt: Stmt) => {
-                blockContainSwitch.addStmt(stmt);
-            });
 
             const stmtsCnt = blockBuilderContainSwitch.stmts.length;
             const switchStmtBuilder = blockBuilderContainSwitch.stmts[stmtsCnt - 1] as SwitchStatementBuilder;
@@ -89,7 +91,7 @@ export class CxxSwitchBuilder {
             if (j === 0) {
                 caseIfBlock = blockContainSwitch;
             } else {
-                caseIfBlock = new BasicBlock();
+                caseIfBlock = new BasicBlock(-1, this.cfg);
                 basicBlockSet.add(caseIfBlock);
             }
             caseIfBlocks.push(caseIfBlock);
@@ -100,15 +102,14 @@ export class CxxSwitchBuilder {
             caseStmts.forEach((stmt: Stmt) => {
                 caseIfBlock.addStmt(stmt);
             });
-            const caseIfStmts = arkIRTransformer.generateIfStmtForValues(
-                valueOfSwitch,
-                valueAndStmtsOfSwitch.valueOriginalPositions,
-                caseValue,
-                caseValueAndStmts.valueOriginalPositions
+            arkIRTransformer.withBlock(caseIfBlock, () =>
+                arkIRTransformer.generateIfStmtForValues(
+                    valueOfSwitch,
+                    valueAndStmtsOfSwitch.valueOriginalPositions,
+                    caseValue,
+                    caseValueAndStmts.valueOriginalPositions
+                )
             );
-            caseIfStmts.forEach((stmt: Stmt) => {
-                caseIfBlock.addStmt(stmt);
-            });
         }
         return caseIfBlocks;
     }

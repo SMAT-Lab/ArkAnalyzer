@@ -22,6 +22,8 @@ import { buildArkMethodFromArkClass, buildDefaultArkMethodFromArkClass, buildIni
 import { buildDecorators, buildModifiers, buildModifiersForCxxClass, buildTypeParameters } from './builderUtils';
 import { buildProperty2ArkField } from './ArkFieldBuilder';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, Stmt } from '../../../../core/base/Stmt';
+import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import { Cfg } from '../../../../core/graph/Cfg';
 import { ANONYMOUS_CLASS_DELIMITER, ANONYMOUS_CLASS_PREFIX, DEFAULT_ARK_CLASS_NAME } from '../../../../core/common/Const';
 import { IRUtils } from '../../common/IRUtils';
 import { ClassSignature } from '../../../../core/model/ArkSignature';
@@ -210,27 +212,29 @@ function buildInitMethodsForClassTag(
     cls: ArkClass,
     sourceFile: CxxAstNode,
     instanceInitStmts: Stmt[],
-    staticInitStmts: Stmt[]
+    staticInitStmts: Stmt[],
+    instanceInitBlock: BasicBlock,
+    staticInitBlock: BasicBlock
 ): void {
     if (tag === CxxTagUsed.Class) {
         const tu = sourceFile as CxxTranslationUnit;
         const instanceIRTransformer = new ArkCxxIRTransformer(tu, cls.getInstanceInitMethodOrNull()!);
         const staticIRTransformer = new ArkCxxIRTransformer(tu, cls.getStaticInitMethodOrNull()!);
-        buildInitMethod(cls.getInstanceInitMethodOrNull()!, instanceInitStmts, instanceIRTransformer.getThisLocal());
-        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer.getThisLocal());
+        buildInitMethod(cls.getInstanceInitMethodOrNull()!, instanceInitStmts, instanceIRTransformer.getThisLocal(), instanceInitBlock);
+        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer.getThisLocal(), staticInitBlock);
     } else if (tag === CxxTagUsed.Enum) {
         const tu = sourceFile as CxxTranslationUnit;
         const staticIRTransformer = new ArkCxxIRTransformer(tu, cls.getStaticInitMethodOrNull()!);
-        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer.getThisLocal());
+        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer.getThisLocal(), staticInitBlock);
     }
 }
 
 function buildArkClassMembers(clsNode: CxxAstNode, cls: ArkClass, sourceFile: CxxAstNode): void {
     buildMethodsForClass(clsNode, cls, sourceFile);
-    let staticIRTransformer: ArkCxxIRTransformer;
-    const tag = clsNode.tagUsed;
     const staticInitStmts: Stmt[] = [];
     const instanceInitStmts: Stmt[] = [];
+    const instanceInitBlock = new BasicBlock(0, new Cfg());
+    const staticInitBlock = new BasicBlock(0, new Cfg());
     const enumFieldInfo = { lastFieldName: '', curValue: 0, isCurValueValid: true };
     for (let i = 0; i < clsNode.inner.length; i++) {
         let member = clsNode.inner[i];
@@ -240,16 +244,16 @@ function buildArkClassMembers(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cx
                 const arkField = buildProperty2ArkField(member, sourceFile, cls);
                 // If the parameter inner is not empty, it means it contains initialization information
                 if (member.inner.length > 0 && hasNodeFlag(member, CxxNodeFlag.HasInClassInitializer)) {
-                    staticIRTransformer = new ArkCxxIRTransformer(sourceFile as CxxTranslationUnit, cls.getStaticInitMethodOrNull()!);
-                    getInitStmts(staticIRTransformer, arkField, member.inner[member.inner.length - 1]);
+                    const staticIRTransformer = new ArkCxxIRTransformer(sourceFile as CxxTranslationUnit, cls.getStaticInitMethodOrNull()!);
+                    staticIRTransformer.withBlock(staticInitBlock, () => getInitStmts(staticIRTransformer, arkField, member.inner[member.inner.length - 1]));
                 }
                 arkField.getInitializer().forEach(stmt => instanceInitStmts.push(stmt));
                 break;
             }
             case AstKind.EnumConstantDecl: {
                 const arkField = buildProperty2ArkField(member, sourceFile, cls);
-                staticIRTransformer = new ArkCxxIRTransformer(sourceFile as CxxTranslationUnit, cls.getStaticInitMethodOrNull()!);
-                getInitStmts(staticIRTransformer, arkField, member.inner[0], enumFieldInfo);
+                const staticIRTransformer = new ArkCxxIRTransformer(sourceFile as CxxTranslationUnit, cls.getStaticInitMethodOrNull()!);
+                staticIRTransformer.withBlock(staticInitBlock, () => getInitStmts(staticIRTransformer, arkField, member.inner[0], enumFieldInfo));
                 arkField.getInitializer().forEach(stmt => staticInitStmts.push(stmt));
                 break;
             }
@@ -260,22 +264,21 @@ function buildArkClassMembers(clsNode: CxxAstNode, cls: ArkClass, sourceFile: Cx
                 // ignore
                 break;
             case AstKind.EnumDecl:
-            case AstKind.CXXRecordDecl: {
+            case AstKind.CXXRecordDecl:
                 processClassDeclInClass(member, cls, sourceFile);
                 break;
-            }
             case AstKind.UsingDecl:
                 processUsingDeclInClass(member, cls);
                 break;
             case AstKind.TypeAliasDecl:
-                processTypeAliasDeclInClass(member, cls, sourceFile, instanceInitStmts);
+                processTypeAliasDeclInClass(member, cls, sourceFile, instanceInitStmts, instanceInitBlock);
                 break;
             default:
                 logger.warn('Please contact developers to support new member type: ', member.kind);
                 break;
         }
     }
-    buildInitMethodsForClassTag(tag, cls, sourceFile, instanceInitStmts, staticInitStmts);
+    buildInitMethodsForClassTag(clsNode.tagUsed, cls, sourceFile, instanceInitStmts, staticInitStmts, instanceInitBlock, staticInitBlock);
     cls.compactOccupiedMemory();
 }
 
@@ -309,11 +312,17 @@ function processUsingDeclInClass(usingDecl: CxxAstNode, cls: ArkClass): void {
     }
 }
 
-function processTypeAliasDeclInClass(typeAliasDecl: CxxAstNode, cls: ArkClass, sourceFile: CxxAstNode, instanceInitStmts: Stmt[]): void {
+function processTypeAliasDeclInClass(
+    typeAliasDecl: CxxAstNode,
+    cls: ArkClass,
+    sourceFile: CxxAstNode,
+    instanceInitStmts: Stmt[],
+    instanceInitBlock: BasicBlock
+): void {
     const arkField = buildProperty2ArkField(typeAliasDecl, sourceFile, cls);
     //  it's a  type alias declaration
     const staticIRTransformer = new ArkCxxIRTransformer(sourceFile as CxxTranslationUnit, cls.getStaticInitMethodOrNull()!);
-    const stmts = staticIRTransformer.cxxNodeToStmts(typeAliasDecl);
+    const stmts = staticIRTransformer.withBlock(instanceInitBlock, () => staticIRTransformer.cxxNodeToStmts(typeAliasDecl));
     if (stmts.length === 0) {
         return;
     }
@@ -400,7 +409,7 @@ function getInitStmts(
     }
     const fieldRef = new ArkInstanceFieldRef(transformer.getThisLocal(), field.getSignature());
     const fieldRefPositions = [FullPosition.DEFAULT, FullPosition.DEFAULT];
-    const assignStmt = new ArkAssignStmt(fieldRef, initValue);
+    const assignStmt = new ArkAssignStmt(fieldRef, initValue, transformer.getCurrentBlock());
     assignStmt.setOperandOriginalPositions([...fieldRefPositions, ...initPositions]);
     stmts.push(assignStmt);
 

@@ -178,13 +178,15 @@ export function getCallbackMethodFromStmt(stmt: Stmt, scene: Scene): ArkMethod |
     return null;
 }
 
+/**
+ * @deprecated CFG ownership is maintained by {@link Cfg.addBlock} and {@link Cfg.setBlocks}. This only keeps the
+ * owning block's cfg in sync for legacy callers.
+ */
 export function addCfg2Stmt(method: ArkMethod): void {
     const cfg = method.getCfg();
     if (cfg) {
         for (const block of cfg.getBlocks()) {
-            for (const stmt of block.getStmts()) {
-                stmt.setCfg(cfg);
-            }
+            block.setCfg(cfg);
         }
     }
 }

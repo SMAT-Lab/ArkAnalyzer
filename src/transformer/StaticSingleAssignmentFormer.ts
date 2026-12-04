@@ -96,7 +96,7 @@ export class StaticSingleAssignmentFormer {
         if (!phiBlocks.has(df)) {
             phiBlocks.add(df);
 
-            let phiStmt = this.createEmptyPhiStmt(local);
+            let phiStmt = this.createEmptyPhiStmt(local, df);
             if (blockToPhiStmts.has(df)) {
                 blockToPhiStmts.get(df)?.add(phiStmt);
                 blockToPhiLocals.get(df)?.add(local);
@@ -308,8 +308,8 @@ export class StaticSingleAssignmentFormer {
         return true;
     }
 
-    private createEmptyPhiStmt(local: Local): ArkAssignStmt {
+    private createEmptyPhiStmt(local: Local, block: BasicBlock): ArkAssignStmt {
         let phiExpr = new ArkPhiExpr();
-        return new ArkAssignStmt(local, phiExpr);
+        return new ArkAssignStmt(local, phiExpr, block);
     }
 }

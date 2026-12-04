@@ -179,32 +179,27 @@ export class DummyMainCreater {
         this.dummyMain.setBody(new ArkBody(localSet, dummyCfg));
         dummyCfg.setDeclaringMethod(this.dummyMain);
         this.createDummyMainCfg();
-        this.addCfg2Stmt();
         return this.dummyMain;
     }
 
     private addStaticInit(firstBlock: BasicBlock): void {
         for (const method of this.scene.getStaticInitMethods()) {
             const staticInvokeExpr = new ArkStaticInvokeExpr(method.getSignature(), []);
-            const invokeStmt = new ArkInvokeStmt(staticInvokeExpr);
-            firstBlock.addStmt(invokeStmt);
+            new ArkInvokeStmt(staticInvokeExpr, firstBlock);
         }
     }
 
     private addClassInit(firstBlock: BasicBlock): void {
         for (const [cls, local] of this.classLocalMap) {
-            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getClassTypeID()));
-            firstBlock.addStmt(assStmt);
+            const assStmt = new ArkAssignStmt(local, new ArkNewExpr(cls.getSignature().getClassTypeID()), firstBlock);
             local.setDeclaringStmt(assStmt);
             let consMtd = cls.getMethodWithName(CONSTRUCTOR_NAME);
             if (consMtd) {
                 let ivkExpr = new ArkInstanceInvokeExpr(local, consMtd.getSignature(), []);
-                let ivkAssignStmt = new ArkAssignStmt(local, ivkExpr);
-                firstBlock.addStmt(ivkAssignStmt);
+                let ivkAssignStmt = new ArkAssignStmt(local, ivkExpr, firstBlock);
                 local.addUsedStmt(ivkAssignStmt);
                 if (this.extraInstanceAssign) {
-                    const instanceAssignStmt = new ArkAssignStmt(local, local);
-                    firstBlock.addStmt(instanceAssignStmt);
+                    const instanceAssignStmt = new ArkAssignStmt(local, local, firstBlock);
                     local.addUsedStmt(instanceAssignStmt);
                 }
             }
@@ -231,9 +226,8 @@ export class DummyMainCreater {
             const paramLocal = new Local('%' + this.tempLocalIndex++, paramType);
             paramLocals[paramIdx] = paramLocal;
             if (paramType instanceof ClassType) {
-                const assStmt = new ArkAssignStmt(paramLocal, new ArkNewExpr(paramType));
+                const assStmt = new ArkAssignStmt(paramLocal, new ArkNewExpr(paramType), invokeBlock);
                 paramLocal.setDeclaringStmt(assStmt);
-                invokeBlock.addStmt(assStmt);
             }
             paramIdx++;
         }
@@ -317,18 +311,15 @@ export class DummyMainCreater {
 
     private createConditionAndInvokeBlockPair(count: number, countLocal: Local, dummyCfg: Cfg, lastBlocks: BasicBlock[], methods: ArkMethod[]): BasicBlock[] {
         const condition = new ArkConditionExpr(countLocal, new Constant(count.toString(), NumberType.getInstance()), RelationalBinaryOperator.Equality);
-        const ifStmt = new ArkIfStmt(condition);
-        const ifBlock = new BasicBlock(this.tempBlockIndex++);
-        ifBlock.addStmt(ifStmt);
-        dummyCfg.addBlock(ifBlock);
+        const ifBlock = new BasicBlock(this.tempBlockIndex++, dummyCfg);
+        new ArkIfStmt(condition, ifBlock);
 
         for (const block of lastBlocks) {
             this.linkBlocks(block, ifBlock);
         }
 
-        const invokeBlock = new BasicBlock(this.tempBlockIndex++);
+        const invokeBlock = new BasicBlock(this.tempBlockIndex++, dummyCfg);
         this.addMethodsInvokeStmt(invokeBlock, methods);
-        dummyCfg.addBlock(invokeBlock);
         this.linkBlocks(ifBlock, invokeBlock);
         return [ifBlock, invokeBlock];
     }
@@ -341,12 +332,11 @@ export class DummyMainCreater {
         // 2. all class new expr
         // 3. all instance invoke of instance init methods
         // 4. all start lifecycle methods in sequence
-        const firstBlock = new BasicBlock(this.tempBlockIndex++);
+        const firstBlock = new BasicBlock(this.tempBlockIndex++, dummyCfg);
         const dummyClassTypeID = ClassType.getOrCreate(this.dummyMain!.getDeclaringArkClass().getSignature());
         const localThis = new Local(THIS_NAME, dummyClassTypeID);
         this.dummyMain!.getBody()?.addLocal(THIS_NAME, localThis);
-        const startingStmt = new ArkAssignStmt(localThis, new ArkThisRef(dummyClassTypeID));
-        firstBlock.addStmt(startingStmt);
+        const startingStmt = new ArkAssignStmt(localThis, new ArkThisRef(dummyClassTypeID), firstBlock);
         localThis.setDeclaringStmt(startingStmt);
         dummyCfg.setStartingStmt(startingStmt);
 
@@ -358,33 +348,27 @@ export class DummyMainCreater {
 
         const countLocal = new Local('count', NumberType.getInstance());
         this.dummyMain!.getBody()!.addLocal(countLocal.getName(), countLocal);
-
         const zero = ValueUtil.getOrCreateNumberConst(0);
-        const countAssignStmt = new ArkAssignStmt(countLocal, zero);
-        firstBlock.addStmt(countAssignStmt);
-        dummyCfg.addBlock(firstBlock);
+        new ArkAssignStmt(countLocal, zero, firstBlock);
 
         // step2: create the while condition block
-        const whileBlock = new BasicBlock(this.tempBlockIndex++);
+        const whileBlock = new BasicBlock(this.tempBlockIndex++, dummyCfg);
         const conditionTrue = new ArkConditionExpr(
             ValueUtil.getBooleanConstant(true),
             ValueUtil.getBooleanConstant(false),
             RelationalBinaryOperator.InEquality
         );
-        const whileStmt = new ArkIfStmt(conditionTrue);
-        whileBlock.addStmt(whileStmt);
-        dummyCfg.addBlock(whileBlock);
-        this.linkBlocks(firstBlock, whileBlock);
+        new ArkIfStmt(conditionTrue, whileBlock);
 
+        this.linkBlocks(firstBlock, whileBlock);
         // step3: create the following cfgs
         this.addBranches(whileBlock, countLocal, dummyCfg);
 
         // step4: create the last return block
-        const returnBlock = new BasicBlock(this.tempBlockIndex++);
+        const returnBlock = new BasicBlock(this.tempBlockIndex++, dummyCfg);
         this.addEndMethods(returnBlock);
-        const returnStmt = new ArkReturnVoidStmt();
-        returnBlock.addStmt(returnStmt);
-        dummyCfg.addBlock(returnBlock);
+        new ArkReturnVoidStmt(returnBlock);
+
         this.linkBlocks(whileBlock, returnBlock);
     }
 
@@ -394,18 +378,15 @@ export class DummyMainCreater {
             const local = this.classLocalMap.get(method.getDeclaringArkClass());
             if (local) {
                 const invokeExpr = new ArkInstanceInvokeExpr(local, method.getSignature(), paramLocals);
-                const invokeStmt = new ArkInvokeStmt(invokeExpr);
-                block.addStmt(invokeStmt);
+                const invokeStmt = new ArkInvokeStmt(invokeExpr, block);
                 local.addUsedStmt(invokeStmt);
                 if (this.extraInstanceAssign && local) {
-                    const assignStmt = new ArkAssignStmt(local, local);
-                    block.addStmt(assignStmt);
+                    const assignStmt = new ArkAssignStmt(local, local, block);
                     local.addUsedStmt(assignStmt);
                 }
             } else {
                 const invokeExpr = new ArkStaticInvokeExpr(method.getSignature(), paramLocals);
-                const invokeStmt = new ArkInvokeStmt(invokeExpr);
-                block.addStmt(invokeStmt);
+                new ArkInvokeStmt(invokeExpr, block);
             }
         }
     }
@@ -413,18 +394,6 @@ export class DummyMainCreater {
     private linkBlocks(firstBlock: BasicBlock, nextBlock: BasicBlock): void {
         firstBlock.addSuccessorBlock(nextBlock);
         nextBlock.addPredecessorBlock(firstBlock);
-    }
-
-    private addCfg2Stmt(): void {
-        const cfg = this.dummyMain!.getCfg();
-        if (!cfg) {
-            return;
-        }
-        for (const block of cfg.getBlocks()) {
-            for (const stmt of block.getStmts()) {
-                stmt.setCfg(cfg);
-            }
-        }
     }
 
     public getDummyMain(): ArkMethod | null {

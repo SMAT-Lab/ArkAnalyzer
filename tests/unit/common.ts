@@ -115,9 +115,17 @@ export function testBlocks(scene: Scene, filePath: string, methodName: string, e
         assert.isDefined(blocks);
         return;
     }
-    const stmtsLength = arkMethod?.getCfg()?.getStmts().length;
-    const StmtToBlockLength = arkMethod?.getCfg()?.getStmtToBlock().size;
-    assert(stmtsLength === StmtToBlockLength);
+    const cfg = arkMethod?.getCfg();
+    const stmtsLength = cfg?.getStmts().length;
+    let linkedStmtCount = 0;
+    for (const block of blocks) {
+        for (const stmt of block.getStmts()) {
+            assert(stmt.block === block);
+            assert(stmt.getCfg() === cfg);
+            linkedStmtCount++;
+        }
+    }
+    assert(stmtsLength === linkedStmtCount);
     assertBlocksEqual(blocks, expectBlocks);
 }
 
@@ -131,9 +139,17 @@ export function testBlocksWithSignature(scene: Scene, filePath: string, classNam
         assert.isDefined(blocks);
         return;
     }
-    const stmtsLength = arkMethod?.getCfg()?.getStmts().length;
-    const stmtToBlockLength = arkMethod?.getCfg()?.getStmtToBlock().size;
-    assert(stmtsLength === stmtToBlockLength);
+    const cfg = arkMethod?.getCfg();
+    const stmtsLength = cfg?.getStmts().length;
+    let linkedStmtCount = 0;
+    for (const block of blocks) {
+        for (const stmt of block.getStmts()) {
+            assert(stmt.block === block);
+            assert(stmt.getCfg() === cfg);
+            linkedStmtCount++;
+        }
+    }
+    assert(stmtsLength === linkedStmtCount);
     assertBlocksEqual(blocks, expectBlocks);
 }
 

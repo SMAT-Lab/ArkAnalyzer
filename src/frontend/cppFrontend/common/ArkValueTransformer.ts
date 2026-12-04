@@ -437,8 +437,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             const result = this.cxxNodeToValueAndStmts(node.inner[0]);
             valueOriginalPositions = result.valueOriginalPositions;
             innerStmts = result.stmts;
-            const tempVas = this.ArkCxxIRTransformer.generateAssignStmtForValue(result.value, valueOriginalPositions);
-            innerStmts.push(...tempVas.stmts);
+            const tempVas = this.ArkCxxIRTransformer.generateAssignStmtForValueInto(result.value, valueOriginalPositions, innerStmts);
             objectValue = tempVas.value;
         }
         stmts.push(...innerStmts);
@@ -450,7 +449,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             const leftValueAndStmts = this.cxxIdentifierToValueAndStmts(node.inner[i]);
             const indexValue = CxxValueUtil.getOrCreateNumberConst(index++);
             const arrayRef = new ArkArrayRef(objectValue as Local, indexValue);
-            const assignStmt = new ArkAssignStmt(leftValueAndStmts.value, arrayRef);
+            const assignStmt = new ArkAssignStmt(leftValueAndStmts.value, arrayRef, this.getCurrentBlock());
             stmts.push(assignStmt);
             valueOriginalPositions = [FullPosition.cxxBuildFromNode(node.inner[i], this.cxxSourceFile)];
         }
@@ -887,12 +886,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         } = this.cxxNodeToValueAndStmts(castExpression.inner[castExpression.inner.length - 1]);
         stmts.push(...exprStmts);
         if (IRUtils.moreThanOneAddress(exprValue)) {
-            ({
-                value: exprValue,
-                valueOriginalPositions: exprPositions,
-                stmts: exprStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(exprValue, exprPositions));
-            stmts.push(...exprStmts);
+            ({ value: exprValue, positions: exprPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(exprValue, exprPositions, stmts));
         }
         const castType = astKindToString(castExpression.kind);
         const castExpr = new ArkCxxCastExpr(exprValue, cxxNode2Type(castExpression, this.declaringMethod), castType);
@@ -909,12 +904,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         } = this.cxxNodeToValueAndStmts(CXXFoldExpr.inner[CXXFoldExpr.inner.length - 1]);
         stmts.push(...exprStmts);
         if (IRUtils.moreThanOneAddress(exprValue)) {
-            ({
-                value: exprValue,
-                valueOriginalPositions: exprPositions,
-                stmts: exprStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(exprValue, exprPositions));
-            stmts.push(...exprStmts);
+            ({ value: exprValue, positions: exprPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(exprValue, exprPositions, stmts));
         }
         const foldOp = CXXFoldExpr.op !== undefined ? cxxFoldOpToString(CXXFoldExpr.op) : cxxFoldOpToString(CxxFoldOp.FoldSpace);
         const folderExpr = new ArkCxxFolderExpr(exprValue, foldOp);
@@ -942,7 +933,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const ifStmts = this.ArkCxxIRTransformer.cxxIfStatementToStmts(conditionNode, 0, context);
         stmts.push(...ifStmts);
         let isBooleanExpr = conditionNode.type.qualType === 'bool';
-        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT + currConditionalOperatorIndex));
+        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
         // inner[1] is a value whose expression is true
         InnerIdx++;
         let whenTrueValueAndStmts: ValueAndStmts;
@@ -958,12 +949,12 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         }
         stmts.push(...whenTrueValueAndStmts.stmts);
         const resultLocal = this.generateTempLocal();
-        const assignStmtWhenTrue = new ArkAssignStmt(resultLocal, whenTrueValueAndStmts.value);
+        const assignStmtWhenTrue = new ArkAssignStmt(resultLocal, whenTrueValueAndStmts.value, this.getCurrentBlock());
         const resultLocalPosition: FullPosition[] = [whenTrueValueAndStmts.valueOriginalPositions[0]];
         assignStmtWhenTrue.setOperandOriginalPositions([...resultLocalPosition, ...whenTrueValueAndStmts.valueOriginalPositions]);
         stmts.push(assignStmtWhenTrue);
 
-        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT + currConditionalOperatorIndex));
+        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
         // The last internal node is the value when the expression is false
         InnerIdx = conditionalExpression.inner.length - 1;
         const {
@@ -972,10 +963,10 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             stmts: whenFalseStmts,
         } = this.cxxNodeToValueAndStmts(conditionalExpression.inner[InnerIdx]);
         stmts.push(...whenFalseStmts);
-        const assignStmt = new ArkAssignStmt(resultLocal, whenFalseValue);
+        const assignStmt = new ArkAssignStmt(resultLocal, whenFalseValue, this.getCurrentBlock());
         assignStmt.setOperandOriginalPositions([...resultLocalPosition, ...whenFalsePositions]);
         stmts.push(assignStmt);
-        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_END_STMT + currConditionalOperatorIndex));
+        stmts.push(new DummyStmt(ArkCxxIRTransformer.DUMMY_CONDITIONAL_OPERATOR_END_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
         return {
             value: resultLocal,
             valueOriginalPositions: resultLocalPosition,
@@ -1093,19 +1084,18 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const componentExpressionPosition = FullPosition.cxxBuildFromNode(componentExpression, this.cxxSourceFile);
         const classSignature = ArkSignatureBuilder.buildClassSignatureFromClassName(componentName);
         const newExpr = new ArkNewExpr(classSignature.getClassTypeID());
-        const {
-            value: newExprLocal,
-            valueOriginalPositions: newExprPositions,
-            stmts: newExprStmts,
-        } = this.ArkCxxIRTransformer.generateAssignStmtForValue(newExpr, [componentExpressionPosition]);
-        stmts.push(...newExprStmts);
+        const { value: newExprLocal, positions: newExprPositions } = this.ArkCxxIRTransformer.generateAssignStmtForValueInto(
+            newExpr,
+            [componentExpressionPosition],
+            stmts
+        );
         const constructorMethodSubSignature = ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(CONSTRUCTOR_NAME);
         // Object path: a stub class signature (unclear) is routed to the temp canonicalizer
         // inside the constructor — no formal interning without a model.
         const constructorMethodSignature = new MethodSignature(classSignature, constructorMethodSubSignature);
         const instanceInvokeExpr = new ArkInstanceInvokeExpr(newExprLocal as Local, constructorMethodSignature, args);
         const instanceInvokeExprPositions = [componentExpressionPosition, ...newExprPositions, ...argPositionsAllFlat];
-        const instanceInvokeStmt = new ArkInvokeStmt(instanceInvokeExpr);
+        const instanceInvokeStmt = new ArkInvokeStmt(instanceInvokeExpr, this.getCurrentBlock());
         instanceInvokeStmt.setOperandOriginalPositions(instanceInvokeExprPositions);
         stmts.push(instanceInvokeStmt);
         const createViewArgs: Value[] = [newExprLocal];
@@ -1301,12 +1291,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         let { value: baseValue, valueOriginalPositions: basePositions, stmts: baseStmts } = this.cxxNodeToValueAndStmts(elementAccessExpression.inner[0]);
         stmts.push(...baseStmts);
         if (!(baseValue instanceof Local)) {
-            ({
-                value: baseValue,
-                valueOriginalPositions: basePositions,
-                stmts: baseStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(baseValue, basePositions));
-            stmts.push(...baseStmts);
+            ({ value: baseValue, positions: basePositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(baseValue, basePositions, stmts));
         }
         let {
             value: argumentValue,
@@ -1315,12 +1301,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         } = this.cxxNodeToValueAndStmts(elementAccessExpression.inner[1]);
         stmts.push(...argumentStmts);
         if (IRUtils.moreThanOneAddress(argumentValue)) {
-            ({
-                value: argumentValue,
-                valueOriginalPositions: arguPositions,
-                stmts: argumentStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(argumentValue, arguPositions));
-            stmts.push(...argumentStmts);
+            ({ value: argumentValue, positions: arguPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(argumentValue, arguPositions, stmts));
         }
 
         let elementAccessExpr: Value;
@@ -1471,7 +1453,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         currValueAndStmts.stmts.push(...overloadedStreamValueAndStmts.stmts);
         currValueAndStmts.valueOriginalPositions.push(...overloadedStreamValueAndStmts.valueOriginalPositions);
         if (overloadedStreamValueAndStmts.value instanceof AbstractInvokeExpr) {
-            const invokeStmt = new ArkInvokeStmt(overloadedStreamValueAndStmts.value as AbstractInvokeExpr);
+            const invokeStmt = new ArkInvokeStmt(overloadedStreamValueAndStmts.value as AbstractInvokeExpr, this.getCurrentBlock());
             invokeStmt.setOperandOriginalPositions(overloadedStreamValueAndStmts.valueOriginalPositions);
             currValueAndStmts.stmts.push(invokeStmt);
         }
@@ -1498,7 +1480,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         if (streamNode.type.qualType.includes('lambda at')) {
             currValueAndStmts.value = normalCoutValueAndStmts.value;
         } else if (normalCoutValueAndStmts.value instanceof AbstractInvokeExpr) {
-            const invokeStmt = new ArkInvokeStmt(normalCoutValueAndStmts.value as AbstractInvokeExpr);
+            const invokeStmt = new ArkInvokeStmt(normalCoutValueAndStmts.value as AbstractInvokeExpr, this.getCurrentBlock());
             invokeStmt.setOperandOriginalPositions(normalCoutValueAndStmts.valueOriginalPositions);
             currValueAndStmts.stmts.push(invokeStmt);
         }
@@ -1896,8 +1878,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                 invokeValue = new ArkStaticInvokeExpr(methodSignature, args, realGenericTypes);
             }
         } else {
-            ({ value: callerValue, stmts: callerStmts } = this.ArkCxxIRTransformer.generateAssignStmtForValue(callerValue, callerPositions));
-            stmts.push(...callerStmts);
+            ({ value: callerValue, positions: callerPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(callerValue, callerPositions, stmts));
             const methodSignature = ArkSignatureBuilder.buildMethodSignatureFromMethodName((callerValue as Local).getName());
             invokeValue = new ArkStaticInvokeExpr(methodSignature, args, realGenericTypes);
         }
@@ -1954,12 +1936,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         } else if (callerValue instanceof Local) {
             invokeValue = this.buildInvokeValueForLocal(callerValue, args, realGenericTypes, cxxMemberCallExprType);
         } else {
-            ({
-                value: callerValue,
-                valueOriginalPositions: callerPositions,
-                stmts: callerStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(callerValue, callerPositions));
-            stmts.push(...callerStmts);
+            ({ value: callerValue, positions: callerPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(callerValue, callerPositions, stmts));
             const methodSignature = ArkSignatureBuilder.buildMethodSignatureFromMethodName((callerValue as Local).getName());
             invokeValue = new ArkStaticInvokeExpr(methodSignature, args, realGenericTypes);
             invokeValuePositions.push(...argPositionsAllFlat);
@@ -2143,12 +2121,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                 this.ArkCxxIRTransformer.setBuilderMethodContextFlag(prevBuilderMethodContextFlag);
                 currStmts.push(...argStmts);
                 if (IRUtils.moreThanOneAddress(argValue)) {
-                    ({
-                        value: argValue,
-                        valueOriginalPositions: argPositionsSingle,
-                        stmts: argStmts,
-                    } = this.ArkCxxIRTransformer.generateAssignStmtForValue(argValue, argPositionsSingle));
-                    currStmts.push(...argStmts);
+                    ({ value: argValue, positions: argPositionsSingle } =
+                        this.ArkCxxIRTransformer.generateAssignStmtForValueInto(argValue, argPositionsSingle, currStmts));
                 }
                 args[writeIdx] = argValue;
                 argPositions[writeIdx] = argPositionsSingle[0];
@@ -2213,16 +2187,15 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             ) as ClassType;
         }
         const expr = new ArkNewExpr(classType);
-        const {
-            value: newLocal,
-            valueOriginalPositions: newLocalPositions,
-            stmts: newExprStmts,
-        } = this.ArkCxxIRTransformer.generateAssignStmtForValue(expr, [FullPosition.cxxBuildFromNode(newExpression, this.cxxSourceFile)]);
+        const { value: newLocal, positions: newLocalPositions } = this.ArkCxxIRTransformer.generateAssignStmtForValueInto(
+            expr,
+            [FullPosition.cxxBuildFromNode(newExpression, this.cxxSourceFile)],
+            stmts
+        );
         // When using the new keyword, the type of Local should be a pointer type.
         if (newExpression.kind === AstKind.CXXNewExpr) {
             (newLocal as Local).setType(new PointerType(classType, 1));
         }
-        stmts.push(...newExprStmts);
         this.cxxEmitCtorInvokeAndMemberInits(stmts, newExpression, newLocal as Local, newLocalPositions, classType, className);
         return { value: newLocal, valueOriginalPositions: newLocalPositions, stmts: stmts };
     }
@@ -2269,7 +2242,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const { args: argValues, argPositions } = this.cxxParseArguments(stmts, constructArgs);
         const constructorMethodSignature = this.getConstructorSignatureByClassTypeAndArgs(classType, argValues);
         const instanceInvokeExpr = new ArkInstanceInvokeExpr(newLocal, constructorMethodSignature, argValues);
-        const invokeStmt = new ArkInvokeStmt(instanceInvokeExpr);
+        const invokeStmt = new ArkInvokeStmt(instanceInvokeExpr, this.getCurrentBlock());
         const instanceInvokeExprPositions = [newLocalPositions[0], ...newLocalPositions, ...argPositions];
         invokeStmt.setOperandOriginalPositions(instanceInvokeExprPositions);
         stmts.push(invokeStmt);
@@ -2544,12 +2517,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             } = dimensions.length > 0 ? this.cxxArrayLiteralExpressionToValueAndStmts(element, dimensions) : this.cxxNodeToValueAndStmts(element);
             stmts.push(...elementStmts);
             if (IRUtils.moreThanOneAddress(elementValue)) {
-                ({
-                    value: elementValue,
-                    valueOriginalPositions: elementPosition,
-                    stmts: elementStmts,
-                } = this.ArkCxxIRTransformer.generateAssignStmtForValue(elementValue, elementPosition));
-                stmts.push(...elementStmts);
+                ({ value: elementValue, positions: elementPosition } =
+                    this.ArkCxxIRTransformer.generateAssignStmtForValueInto(elementValue, elementPosition, stmts));
             }
             elementValues.push(elementValue);
             elementTypes.add(elementValue.getType());
@@ -2586,12 +2555,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const stmts: Stmt[] = [...currStmts];
         const newArrayExpr = new ArkCxxNewArrayExpr(baseType, arrayLengthValue, fromLiteral, elementsNumber);
         const newArrayExprPositions = [newArrayExprPosition, arrayLengthPosition];
-        const {
-            value: arrayLocal,
-            valueOriginalPositions: arrayLocalPositions,
-            stmts: arrayStmts,
-        } = this.ArkCxxIRTransformer.generateAssignStmtForValue(newArrayExpr, newArrayExprPositions);
-        stmts.push(...arrayStmts);
+        const { value: arrayLocal, positions: arrayLocalPositions } =
+            this.ArkCxxIRTransformer.generateAssignStmtForValueInto(newArrayExpr, newArrayExprPositions, stmts);
         const initializerZero = CxxValueUtil.getOrCreateNumberConst(0);
         for (let i = 0; i < initializerValues.length; i++) {
             // If the array is initialized with 0 or does not contain specific elements, do not create element statements
@@ -2601,14 +2566,14 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             const indexValue = CxxValueUtil.getOrCreateNumberConst(i);
             const arrayRef = new ArkArrayRef(arrayLocal as Local, indexValue);
             const arrayRefPositions = [arrayLocalPositions[0], ...arrayLocalPositions, FullPosition.DEFAULT];
-            const assignStmt = new ArkAssignStmt(arrayRef, initializerValues[i]);
+            const assignStmt = new ArkAssignStmt(arrayRef, initializerValues[i], this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...arrayRefPositions, initializerPositions[i]]);
             stmts.push(assignStmt);
         }
         if (isInitZero) {
             // When the array is initialized to 0, initialize Values only contains one element for use by the upper layer
             let initExpr = new ArkCxxInitArrayExpr(initializerValues[0] ?? initializerZero);
-            let assignStmt = new ArkAssignStmt(arrayLocal, initExpr);
+            let assignStmt = new ArkAssignStmt(arrayLocal, initExpr, this.getCurrentBlock());
             stmts.push(assignStmt);
         }
         return {
@@ -2635,7 +2600,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         const binopExpr = new ArkCxxNormalBinOpExpr(operandValue, CxxValueUtil.getOrCreateNumberConst(1), binaryOperator);
         const exprPositions = [FullPosition.cxxBuildFromNode(prefixUnaryExpression, this.cxxSourceFile)];
         exprPositions.push(...operandPositions, FullPosition.DEFAULT);
-        const assignStmt = new ArkAssignStmt(operandValue, binopExpr);
+        const assignStmt = new ArkAssignStmt(operandValue, binopExpr, this.getCurrentBlock());
         assignStmt.setOperandOriginalPositions([...operandPositions, ...exprPositions]);
         stmts.push(assignStmt);
         return {
@@ -2654,12 +2619,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         } = this.cxxNodeToValueAndStmts(prefixUnaryExpression.inner[0]);
         stmts.push(...operandStmts);
         if (IRUtils.moreThanOneAddress(operandValue)) {
-            ({
-                value: operandValue,
-                valueOriginalPositions: operandPositions,
-                stmts: operandStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(operandValue, operandPositions));
-            stmts.push(...operandStmts);
+            ({ value: operandValue, positions: operandPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(operandValue, operandPositions, stmts));
         }
 
         const operatorToken: string = opcodeOverride ?? (prefixUnaryExpression.opcode !== undefined ? cxxOpcodeToString(prefixUnaryExpression.opcode) : '');
@@ -2701,12 +2662,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         let { value: operandValue, valueOriginalPositions: operandPositions, stmts: exprStmts } = this.cxxNodeToValueAndStmts(postfixUnaryExpression.inner[0]);
         stmts.push(...exprStmts);
         if (IRUtils.moreThanOneAddress(operandValue)) {
-            ({
-                value: operandValue,
-                valueOriginalPositions: operandPositions,
-                stmts: exprStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(operandValue, operandPositions));
-            stmts.push(...exprStmts);
+            ({ value: operandValue, positions: operandPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(operandValue, operandPositions, stmts));
         }
 
         let value: Value | undefined = undefined;
@@ -2723,14 +2680,13 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             ];
             let parent = postfixUnaryExpression.parent ?? postfixUnaryExpression.getParent?.(true) ?? null;
             if (parent && needAssign.includes(parent.kind)) {
-                let { value: tempValue, stmts: tempStmts } = this.arkIRTransformer.generateAssignStmtForValue(operandValue, exprPositions);
-                stmts.push(...tempStmts);
+                const { value: tempValue } = this.arkIRTransformer.generateAssignStmtForValueInto(operandValue, exprPositions, stmts);
                 value = tempValue;
             }
             const binaryOperator = operatorToken === cxxOpcodeToString(CxxOpcode.Inc) ? NormalBinaryOperator.Addition : NormalBinaryOperator.Subtraction;
             const binopExpr = new ArkCxxNormalBinOpExpr(operandValue, CxxValueUtil.getOrCreateNumberConst(1), binaryOperator);
             exprPositions.push(...operandPositions, FullPosition.DEFAULT);
-            const assignStmt = new ArkAssignStmt(operandValue, binopExpr);
+            const assignStmt = new ArkAssignStmt(operandValue, binopExpr, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...operandPositions, ...exprPositions]);
             stmts.push(assignStmt);
             if (value === undefined) {
@@ -2845,7 +2801,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
                     leftValue.setType(rightValue.getType());
                 }
             }
-            const assignStmt = new ArkAssignStmt(leftValue, rightValue);
+            const assignStmt = new ArkAssignStmt(leftValue, rightValue, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...leftPositions, ...rightPositions]);
             if (leftOpNode.kind === AstKind.InitListExpr) {
                 stmts.push(...rightStmts);
@@ -2885,12 +2841,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             rightPositions = [FullPosition.DEFAULT];
         }
         if (IRUtils.moreThanOneAddress(leftValue) && IRUtils.moreThanOneAddress(rightValue)) {
-            ({
-                value: rightValue,
-                valueOriginalPositions: rightPositions,
-                stmts: tempRightStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(rightValue, rightPositions));
-            rightStmts.push(...tempRightStmts);
+            ({ value: rightValue, positions: rightPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(rightValue, rightPositions, rightStmts));
         }
         return {
             value: rightValue,
@@ -2909,8 +2861,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         let { value, valueOriginalPositions, stmts } = this.cxxNodeToValueAndStmts(node);
         allStmts.push(...stmts);
         if (IRUtils.moreThanOneAddress(value)) {
-            ({ value, valueOriginalPositions, stmts } = this.arkIRTransformer.generateAssignStmtForValue(value, valueOriginalPositions));
-            allStmts.push(...stmts);
+            ({ value, positions: valueOriginalPositions } = this.arkIRTransformer.generateAssignStmtForValueInto(value, valueOriginalPositions, allStmts));
         }
         return { value, valueOriginalPositions, stmts: allStmts };
     }
@@ -2976,14 +2927,10 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         let { value: rightValue, valueOriginalPositions: rightPositions, stmts: rightStmts } = this.cxxNodeToValueAndStmts(binaryExpression.inner[1]);
         stmts.push(...rightStmts);
         if (IRUtils.moreThanOneAddress(leftValue) && IRUtils.moreThanOneAddress(rightValue)) {
-            const {
-                value: newRightValue,
-                valueOriginalPositions: newRightPositions,
-                stmts: rightStmts,
-            } = this.ArkCxxIRTransformer.generateAssignStmtForValue(rightValue, rightPositions);
+            const { value: newRightValue, positions: newRightPositions } =
+                this.ArkCxxIRTransformer.generateAssignStmtForValueInto(rightValue, rightPositions, stmts);
             rightValue = newRightValue;
             rightPositions = newRightPositions;
-            stmts.push(...rightStmts);
         }
 
         let leftOpValue: Value;
@@ -2992,7 +2939,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         if (operator) {
             const exprValue = new ArkCxxNormalBinOpExpr(leftValue, rightValue, operator);
             const exprValuePosition = FullPosition.cxxBuildFromNode(binaryExpression, this.cxxSourceFile);
-            const assignStmt = new ArkAssignStmt(leftValue, exprValue);
+            const assignStmt = new ArkAssignStmt(leftValue, exprValue, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...leftPositions, exprValuePosition, ...leftPositions, ...rightPositions]);
             stmts.push(assignStmt);
             leftOpValue = leftValue;
@@ -3056,12 +3003,8 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
             conditionExpr = new ArkConditionExpr(conditionValue.getOp1(), conditionValue.getOp2(), operator);
         } else {
             if (IRUtils.moreThanOneAddress(conditionValue)) {
-                ({
-                    value: conditionValue,
-                    valueOriginalPositions: conditionPositions,
-                    stmts: conditionStmts,
-                } = this.ArkCxxIRTransformer.generateAssignStmtForValue(conditionValue, conditionPositions));
-                stmts.push(...conditionStmts);
+                ({ value: conditionValue, positions: conditionPositions } =
+                    this.ArkCxxIRTransformer.generateAssignStmtForValueInto(conditionValue, conditionPositions, stmts));
             }
             conditionExpr = new ArkConditionExpr(conditionValue, CxxValueUtil.getOrCreateNumberConst(0), RelationalBinaryOperator.InEquality);
             conditionPositions = [conditionPositions[0], ...conditionPositions, FullPosition.DEFAULT];

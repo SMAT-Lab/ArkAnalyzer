@@ -16,6 +16,8 @@
 import { ArkInstanceInvokeExpr } from '../../core/base/Expr';
 import { Local } from '../../core/base/Local';
 import { Stmt, ArkInvokeStmt } from '../../core/base/Stmt';
+import { BasicBlock } from '../../core/graph/BasicBlock';
+import { Cfg } from '../../core/graph/Cfg';
 import { ArkMethod } from '../../core/model/ArkMethod';
 import { ClassSignature } from '../../core/model/ArkSignature';
 import { Scene } from '../../Scene';
@@ -84,6 +86,7 @@ export class DummyCallCreator {
         }
 
         let callStmts: Stmt[] = [];
+        const block = new BasicBlock(-1, new Cfg());
         // filter callback method
         componentClass
             .getMethods()
@@ -91,7 +94,7 @@ export class DummyCallCreator {
             .forEach((method: ArkMethod) => {
                 // TODO: args pointer ?
                 if (method.getParameters().length === 0) {
-                    callStmts.push(new ArkInvokeStmt(new ArkInstanceInvokeExpr(base, method.getSignature(), [])));
+                    callStmts.push(new ArkInvokeStmt(new ArkInstanceInvokeExpr(base, method.getSignature(), []), block));
                 } else {
                     logger.warn(`parameters in callback function hasn't been processed: ${method.getSignature().toString()}`);
                 }

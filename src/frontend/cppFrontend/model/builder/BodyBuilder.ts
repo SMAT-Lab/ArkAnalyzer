@@ -58,7 +58,8 @@ export class CxxBodyBuilder {
     public build(): ArkBody | null {
         this.cfgBuilder.buildCfgBuilder();
         if (!this.cfgBuilder.isBodyEmpty()) {
-            const { cfg, locals, globals, aliasTypeMap, traps } = this.cfgBuilder.buildCfg();
+            const { locals, globals, aliasTypeMap, traps } = this.cfgBuilder.buildCfg();
+            const cfg = this.cfgBuilder.getCfg();
             if (globals !== null) {
                 this.setGlobals(globals);
             }
@@ -661,8 +662,8 @@ export class CxxBodyBuilder {
         const parameterRef = new ArkParameterRef(index, lexicalEnv);
         const closuresLocal = new Local(closuresParam.getName(), lexicalEnv);
         body.addLocal(closuresLocal.getName(), closuresLocal);
-        let assignStmt = new ArkAssignStmt(closuresLocal, parameterRef);
-        assignStmt.setCfg(body.getCfg());
+        const startingBlock = body.getCfg().getStartingBlock()!;
+        let assignStmt = new ArkAssignStmt(closuresLocal, parameterRef, startingBlock);
         body.getCfg().insertBefore(assignStmt, stmts[index]);
         closuresLocal.setDeclaringStmt(assignStmt);
 
@@ -689,8 +690,7 @@ export class CxxBodyBuilder {
             const captureType = explicitCaptureTypeMap.get(closure.getName()) ??
                 (defaultCaptureType === CxxClosureCaptureType.BY_REF ? CxxClosureCaptureType.BY_REF : CxxClosureCaptureType.BY_VALUE);
             const closureFieldRef = new CxxClosureFieldRef(closuresLocal, closure.getName(), closure.getType(), captureType);
-            let assignStmt = new ArkAssignStmt(local, closureFieldRef);
-            assignStmt.setCfg(body.getCfg());
+            let assignStmt = new ArkAssignStmt(local, closureFieldRef, startingBlock);
             body.getCfg().insertBefore(assignStmt, stmts[index]);
             local.setDeclaringStmt(assignStmt);
             closuresLocal.addUsedStmt(assignStmt);

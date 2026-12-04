@@ -194,9 +194,17 @@ function testLambdaFunction(scene: Scene, filePath: string, methodName: string, 
         assert.isDefined(blocks);
         return;
     }
-    const stmtsLength = arkMethod?.getCfg()?.getStmts().length;
-    const stmtToBlockLength = arkMethod?.getCfg()?.getStmtToBlock().size;
-    assert(stmtsLength === stmtToBlockLength);
+    const cfg = arkMethod?.getCfg();
+    const stmtsLength = cfg?.getStmts().length;
+    let linkedStmtCount = 0;
+    for (const block of blocks) {
+        for (const stmt of block.getStmts()) {
+            assert(stmt.block === block);
+            assert(stmt.getCfg() === cfg);
+            linkedStmtCount++;
+        }
+    }
+    assert(stmtsLength === linkedStmtCount);
     assertBlocksEqual(blocks, expectIR.blocks);
 
     expect(arkMethod?.getOuterMethod()?.getSignature().toString()).toEqual(expectIR.outerFunctionSignature);

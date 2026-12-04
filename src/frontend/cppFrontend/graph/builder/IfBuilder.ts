@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import type { Cfg } from '../../../../core/graph/Cfg';
 import { DummyStmt } from '../../../../core/common/ArkIRTransformer';
 import { Stmt } from '../../../../core/base/Stmt';
 import Logger, { LOG_MODULE_TYPE } from '../../../../utils/logger';
@@ -26,9 +27,13 @@ const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'SwitchBuilder');
  * This is a scenario where the processing criteria include | | or &&
  */
 export class CxxIfBuilder {
-    public rebuildIf(
-        basicBlockSet: Set<BasicBlock>,
-    ): void {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
+    public rebuildIf(basicBlockSet: Set<BasicBlock>): void {
         for (const basicBlock of basicBlockSet) {
             const stmts = Array.from(basicBlock.getStmts());
             const stmtsCnt = stmts.length;
@@ -61,10 +66,12 @@ export class CxxIfBuilder {
 
     private generateBlocksForOrExpr(block: BasicBlock, basicBlockSet: Set<BasicBlock>, firstOrSignalPos: number, OrEndPos: number): void {
         const sourceStmts = block.getStmts();
-        const { generatedTopBlock: secondBlock } = this.generateBlock(
-            sourceStmts.slice(firstOrSignalPos + 1, OrEndPos),
-        );
-        sourceStmts.splice(firstOrSignalPos);
+        const stmtsToMove = sourceStmts.slice(firstOrSignalPos + 1, OrEndPos);
+        const stmtsToRemove = sourceStmts.slice(firstOrSignalPos);
+        const { generatedTopBlock: secondBlock } = this.generateBlock(stmtsToMove);
+        for (const stmt of stmtsToRemove) {
+            block.remove(stmt);
+        }
         const falseBlock = block.getSuccessors()[1];
         const trueBlock = block.getSuccessors()[0];
         block.removeSuccessorBlock(falseBlock);
@@ -82,10 +89,12 @@ export class CxxIfBuilder {
 
     private generateBlocksForAndExpr(block: BasicBlock, basicBlockSet: Set<BasicBlock>, firstOrSignalPos: number, OrEndPos: number): void {
         const sourceStmts = block.getStmts();
-        const { generatedTopBlock: secondBlock } = this.generateBlock(
-            sourceStmts.slice(firstOrSignalPos + 1, OrEndPos),
-        );
-        sourceStmts.splice(firstOrSignalPos);
+        const stmtsToMove = sourceStmts.slice(firstOrSignalPos + 1, OrEndPos);
+        const stmtsToRemove = sourceStmts.slice(firstOrSignalPos);
+        const { generatedTopBlock: secondBlock } = this.generateBlock(stmtsToMove);
+        for (const stmt of stmtsToRemove) {
+            block.remove(stmt);
+        }
         // Need to check if it is the default rule
         const falseBlock = block.getSuccessors()[1];
         const trueBlock = block.getSuccessors()[0];
@@ -150,7 +159,7 @@ export class CxxIfBuilder {
         generatedBottomBlocks: BasicBlock[];
         generatedAllBlocks: BasicBlock[];
     } {
-        const generatedBlock = new BasicBlock();
+        const generatedBlock = new BasicBlock(-1, this.cfg);
         sourceStmts.forEach(stmt => generatedBlock.addStmt(stmt));
         return {
             generatedTopBlock: generatedBlock,
