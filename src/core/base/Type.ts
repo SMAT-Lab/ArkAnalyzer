@@ -2371,7 +2371,7 @@ export class AnnotationTypeQueryType extends AnnotationType {
 
 export class LexicalEnvType extends Type {
     private nestedMethodSigID: number;
-    private closures: Local[];
+    private closures: Local[] | Local;
 
     private tempSigID?: number;
 
@@ -2397,7 +2397,7 @@ export class LexicalEnvType extends Type {
                 this.tempSigID = reg.tempMethodSigCanonicalizer.register(nestedMethod);
             }
         }
-        this.closures = closures ?? [];
+        this.closures = closures === undefined || closures.length === 0 ? [] : closures.length === 1 ? closures[0] : closures;
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.nestedMethodSigID;
         this.hashCode = hashCombineU32(this.hashCode, this.identitySigKey);
     }
@@ -2442,11 +2442,17 @@ export class LexicalEnvType extends Type {
     }
 
     public getClosures(): Local[] {
-        return this.closures;
+        const closures = this.closures;
+        return Array.isArray(closures) ? closures : [closures];
     }
 
     public addClosure(closure: Local): void {
-        this.closures.push(closure);
+        const closures = this.closures;
+        if (Array.isArray(closures)) {
+            closures.push(closure);
+            return;
+        }
+        this.closures = [closures, closure];
     }
 
     /** @internal */

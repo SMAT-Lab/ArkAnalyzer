@@ -192,7 +192,7 @@ export abstract class AbstractAnalysis {
         if (!cfg) {
             return;
         }
-        cfg.getBlocks().forEach(block => {
+        cfg.forEachBlock(block => {
             block.getStmts().forEach(stmt => {
                 if (!(stmt instanceof ArkInvokeStmt || (stmt instanceof ArkAssignStmt && stmt.getRightOp() instanceof AbstractInvokeExpr))) {
                     return;

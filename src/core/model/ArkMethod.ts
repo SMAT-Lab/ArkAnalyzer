@@ -67,7 +67,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     private implementSigID?: number;
 
     /** @internal Formal MethodSigIDs of the declaration signatures. undefined = no separate declarations. */
-    private declareSigIDs?: number[];
+    private declareSigIDs?: number[] | number;
 
     /**
      * @internal SigIDs of classes declared inside this method body (bare source name → ClassSigID).
@@ -434,8 +434,15 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         }
         const canonicalizer = SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer;
         const result: MethodSignature[] = [];
-        for (const id of ids) {
-            const sig = canonicalizer.get(id);
+        if (Array.isArray(ids)) {
+            for (const id of ids) {
+                const sig = canonicalizer.get(id);
+                if (sig !== undefined) {
+                    result.push(sig);
+                }
+            }
+        } else {
+            const sig = canonicalizer.get(ids);
             if (sig !== undefined) {
                 result.push(sig);
             }
@@ -445,12 +452,16 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal Get the formal MethodSigIDs of the declaration signatures. Returns undefined if none. */
     public getDeclareSigIDs(): number[] | undefined {
-        return this.declareSigIDs;
+        const ids = this.declareSigIDs;
+        if (ids === undefined) {
+            return undefined;
+        }
+        return Array.isArray(ids) ? ids : [ids];
     }
 
     /** @internal Set the formal MethodSigIDs of the declaration signatures directly. IDs must already be interned. */
     public setDeclareSigIDs(sigIDs: number[]): void {
-        this.declareSigIDs = sigIDs.length > 0 ? [...sigIDs] : undefined;
+        this.declareSigIDs = sigIDs.length === 0 ? undefined : sigIDs.length === 1 ? sigIDs[0] : [...sigIDs];
     }
 
     /**
@@ -519,7 +530,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         for (const sig of sigList) {
             ids.push(canonicalizer.getOrCreateId(sig));
         }
-        this.declareSigIDs = ids;
+        this.declareSigIDs = ids.length === 0 ? undefined : ids.length === 1 ? ids[0] : ids;
     }
 
     /**
@@ -529,13 +540,24 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param index - index of signature want to set.
      */
     public setDeclareSignatureWithIndex(signature: MethodSignature, index: number): void {
-        if (this.declareSigIDs === undefined || this.declareSigIDs.length <= index) {
+        const ids = this.declareSigIDs;
+        if (ids === undefined) {
             return;
         }
         // Only intern here; the model registration stays with ArkClass.addMethod (see setDeclareSignatures).
         const canonicalizer = SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer;
         const id = canonicalizer.getOrCreateId(signature);
-        this.declareSigIDs[index] = id;
+        if (Array.isArray(ids)) {
+            if (ids.length <= index) {
+                return;
+            }
+            ids[index] = id;
+            return;
+        }
+        if (index !== 0) {
+            return;
+        }
+        this.declareSigIDs = id;
     }
 
     /**
@@ -641,8 +663,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         if (this.implementSigID !== undefined) {
             return this.implementSigID;
         }
-        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
-            return this.declareSigIDs[0];
+        const ids = this.declareSigIDs;
+        if (ids !== undefined) {
+            return Array.isArray(ids) ? (ids.length > 0 ? ids[0] : 0) : ids;
         }
         return 0;
     }
@@ -932,8 +955,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal Reclaims redundant memory occupied by this method once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
-            this.declareSigIDs = this.declareSigIDs.slice();
+        const declareSigIDs = this.declareSigIDs;
+        if (declareSigIDs !== undefined && Array.isArray(declareSigIDs)) {
+            this.declareSigIDs = declareSigIDs.length === 0 ? undefined : declareSigIDs.length === 1 ? declareSigIDs[0] : declareSigIDs.slice();
         }
         this.getBody()?.compactOccupiedMemory();
     }

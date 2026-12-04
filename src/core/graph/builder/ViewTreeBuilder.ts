@@ -1490,8 +1490,7 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
         if (!cfg) {
             return;
         }
-        let blocks = cfg.getBlocks();
-        for (const block of blocks) {
+        cfg.forEachBlock(block => {
             for (const stmt of block.getStmts()) {
                 if (!(stmt instanceof ArkInvokeStmt || stmt instanceof ArkAssignStmt)) {
                     continue;
@@ -1502,7 +1501,7 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
                     this.parseInvokeStmt(local2Node, stmt);
                 }
             }
-        }
+        });
     }
     /**
      * Parses the 'tabBar' behavior binding.

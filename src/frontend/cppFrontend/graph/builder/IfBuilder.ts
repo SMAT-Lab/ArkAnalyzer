@@ -100,8 +100,7 @@ export class CxxIfBuilder {
         const trueBlock = block.getSuccessors()[0];
         block.removeSuccessorBlock(trueBlock);
         trueBlock.removePredecessorBlock(block);
-        const successesBlock = block.getSuccessors();
-        successesBlock.unshift(secondBlock);
+        block.prependSuccessorBlock(secondBlock);
         secondBlock.addPredecessorBlock(block);
         secondBlock.addSuccessorBlock(trueBlock);
         trueBlock.addPredecessorBlock(secondBlock);

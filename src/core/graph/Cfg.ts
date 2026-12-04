@@ -21,7 +21,7 @@ import { ArkMethod } from '../model/ArkMethod';
 import { BasicBlock } from './BasicBlock';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { ArkStaticInvokeExpr } from '../base/Expr';
-import { Value } from '../base/Value';
+import { EMPTY_STMTS, Value } from '../base/Value';
 import { ValueAsserts } from '../../utils/ValueAsserts';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
 
@@ -35,13 +35,15 @@ const EMPTY_DEF_USE_CHAINS: DefUseChain[] = Object.freeze([]) as unknown as DefU
  * @category core/graph
  */
 export class Cfg {
-    private blocks: Set<BasicBlock> = new Set();
+    private blocks?: Set<BasicBlock> | BasicBlock;
     private startingStmt!: Stmt;
 
     private defUseChains?: DefUseChain[];
     private declaringMethod!: ArkMethod;
 
-    constructor() {}
+    constructor() {
+        this.blocks = undefined;
+    }
 
     /**
      * @deprecated Use `stmt.block` for the owning block, or iterate `getBlocks()` for the whole view.
@@ -49,17 +51,42 @@ export class Cfg {
      */
     public getStmtToBlock(): Map<Stmt, BasicBlock> {
         const stmtToBlock = new Map<Stmt, BasicBlock>();
-        for (const block of this.blocks) {
-            for (const stmt of block.getStmts()) {
-                stmtToBlock.set(stmt, block);
+
+        const current = this.blocks;
+        if (current === undefined) {
+            return stmtToBlock;
+        }
+        if (current instanceof BasicBlock) {
+            for (const stmt of current.getStmts()) {
+                stmtToBlock.set(stmt, current);
+            }
+        } else {
+            for (const block of current) {
+                for (const stmt of block.getStmts()) {
+                    stmtToBlock.set(stmt, block);
+                }
             }
         }
+
         return stmtToBlock;
     }
 
     public getStmts(): Stmt[] {
+        const blocks = this.blocks;
+        if (blocks === undefined) {
+            return EMPTY_STMTS;
+        }
         const stmts: Stmt[] = [];
-        for (const block of this.blocks) {
+        // 性能敏感：不要改成 forEachBlock 回调。getStmts 在构建/推理期被每个方法频繁调用，
+        // 回调方式实测使 buildScene 从 ~63s 退化到 133s+。
+        if (blocks instanceof BasicBlock) {
+            const blockStmts = blocks.getStmts();
+            for (let i = 0; i < blockStmts.length; i++) {
+                stmts.push(blockStmts[i]);
+            }
+            return stmts;
+        }
+        for (const block of blocks) {
             const blockStmts = block.getStmts();
             for (let i = 0; i < blockStmts.length; i++) {
                 stmts.push(blockStmts[i]);
@@ -133,14 +160,32 @@ export class Cfg {
      * @internal Registers a block that is already bound to this CFG.
      */
     public registerBlock(block: BasicBlock): void {
-        this.blocks.add(block);
+        const current = this.blocks;
+        if (current === undefined) {
+            this.blocks = block;
+        } else if (current instanceof BasicBlock) {
+            if (current !== block) {
+                this.blocks = new Set([current, block]);
+            }
+        } else {
+            current.add(block);
+        }
     }
 
     /**
      * @deprecated Pass the owning CFG to the {@link BasicBlock} constructor; blocks are registered automatically.
      */
     public addBlock(block: BasicBlock): void {
-        this.blocks.add(block);
+        const current = this.blocks;
+        if (current === undefined) {
+            this.blocks = block;
+        } else if (current instanceof BasicBlock) {
+            if (current !== block) {
+                this.blocks = new Set([current, block]);
+            }
+        } else {
+            current.add(block);
+        }
         block.setCfg(this);
 
         for (const stmt of block.getStmts()) {
@@ -155,10 +200,51 @@ export class Cfg {
      * @param _resetStmtToBlock Deprecated and ignored.
      */
     public setBlocks(blocks: Set<BasicBlock>, _resetStmtToBlock: boolean = true): void {
-        this.blocks = blocks;
-        for (const block of this.blocks) {
-            if (block.getCfg() !== this) {
-                block.setCfg(this);
+        if (blocks.size === 0) {
+            this.blocks = undefined;
+        } else if (blocks.size === 1) {
+            this.blocks = blocks.values().next().value as BasicBlock;
+            if (this.blocks.getCfg() !== this) {
+                this.blocks.setCfg(this);
+            }
+        } else {
+            this.blocks = blocks;
+            for (const block of this.blocks) {
+                if (block.getCfg() !== this) {
+                    block.setCfg(this);
+                }
+            }
+        }
+    }
+
+    public getBlockSize(): number {
+        const blocks = this.blocks;
+        if (blocks === undefined) {
+            return 0;
+        }
+        return blocks instanceof BasicBlock ? 1 : blocks.size;
+    }
+
+    public hasBlock(block: BasicBlock): boolean {
+        const blocks = this.blocks;
+        if (blocks === undefined) {
+            return false;
+        }
+        return blocks instanceof BasicBlock ? blocks === block : blocks.has(block);
+    }
+
+    public forEachBlock(callback: (block: BasicBlock) => boolean | void): void {
+        const blocks = this.blocks;
+        if (blocks === undefined) {
+            return;
+        }
+        if (blocks instanceof BasicBlock) {
+            callback(blocks);
+            return;
+        }
+        for (const block of blocks) {
+            if (callback(block) === false) {
+                return;
             }
         }
     }
@@ -166,9 +252,14 @@ export class Cfg {
     /**
      * Get all basic blocks with topological order.
      * @returns The set of all basic blocks.
+     * @deprecated Prefer {@link forEachBlock} or {@link getBlockSize} to avoid materializing a Set.
      */
     public getBlocks(): Set<BasicBlock> {
-        return this.blocks;
+        const blocks = this.blocks;
+        if (blocks === undefined) {
+            return new Set();
+        }
+        return blocks instanceof BasicBlock ? new Set([blocks]) : blocks;
     }
 
     public getStartingBlock(): BasicBlock | undefined {
@@ -199,9 +290,7 @@ export class Cfg {
 
     /** @internal Reclaims redundant memory occupied by this CFG once it is fully built. */
     public compactOccupiedMemory(): void {
-        for (const block of this.blocks) {
-            block.compactOccupiedMemory();
-        }
+        this.forEachBlock(block => block.compactOccupiedMemory());
     }
 
     // TODO: 整理成类似jimple的输出
@@ -305,7 +394,7 @@ export class Cfg {
 
     public buildDefUseChain(): void {
         const uses = defUseChainUsesScratch;
-        for (const block of this.blocks) {
+        this.forEachBlock(block => {
             for (let stmtIndex = 0; stmtIndex < block.getStmts().length; stmtIndex++) {
                 const stmt = block.getStmts()[stmtIndex];
                 while (uses.length > 1) {
@@ -316,7 +405,7 @@ export class Cfg {
                     this.handleDefUseForValue(uses[i], block, stmt, stmtIndex);
                 }
             }
-        }
+        });
     }
 
     public getUnreachableBlocks(): Set<BasicBlock> {
@@ -326,11 +415,11 @@ export class Cfg {
             return unreachable;
         }
         let postOrder = this.dfsPostOrder(startBB);
-        for (const bb of this.blocks) {
+        this.forEachBlock(bb => {
             if (!postOrder.has(bb)) {
                 unreachable.add(bb);
             }
-        }
+        });
         return unreachable;
     }
 

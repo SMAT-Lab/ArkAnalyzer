@@ -602,12 +602,7 @@ export class BodyBuilder {
         const nestedMethodName = methodSignature.getMethodSubSignature().getMethodName();
         if (exprMethodName === nestedMethodName) {
             expr.setMethodSignature(this.createNewSignatureWithClosures(closuresLocal, methodSignature));
-            const args = expr.getArgs();
-            if (args.length === 0) {
-                expr.setArgs([closuresLocal]);
-            } else {
-                args.unshift(closuresLocal);
-            }
+            expr.setArgs([closuresLocal, ...expr.getArgs()]);
             closuresLocal.addUsedStmt(stmt);
             return;
         }
@@ -616,12 +611,7 @@ export class BodyBuilder {
         if (originalMethodName !== null) {
             if (exprMethodName === originalMethodName || expr instanceof ArkPtrInvokeExpr) {
                 expr.setMethodSignature(methodSignature);
-                const args = expr.getArgs();
-                if (args.length === 0) {
-                    expr.setArgs([closuresLocal]);
-                } else {
-                    args.unshift(closuresLocal);
-                }
+                expr.setArgs([closuresLocal, ...expr.getArgs()]);
                 closuresLocal.addUsedStmt(stmt);
             }
         }

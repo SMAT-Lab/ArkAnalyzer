@@ -65,7 +65,7 @@ export class ArkField extends ArkBaseModel {
     private originFullPosition!: FullPosition;
     private sourceCode?: string;
 
-    private initializer?: Stmt[];
+    private initializer?: Stmt[] | Stmt;
 
     /**
      * @deprecated Construct with the declaring class ID and (optionally) the signature
@@ -83,6 +83,7 @@ export class ArkField extends ArkBaseModel {
     constructor(declaringClassID: number, fieldSig?: FieldSignature);
     constructor(declaringClassID?: number, fieldSig?: FieldSignature) {
         super();
+        this.initializer = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
@@ -212,17 +213,47 @@ export class ArkField extends ArkBaseModel {
      * @returns An array of statements used for initialization.
      */
     public getInitializer(): Stmt[] {
-        return this.initializer ?? EMPTY_STMTS;
+        const current = this.initializer;
+        if (current === undefined) {
+            return EMPTY_STMTS;
+        }
+        return Array.isArray(current) ? current : [current];
     }
 
-    public setInitializer(initializer: Stmt[]): void {
-        this.initializer = initializer;
+    /** @internal Appends statements to the initializer, promoting the inline single entry on demand. */
+    public addInitializerStmts(stmts: Stmt[]): void {
+        if (stmts.length === 0) {
+            return;
+        }
+        const current = this.initializer;
+        if (current === undefined) {
+            this.initializer = stmts.length === 1 ? stmts[0] : stmts.slice();
+        } else if (Array.isArray(current)) {
+            current.push(...stmts);
+        } else {
+            this.initializer = [current, ...stmts];
+        }
+    }
+
+    public setInitializer(initializer: Stmt | Stmt[]): void {
+        if (!Array.isArray(initializer)) {
+            this.initializer = initializer;
+            return;
+        }
+        if (initializer.length === 0) {
+            this.initializer = undefined;
+        } else if (initializer.length === 1) {
+            this.initializer = initializer[0];
+        } else {
+            this.initializer = initializer;
+        }
     }
 
     /** @internal Reclaims redundant memory occupied by this field once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this.initializer !== undefined && this.initializer.length > 0) {
-            this.initializer = this.initializer.slice();
+        const current = this.initializer;
+        if (current !== undefined && Array.isArray(current) && current.length > 0) {
+            this.initializer = current.slice();
         }
     }
 

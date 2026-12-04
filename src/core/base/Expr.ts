@@ -100,7 +100,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     private methodSigID!: number;
     /** @internal temp MethodSigID（索引表）。undefined = 纯 formal 路径。*/
     private tempMethodSigID?: number;
-    private args: Value[];
+    private args: Value[] | Value;
     private realGenericTypeIDs?: number[];
     /** @internal 物化的泛型实例化结果 ID（签名返回类型 + 调用点实参的合成终值）。undefined = 未物化，读取回退动态合成。*/
     private instantiatedTypeID?: number;
@@ -113,7 +113,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
         this.invokeFullPosition = undefined;
-        this.args = args.length === 0 ? EMPTY_VALUES : args;
+        this.args = args.length === 0 ? EMPTY_VALUES : args.length === 1 ? args[0] : args;
         if (realGenericArgs !== undefined) {
             if (typeof realGenericArgs[0] === 'number') {
                 this.realGenericTypeIDs = [...(realGenericArgs as number[])];
@@ -224,7 +224,17 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
      * @returns An argument used in the expression.
      */
     public getArg(index: number): Value {
-        return this.args[index];
+        const args = this.args;
+        if (Array.isArray(args)) {
+            return args[index];
+        }
+        return index === 0 ? args : (undefined as unknown as Value);
+    }
+
+    /** @internal Number of arguments without materializing a single-argument array. */
+    public getArgCount(): number {
+        const args = this.args;
+        return Array.isArray(args) ? args.length : 1;
     }
 
     /**
@@ -250,11 +260,40 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
      ```
      */
     public getArgs(): Value[] {
-        return this.args;
+        const args = this.args;
+        return Array.isArray(args) ? args : [args];
     }
 
     public setArgs(newArgs: Value[]): void {
-        this.args = newArgs.length === 0 ? EMPTY_VALUES : newArgs;
+        this.args = newArgs.length === 0 ? EMPTY_VALUES : newArgs.length === 1 ? newArgs[0] : newArgs;
+    }
+
+    /** @internal Replaces one argument in place, promoting the inline single entry when needed. */
+    public setArg(index: number, value: Value): boolean {
+        const args = this.args;
+        if (Array.isArray(args)) {
+            if (index < 0 || index >= args.length) {
+                return false;
+            }
+            args[index] = value;
+            return true;
+        }
+        if (index !== 0) {
+            return false;
+        }
+        this.args = value;
+        return true;
+    }
+
+    protected forEachArg(fn: (arg: Value) => void): void {
+        const args = this.args;
+        if (Array.isArray(args)) {
+            for (let i = 0; i < args.length; i++) {
+                fn(args[i]);
+            }
+            return;
+        }
+        fn(args);
     }
 
     public getType(): Type {
@@ -334,13 +373,8 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     }
 
     public getUses(acc: Value[] = []): Value[] {
-        const args = this.args;
-        for (let i = 0; i < args.length; i++) {
-            acc.push(args[i]);
-        }
-        for (let i = 0; i < args.length; i++) {
-            args[i].getUses(acc);
-        }
+        this.forEachArg(arg => acc.push(arg));
+        this.forEachArg(arg => arg.getUses(acc));
         return acc;
     }
 
@@ -351,12 +385,13 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     protected argsToString(): string {
         const strs: string[] = [];
         strs.push('(');
-        if (this.getArgs().length > 0) {
-            for (let i = 0; i < this.getArgs().length; i++) {
+        const args = this.getArgs();
+        if (args.length > 0) {
+            for (let i = 0; i < args.length; i++) {
                 if (this.spreadFlags && this.spreadFlags[i]) {
                     strs.push('...');
                 }
-                strs.push(this.getArgs()[i].toString());
+                strs.push(args[i].toString());
                 strs.push(', ');
             }
             strs.pop();
@@ -395,13 +430,8 @@ export class ArkInstanceInvokeExpr extends AbstractInvokeExpr {
     public getUses(acc: Value[] = []): Value[] {
         acc.push(this.base);
         this.base.getUses(acc);
-        const args = this.getArgs();
-        for (let i = 0; i < args.length; i++) {
-            acc.push(args[i]);
-        }
-        for (let i = 0; i < args.length; i++) {
-            args[i].getUses(acc);
-        }
+        this.forEachArg(arg => acc.push(arg));
+        this.forEachArg(arg => arg.getUses(acc));
         return acc;
     }
 
@@ -547,13 +577,8 @@ export class ArkPtrInvokeExpr extends AbstractInvokeExpr {
 
     public getUses(acc: Value[] = []): Value[] {
         acc.push(this.getFuncPtrLocal());
-        const args = this.getArgs();
-        for (let i = 0; i < args.length; i++) {
-            acc.push(args[i]);
-        }
-        for (let i = 0; i < args.length; i++) {
-            args[i].getUses(acc);
-        }
+        this.forEachArg(arg => acc.push(arg));
+        this.forEachArg(arg => arg.getUses(acc));
         return acc;
     }
 }
@@ -1358,13 +1383,15 @@ export class ArkCastExpr extends AbstractExpr {
     }
 }
 
+const EMPTY_PHI_ARGS: Local[] = Object.freeze([]) as unknown as Local[];
+
 export class ArkPhiExpr extends AbstractExpr {
     private args: Local[];
     private argToBlock: Map<Local, BasicBlock>;
 
     constructor() {
         super();
-        this.args = [];
+        this.args = EMPTY_PHI_ARGS;
         this.argToBlock = new Map();
     }
 
@@ -1381,7 +1408,7 @@ export class ArkPhiExpr extends AbstractExpr {
     }
 
     public setArgs(args: Local[]): void {
-        this.args = args;
+        this.args = args.length === 0 ? EMPTY_PHI_ARGS : args;
     }
 
     public getArgToBlock(): Map<Local, BasicBlock> {
