@@ -654,12 +654,13 @@ export class ArkCaughtExceptionRef extends AbstractRef {
 export class GlobalRef extends AbstractRef {
     private name: string;
     private ref: Value | null;
-    private _usedStmts?: Stmt[];
+    private _usedStmts?: Stmt[] | Stmt;
 
     constructor(name: string, ref?: Value) {
         super();
         this.name = Registry.internString(name);
         this.ref = ref ?? null;
+        this._usedStmts = undefined;
     }
 
     public getName(): string {
@@ -692,30 +693,49 @@ export class GlobalRef extends AbstractRef {
 
     /**
      * The statements using this global, exposed as a property so that consumers reading the field
-     * directly keep seeing an array; same value and same lazy backing list as {@link getUsedStmts}.
+     * directly keep seeing an array; same value as {@link getUsedStmts}.
+     * @deprecated 该属性已无调用方，请改用 {@link getUsedStmts}。
      */
     public get usedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_STMTS;
+        return this.getUsedStmts();
     }
 
     public getUsedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_STMTS;
+        const current = this._usedStmts;
+        if (current === undefined) {
+            return EMPTY_STMTS;
+        }
+        return Array.isArray(current) ? current : [current];
     }
 
     public addUsedStmts(usedStmts: Stmt | Stmt[]): void {
         if (usedStmts instanceof Stmt) {
-            (this._usedStmts ??= []).push(usedStmts);
-        } else {
-            for (const stmt of usedStmts) {
-                (this._usedStmts ??= []).push(stmt);
-            }
+            this.addUsedStmt(usedStmts);
+            return;
         }
+        for (const stmt of usedStmts) {
+            this.addUsedStmt(stmt);
+        }
+    }
+
+    private addUsedStmt(usedStmt: Stmt): void {
+        const current = this._usedStmts;
+        if (current === undefined) {
+            this._usedStmts = usedStmt;
+            return;
+        }
+        if (Array.isArray(current)) {
+            current.push(usedStmt);
+            return;
+        }
+        this._usedStmts = [current, usedStmt];
     }
 
     /** @internal Reclaims redundant memory occupied by this global ref once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
-            this._usedStmts = this._usedStmts.slice();
+        const current = this._usedStmts;
+        if (current !== undefined && Array.isArray(current) && current.length > 0) {
+            this._usedStmts = current.slice();
         }
     }
 

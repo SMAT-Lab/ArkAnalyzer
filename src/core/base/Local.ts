@@ -37,7 +37,7 @@ export class Local implements Value, ArkExport {
     private originalValue: Value | null;
 
     private declaringStmt: Stmt | null;
-    private _usedStmts?: Stmt[];
+    private _usedStmts?: Stmt[] | Stmt;
     private signature?: LocalSignature;
     private constFlag?: boolean;
 
@@ -47,6 +47,7 @@ export class Local implements Value, ArkExport {
         this.name = Registry.internString(name);
         this.originalValue = null;
         this.declaringStmt = null;
+        this._usedStmts = undefined;
         if (typeOrID === undefined) {
             return;
         }
@@ -157,15 +158,25 @@ export class Local implements Value, ArkExport {
     }
 
     public addUsedStmt(usedStmt: Stmt): void {
-        (this._usedStmts ??= []).push(usedStmt);
+        const current = this._usedStmts;
+        if (current === undefined) {
+            this._usedStmts = usedStmt;
+            return;
+        }
+        if (Array.isArray(current)) {
+            current.push(usedStmt);
+            return;
+        }
+        this._usedStmts = [current, usedStmt];
     }
 
     /**
      * The statements using this local, exposed as a property so that consumers reading the field
      * directly keep seeing an array; same value as {@link getUsedStmts}.
+     * @deprecated 该属性已无调用方，请改用 {@link getUsedStmts}。
      */
     public get usedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_STMTS;
+        return this.getUsedStmts();
     }
 
     /**
@@ -173,18 +184,23 @@ export class Local implements Value, ArkExport {
      * For example, if the code snippet is `let dd = cc + 5;` where `cc` is a local and `cc` only appears once,
      * then the length of **array** returned is 1 and `Stmts[0]` will be same as the example described
      * in the `Local.getDeclaringStmt()`.
-     * The backing list is allocated on the first {@link addUsedStmt}, so a local nobody uses yields
-     * the shared read-only empty array instead of allocating one.
+     * The first {@link addUsedStmt} stores the statement directly; the backing list is allocated when a
+     * second statement is added. A local nobody uses yields the shared read-only empty array.
      * @returns An array of statements used by the local.
      */
     public getUsedStmts(): Stmt[] {
-        return this._usedStmts ?? EMPTY_STMTS;
+        const current = this._usedStmts;
+        if (current === undefined) {
+            return EMPTY_STMTS;
+        }
+        return Array.isArray(current) ? current : [current];
     }
 
     /** @internal Reclaims redundant memory occupied by this local once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this._usedStmts !== undefined && this._usedStmts.length > 0) {
-            this._usedStmts = this._usedStmts.slice();
+        const current = this._usedStmts;
+        if (current !== undefined && Array.isArray(current) && current.length > 0) {
+            this._usedStmts = current.slice();
         }
     }
 
