@@ -564,8 +564,22 @@ export class ModuleBuilder {
                 // Scoped package (e.g. @ohos/library): recurse into the scope directory
                 this.scanOhModulesDirectory(entryPath);
             } else {
-                // Regular package: resolve symlinks and register
-                const realPath = fs.realpathSync(entryPath);
+                // Regular package: resolve symlinks and register.
+                // A dangling symlink / junction (e.g. left behind by a moved project or an
+                // interrupted install) makes realpathSync throw ENOENT. Skip just this entry
+                // instead of aborting the whole module discovery.
+                let realPath: string;
+                try{
+                    realPath = fs.realpathSync(entryPath);
+                } catch (error) {
+                    logger.warn(`Skip unresolvable oh_modules entry: ${entryPath}`, error);
+                    continue;
+                }
+                // A symlink may point to a regular file (e.g. a native .so); only
+                // directories can be registered as ArkModules.
+                if (!FileUtils.isDirectory(realPath)) {
+                    continue;
+                }
                 if (this.getModuleByPath(realPath)) {
                     continue;
                 }
@@ -792,7 +806,14 @@ export class ModuleBuilder {
             if (!candidate || !FileUtils.isDirectory(candidate)) {
                 continue;
             }
-            const realPath = fs.realpathSync(candidate);
+            let realPath: string;
+            try {
+                realPath = fs.realpathSync(candidate);
+            } catch (error) {
+                // Candidate may be a dangling symlink; treat it as unresolved.
+                logger.warn(`Skip unresolvable dependency candidate: ${candidate}`, error);
+                continue;
+            }
             const id = this.pathToId.get(realPath);
             if (id !== undefined) {
                 return this.scene.getModule(id);
