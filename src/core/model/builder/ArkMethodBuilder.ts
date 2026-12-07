@@ -30,6 +30,7 @@ import {
 } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
+import { SignatureCanonicalizerRegistry as Registry } from '../../common/SignatureCanonicalizerRegistry';
 import { ArkParameterRef, ArkThisRef, ClosureFieldRef, GlobalRef } from '../../base/Ref';
 import { ArkBody } from '../ArkBody';
 import { Cfg } from '../../graph/Cfg';
@@ -201,7 +202,7 @@ export class ObjectBindingPatternParameter {
     }
 
     public setName(name: string): void {
-        this.name = name;
+        this.name = Registry.internString(name);
     }
 
     public getPropertyName(): string {
@@ -209,7 +210,7 @@ export class ObjectBindingPatternParameter {
     }
 
     public setPropertyName(propertyName: string): void {
-        this.propertyName = propertyName;
+        this.propertyName = Registry.internString(propertyName);
     }
 
     public isOptional(): boolean {
@@ -233,7 +234,7 @@ export class ArrayBindingPatternParameter {
     }
 
     public setName(name: string): void {
-        this.name = name;
+        this.name = Registry.internString(name);
     }
 
     public getPropertyName(): string {
@@ -241,7 +242,7 @@ export class ArrayBindingPatternParameter {
     }
 
     public setPropertyName(propertyName: string): void {
-        this.propertyName = propertyName;
+        this.propertyName = Registry.internString(propertyName);
     }
 
     public isOptional(): boolean {
@@ -268,7 +269,7 @@ export class MethodParameter implements Value {
     }
 
     public setName(name: string): void {
-        this.name = name;
+        this.name = Registry.internString(name);
     }
 
     public getType(): Type {

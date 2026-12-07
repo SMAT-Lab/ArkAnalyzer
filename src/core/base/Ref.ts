@@ -15,7 +15,7 @@
 
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { BaseSignature, ClassSignature, FieldSignature } from '../model/ArkSignature';
-import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 import { Local } from './Local';
 import {
     AnyType,
@@ -169,7 +169,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
     }
 
     private routeImpl(fieldSignature: FieldSignature): void {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         if (fieldSignature.isUnclear()) {
             this.fieldSigID = -1;
             this.tempFieldSigID = reg.tempFieldSigCanonicalizer.register(fieldSignature);
@@ -203,7 +203,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
 
     /** Returns the field signature. */
     public getFieldSignature(): FieldSignature {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         if (this.fieldSigID >= 0) {
             const sig = reg.fieldSigCanonicalizer.get(this.fieldSigID);
             if (sig !== undefined) {
@@ -234,7 +234,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
         staticFlag: boolean,
         namespaceDeclared: boolean = false
     ): void {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         // a. 未毕业分支。
         if (this.fieldSigID === -1 && this.tempFieldSigID !== undefined) {
             const tempId = this.tempFieldSigID;
@@ -291,7 +291,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
      * 同名迁移限定：stub 是按名字共享的类型占位，跨名迁移（如 Object → ObjectConstructor）会偷换替换链语义，只在同名时收敛。
      */
     private static linkDeclaringClassTemp(
-        reg: SignatureCanonicalizerRegistry,
+        reg: Registry,
         fieldSig: FieldSignature,
         oldDeclTempId: number | undefined,
         oldDeclTempSig: ClassSignature | undefined
@@ -334,7 +334,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
         if (formalId <= 0) {
             return;
         }
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         const canonical = reg.fieldSigCanonicalizer.get(formalId);
         if (canonical === undefined) {
             return; // stale ID（Registry 重建等）——防御性不动作
@@ -363,7 +363,7 @@ export abstract class AbstractFieldRef extends AbstractRef {
      */
     public retireTempTo(formalId: number): void {
         if (this.fieldSigID === -1 && this.tempFieldSigID !== undefined && formalId > 0) {
-            SignatureCanonicalizerRegistry.getInstance().tempFieldSigCanonicalizer.retireWithReplacement(this.tempFieldSigID, formalId);
+            Registry.getInstance().tempFieldSigCanonicalizer.retireWithReplacement(this.tempFieldSigID, formalId);
         }
     }
 
@@ -658,7 +658,7 @@ export class GlobalRef extends AbstractRef {
 
     constructor(name: string, ref?: Value) {
         super();
-        this.name = name;
+        this.name = Registry.internString(name);
         this.ref = ref ?? null;
     }
 
@@ -734,7 +734,7 @@ export class ClosureFieldRef extends AbstractRef {
     constructor(base: Local, fieldName: string, typeOrID: Type | number) {
         super();
         this.base = base;
-        this.fieldName = fieldName;
+        this.fieldName = Registry.internString(fieldName);
         if (typeof typeOrID === 'number') {
             this.typeID = typeOrID;
         } else {

@@ -25,6 +25,7 @@ import { ArkMethod } from '../model/ArkMethod';
 import { ModelUtils } from '../common/ModelUtils';
 import { THIS_NAME } from '../common/TSConst';
 import { TypeUtils } from '../../utils/TypeUtils';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 
 /**
  * @category core/base
@@ -43,7 +44,7 @@ export class Local implements Value, ArkExport {
     constructor(name: string, type?: Type);
     constructor(name: string, typeID?: number);
     constructor(name: string, typeOrID?: Type | number) {
-        this.name = name;
+        this.name = Registry.internString(name);
         this.originalValue = null;
         this.declaringStmt = null;
         if (typeOrID === undefined) {
@@ -85,7 +86,7 @@ export class Local implements Value, ArkExport {
     }
 
     public setName(name: string): void {
-        this.name = name;
+        this.name = Registry.internString(name);
     }
 
     /**
