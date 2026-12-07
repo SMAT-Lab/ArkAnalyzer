@@ -578,7 +578,7 @@ export class ModuleBuilder {
                 }
                 // A symlink may point to a regular file (e.g. a native .so); only
                 // directories can be registered as ArkModules.
-                if(!FileUtils.isDirectory(realPath)) {
+                if (!FileUtils.isDirectory(realPath)) {
                     continue;
                 }
                 if (this.getModuleByPath(realPath)) {
