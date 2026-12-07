@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../BasicBlock';
+import type { Cfg } from '../Cfg';
 import { ArkIRTransformer, DummyStmt } from '../../common/ArkIRTransformer';
 import { ArkAssignStmt, Stmt } from '../../base/Stmt';
 import { Local } from '../../base/Local';
@@ -25,10 +26,16 @@ import { FullPosition } from '../../base/Position';
  * Builder for condition in CFG
  */
 export class ConditionBuilder {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
     public rebuildBlocksContainConditionalOperator(
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         basicBlockSet: Set<BasicBlock>,
-        isArkUIBuilder: boolean
+        isArkUIBuilder: boolean,
     ): void {
         if (isArkUIBuilder) {
             this.deleteDummyConditionalOperatorStmt(basicBlockSet);
@@ -165,7 +172,7 @@ export class ConditionBuilder {
         generatedBottomBlocks: BasicBlock[];
         generatedAllBlocks: BasicBlock[];
     } {
-        const generatedBlock = new BasicBlock();
+        const generatedBlock = new BasicBlock(-1, this.cfg);
         sourceStmts.forEach(stmt => generatedBlock.addStmt(stmt));
         return {
             generatedTopBlock: generatedBlock,

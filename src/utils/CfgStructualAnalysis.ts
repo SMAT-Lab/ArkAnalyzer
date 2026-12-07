@@ -47,13 +47,13 @@ export class AbstractFlowGraph {
 
     constructor(cfg: Cfg, traps?: Trap[]) {
         this.block2NodeMap = new Map<BasicBlock, AbstractNode>();
-        for (const bb of cfg.getBlocks()) {
+        cfg.forEachBlock(bb => {
             let an = new AbstractNode();
             an.setBlock(bb);
             this.block2NodeMap.set(bb, an);
-        }
+        });
 
-        for (const bb of cfg.getBlocks()) {
+        cfg.forEachBlock(bb => {
             let an = this.block2NodeMap.get(bb)!;
             for (const succ of bb.getSuccessors()) {
                 an.addSucc(this.block2NodeMap.get(succ)!);
@@ -61,7 +61,7 @@ export class AbstractFlowGraph {
             for (const pred of bb.getPredecessors()) {
                 an.addPred(this.block2NodeMap.get(pred)!);
             }
-        }
+        });
 
         let trapRegions = this.buildTrap(traps);
         this.searchTrapFinallyNodes(trapRegions);

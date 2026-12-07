@@ -138,6 +138,13 @@ export class TryStatementBuilder extends StatementBuilder {
     }
 }
 
+type ProcessBlocksCollectors = {
+    blocksContainLoopCondition: Set<BlockBuilder>;
+    blockBuildersBeforeTry: Set<BlockBuilder>;
+    blockBuildersContainSwitch: BlockBuilder[];
+    valueAndStmtsOfSwitchAndCasesAll: ValueAndStmts[][];
+};
+
 export class CfgBuilder {
     name: string;
     astRoot: CxxAstNode;
@@ -166,6 +173,7 @@ export class CfgBuilder {
     private declaringMethod: ArkMethod;
     private gotoStmtMap: Map<string, StatementBuilder[]>;
     private labelStmtMap: Map<string, StatementBuilder>;
+    private readonly cfg: Cfg;
 
     constructor(ast: CxxAstNode, name: string, declaringMethod: ArkMethod, sourceFile: CxxAstNode) {
         this.name = name;
@@ -192,6 +200,15 @@ export class CfgBuilder {
         this.arrowFunctionWithoutBlock = true;
         this.gotoStmtMap = new Map();
         this.labelStmtMap = new Map();
+        this.cfg = new Cfg();
+    }
+
+    public getCfg(): Cfg {
+        return this.cfg;
+    }
+
+    private createBlock(id: number): BasicBlock {
+        return new BasicBlock(id, this.cfg);
     }
 
     public getDeclaringMethod(): ArkMethod {
@@ -1282,7 +1299,6 @@ export class CfgBuilder {
     }
 
     public buildCfg(): {
-        cfg: Cfg;
         locals: Set<Local>;
         globals: Map<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
@@ -1296,7 +1312,6 @@ export class CfgBuilder {
     }
 
     public buildCfgForSimpleArrowFunction(): {
-        cfg: Cfg;
         locals: Set<Local>;
         globals: Map<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
@@ -1304,39 +1319,30 @@ export class CfgBuilder {
     } {
         const stmts: Stmt[] = [];
         const arkIRTransformer = new ArkCxxIRTransformer(this.sourceFile as CxxTranslationUnit, this.declaringMethod);
-        stmts.push(...arkIRTransformer.prebuildStmts());
-        const expressionBodyNode = this.astRoot;
-        const expressionBodyStmts: Stmt[] = [];
-        let {
-            value: expressionBodyValue,
-            valueOriginalPositions: expressionBodyPositions,
-            stmts: tempStmts,
-        } = arkIRTransformer.cxxNodeToValueAndStmts(expressionBodyNode);
-        expressionBodyStmts.push(...tempStmts);
-        if (IRUtils.moreThanOneAddress(expressionBodyValue)) {
-            ({
+        const blockInCfg = this.createBlock(0);
+        arkIRTransformer.withBlock(blockInCfg, () => {
+            stmts.push(...arkIRTransformer.prebuildStmts());
+            const expressionBodyNode = this.astRoot;
+            const expressionBodyStmts: Stmt[] = [];
+            let {
                 value: expressionBodyValue,
                 valueOriginalPositions: expressionBodyPositions,
                 stmts: tempStmts,
-            } = arkIRTransformer.generateAssignStmtForValue(expressionBodyValue, expressionBodyPositions));
+            } = arkIRTransformer.cxxNodeToValueAndStmts(expressionBodyNode);
             expressionBodyStmts.push(...tempStmts);
-        }
-        const returnStmt = new ArkReturnStmt(expressionBodyValue);
-        returnStmt.setOperandOriginalPositions([expressionBodyPositions[0], ...expressionBodyPositions]);
-        expressionBodyStmts.push(returnStmt);
-        arkIRTransformer.cxxMapStmtsToTsStmt(expressionBodyStmts, expressionBodyNode);
-        stmts.push(...expressionBodyStmts);
-        const cfg = new Cfg();
-        const blockInCfg = new BasicBlock();
-        blockInCfg.setId(0);
-        stmts.forEach(stmt => {
-            blockInCfg.addStmt(stmt);
-            stmt.setCfg(cfg);
+            if (IRUtils.moreThanOneAddress(expressionBodyValue)) {
+                ({ value: expressionBodyValue, positions: expressionBodyPositions } =
+                    arkIRTransformer.generateAssignStmtForValueInto(expressionBodyValue, expressionBodyPositions, expressionBodyStmts));
+            }
+            const returnStmt = new ArkReturnStmt(expressionBodyValue, blockInCfg);
+            returnStmt.setOperandOriginalPositions([expressionBodyPositions[0], ...expressionBodyPositions]);
+            expressionBodyStmts.push(returnStmt);
+            arkIRTransformer.cxxMapStmtsToTsStmt(expressionBodyStmts, expressionBodyNode);
+            stmts.push(...expressionBodyStmts);
         });
-        cfg.addBlock(blockInCfg);
-        cfg.setStartingStmt(stmts[0]);
+        blockInCfg.addTail(stmts);
+        this.cfg.setStartingStmt(stmts[0]);
         return {
-            cfg: cfg,
             locals: arkIRTransformer.getLocals(),
             globals: arkIRTransformer.getGlobals(),
             aliasTypeMap: arkIRTransformer.getAliasTypeMap(),
@@ -1345,7 +1351,6 @@ export class CfgBuilder {
     }
 
     public buildNormalCfg(): {
-        cfg: Cfg;
         locals: Set<Local>;
         globals: Map<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
@@ -1371,9 +1376,8 @@ export class CfgBuilder {
         const trapBuilder = new CxxTrapBuilder(blockBuildersBeforeTry, blockBuilderToCfgBlock, basicBlockSet);
         const traps = trapBuilder.buildTraps();
         this.removeEmptyBlocks(basicBlockSet);
-        const cfg = this.createCfg(blockBuilderToCfgBlock, basicBlockSet, currBlockId);
+        this.createCfg(blockBuilderToCfgBlock, basicBlockSet, currBlockId);
         return {
-            cfg,
             locals: arkIRTransformer.getLocals(),
             globals: arkIRTransformer.getGlobals(),
             aliasTypeMap: arkIRTransformer.getAliasTypeMap(),
@@ -1479,52 +1483,73 @@ export class CfgBuilder {
         blockBuildersContainSwitch: BlockBuilder[];
         valueAndStmtsOfSwitchAndCasesAll: ValueAndStmts[][];
     } {
-        const blocksContainLoopCondition = new Set<BlockBuilder>();
-        const blockBuildersBeforeTry = new Set<BlockBuilder>();
-        const blockBuildersContainSwitch: BlockBuilder[] = [];
-        const valueAndStmtsOfSwitchAndCasesAll: ValueAndStmts[][] = [];
+        const collectors: ProcessBlocksCollectors = {
+            blocksContainLoopCondition: new Set<BlockBuilder>(),
+            blockBuildersBeforeTry: new Set<BlockBuilder>(),
+            blockBuildersContainSwitch: [],
+            valueAndStmtsOfSwitchAndCasesAll: [],
+        };
         for (let i = 0; i < this.blocks.length; i++) {
-            const stmtsInBlock: Stmt[] = [];
-            if (i === 0) {
-                arkIRTransformer.prebuildStmts().forEach(stmt => stmtsInBlock.push(stmt));
-            }
-            const stmtsCnt = this.blocks[i].stmts.length;
-            if (this.blocks[i].stmts[stmtsCnt - 1].type === 'tryStatement') {
-                blockBuildersBeforeTry.add(this.blocks[i]);
-            }
-            for (const statementBuilder of this.blocks[i].stmts) {
-                if (statementBuilder.type === 'loopStatement') {
-                    blocksContainLoopCondition.add(this.blocks[i]);
-                } else if (statementBuilder instanceof SwitchStatementBuilder) {
-                    blockBuildersContainSwitch.push(this.blocks[i]);
-                    const valueAndStmtsOfSwitchAndCases = arkIRTransformer.cxxSwitchStatementToValueAndStmts(statementBuilder.astNode as CxxAstNode);
-                    valueAndStmtsOfSwitchAndCasesAll.push(valueAndStmtsOfSwitchAndCases);
-                    continue;
-                } else if (statementBuilder.type === '') {
-                    blockBuildersContainSwitch.push(this.blocks[i]);
-                    continue;
-                }
-                if (statementBuilder.astNode && this.shouldEmitStatementBuilderAsIr(statementBuilder)) {
-                    stmtsInBlock.push(...arkIRTransformer.cxxNodeToStmts(statementBuilder.astNode));
-                } else if (statementBuilder.type === 'returnStatement' && !statementBuilder.astNode) {
-                    stmtsInBlock.push(this.generateReturnStmt(arkIRTransformer));
-                }
-            }
-            const blockInCfg = new BasicBlock();
-            blockInCfg.setId(this.blocks[i].id);
-            for (const stmt of stmtsInBlock) {
-                blockInCfg.addStmt(stmt);
-            }
+            const blockInCfg = this.createBlock(this.blocks[i].id);
+            arkIRTransformer.withBlock(blockInCfg, () => this.collectBlockStmts(i, blockInCfg, arkIRTransformer, collectors));
             basicBlockSet.add(blockInCfg);
             blockBuilderToCfgBlock.set(this.blocks[i], blockInCfg);
         }
-        return { blocksContainLoopCondition, blockBuildersBeforeTry, blockBuildersContainSwitch, valueAndStmtsOfSwitchAndCasesAll };
+        return collectors;
+    }
+
+    private collectBlockStmts(
+        index: number,
+        blockInCfg: BasicBlock,
+        arkIRTransformer: ArkCxxIRTransformer,
+        collectors: ProcessBlocksCollectors
+    ): void {
+        const blockBuilder = this.blocks[index];
+        const stmtsInBlock: Stmt[] = [];
+        if (index === 0) {
+            stmtsInBlock.push(...arkIRTransformer.prebuildStmts());
+        }
+        if (blockBuilder.stmts[blockBuilder.stmts.length - 1].type === 'tryStatement') {
+            collectors.blockBuildersBeforeTry.add(blockBuilder);
+        }
+        for (const statementBuilder of blockBuilder.stmts) {
+            this.collectStatementStmts(statementBuilder, blockBuilder, stmtsInBlock, arkIRTransformer, collectors);
+        }
+        blockInCfg.addTail(stmtsInBlock);
+    }
+
+    private collectStatementStmts(
+        statementBuilder: StatementBuilder,
+        blockBuilder: BlockBuilder,
+        stmtsInBlock: Stmt[],
+        arkIRTransformer: ArkCxxIRTransformer,
+        collectors: ProcessBlocksCollectors
+    ): void {
+        if (statementBuilder.type === 'loopStatement') {
+            collectors.blocksContainLoopCondition.add(blockBuilder);
+        } else if (statementBuilder instanceof SwitchStatementBuilder) {
+            collectors.blockBuildersContainSwitch.push(blockBuilder);
+            const valueAndStmtsOfSwitchAndCases = arkIRTransformer.cxxSwitchStatementToValueAndStmts(statementBuilder.astNode as CxxAstNode);
+            collectors.valueAndStmtsOfSwitchAndCasesAll.push(valueAndStmtsOfSwitchAndCases);
+            for (const valueAndStmts of valueAndStmtsOfSwitchAndCases) {
+                stmtsInBlock.push(...valueAndStmts.stmts);
+            }
+            return;
+        } else if (statementBuilder.type === '') {
+            collectors.blockBuildersContainSwitch.push(blockBuilder);
+            return;
+        }
+        if (statementBuilder.astNode && this.shouldEmitStatementBuilderAsIr(statementBuilder)) {
+            stmtsInBlock.push(...arkIRTransformer.cxxNodeToStmts(statementBuilder.astNode));
+        } else if (statementBuilder.type === 'returnStatement' && !statementBuilder.astNode) {
+            stmtsInBlock.push(this.generateReturnStmt(arkIRTransformer));
+        }
     }
 
     private generateReturnStmt(arkIRTransformer: ArkCxxIRTransformer): Stmt {
         if (this.name === CONSTRUCTOR_NAME) {
             this.declaringMethod.getSubSignature().setReturnType(arkIRTransformer.getThisLocal().getType());
-            return new ArkReturnStmt(arkIRTransformer.getThisLocal());
+            return new ArkReturnStmt(arkIRTransformer.getThisLocal(), arkIRTransformer.getCurrentBlock());
         }
         if (this.declaringMethod.getSubSignature().getReturnType() instanceof UnknownType && !this.declaringMethod.getAsteriskToken()) {
             if (this.declaringMethod.containsModifier(ModifierType.ASYNC)) {
@@ -1540,9 +1565,12 @@ export class CfgBuilder {
         }
         if (!(this.declaringMethod.getSubSignature().getReturnTypeID() === VoidType.getInstanceID())) {
             const methodName = this.declaringMethod.getSubSignature().getMethodName();
-            return new ArkReturnStmt(new Local((methodName === 'main' ? '0' : 'undefinedValue'), this.declaringMethod.getSubSignature().getReturnTypeID()));
+            return new ArkReturnStmt(
+                new Local((methodName === 'main' ? '0' : 'undefinedValue'), this.declaringMethod.getSubSignature().getReturnTypeID()),
+                arkIRTransformer.getCurrentBlock()
+            );
         }
-        return new ArkReturnVoidStmt();
+        return new ArkReturnVoidStmt(arkIRTransformer.getCurrentBlock());
     }
 
     private adjustBlocks(
@@ -1555,42 +1583,35 @@ export class CfgBuilder {
     ): void {
         const asCoreMap = blockBuilderToCfgBlock as unknown as Map<CoreBlockBuilder, BasicBlock>;
         const asCoreArr = blockBuildersContainSwitch as unknown as CoreBlockBuilder[];
-        const loopBuilder = new CxxLoopBuilder();
+        const loopBuilder = new CxxLoopBuilder(this.cfg);
         loopBuilder.rebuildBlocksInLoop(blockBuilderToCfgBlock, blocksContainLoopCondition, basicBlockSet, this.blocks);
-        const switchBuilder = new CxxSwitchBuilder();
+        const switchBuilder = new CxxSwitchBuilder(this.cfg);
         switchBuilder.buildSwitch(asCoreMap, asCoreArr, valueAndStmtsOfSwitchAndCasesAll, arkIRTransformer, basicBlockSet);
-        const conditionalBuilder = new CxxConditionBuilder();
+        const conditionalBuilder = new CxxConditionBuilder(this.cfg);
         conditionalBuilder.rebuildBlocksContainConditionalOperator(
             asCoreMap,
             basicBlockSet,
             ModelUtils.isArkUIBuilderMethod(this.declaringMethod)
         );
-        const ifBuilder = new CxxIfBuilder();
+        const ifBuilder = new CxxIfBuilder(this.cfg);
         ifBuilder.rebuildIf(basicBlockSet);
     }
 
-    private createCfg(blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>, basicBlockSet: Set<BasicBlock>, prevBlockId: number): Cfg {
+    private createCfg(blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>, basicBlockSet: Set<BasicBlock>, prevBlockId: number): void {
         let currBlockId = prevBlockId;
         for (const blockBuilder of this.blocks) {
             if (blockBuilder.id === -1) {
                 blockBuilder.id = currBlockId++;
-                const block = blockBuilderToCfgBlock.get(blockBuilder) as BasicBlock;
-                block.setId(blockBuilder.id);
             }
         }
 
-        const cfg = new Cfg();
         const startingBasicBlock = blockBuilderToCfgBlock.get(this.blocks[0])!;
-        cfg.setStartingStmt(startingBasicBlock.getStmts()[0]);
+        this.cfg.setStartingStmt(startingBasicBlock.getStmts()[0]);
         currBlockId = 0;
         for (const basicBlock of basicBlockSet) {
             basicBlock.setId(currBlockId++);
-            cfg.addBlock(basicBlock);
         }
-        for (const stmt of cfg.getStmts()) {
-            stmt.setCfg(cfg);
-        }
-        return cfg;
+        this.cfg.setBlocks(basicBlockSet, false);
     }
 
     private linkBasicBlocks(blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>): void {

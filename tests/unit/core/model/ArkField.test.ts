@@ -42,7 +42,7 @@ describe('ArkField Source Code and Position Test', () => {
     it('test getOriginFullPosition for f field', async () => {
         const field = globalTestClass?.getFieldWithName('f');
         assert.isDefined(field);
-        
+
         const position = field!.getOriginFullPosition();
         assert.isDefined(position);
         expect(position!.getFirstLine()).eq(213);
@@ -54,7 +54,7 @@ describe('ArkField Source Code and Position Test', () => {
     it('test getCode for f field', async () => {
         const field = globalTestClass?.getFieldWithName('f');
         assert.isDefined(field);
-        
+
         const expectedCode = `f = (): void => {
         console.log(GLOBAL_NUM);
     };`;

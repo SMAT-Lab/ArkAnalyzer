@@ -130,13 +130,13 @@ export class ArkIRMethodPrinter extends BasePrinter {
 
     private printCfg(cfg: Cfg): void {
         let isFirstBB = true;
-        for (const block of cfg.getBlocks()) {
+        cfg.forEachBlock(block => {
             if (!isFirstBB) {
                 this.printer.writeLine('');
             }
             this.printBasicBlock(block);
             isFirstBB = false;
-        }
+        });
     }
 
     private printBasicBlock(block: BasicBlock): void {

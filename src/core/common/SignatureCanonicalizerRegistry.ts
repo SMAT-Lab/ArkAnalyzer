@@ -29,16 +29,17 @@ import {
     VoidType,
 } from '../base/Type';
 import { UNKNOWN_CLASS_NAME, UNKNOWN_FIELD_NAME, UNKNOWN_FILE_NAME, UNKNOWN_METHOD_NAME, UNKNOWN_NAMESPACE_NAME, UNKNOWN_PROJECT_NAME } from './Const';
-import { ArkFile } from '../model/ArkFile';
-import { ArkClass } from '../model/ArkClass';
-import { ArkMethod } from '../model/ArkMethod';
-import { ArkNamespace } from '../model/ArkNamespace';
-import { ArkField } from '../model/ArkField';
-import { ArkExport } from '../model/ArkExport';
+import type { ArkFile } from '../model/ArkFile';
+import type { ArkClass } from '../model/ArkClass';
+import type { ArkMethod } from '../model/ArkMethod';
+import type { ArkNamespace } from '../model/ArkNamespace';
+import type { ArkField } from '../model/ArkField';
+import type { ArkExport } from '../model/ArkExport';
 import { Canonicalizable } from './SignatureCanonicalizer';
 import { SignatureModelCanonicalizer } from './SignatureModelCanonicalizer';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
 import { TypeCanonicalizer } from './TypeCanonicalizer';
+import { Canonicalizer } from '../../utils/Canonicalizer';
 
 /**
  * Global singleton registry that centralizes all signature canonicalizers and model storage.
@@ -111,6 +112,28 @@ export class SignatureCanonicalizerRegistry {
      * 后全局符号仍可解析，与旧 Scene 字段语义一致）。
      */
     public sdkGlobalMap: Map<string, ArkExport[]> = new Map();
+
+    private readonly stringCanonicalizer: Canonicalizer<string> = new Canonicalizer<string>();
+
+    /**
+     * @internal
+     * 命中直接返回池中规范实例，避免每次调用 String(value)；仅 miss 时压平后入池，避免把 ConsString / SlicedString 存为规范实例。
+     */
+    public static internString(value: string): string {
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const existingId = registry.stringCanonicalizer.getExistingId(value);
+        if (existingId !== -1) {
+            return registry.stringCanonicalizer.get(existingId)!;
+        }
+        const flat = String(value);
+        const id = registry.stringCanonicalizer.getId(flat);
+        return registry.stringCanonicalizer.get(id)!;
+    }
+
+    /** @internal */
+    public static getStringPoolSize(): number {
+        return SignatureCanonicalizerRegistry.instance?.stringCanonicalizer.size() ?? 0;
+    }
 
     // --- Project/SDK file ID boundary ---
 
@@ -186,6 +209,7 @@ export class SignatureCanonicalizerRegistry {
             reg.typeCanonicalizer.clear();
             reg.customComponentMap.clear();
             reg.sdkGlobalMap.clear();
+            reg.stringCanonicalizer.clear();
             SignatureCanonicalizerRegistry.instance = undefined;
         }
     }

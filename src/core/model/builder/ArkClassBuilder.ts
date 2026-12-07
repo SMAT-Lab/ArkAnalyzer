@@ -20,12 +20,19 @@ import { ArkNamespace } from '../ArkNamespace';
 import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
 import ts, { ClassElement, EnumMember, ParameterDeclaration, TypeElement } from 'ohos-typescript';
 import { ArkClass, ClassCategory } from '../ArkClass';
-import { buildArkMethodFromArkClass, buildDefaultArkMethodFromArkClass, buildInitMethod, checkAndUpdateMethod } from './ArkMethodBuilder';
+import {
+    buildArkMethodFromArkClass,
+    buildDefaultArkMethodFromArkClass,
+    checkAndUpdateMethod,
+    createInitMethodEntryBlock,
+    finalizeInitMethod,
+} from './ArkMethodBuilder';
 import { buildDecorators, buildHeritageClauses, buildModifiers, buildTypeParameters, tsNode2Type, unifyDeclaredTypeWithInitializer } from './builderUtils';
 import { cloneText } from '../../common/StringUtils';
 import { buildIndexSignature2ArkField, buildProperty2ArkField } from './ArkFieldBuilder';
 import { ArkIRTransformer, DummyStmt } from '../../common/ArkIRTransformer';
 import { ArkAssignStmt, ArkInvokeStmt, Stmt } from '../../base/Stmt';
+import { BasicBlock } from '../../graph/BasicBlock';
 import { ArkInstanceFieldRef } from '../../base/Ref';
 import {
     ANONYMOUS_CLASS_DELIMITER,
@@ -362,7 +369,7 @@ function buildObjectLiteralExpression2ArkClass(
 
     init4InstanceInitMethod(cls);
     const instanceIRTransformer = new ArkIRTransformer(sourceFile, cls.getInstanceInitMethodOrNull()!);
-    const instanceFieldInitializerStmts: Stmt[] = [];
+    const instanceInitBlock = createInitMethodEntryBlock(cls.getInstanceInitMethodOrNull()!, instanceIRTransformer.getThisLocal());
     clsNode.properties.forEach(property => {
         if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property) || ts.isSpreadAssignment(property)) {
             buildProperty2ArkField(property, sourceFile, cls);
@@ -372,12 +379,7 @@ function buildObjectLiteralExpression2ArkClass(
             arkMethods.push(arkMethod);
         }
     });
-    buildInitMethod(
-        cls.getInstanceInitMethodOrNull()!,
-        instanceFieldInitializerStmts,
-        instanceIRTransformer.getThisLocal(),
-        instanceIRTransformer.getGlobals()
-    );
+    finalizeInitMethod(instanceInitBlock, instanceIRTransformer.getThisLocal(), instanceIRTransformer.getGlobals());
     arkMethods.forEach(mtd => {
         checkAndUpdateMethod(mtd, cls);
         cls.addMethod(mtd);
@@ -403,19 +405,24 @@ function buildArkClassMembers(clsNode: ClassLikeNode, cls: ArkClass, sourceFile:
     if (ts.isObjectLiteralExpression(clsNode)) {
         return;
     }
-    buildMethodsForClass(clsNode, cls, sourceFile);
-    const staticBlockMethodSignatures = buildStaticBlocksForClass(clsNode, cls, sourceFile);
-    let instanceIRTransformer: ArkIRTransformer;
-    let staticIRTransformer: ArkIRTransformer;
-    if (ts.isClassDeclaration(clsNode) || ts.isClassExpression(clsNode) || ts.isStructDeclaration(clsNode)) {
+    const isClassLike = ts.isClassDeclaration(clsNode) || ts.isClassExpression(clsNode) || ts.isStructDeclaration(clsNode);
+    const isEnum = ts.isEnumDeclaration(clsNode);
+    let instanceIRTransformer: ArkIRTransformer | undefined;
+    let staticIRTransformer: ArkIRTransformer | undefined;
+    let instanceInitBlock: BasicBlock | undefined;
+    let staticInitBlock: BasicBlock | undefined;
+    if (isClassLike) {
         instanceIRTransformer = new ArkIRTransformer(sourceFile, cls.getInstanceInitMethodOrNull()!);
         staticIRTransformer = new ArkIRTransformer(sourceFile, cls.getStaticInitMethodOrNull()!);
+        instanceInitBlock = createInitMethodEntryBlock(cls.getInstanceInitMethodOrNull()!, instanceIRTransformer.getThisLocal());
+        staticInitBlock = createInitMethodEntryBlock(cls.getStaticInitMethodOrNull()!, staticIRTransformer.getThisLocal());
     }
-    if (ts.isEnumDeclaration(clsNode)) {
+    if (isEnum) {
         staticIRTransformer = new ArkIRTransformer(sourceFile, cls.getStaticInitMethodOrNull()!);
+        staticInitBlock = createInitMethodEntryBlock(cls.getStaticInitMethodOrNull()!, staticIRTransformer.getThisLocal());
     }
-    const staticInitStmts: Stmt[] = [];
-    const instanceInitStmts: Stmt[] = [];
+    buildMethodsForClass(clsNode, cls, sourceFile);
+    const staticBlockMethodSignatures = buildStaticBlocksForClass(clsNode, cls, sourceFile);
     let staticBlockId = 0;
     const enumFieldInfo = { lastFieldName: '', curValue: 0, isCurValueValid: true };
     clsNode.members.forEach(member => {
@@ -425,31 +432,25 @@ function buildArkClassMembers(clsNode: ClassLikeNode, cls: ArkClass, sourceFile:
         }
         if (ts.isPropertyDeclaration(member) || ts.isPropertySignature(member)) {
             const arkField = buildProperty2ArkField(member, sourceFile, cls);
-            if (!ts.isClassDeclaration(clsNode) && !ts.isClassExpression(clsNode) && !ts.isStructDeclaration(clsNode)) {
+            if (!isClassLike) {
                 return;
             }
             if (arkField.isStatic()) {
-                getInitStmts(staticIRTransformer, arkField, member.initializer);
-                arkField.getInitializer().forEach(stmt => staticInitStmts.push(stmt));
+                staticIRTransformer!.withBlock(staticInitBlock!, () => getInitStmts(staticIRTransformer!, arkField, member.initializer));
                 return;
             }
-            if (!instanceIRTransformer) {
-                console.log(cloneText(clsNode.getText(sourceFile)));
-            }
-            getInitStmts(instanceIRTransformer, arkField, member.initializer);
-            arkField.getInitializer().forEach(stmt => instanceInitStmts.push(stmt));
+            instanceIRTransformer!.withBlock(instanceInitBlock!, () => getInitStmts(instanceIRTransformer!, arkField, member.initializer));
             return;
         }
-        if (ts.isEnumMember(member)) {
+        if (isEnum && ts.isEnumMember(member)) {
             const arkField = buildProperty2ArkField(member, sourceFile, cls);
-            getInitStmts(staticIRTransformer, arkField, member.initializer, enumFieldInfo);
-            arkField.getInitializer().forEach(stmt => staticInitStmts.push(stmt));
+            staticIRTransformer!.withBlock(staticInitBlock!, () => getInitStmts(staticIRTransformer!, arkField, member.initializer, enumFieldInfo));
         } else if (ts.isIndexSignatureDeclaration(member)) {
             buildIndexSignature2ArkField(member, sourceFile, cls);
-        } else if (ts.isClassStaticBlockDeclaration(member)) {
+        } else if (isClassLike && ts.isClassStaticBlockDeclaration(member)) {
             const currStaticBlockMethodSig = staticBlockMethodSignatures[staticBlockId++];
             const staticBlockInvokeExpr = new ArkStaticInvokeExpr(currStaticBlockMethodSig, []);
-            staticInitStmts.push(new ArkInvokeStmt(staticBlockInvokeExpr));
+            new ArkInvokeStmt(staticBlockInvokeExpr, staticInitBlock!);
         } else if (ts.isSemicolonClassElement(member)) {
             logger.trace('Skip these members.');
         } else {
@@ -458,12 +459,12 @@ function buildArkClassMembers(clsNode: ClassLikeNode, cls: ArkClass, sourceFile:
             );
         }
     });
-    if (ts.isClassDeclaration(clsNode) || ts.isClassExpression(clsNode) || ts.isStructDeclaration(clsNode)) {
-        buildInitMethod(cls.getInstanceInitMethodOrNull()!, instanceInitStmts, instanceIRTransformer!.getThisLocal(), instanceIRTransformer!.getGlobals());
-        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
+    if (isClassLike) {
+        finalizeInitMethod(instanceInitBlock!, instanceIRTransformer!.getThisLocal(), instanceIRTransformer!.getGlobals());
+        finalizeInitMethod(staticInitBlock!, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
     }
-    if (ts.isEnumDeclaration(clsNode)) {
-        buildInitMethod(cls.getStaticInitMethodOrNull()!, staticInitStmts, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
+    if (isEnum) {
+        finalizeInitMethod(staticInitBlock!, staticIRTransformer!.getThisLocal(), staticIRTransformer!.getGlobals());
     }
     cls.compactOccupiedMemory();
 }
@@ -582,7 +583,7 @@ function getInitStmts(
 
     const fieldRef = new ArkInstanceFieldRef(transformer.getThisLocal(), field.getSignature());
     const fieldRefPositions = [FullPosition.DEFAULT, FullPosition.DEFAULT];
-    const assignStmt = new ArkAssignStmt(fieldRef, initValue);
+    const assignStmt = new ArkAssignStmt(fieldRef, initValue, transformer.getCurrentBlock());
     assignStmt.setOperandOriginalPositions([...fieldRefPositions, ...initPositions]);
     stmts.push(assignStmt);
 
@@ -657,11 +658,16 @@ function createEnumInitValue(field: ArkField, enumFieldInfo: { lastFieldName: st
 
 function setFieldInitPositionInfo(field: ArkField, stmts: Stmt[], initValue: Value): void {
     const fieldOriginPosition = field.getOriginFullPosition();
-    const fieldInitStmts = stmts.filter(stmt => !(stmt instanceof DummyStmt));
-    for (const stmt of fieldInitStmts) {
+    const fieldInitStmts: Stmt[] = [];
+    for (const stmt of stmts) {
+        if (stmt instanceof DummyStmt) {
+            stmt.block?.remove(stmt);
+            continue;
+        }
         if (!stmt.getOriginFullPosition()) {
             stmt.setOriginFullPosition(fieldOriginPosition);
         }
+        fieldInitStmts.push(stmt);
     }
     field.setInitializer(fieldInitStmts);
     if (field.getTypeID() === UnknownType.getInstanceID()) {

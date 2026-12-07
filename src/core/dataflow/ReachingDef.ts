@@ -107,7 +107,7 @@ class ReachingDefFlowGraph extends BaseImplicitGraph<RDNode> implements FlowGrap
         this.succMap = new Map();
         this.predMap = new Map();
 
-        cfg.getBlocks().forEach(bb => {
+        cfg.forEachBlock(bb => {
             let stmts = bb.getStmts();
             if (stmts.length === 0) {
                 return;
@@ -128,12 +128,10 @@ class ReachingDefFlowGraph extends BaseImplicitGraph<RDNode> implements FlowGrap
                 throw new Error('cfg has no terminal');
             }
 
-            let successors = bb.getSuccessors();
             // try...catch语句，catch所在的block在CFG表示里是没有前驱block的，需要在这里额外查找并将exceptionalSuccessorBlocks作为try块的后继块之一
             const exceptionalSuccessorBlocks = bb.getExceptionalSuccessorBlocks();
-            if (exceptionalSuccessorBlocks !== undefined) {
-                successors.push(...exceptionalSuccessorBlocks);
-            }
+            const successors =
+                exceptionalSuccessorBlocks === undefined ? bb.getSuccessors() : [...bb.getSuccessors(), ...exceptionalSuccessorBlocks];
             successors.forEach(succBB => {
                 let head = succBB.getHead();
                 if (!head) {

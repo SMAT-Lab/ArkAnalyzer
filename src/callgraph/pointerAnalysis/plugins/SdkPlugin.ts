@@ -19,6 +19,8 @@ import { ArkAssignStmt, ArkInvokeStmt, Stmt } from '../../../core/base/Stmt';
 import { AliasType, ArrayType, ClassType, FunctionType, GenericType, UnionType } from '../../../core/base/Type';
 import { Value } from '../../../core/base/Value';
 import { MAKEOBSERVED } from '../../../core/common/Const';
+import { BasicBlock } from '../../../core/graph/BasicBlock';
+import { Cfg } from '../../../core/graph/Cfg';
 import { NodeID } from '../../../core/graph/GraphTraits';
 import { ArkMethod } from '../../../core/model/ArkMethod';
 import { CallGraph, CallGraphNode, FuncID, ICallSite } from '../../model/CallGraph';
@@ -41,6 +43,7 @@ export class SdkPlugin implements IPagPlugin {
     private sdkMethodReturnArrayMap: Map<ArkMethod, Map<ContextID, ArkNewArrayExpr>>;
     private methodParamValueMap: Map<FuncID, Value[]>;
     private fakeSdkMethodParamDeclaringStmt: Stmt;
+    private fakeStmtBlock: BasicBlock = new BasicBlock(-1, new Cfg());
 
     constructor(pag: Pag, pagBuilder: PagBuilder, cg: CallGraph) {
         this.pag = pag;
@@ -50,7 +53,7 @@ export class SdkPlugin implements IPagPlugin {
         this.sdkMethodReturnArrayMap = new Map();
         this.sdkMethodReturnArrayMap = new Map();
         this.methodParamValueMap = new Map();
-        this.fakeSdkMethodParamDeclaringStmt = new ArkAssignStmt(new Local(''), new Local(''));
+        this.fakeSdkMethodParamDeclaringStmt = new ArkAssignStmt(new Local(''), new Local(''), this.fakeStmtBlock);
     }
 
     getName(): string {
@@ -298,7 +301,10 @@ export class SdkPlugin implements IPagPlugin {
                  * when this API is called, the anonymous method pointer will not be able to pass into the fake Value PagNode
                  */
                 dstPagNode.setSdkParam();
-                let sdkParamInvokeStmt = new ArkInvokeStmt(new ArkPtrInvokeExpr((arg.getType() as FunctionType).getMethodSignature(), paramValue as Local, []));
+                let sdkParamInvokeStmt = new ArkInvokeStmt(
+                    new ArkPtrInvokeExpr((arg.getType() as FunctionType).getMethodSignature(), paramValue as Local, []),
+                    this.fakeStmtBlock
+                );
 
                 // create new DynCallSite
                 let sdkParamCallSite = this.cg.getCallSiteManager().newDynCallSite(

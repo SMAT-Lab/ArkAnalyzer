@@ -27,9 +27,8 @@ import { describe, expect, it } from 'vitest';
 import { AbstractFlowGraph } from '../../src/utils/CfgStructualAnalysis';
 import { ValueUtil } from '../../src/core/common/ValueUtil';
 
-function createStmtForBasicBlock(bb: BasicBlock, cfg: Cfg): void {
+function createStmtForBasicBlock(bb: BasicBlock): void {
     const stmt = new ArkReturnVoidStmt();
-    stmt.setCfg(cfg);
     bb.addStmt(stmt);
 }
 
@@ -38,11 +37,9 @@ describe('CfgStructualAnalysisTest', () => {
         let cfg = new Cfg();
         let bbs: BasicBlock[] = [];
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
 
         for (let i = 0; i < 9; i++) {
-            let bb = new BasicBlock();
-            bb.setId(i);
+            let bb = new BasicBlock(i, cfg);
             bbs.push(bb);
         }
 
@@ -51,48 +48,44 @@ describe('CfgStructualAnalysisTest', () => {
 
         bbs[0].addSuccessorBlock(bbs[1]);
 
-        createStmtForBasicBlock(bbs[1], cfg);
+        createStmtForBasicBlock(bbs[1]);
         bbs[1].addPredecessorBlock(bbs[0]);
         bbs[1].addSuccessorBlock(bbs[2]);
         bbs[1].addSuccessorBlock(bbs[3]);
 
-        createStmtForBasicBlock(bbs[2], cfg);
+        createStmtForBasicBlock(bbs[2]);
         bbs[2].addPredecessorBlock(bbs[1]);
         bbs[2].addSuccessorBlock(bbs[3]);
         bbs[2].addSuccessorBlock(bbs[2]);
         bbs[2].addPredecessorBlock(bbs[2]);
 
-        createStmtForBasicBlock(bbs[3], cfg);
+        createStmtForBasicBlock(bbs[3]);
         bbs[3].addPredecessorBlock(bbs[1]);
         bbs[3].addPredecessorBlock(bbs[2]);
         bbs[3].addSuccessorBlock(bbs[4]);
         bbs[3].addSuccessorBlock(bbs[5]);
 
-        createStmtForBasicBlock(bbs[4], cfg);
+        createStmtForBasicBlock(bbs[4]);
         bbs[4].addPredecessorBlock(bbs[3]);
         bbs[4].addSuccessorBlock(bbs[8]);
 
-        createStmtForBasicBlock(bbs[5], cfg);
+        createStmtForBasicBlock(bbs[5]);
         bbs[5].addPredecessorBlock(bbs[3]);
         bbs[5].addSuccessorBlock(bbs[6]);
         bbs[5].addSuccessorBlock(bbs[7]);
 
-        createStmtForBasicBlock(bbs[6], cfg);
+        createStmtForBasicBlock(bbs[6]);
         bbs[6].addPredecessorBlock(bbs[5]);
         bbs[6].addSuccessorBlock(bbs[7]);
 
-        createStmtForBasicBlock(bbs[7], cfg);
+        createStmtForBasicBlock(bbs[7]);
         bbs[7].addPredecessorBlock(bbs[5]);
         bbs[7].addPredecessorBlock(bbs[6]);
         bbs[7].addSuccessorBlock(bbs[8]);
 
-        createStmtForBasicBlock(bbs[8], cfg);
+        createStmtForBasicBlock(bbs[8]);
         bbs[8].addPredecessorBlock(bbs[4]);
         bbs[8].addPredecessorBlock(bbs[7]);
-
-        for (let i = 0; i < 9; i++) {
-            cfg.addBlock(bbs[i]);
-        }
 
         let afg = new AbstractFlowGraph(cfg);
         let order: number[] = [];
@@ -108,11 +101,9 @@ describe('CfgStructualAnalysisTest', () => {
         let cfg = new Cfg();
         let bbs: BasicBlock[] = [];
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
 
         for (let i = 0; i < 4; i++) {
-            let bb = new BasicBlock();
-            bb.setId(i);
+            let bb = new BasicBlock(i, cfg);
             bbs.push(bb);
         }
 
@@ -130,10 +121,6 @@ describe('CfgStructualAnalysisTest', () => {
         bbs[2].addSuccessorBlock(bbs[1]);
 
         bbs[3].addPredecessorBlock(bbs[1]);
-        
-        for (let i = 0; i < 4; i++) {
-            cfg.addBlock(bbs[i]);
-        }
 
         let afg = new AbstractFlowGraph(cfg);
 
@@ -150,11 +137,9 @@ describe('CfgStructualAnalysisTest', () => {
         let cfg = new Cfg();
         let bbs: BasicBlock[] = [];
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
 
         for (let i = 0; i < 5; i++) {
-            let bb = new BasicBlock();
-            bb.setId(i);
+            let bb = new BasicBlock(i, cfg);
             bbs.push(bb);
         }
 
@@ -179,10 +164,6 @@ describe('CfgStructualAnalysisTest', () => {
         bbs[3].addStmt(new ArkIfStmt(new ArkConditionExpr(new Local('temp'), ValueUtil.getBooleanConstant(true), RelationalBinaryOperator.Equality)));
 
         bbs[4].addPredecessorBlock(bbs[3]);
-        
-        for (let i = 0; i < 5; i++) {
-            cfg.addBlock(bbs[i]);
-        }
 
         let afg = new AbstractFlowGraph(cfg);
 
@@ -199,11 +180,9 @@ describe('CfgStructualAnalysisTest', () => {
         let cfg = new Cfg();
         let bbs: BasicBlock[] = [];
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
 
         for (let i = 0; i < 6; i++) {
-            let bb = new BasicBlock();
-            bb.setId(i);
+            let bb = new BasicBlock(i, cfg);
             bbs.push(bb);
         }
 
@@ -232,10 +211,6 @@ describe('CfgStructualAnalysisTest', () => {
 
         bbs[5].addPredecessorBlock(bbs[4]);
         bbs[5].addSuccessorBlock(bbs[2]);
-        
-        for (let i = 0; i < 6; i++) {
-            cfg.addBlock(bbs[i]);
-        }
 
         let afg = new AbstractFlowGraph(cfg);
 
@@ -252,11 +227,9 @@ describe('CfgStructualAnalysisTest', () => {
         let cfg = new Cfg();
         let bbs: BasicBlock[] = [];
         let startingStmt: Stmt = new ArkReturnVoidStmt();
-        startingStmt.setCfg(cfg);
 
         for (let i = 0; i < 7; i++) {
-            let bb = new BasicBlock();
-            bb.setId(i);
+            let bb = new BasicBlock(i, cfg);
             bbs.push(bb);
         }
 
@@ -287,10 +260,6 @@ describe('CfgStructualAnalysisTest', () => {
         bbs[6].addPredecessorBlock(bbs[2]);
         bbs[6].addPredecessorBlock(bbs[5]);
         bbs[6].addSuccessorBlock(bbs[1]);
-        
-        for (let i = 0; i < 7; i++) {
-            cfg.addBlock(bbs[i]);
-        }
 
         let afg = new AbstractFlowGraph(cfg);
         let order: number[] = [];

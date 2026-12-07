@@ -53,6 +53,7 @@ import { ArkClass } from '../model/ArkClass';
 import { ModifierType } from '../model/ArkBaseModel';
 import { ArkFile } from '../model/ArkFile';
 import { ArkNamespace } from '../model/ArkNamespace';
+import type { BasicBlock } from '../graph/BasicBlock';
 
 export type ValueAndStmts = {
     value: Value;
@@ -60,9 +61,17 @@ export type ValueAndStmts = {
     stmts: Stmt[];
 };
 
+export type ValueInfo<T extends Value = Value> = {
+    value: T;
+    positions: FullPosition[]; // original positions of value and its uses
+};
+
 export class DummyStmt extends Stmt {
-    constructor(text: string) {
-        super();
+    /** @deprecated Use `new DummyStmt(text, block)`. */
+    constructor(text: string);
+    constructor(text: string, block: BasicBlock);
+    constructor(text: string, block?: BasicBlock) {
+        super(block);
         this.text = text;
     }
 
@@ -81,6 +90,7 @@ export class ArkIRTransformer {
     public static readonly DUMMY_IF_OPERATOR_OR_SIGNAL = 'If(||)';
     public static readonly DUMMY_IF_OPERATOR_END = 'IfEnd';
 
+    private currentBlock?: BasicBlock;
     protected sourceFile: ts.SourceFile;
     protected declaringMethod: ArkMethod;
     protected _declaringClass: ArkClass;
@@ -98,6 +108,23 @@ export class ArkIRTransformer {
         this._declaringFile = this._declaringClass.getDeclaringArkFile();
         this.inBuilderMethod = ModelUtils.isArkUIBuilderMethod(declaringMethod);
         this.arkValueTransformer = new ArkValueTransformer(this, sourceFile, this.declaringMethod);
+    }
+
+    public withBlock<T>(block: BasicBlock, fn: () => T): T {
+        const previous = this.currentBlock;
+        this.currentBlock = block;
+        try {
+            return fn();
+        } finally {
+            this.currentBlock = previous;
+        }
+    }
+
+    public getCurrentBlock(): BasicBlock {
+        if (!this.currentBlock) {
+            throw new Error('current basic block is not set during IR transformation');
+        }
+        return this.currentBlock;
     }
 
     public get declaringClass(): ArkClass {
@@ -133,7 +160,11 @@ export class ArkIRTransformer {
         let index = 0;
         for (const methodParameter of this.declaringMethod.getParameters()) {
             const parameterRef = new ArkParameterRef(index, methodParameter.getTypeID());
-            const stmt = new ArkAssignStmt(this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getTypeID()), parameterRef);
+            const stmt = new ArkAssignStmt(
+                this.arkValueTransformer.addNewLocal(methodParameter.getName(), parameterRef.getTypeID()),
+                parameterRef,
+                this.getCurrentBlock()
+            );
             const paramPosition = this.declaringMethod.getBodyBuilder()?.getParamsPositions().get(methodParameter.getName()) ?? FullPosition.DEFAULT;
             stmt.setOperandOriginalPositions([paramPosition, paramPosition]);
             stmts.push(stmt);
@@ -141,7 +172,7 @@ export class ArkIRTransformer {
         }
 
         const thisRef = new ArkThisRef(this.arkValueTransformer.getThisLocal().getTypeID());
-        stmts.push(new ArkAssignStmt(this.arkValueTransformer.getThisLocal(), thisRef));
+        stmts.push(new ArkAssignStmt(this.arkValueTransformer.getThisLocal(), thisRef, this.getCurrentBlock()));
         return stmts;
     }
 
@@ -196,6 +227,10 @@ export class ArkIRTransformer {
         return this.arkValueTransformer.tsNodeToValueAndStmts(node);
     }
 
+    public tsNodeToValueAndStmtsInto(node: ts.Node, out: Stmt[]): ValueInfo {
+        return this.arkValueTransformer.tsNodeToValueAndStmtsInto(node, out);
+    }
+
     protected functionDeclarationToStmts(functionDeclarationNode: ts.FunctionDeclaration): Stmt[] {
         const arkMethod = new ArkMethod(this.declaringClass.getClassSigID());
         if (this.builderMethodContextFlag) {
@@ -243,27 +278,28 @@ export class ArkIRTransformer {
             return [];
         }
         const leftOp = new ArkInstanceFieldRef(this.getThisLocal(), fieldSignature);
-        const fieldAssignStmt = new ArkAssignStmt(leftOp, paramLocal);
+        const fieldAssignStmt = new ArkAssignStmt(leftOp, paramLocal, this.getCurrentBlock());
         fieldAssignStmt.setOperandOriginalPositions([FullPosition.DEFAULT, FullPosition.DEFAULT, FullPosition.DEFAULT]);
 
         // If the parameter has initializer, the related stmts should be added into class instance init method.
         const instInitMethodCfg = this.declaringClass.getInstanceInitMethodOrNull()?.getBody()?.getCfg();
-        const instInitStmts = instInitMethodCfg?.getStartingBlock()?.getStmts();
-        if (paramNode.initializer && instInitStmts && instInitMethodCfg) {
+        const instInitBlock = instInitMethodCfg?.getStartingBlock();
+        const instInitStmts = instInitBlock?.getStmts();
+        if (paramNode.initializer && instInitStmts && instInitBlock) {
+            // Capture the trailing return before constructing/auto-adding more statements to the block.
+            const returnStmt = instInitStmts[instInitStmts.length - 1];
             const {
                 value: instanceInitValue,
                 valueOriginalPositions: instanceInitPositions,
                 stmts: instanceInitStmts,
-            } = this.tsNodeToValueAndStmts(paramNode.initializer);
-            const instanceAssignStmt = new ArkAssignStmt(leftOp, instanceInitValue);
+            } = this.withBlock(instInitBlock, () => this.tsNodeToValueAndStmts(paramNode.initializer!));
+            const instanceAssignStmt = new ArkAssignStmt(leftOp, instanceInitValue, instInitBlock);
             instanceAssignStmt.setOperandOriginalPositions([FullPosition.DEFAULT, FullPosition.DEFAULT, ...instanceInitPositions]);
             const newInstanceInitStmts = [...instanceInitStmts, instanceAssignStmt];
 
-            // All these stmts will be added into instance init method, while that method has completed the building. So all new stmts should set cfg here.
-            newInstanceInitStmts.forEach(stmt => stmt.setCfg(instInitMethodCfg));
-
-            // The last stmt of instance init method is return stmt, so all the initializer stmts should be added before return stmt.
-            instInitStmts.splice(instInitStmts.length - 1, 0, ...newInstanceInitStmts);
+            if (returnStmt) {
+                instInitBlock.insertBefore(newInstanceInitStmts, returnStmt);
+            }
         }
         return [fieldAssignStmt];
     }
@@ -296,26 +332,26 @@ export class ArkIRTransformer {
             return stmts;
         }
 
-        const { value: paramInitValue, valueOriginalPositions: paramInitPositions, stmts: paramInitStmts } = this.tsNodeToValueAndStmts(paramNode.initializer!);
-
-        const ifStmt = new ArkIfStmt(new ArkConditionExpr(paramLocal, ValueUtil.getUndefinedConst(), RelationalBinaryOperator.Equality));
+        const currConditionalOperatorIndex = this.arkValueTransformer.conditionalOperatorNo++;
+        const ifStmt = new ArkIfStmt(
+            new ArkConditionExpr(paramLocal, ValueUtil.getUndefinedConst(), RelationalBinaryOperator.Equality),
+            this.getCurrentBlock()
+        );
         ifStmt.setOperandOriginalPositions([FullPosition.DEFAULT, FullPosition.DEFAULT]);
         stmts.push(ifStmt);
+        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
 
-        const currConditionalOperatorIndex = this.arkValueTransformer.conditionalOperatorNo++;
-        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT + currConditionalOperatorIndex));
+        const { value: paramInitValue, positions: paramInitPositions } = this.tsNodeToValueAndStmtsInto(paramNode.initializer!, stmts);
 
-        stmts.push(...paramInitStmts);
-
-        const assignStmt = new ArkAssignStmt(paramLocal, paramInitValue);
+        const assignStmt = new ArkAssignStmt(paramLocal, paramInitValue, this.getCurrentBlock());
         assignStmt.setOperandOriginalPositions([FullPosition.DEFAULT, ...paramInitPositions]);
         stmts.push(assignStmt);
-        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT + currConditionalOperatorIndex));
-        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_END_STMT + currConditionalOperatorIndex));
+        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
+        stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_CONDITIONAL_OPERATOR_END_STMT + currConditionalOperatorIndex, this.getCurrentBlock()));
         return stmts;
     }
 
-    public handleExpressionValueWithTempVarIfNeeded(value: Value, positions: FullPosition[], stmts: Stmt[]): { value: Value; positions: FullPosition[] } {
+    public handleExpressionValueWithTempVarIfNeeded(value: Value, positions: FullPosition[], stmts: Stmt[]): ValueInfo {
         if (IRUtils.moreThanOneAddress(value)) {
             return this.generateAssignStmtForValueInto(value, positions, stmts);
         }
@@ -326,15 +362,14 @@ export class ArkIRTransformer {
         const stmts: Stmt[] = [];
         let returnTypeID: number;
         if (returnStatement.expression) {
-            let { value: exprValue, valueOriginalPositions: exprPositions, stmts: exprStmts } = this.tsNodeToValueAndStmts(returnStatement.expression);
-            exprStmts.forEach(stmt => stmts.push(stmt));
+            let { value: exprValue, positions: exprPositions } = this.tsNodeToValueAndStmtsInto(returnStatement.expression, stmts);
             const { value: processedValue, positions: processedPositions } = this.handleExpressionValueWithTempVarIfNeeded(exprValue, exprPositions, stmts);
-            const returnStmt = new ArkReturnStmt(processedValue);
+            const returnStmt = new ArkReturnStmt(processedValue, this.getCurrentBlock());
             returnStmt.setOperandOriginalPositions(processedPositions);
             stmts.push(returnStmt);
             returnTypeID = processedValue.getTypeID();
         } else {
-            stmts.push(new ArkReturnVoidStmt());
+            stmts.push(new ArkReturnVoidStmt(this.getCurrentBlock()));
             returnTypeID = VoidType.getInstanceID();
         }
         if (returnTypeID !== UnknownType.getInstanceID() && this.declaringMethod.getSubSignature().getReturnTypeID() === UnknownType.getInstanceID()) {
@@ -372,7 +407,7 @@ export class ArkIRTransformer {
     }
 
     private addInvokeStmts(invokeExpr: AbstractInvokeExpr, exprPositions: FullPosition[], stmts: Stmt[]): void {
-        const invokeStmt = new ArkInvokeStmt(invokeExpr);
+        const invokeStmt = new ArkInvokeStmt(invokeExpr, this.getCurrentBlock());
         invokeStmt.setOperandOriginalPositions(exprPositions);
         stmts.push(invokeStmt);
 
@@ -449,7 +484,7 @@ export class ArkIRTransformer {
         const modifiers = typeAliasDeclaration.modifiers ? buildModifiers(typeAliasDeclaration) : 0;
         aliasType.setModifiers(modifiers);
 
-        const aliasTypeDefineStmt = new ArkAliasTypeDefineStmt(aliasTypeID, expr);
+        const aliasTypeDefineStmt = new ArkAliasTypeDefineStmt(aliasTypeID, expr, this.getCurrentBlock());
         const leftPosition = FullPosition.buildFromNode(typeAliasDeclaration.name, this.sourceFile);
         const rightPosition = FullPosition.buildFromNode(rightOp, this.sourceFile);
         const operandOriginalPositions = [leftPosition, rightPosition];
@@ -545,15 +580,10 @@ export class ArkIRTransformer {
         for (const clause of switchStatement.caseBlock.clauses) {
             if (ts.isCaseClause(clause)) {
                 const clauseStmts: Stmt[] = [];
-                let { value: clauseValue, valueOriginalPositions: clausePositions, stmts: clauseTempStmts } = this.tsNodeToValueAndStmts(clause.expression);
-                clauseTempStmts.forEach(stmt => clauseStmts.push(stmt));
+                let { value: clauseValue, positions: clausePositions } = this.tsNodeToValueAndStmtsInto(clause.expression, clauseStmts);
                 if (IRUtils.moreThanOneAddress(clauseValue)) {
-                    ({
-                        value: clauseValue,
-                        valueOriginalPositions: clausePositions,
-                        stmts: clauseTempStmts,
-                    } = this.generateAssignStmtForValue(clauseValue, clausePositions));
-                    clauseTempStmts.forEach(stmt => clauseStmts.push(stmt));
+                    ({ value: clauseValue, positions: clausePositions } =
+                        this.generateAssignStmtForValueInto(clauseValue, clausePositions, clauseStmts));
                 }
                 valueAndStmtsOfSwitchAndCases.push({
                     value: clauseValue,
@@ -568,9 +598,9 @@ export class ArkIRTransformer {
     private forStatementToStmts(forStatement: ts.ForStatement): Stmt[] {
         const stmts: Stmt[] = [];
         if (forStatement.initializer) {
-            this.tsNodeToValueAndStmts(forStatement.initializer).stmts.forEach(stmt => stmts.push(stmt));
+            this.tsNodeToValueAndStmtsInto(forStatement.initializer, stmts);
         }
-        const dummyInitializerStmt = new DummyStmt(ArkIRTransformer.DUMMY_LOOP_INITIALIZER_STMT);
+        const dummyInitializerStmt = new DummyStmt(ArkIRTransformer.DUMMY_LOOP_INITIALIZER_STMT, this.getCurrentBlock());
         stmts.push(dummyInitializerStmt);
 
         if (forStatement.condition) {
@@ -579,25 +609,20 @@ export class ArkIRTransformer {
             // The omitted condition always evaluates to true.
             const trueConstant = ValueUtil.getBooleanConstant(true);
             const conditionExpr = new ArkConditionExpr(trueConstant, trueConstant, RelationalBinaryOperator.Equality);
-            stmts.push(new ArkIfStmt(conditionExpr));
+            stmts.push(new ArkIfStmt(conditionExpr, this.getCurrentBlock()));
         }
         if (forStatement.incrementor) {
-            this.tsNodeToValueAndStmts(forStatement.incrementor).stmts.forEach(stmt => stmts.push(stmt));
+            this.tsNodeToValueAndStmtsInto(forStatement.incrementor, stmts);
         }
         return stmts;
     }
 
     private rangeForStatementToStmts(forOfStatement: ts.ForOfStatement | ts.ForInStatement): Stmt[] {
         const stmts: Stmt[] = [];
-        let { value: iterableValue, valueOriginalPositions: iterablePositions, stmts: iterableStmts } = this.tsNodeToValueAndStmts(forOfStatement.expression);
-        iterableStmts.forEach(stmt => stmts.push(stmt));
+        let { value: iterableValue, positions: iterablePositions } = this.tsNodeToValueAndStmtsInto(forOfStatement.expression, stmts);
         if (!(iterableValue instanceof Local)) {
-            ({
-                value: iterableValue,
-                valueOriginalPositions: iterablePositions,
-                stmts: iterableStmts,
-            } = this.generateAssignStmtForValue(iterableValue, iterablePositions));
-            iterableStmts.forEach(stmt => stmts.push(stmt));
+            ({ value: iterableValue, positions: iterablePositions } =
+                this.generateAssignStmtForValueInto(iterableValue, iterablePositions, stmts));
         }
         // 教训存档（实证定案，勿再常量化）：iterator/next stub 必须每循环 new 独立实例。共享实例（常量化）的断点在 ValueInference.preInfer 守卫——先推导的
         // 循环 retireWithReplacement 共享 temp 行后，跟随循环的 expr 在 preInfer 时 getMethodSignature() 物化返回真实签名（lib.es2015）→
@@ -608,24 +633,22 @@ export class ArkIRTransformer {
         const iteratorMethodSignature = new MethodSignature(0, iteratorMethodSubSignature);
         const iteratorInvokeExpr = new ArkInstanceInvokeExpr(iterableValue as Local, iteratorMethodSignature, []);
         const iteratorInvokeExprPositions = [iterablePositions[0], ...iterablePositions];
-        const {
-            value: iterator,
-            valueOriginalPositions: iteratorPositions,
-            stmts: iteratorStmts,
-        } = this.generateAssignStmtForValue(iteratorInvokeExpr, iteratorInvokeExprPositions);
-        iteratorStmts.forEach(stmt => stmts.push(stmt));
+        const { value: iterator, positions: iteratorPositions } = this.generateAssignStmtForValueInto(
+            iteratorInvokeExpr,
+            iteratorInvokeExprPositions,
+            stmts
+        );
         (iterator as Local).setTypeID(Builtin.ITERATOR_CLASS_TYPE_ID);
 
         const iteratorNextMethodSubSignature = new MethodSubSignature(Builtin.ITERATOR_NEXT, [], Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
         const nextMethodSignature = new MethodSignature(0, iteratorNextMethodSubSignature);
         const iteratorNextInvokeExpr = new ArkInstanceInvokeExpr(iterator as Local, nextMethodSignature, []);
         const iteratorNextInvokeExprPositions = [iteratorPositions[0], ...iteratorPositions];
-        const {
-            value: iteratorResult,
-            valueOriginalPositions: iteratorResultPositions,
-            stmts: iteratorResultStmts,
-        } = this.generateAssignStmtForValue(iteratorNextInvokeExpr, iteratorNextInvokeExprPositions);
-        iteratorResultStmts.forEach(stmt => stmts.push(stmt));
+        const { value: iteratorResult, positions: iteratorResultPositions } = this.generateAssignStmtForValueInto(
+            iteratorNextInvokeExpr,
+            iteratorNextInvokeExprPositions,
+            stmts
+        );
         (iteratorResult as Local).setTypeID(Builtin.ITERATOR_RESULT_CLASS_TYPE_ID);
         // Object path: the IteratorResult stub is unclear and is routed to the temp
         // canonicalizer inside the constructor — no formal interning without a model.
@@ -633,16 +656,15 @@ export class ArkIRTransformer {
             Builtin.ITERATOR_RESULT_DONE, Builtin.ITERATOR_RESULT_CLASS_SIGNATURE, BooleanType.getInstanceID(), false);
         const doneFieldRef = new ArkInstanceFieldRef(iteratorResult as Local, doneFieldSignature);
         const doneFieldRefPositions = [iteratorResultPositions[0], ...iteratorResultPositions];
-        const {
-            value: doneFlag,
-            valueOriginalPositions: doneFlagPositions,
-            stmts: doneFlagStmts,
-        } = this.generateAssignStmtForValue(doneFieldRef, doneFieldRefPositions);
-        doneFlagStmts.forEach(stmt => stmts.push(stmt));
+        const { value: doneFlag, positions: doneFlagPositions } = this.generateAssignStmtForValueInto(
+            doneFieldRef,
+            doneFieldRefPositions,
+            stmts
+        );
         (doneFlag as Local).setTypeID(BooleanType.getInstanceID());
         const conditionExpr = new ArkConditionExpr(doneFlag, ValueUtil.getBooleanConstant(true), RelationalBinaryOperator.InEquality);
         const conditionExprPositions = [doneFlagPositions[0], ...doneFlagPositions, FullPosition.DEFAULT];
-        const ifStmt = new ArkIfStmt(conditionExpr);
+        const ifStmt = new ArkIfStmt(conditionExpr, this.getCurrentBlock());
         ifStmt.setOperandOriginalPositions(conditionExprPositions);
         stmts.push(ifStmt);
 
@@ -654,12 +676,11 @@ export class ArkIRTransformer {
         );
         const valueFieldRef = new ArkInstanceFieldRef(iteratorResult as Local, valueFieldSignature);
         const valueFieldRefPositions = [iteratorResultPositions[0], ...iteratorResultPositions];
-        const {
-            value: yieldValue,
-            valueOriginalPositions: yieldValuePositions,
-            stmts: yieldValueStmts,
-        } = this.generateAssignStmtForValue(valueFieldRef, valueFieldRefPositions);
-        yieldValueStmts.forEach(stmt => stmts.push(stmt));
+        const { value: yieldValue, positions: yieldValuePositions } = this.generateAssignStmtForValueInto(
+            valueFieldRef,
+            valueFieldRefPositions,
+            stmts
+        );
 
         const castExpr = new ArkCastExpr(yieldValue, UnknownType.getInstanceID());
         const castExprPositions = [yieldValuePositions[0], ...yieldValuePositions];
@@ -671,16 +692,18 @@ export class ArkIRTransformer {
                 valueOriginalPositions: initOriPos,
                 stmts: initStmts,
             } = this.arkValueTransformer.variableDeclarationToValueAndStmts(initializerNode.declarations[0], isConst, false);
-            const assignStmt = new ArkAssignStmt(initValue, castExpr);
+            const assignStmt = new ArkAssignStmt(initValue, castExpr, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...initOriPos, ...castExprPositions]);
+            if (initStmts.length > 0) {
+                assignStmt.block?.insertBefore(assignStmt, initStmts[0]);
+            }
             stmts.push(assignStmt);
             initStmts.forEach(stmt => stmts.push(stmt));
         } else {
             // initializer maybe an expression
-            const { value: initValue, valueOriginalPositions: initOriPos, stmts: initStmts } = this.tsNodeToValueAndStmts(initializerNode);
-            const assignStmt = new ArkAssignStmt(initValue, castExpr);
+            const { value: initValue, positions: initOriPos } = this.tsNodeToValueAndStmtsInto(initializerNode, stmts);
+            const assignStmt = new ArkAssignStmt(initValue, castExpr, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions([...initOriPos, ...castExprPositions]);
-            initStmts.forEach(stmt => stmts.push(stmt));
             stmts.push(assignStmt);
         }
         return stmts;
@@ -688,7 +711,7 @@ export class ArkIRTransformer {
 
     private whileStatementToStmts(whileStatement: ts.WhileStatement): Stmt[] {
         const stmts: Stmt[] = [];
-        const dummyInitializerStmt = new DummyStmt(ArkIRTransformer.DUMMY_LOOP_INITIALIZER_STMT);
+        const dummyInitializerStmt = new DummyStmt(ArkIRTransformer.DUMMY_LOOP_INITIALIZER_STMT, this.getCurrentBlock());
         stmts.push(dummyInitializerStmt);
 
         this.processLogicalBinaryExprToStmts(whileStatement.expression).forEach(stmt => stmts.push(stmt));
@@ -741,16 +764,16 @@ export class ArkIRTransformer {
             const expr = expression as ts.BinaryExpression;
             if (expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
                 this.processLogicalBinaryExprToStmts(expr.left, depth + 1).forEach(stmt => stmts.push(stmt));
-                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_AND_SIGNAL + depth));
+                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_AND_SIGNAL + depth, this.getCurrentBlock()));
                 this.processLogicalBinaryExprToStmts(expr.right, depth + 1).forEach(stmt => stmts.push(stmt));
-                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_END + depth));
+                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_END + depth, this.getCurrentBlock()));
                 return stmts;
             }
             if (expr.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
                 this.processLogicalBinaryExprToStmts(expr.left, depth + 1).forEach(stmt => stmts.push(stmt));
-                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_OR_SIGNAL + depth));
+                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_OR_SIGNAL + depth, this.getCurrentBlock()));
                 this.processLogicalBinaryExprToStmts(expr.right, depth + 1).forEach(stmt => stmts.push(stmt));
-                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_END + depth));
+                stmts.push(new DummyStmt(ArkIRTransformer.DUMMY_IF_OPERATOR_END + depth, this.getCurrentBlock()));
                 return stmts;
             }
         }
@@ -766,12 +789,11 @@ export class ArkIRTransformer {
         } = this.arkValueTransformer.conditionToValueAndStmts(expression);
         conditionStmts.forEach(stmt => stmts.push(stmt));
         if (this.inBuilderMethod) {
-            const {
-                value: conditionLocal,
-                valueOriginalPositions: conditionLocalPositions,
-                stmts: assignConditionStmts,
-            } = this.generateAssignStmtForValue(conditionExpr, conditionExprPositions);
-            assignConditionStmts.forEach(stmt => stmts.push(stmt));
+            const { value: conditionLocal, positions: conditionLocalPositions } = this.generateAssignStmtForValueInto(
+                conditionExpr,
+                conditionExprPositions,
+                stmts
+            );
             const { stmts: createStmts } = this.arkValueTransformer.generateComponentCreationStmts(
                 COMPONENT_IF,
                 [conditionLocal],
@@ -781,7 +803,7 @@ export class ArkIRTransformer {
             createStmts.forEach(stmt => stmts.push(stmt));
             stmts.push(this.arkValueTransformer.generateBuilderIfBranch(0, conditionLocalPositions[0]));
         } else {
-            const ifStmt = new ArkIfStmt(conditionExpr as ArkConditionExpr);
+            const ifStmt = new ArkIfStmt(conditionExpr as ArkConditionExpr, this.getCurrentBlock());
             ifStmt.setOperandOriginalPositions(conditionExprPositions);
             stmts.push(ifStmt);
         }
@@ -794,12 +816,11 @@ export class ArkIRTransformer {
 
     private throwStatementToStmts(throwStatement: ts.ThrowStatement): Stmt[] {
         const stmts: Stmt[] = [];
-        const { value: throwValue, valueOriginalPositions: throwValuePositions, stmts: throwStmts } = this.tsNodeToValueAndStmts(throwStatement.expression);
-        throwStmts.forEach(stmt => stmts.push(stmt));
+        const { value: throwValue, positions: throwValuePositions } = this.tsNodeToValueAndStmtsInto(throwStatement.expression, stmts);
 
         const { value: processedValue, positions: processedPositions } = this.handleExpressionValueWithTempVarIfNeeded(throwValue, throwValuePositions, stmts);
 
-        const throwStmt = new ArkThrowStmt(processedValue);
+        const throwStmt = new ArkThrowStmt(processedValue, this.getCurrentBlock());
         throwStmt.setOperandOriginalPositions(processedPositions);
         stmts.push(throwStmt);
         return stmts;
@@ -814,7 +835,7 @@ export class ArkIRTransformer {
                 stmts: catchStmts,
             } = this.arkValueTransformer.variableDeclarationToValueAndStmts(catchClause.variableDeclaration, false, false);
             const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstanceID());
-            const assignStmt = new ArkAssignStmt(catchValue, caughtExceptionRef);
+            const assignStmt = new ArkAssignStmt(catchValue, caughtExceptionRef, this.getCurrentBlock());
             assignStmt.setOperandOriginalPositions(catchOriPos);
             stmts.push(assignStmt);
             catchStmts.forEach(stmt => stmts.push(stmt));
@@ -831,11 +852,10 @@ export class ArkIRTransformer {
 
     private newClassInExportToStmts(expression: ts.NewExpression | ts.ObjectLiteralExpression): Stmt[] {
         let stmts: Stmt[] = [];
-        let { value: rightValue, valueOriginalPositions: rightPositions, stmts: rightStmts } = this.tsNodeToValueAndStmts(expression);
-        rightStmts.forEach(stmt => stmts.push(stmt));
+        let { value: rightValue, positions: rightPositions } = this.tsNodeToValueAndStmtsInto(expression, stmts);
         let leftValue = this.arkValueTransformer.addNewLocal(DEFAULT);
         let leftPositions = rightPositions;
-        const assignStmt = new ArkAssignStmt(leftValue, rightValue);
+        const assignStmt = new ArkAssignStmt(leftValue, rightValue, this.getCurrentBlock());
         assignStmt.setOperandOriginalPositions([...leftPositions, ...rightPositions]);
         stmts.push(assignStmt);
         return stmts;
@@ -930,13 +950,13 @@ export class ArkIRTransformer {
      * returns the temp local with its position, skipping the ValueAndStmts wrapper and its
      * single-element stmts array that generateAssignStmtForValue allocates per call.
      */
-    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): { value: Local; positions: FullPosition[] } {
+    public generateAssignStmtForValueInto(value: Value, valueOriginalPositions: FullPosition[], stmts: Stmt[]): ValueInfo<Local> {
         const leftOp = this.arkValueTransformer.generateTempLocal(value.getTypeID());
         if (valueOriginalPositions.length === 0) {
             return { value: leftOp, positions: [] };
         }
         const leftOpPosition = valueOriginalPositions[0];
-        const assignStmt = new ArkAssignStmt(leftOp, value);
+        const assignStmt = new ArkAssignStmt(leftOp, value, this.getCurrentBlock());
         const operandPositions: FullPosition[] = new Array<FullPosition>(1 + valueOriginalPositions.length);
         operandPositions[0] = leftOpPosition;
         for (let i = 0; i < valueOriginalPositions.length; i++) {
@@ -955,29 +975,27 @@ export class ArkIRTransformer {
     ): Stmt[] {
         const stmts: Stmt[] = [];
         if (IRUtils.moreThanOneAddress(leftValue)) {
-            const {
-                value: tempLeftValue,
-                valueOriginalPositions: tempLeftPositions,
-                stmts: leftStmts,
-            } = this.generateAssignStmtForValue(leftValue, leftOpOriginalPositions);
-            leftStmts.forEach(stmt => stmts.push(stmt));
+            const { value: tempLeftValue, positions: tempLeftPositions } = this.generateAssignStmtForValueInto(
+                leftValue,
+                leftOpOriginalPositions,
+                stmts
+            );
             leftValue = tempLeftValue;
             leftOpOriginalPositions = tempLeftPositions;
         }
         if (IRUtils.moreThanOneAddress(rightValue)) {
-            const {
-                value: tempRightValue,
-                valueOriginalPositions: tempRightPositions,
-                stmts: rightStmts,
-            } = this.generateAssignStmtForValue(rightValue, rightOpOriginalPositions);
-            rightStmts.forEach(stmt => stmts.push(stmt));
+            const { value: tempRightValue, positions: tempRightPositions } = this.generateAssignStmtForValueInto(
+                rightValue,
+                rightOpOriginalPositions,
+                stmts
+            );
             rightValue = tempRightValue;
             rightOpOriginalPositions = tempRightPositions;
         }
 
         const conditionExpr = new ArkConditionExpr(leftValue, rightValue, RelationalBinaryOperator.Equality);
         const conditionPositions = [...leftOpOriginalPositions, ...rightOpOriginalPositions];
-        const ifStmt = new ArkIfStmt(conditionExpr);
+        const ifStmt = new ArkIfStmt(conditionExpr, this.getCurrentBlock());
         ifStmt.setOperandOriginalPositions([...conditionPositions]);
         const originPos = rightOpOriginalPositions.find(p => p !== FullPosition.DEFAULT) ?? leftOpOriginalPositions.find(p => p !== FullPosition.DEFAULT);
         if (originPos) {

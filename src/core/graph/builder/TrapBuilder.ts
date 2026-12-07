@@ -14,6 +14,7 @@
  */
 
 import { BasicBlock } from '../BasicBlock';
+import type { Cfg } from '../Cfg';
 import { ArkIRTransformer } from '../../common/ArkIRTransformer';
 import { Trap } from '../../base/Trap';
 import { ArkCaughtExceptionRef } from '../../base/Ref';
@@ -48,15 +49,22 @@ export class TrapBuilder {
     private blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>;
     private blockBuildersBeforeTry: Set<BlockBuilder>;
     private pendingFinallyPrunes: BasicBlock[][] = [];
+    private cfg: Cfg;
 
     constructor(blockBuildersBeforeTry: Set<BlockBuilder>, blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         arkIRTransformer: ArkIRTransformer,
-        basicBlockSet: Set<BasicBlock>) {
+        basicBlockSet: Set<BasicBlock>,
+        cfg: Cfg) {
         this.blockBuildersBeforeTry = blockBuildersBeforeTry;
         this.processedBlockBuildersBeforeTry = new Set();
         this.arkIRTransformer = arkIRTransformer;
         this.basicBlockSet = basicBlockSet;
         this.blockBuilderToCfgBlock = blockBuilderToCfgBlock;
+        this.cfg = cfg;
+    }
+
+    private createBlock(): BasicBlock {
+        return new BasicBlock(-1, this.cfg);
     }
 
     public buildTraps(): Trap[] {
@@ -715,10 +723,11 @@ export class TrapBuilder {
     }
 
     private assignReturnSlot(block: BasicBlock, value: Value, sourceReturn: Stmt): Local {
-        const { value: slot, stmts } = this.arkIRTransformer.generateAssignStmtForValue(value, this.returnPositions(sourceReturn));
+        const { value: slot, stmts } = this.arkIRTransformer.withBlock(block, () =>
+            this.arkIRTransformer.generateAssignStmtForValue(value, this.returnPositions(sourceReturn))
+        );
         for (const stmt of stmts) {
             this.copyOriginPosition(sourceReturn, stmt);
-            block.addStmt(stmt);
         }
         return slot as Local;
     }
@@ -768,14 +777,13 @@ export class TrapBuilder {
         if (aliveTails.length === 0) {
             return;
         }
-        const returnBlock = new BasicBlock();
-        const returnStmt = new ArkReturnStmt(slot);
+        const returnBlock = this.createBlock();
+        const returnStmt = new ArkReturnStmt(slot, returnBlock);
         this.copyOriginPosition(sourceReturn, returnStmt);
         const operandPositions = sourceReturn.getOperandOriginalPositions();
         if (operandPositions) {
             returnStmt.setOperandOriginalPositions(operandPositions);
         }
-        returnBlock.addStmt(returnStmt);
         this.basicBlockSet.add(returnBlock);
         this.linkFallThrough(aliveTails, [returnBlock]);
     }
@@ -836,15 +844,17 @@ export class TrapBuilder {
         const caughtExceptionRef = new ArkCaughtExceptionRef(UnknownType.getInstanceID());
         const {
             value: exceptionValue, stmts: exceptionAssignStmts,
-        } = this.arkIRTransformer.generateAssignStmtForValue(caughtExceptionRef, [FullPosition.DEFAULT]);
+        } = this.arkIRTransformer.withBlock(copyFinallyBfsBlocks[0], () =>
+            this.arkIRTransformer.generateAssignStmtForValue(caughtExceptionRef, [FullPosition.DEFAULT])
+        );
         copyFinallyBfsBlocks[0].addHead(exceptionAssignStmts);
         CfgBuilder.unlinkPredecessorsOfBasicBlock(copyFinallyBfsBlocks[0]);
         const fallThroughTails = this.fallThroughCopies(copiedTails, copyFinallyBfsBlocks);
         if (fallThroughTails.length === 1 && fallThroughTails[0].getSuccessors().length === 0) {
-            fallThroughTails[0].addStmt(new ArkThrowStmt(exceptionValue));
+            new ArkThrowStmt(exceptionValue, fallThroughTails[0]);
         } else if (fallThroughTails.length > 0) {
-            const join = new BasicBlock();
-            join.addStmt(new ArkThrowStmt(exceptionValue));
+            const join = this.createBlock();
+            new ArkThrowStmt(exceptionValue, join);
             this.basicBlockSet.add(join);
             this.linkFallThrough(fallThroughTails, [join]);
             copyFinallyBfsBlocks.push(join);
@@ -856,9 +866,9 @@ export class TrapBuilder {
         const sourceToTarget = new Map<BasicBlock, BasicBlock>();
         const targetBlocks: BasicBlock[] = [];
         for (const sourceBlock of sourceBlocks) {
-            const targetBlock = new BasicBlock();
+            const targetBlock = this.createBlock();
             for (const stmt of sourceBlock.getStmts()) {
-                targetBlock.addStmt(this.copyStmt(stmt)!);
+                this.copyStmt(stmt, targetBlock);
             }
             sourceToTarget.set(sourceBlock, targetBlock);
             targetBlocks.push(targetBlock);
@@ -889,33 +899,33 @@ export class TrapBuilder {
         return targetBlocks;
     }
 
-    private copyStmt(sourceStmt: Stmt): Stmt | null {
+    private copyStmt(sourceStmt: Stmt, targetBlock: BasicBlock): Stmt | null {
         if (sourceStmt instanceof ArkAssignStmt) {
-            const target = new ArkAssignStmt(sourceStmt.getLeftOp(), sourceStmt.getRightOp());
+            const target = new ArkAssignStmt(sourceStmt.getLeftOp(), sourceStmt.getRightOp(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkInvokeStmt) {
-            const target = new ArkInvokeStmt(sourceStmt.getInvokeExpr());
+            const target = new ArkInvokeStmt(sourceStmt.getInvokeExpr(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkIfStmt) {
-            const target = new ArkIfStmt(sourceStmt.getConditionExpr());
+            const target = new ArkIfStmt(sourceStmt.getConditionExpr(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkReturnStmt) {
-            const target = new ArkReturnStmt(sourceStmt.getOp());
+            const target = new ArkReturnStmt(sourceStmt.getOp(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkReturnVoidStmt) {
-            const target = new ArkReturnVoidStmt();
+            const target = new ArkReturnVoidStmt(targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkThrowStmt) {
-            const target = new ArkThrowStmt(sourceStmt.getOp());
+            const target = new ArkThrowStmt(sourceStmt.getOp(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else if (sourceStmt instanceof ArkAliasTypeDefineStmt) {
-            const target = new ArkAliasTypeDefineStmt(sourceStmt.getAliasTypeID(), sourceStmt.getAliasTypeExpr());
+            const target = new ArkAliasTypeDefineStmt(sourceStmt.getAliasTypeID(), sourceStmt.getAliasTypeExpr(), targetBlock);
             this.copyOriginPosition(sourceStmt, target);
             return target;
         } else {

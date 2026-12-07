@@ -15,7 +15,7 @@
 
 import { transfer2UnixPath } from '../../utils/pathTransfer';
 import { ClassType, forEachHeldTypeID, FunctionType, Type, UnknownType, internChild, resolveChild } from '../base/Type';
-import { MethodParameter } from './builder/ArkMethodBuilder';
+import type { MethodParameter } from './builder/ArkMethodBuilder';
 import {
     ANONYMOUS_CLASS_PREFIX,
     LEXICAL_ENV_NAME_PREFIX,
@@ -24,7 +24,7 @@ import {
     UNKNOWN_CLASS_NAME,
     UNKNOWN_NAMESPACE_NAME,
 } from '../common/Const';
-import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 import { signatureEquals } from '../common/SignatureCanonicalizer';
 import { hashCombineU32, hashString32 } from '../../utils/HashUtils';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
@@ -48,12 +48,12 @@ export class FileSignature {
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): FileSignature {
-        return SignatureCanonicalizerRegistry.getInstance().fileSigCanonicalizer.get(0)!;
+        return Registry.getInstance().fileSigCanonicalizer.get(0)!;
     }
 
     constructor(projectName: string, fileName: string) {
-        this.projectName = projectName;
-        this.fileName = transfer2UnixPath(fileName);
+        this.projectName = Registry.internString(projectName);
+        this.fileName = Registry.internString(transfer2UnixPath(fileName));
         let h = 0xdeadbeef;
         h = hashCombineU32(h, hashString32(this.projectName));
         h = hashCombineU32(h, hashString32(this.fileName));
@@ -116,7 +116,7 @@ export class NamespaceSignature {
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): NamespaceSignature {
-        return SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer.get(0)!;
+        return Registry.getInstance().namespaceSigCanonicalizer.get(0)!;
     }
 
     /**
@@ -141,14 +141,14 @@ export class NamespaceSignature {
             return h >>> 0;
         }
 
-        this.namespaceName = namespaceName;
+        this.namespaceName = Registry.internString(namespaceName);
         if (typeof declaringFileOrID === 'number') {
             this.declaringFileSigID = declaringFileOrID;
             this.declaringNamespaceSigID = typeof declaringNSOrID === 'number' ? declaringNSOrID : undefined;
             this.hashCode = computeHashCode(this.declaringFileSigID, this.namespaceName, this.declaringNamespaceSigID);
             return;
         }
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         let fileSigID: number;
         let nsSigID: number | undefined;
 
@@ -186,11 +186,11 @@ export class NamespaceSignature {
 
     /** @internal Get the formal NamespaceSigID of this signature (interning it if needed). */
     public getNamespaceSigID(): number {
-        return SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer.getExistingId(this);
+        return Registry.getInstance().namespaceSigCanonicalizer.getExistingId(this);
     }
 
     public getDeclaringFileSignature(): FileSignature {
-        const sig = SignatureCanonicalizerRegistry.getInstance().fileSigCanonicalizer.get(this.declaringFileSigID);
+        const sig = Registry.getInstance().fileSigCanonicalizer.get(this.declaringFileSigID);
         if (sig !== undefined) {
             return sig;
         }
@@ -216,7 +216,7 @@ export class NamespaceSignature {
         if (this.declaringNamespaceSigID === undefined) {
             return null;
         }
-        const sig = SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer.get(this.declaringNamespaceSigID);
+        const sig = Registry.getInstance().namespaceSigCanonicalizer.get(this.declaringNamespaceSigID);
         if (sig !== undefined) {
             return sig;
         }
@@ -299,7 +299,7 @@ export class ClassSignature {
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): ClassSignature {
-        return SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.get(0)!;
+        return Registry.getInstance().classSigCanonicalizer.get(0)!;
     }
 
     /**
@@ -316,7 +316,7 @@ export class ClassSignature {
      */
     constructor(className: string, declaringFileSigID: number, declaringNamespaceSigID?: number);
     constructor(className: string, declaringFileOrID: FileSignature | number, declaringNSOrID?: NamespaceSignature | null | number) {
-        this.className = className;
+        this.className = Registry.internString(className);
         if (typeof declaringFileOrID === 'number') {
             this.declaringFileSigID = declaringFileOrID;
             this.declaringNamespaceSigID = typeof declaringNSOrID === 'number' ? declaringNSOrID : undefined;
@@ -325,7 +325,7 @@ export class ClassSignature {
         }
         let fileSigID: number;
         let nsSigID: number | undefined;
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         // FileSignature 永不 unclear——身份根。
         const fileExistingId = reg.fileSigCanonicalizer.getExistingId(declaringFileOrID);
         if (fileExistingId !== -1) {
@@ -358,7 +358,7 @@ export class ClassSignature {
      * @returns The declaring file signature.
      */
     public getDeclaringFileSignature(): FileSignature {
-        const sig = SignatureCanonicalizerRegistry.getInstance().fileSigCanonicalizer.get(this.declaringFileSigID);
+        const sig = Registry.getInstance().fileSigCanonicalizer.get(this.declaringFileSigID);
         if (sig !== undefined) {
             return sig;
         }
@@ -375,7 +375,7 @@ export class ClassSignature {
         if (this.declaringNamespaceSigID === undefined) {
             return null;
         }
-        const sig = SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer.get(this.declaringNamespaceSigID);
+        const sig = Registry.getInstance().namespaceSigCanonicalizer.get(this.declaringNamespaceSigID);
         if (sig !== undefined) {
             return sig;
         }
@@ -454,7 +454,7 @@ export class ClassSignature {
      * ClassSignature instead.
      */
     public setClassName(className: string): void {
-        this.className = className;
+        this.className = Registry.internString(className);
         this.classTypeID = undefined;
     }
 
@@ -539,16 +539,16 @@ export class AliasClassSignature extends ClassSignature {
 
     constructor(aliasName: string, signature: ClassSignature) {
         super(signature.getClassName(), signature.getDeclaringFileSigID(), signature.getDeclaringNamespaceSigID());
-        this.aliasName = aliasName;
+        this.aliasName = Registry.internString(aliasName);
         let h = 0xdeadbeef;
         h = hashCombineU32(h, this.getDeclaringFileSigID());
-        h = hashCombineU32(h, hashString32(aliasName));
+        h = hashCombineU32(h, hashString32(this.aliasName));
         h = hashCombineU32(h, this.getDeclaringNamespaceSigID() ?? 0);
         this.aliasHashCode = h >>> 0;
         // formal 直存 + 双注册 origin model。前置：origin 必已在 formal（两个产生点
         // ——组件 pop 构建、Interface 替换——的前提都是真实类已注册）；origin model
         // 缺失时 alias 条目暂无 model（Validator M3 将暴露该形态）。
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         const aliasID = reg.classSigCanonicalizer.getOrCreateId(this);
         const originID = reg.classSigCanonicalizer.getExistingId(signature);
         if (originID !== -1) {
@@ -603,7 +603,7 @@ export class AliasClassSignature extends ClassSignature {
  * 真实方法（callgraph/ViewTree findMethod 全链路无需 fallback）。
  */
 export function internAliasMethodSignature(aliasSignature: MethodSignature, originSignature: MethodSignature): void {
-    const reg = SignatureCanonicalizerRegistry.getInstance();
+    const reg = Registry.getInstance();
     const aliasID = reg.methodSigCanonicalizer.getOrCreateId(aliasSignature);
     const originID = reg.methodSigCanonicalizer.getExistingId(originSignature);
     if (originID === -1) {
@@ -638,7 +638,7 @@ export class FieldSignature {
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): FieldSignature {
-        return SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer.get(0)!;
+        return Registry.getInstance().fieldSigCanonicalizer.get(0)!;
     }
 
     /**
@@ -667,7 +667,7 @@ export class FieldSignature {
         namespaceDeclared?: boolean,
         declaringClassTempSigID?: number
     ) {
-        this.fieldName = fieldName;
+        this.fieldName = Registry.internString(fieldName);
 
         if (typeof type === 'number') {
             this.typeID = type;
@@ -707,7 +707,7 @@ export class FieldSignature {
         this.declaringClassSigID = undefined;
         this.declaringClassTempSigID = undefined;
         this.declaringNamespaceSigID = undefined;
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         if (declaringOrID instanceof ClassSignature) {
             if (declaringOrID.isUnclear()) {
                 this.declaringClassSigID = -1;
@@ -783,7 +783,7 @@ export class FieldSignature {
         staticFlag: boolean,
         namespaceDeclared: boolean = false
     ): void {
-        this.fieldName = fieldName;
+        this.fieldName = Registry.internString(fieldName);
         if (typeof type === 'number') {
             this.typeID = type;
         } else {
@@ -796,7 +796,7 @@ export class FieldSignature {
     }
 
     public getDeclaringSignature(): BaseSignature {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         if (this.declaringClassSigID !== undefined && this.declaringClassSigID >= 0) {
             const sig = reg.classSigCanonicalizer.get(this.declaringClassSigID);
             if (sig !== undefined) {
@@ -952,7 +952,7 @@ export class MethodSubSignature {
     private staticFlag: boolean;
 
     constructor(methodName: string, parameters: MethodParameter[], returnTypeOrID: Type | number, staticFlag: boolean = false) {
-        this.methodName = methodName;
+        this.methodName = Registry.internString(methodName);
         this.parameters = parameters.length === 0 ? EMPTY_METHOD_PARAMETERS : parameters;
         this.returnTypeID = typeof returnTypeOrID === 'number' ? returnTypeOrID : internChild(returnTypeOrID);
         this.staticFlag = staticFlag;
@@ -1080,7 +1080,7 @@ export class MethodSignature {
 
     /** The canonical DEFAULT signature (formal sigID 0 in the registry). */
     public static get DEFAULT(): MethodSignature {
-        return SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer.get(0)!;
+        return Registry.getInstance().methodSigCanonicalizer.get(0)!;
     }
 
     /**
@@ -1099,7 +1099,7 @@ export class MethodSignature {
             this.declaringClassSigID = declaringClassOrID;
             this.declaringClassTempSigID = declaringClassTempSigID;
         } else {
-            const reg = SignatureCanonicalizerRegistry.getInstance();
+            const reg = Registry.getInstance();
             if (declaringClassOrID.isUnclear()) {
                 this.declaringClassSigID = -1;
                 this.declaringClassTempSigID = reg.tempClassSigCanonicalizer.register(declaringClassOrID);
@@ -1136,7 +1136,7 @@ export class MethodSignature {
      * @returns The declaring class signature.
      */
     public getDeclaringClassSignature(): ClassSignature {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const reg = Registry.getInstance();
         if (this.declaringClassSigID >= 0) {
             const sig = reg.classSigCanonicalizer.get(this.declaringClassSigID);
             if (sig !== undefined) {
@@ -1199,7 +1199,7 @@ export class MethodSignature {
     }
 
     public getFunctionType(): FunctionType {
-        return SignatureCanonicalizerRegistry.getInstance().getTypeById(this.getFunctionTypeID()) as FunctionType;
+        return Registry.getInstance().getTypeById(this.getFunctionTypeID()) as FunctionType;
     }
 
     public getReturnType(): Type {
@@ -1269,7 +1269,7 @@ export class LocalSignature {
     private declaringMethodSignature: MethodSignature;
 
     constructor(name: string, declaringMethodSignature: MethodSignature) {
-        this.name = name;
+        this.name = Registry.internString(name);
         this.declaringMethodSignature = declaringMethodSignature;
     }
 
@@ -1291,7 +1291,7 @@ export class AliasTypeSignature {
     private declaringMethodSignature: MethodSignature;
 
     constructor(name: string, declaringMethodSignature: MethodSignature) {
-        this.name = name;
+        this.name = Registry.internString(name);
         this.declaringMethodSignature = declaringMethodSignature;
     }
 
