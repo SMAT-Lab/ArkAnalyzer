@@ -569,7 +569,7 @@ export class ModuleBuilder {
                 // interrupted install) makes realpathSync throw ENOENT. Skip just this entry
                 // instead of aborting the whole module discovery.
                 let realPath: string;
-                try{
+                try {
                     realPath = fs.realpathSync(entryPath);
                 } catch (error) {
                     logger.warn(`Skip unresolvable oh_modules entry: ${entryPath}`, error);
@@ -753,7 +753,8 @@ export class ModuleBuilder {
      * @param overrideDependencyMap - Optional project-level overrideDependencyMap (alias -> override path).
      * @returns The target ArkModule if resolved, undefined otherwise.
      */
-    private resolveDepModule(
+    private resolveDepModule
+    (
         alias: string,
         depValue: string,
         scopeModulePath: string,
