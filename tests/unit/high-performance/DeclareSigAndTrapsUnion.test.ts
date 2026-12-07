@@ -55,7 +55,7 @@ describe('declareSigIDs / traps union storage', () => {
         method.setDeclareSignatures(MethodSignature.DEFAULT);
         const id = method.getId();
 
-        (method as unknown as Record<string, unknown>)['declareSigIDs'] = [id];
+        (method as unknown as Record<string, unknown>).declareSigIDs = [id];
         method.compactOccupiedMemory();
         expect(rawField(method, 'declareSigIDs')).toBe(id);
     });
@@ -77,7 +77,7 @@ describe('declareSigIDs / traps union storage', () => {
         const body = new ArkBody(new Set(), new Cfg());
         expect(body.getTraps()).toBeUndefined();
 
-        (body as unknown as Record<string, unknown>)['traps'] = [trap];
+        (body as unknown as Record<string, unknown>).traps = [trap];
         body.compactOccupiedMemory();
         expect(rawField(body, 'traps')).toBe(trap);
     });

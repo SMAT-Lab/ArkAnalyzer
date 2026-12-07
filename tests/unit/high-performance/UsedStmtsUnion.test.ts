@@ -18,7 +18,7 @@ import { ArkReturnVoidStmt, GlobalRef, Local } from '../../../src';
 import { EMPTY_STMTS } from '../../../src/core/base/Value';
 
 function rawUsedStmts(value: Local | GlobalRef): unknown {
-    return (value as unknown as Record<string, unknown>)['_usedStmts'];
+    return (value as unknown as Record<string, unknown>)._usedStmts;
 }
 
 describe('usedStmts single-entry union storage', () => {

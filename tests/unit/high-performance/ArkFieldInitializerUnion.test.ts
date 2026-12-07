@@ -19,7 +19,7 @@ import { ArkReturnVoidStmt } from '../../../src/core/base/Stmt';
 import { EMPTY_STMTS } from '../../../src/core/base/Value';
 
 function rawInitializer(field: ArkField): unknown {
-    return (field as unknown as Record<string, unknown>)['initializer'];
+    return (field as unknown as Record<string, unknown>).initializer;
 }
 
 describe('ArkField initializer single-entry union storage', () => {

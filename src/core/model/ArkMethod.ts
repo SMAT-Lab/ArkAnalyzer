@@ -461,7 +461,13 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal Set the formal MethodSigIDs of the declaration signatures directly. IDs must already be interned. */
     public setDeclareSigIDs(sigIDs: number[]): void {
-        this.declareSigIDs = sigIDs.length === 0 ? undefined : sigIDs.length === 1 ? sigIDs[0] : [...sigIDs];
+        if (sigIDs.length === 0) {
+            this.declareSigIDs = undefined;
+        } else if (sigIDs.length === 1) {
+            this.declareSigIDs = sigIDs[0];
+        } else {
+            this.declareSigIDs = [...sigIDs];
+        }
     }
 
     /**
@@ -530,7 +536,13 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         for (const sig of sigList) {
             ids.push(canonicalizer.getOrCreateId(sig));
         }
-        this.declareSigIDs = ids.length === 0 ? undefined : ids.length === 1 ? ids[0] : ids;
+        if (ids.length === 0) {
+            this.declareSigIDs = undefined;
+        } else if (ids.length === 1) {
+            this.declareSigIDs = ids[0];
+        } else {
+            this.declareSigIDs = ids;
+        }
     }
 
     /**
@@ -957,7 +969,13 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     public compactOccupiedMemory(): void {
         const declareSigIDs = this.declareSigIDs;
         if (declareSigIDs !== undefined && Array.isArray(declareSigIDs)) {
-            this.declareSigIDs = declareSigIDs.length === 0 ? undefined : declareSigIDs.length === 1 ? declareSigIDs[0] : declareSigIDs.slice();
+            if (declareSigIDs.length === 0) {
+                this.declareSigIDs = undefined;
+            } else if (declareSigIDs.length === 1) {
+                this.declareSigIDs = declareSigIDs[0];
+            } else {
+                this.declareSigIDs = declareSigIDs.slice();
+            }
         }
         this.getBody()?.compactOccupiedMemory();
     }

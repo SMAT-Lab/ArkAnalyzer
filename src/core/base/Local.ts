@@ -28,6 +28,12 @@ import { TypeUtils } from '../../utils/TypeUtils';
 import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 
 /**
+ * Shared frozen empty Local list, used by `ArkPhiExpr` when it has no arguments.
+ * Frozen: any mutation attempt throws instead of leaking into every consumer.
+ */
+export const EMPTY_LOCALS: Local[] = Object.freeze([]) as unknown as Local[];
+
+/**
  * @category core/base
  */
 export class Local implements Value, ArkExport {
@@ -47,7 +53,6 @@ export class Local implements Value, ArkExport {
         this.name = Registry.internString(name);
         this.originalValue = null;
         this.declaringStmt = null;
-        this._usedStmts = undefined;
         if (typeOrID === undefined) {
             return;
         }

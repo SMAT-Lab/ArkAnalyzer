@@ -51,23 +51,12 @@ export class Cfg {
      */
     public getStmtToBlock(): Map<Stmt, BasicBlock> {
         const stmtToBlock = new Map<Stmt, BasicBlock>();
-
-        const current = this.blocks;
-        if (current === undefined) {
-            return stmtToBlock;
-        }
-        if (current instanceof BasicBlock) {
-            for (const stmt of current.getStmts()) {
-                stmtToBlock.set(stmt, current);
+        this.forEachBlock(block => {
+            const stmts = block.getStmts();
+            for (let i = 0; i < stmts.length; i++) {
+                stmtToBlock.set(stmts[i], block);
             }
-        } else {
-            for (const block of current) {
-                for (const stmt of block.getStmts()) {
-                    stmtToBlock.set(stmt, block);
-                }
-            }
-        }
-
+        });
         return stmtToBlock;
     }
 
@@ -160,32 +149,14 @@ export class Cfg {
      * @internal Registers a block that is already bound to this CFG.
      */
     public registerBlock(block: BasicBlock): void {
-        const current = this.blocks;
-        if (current === undefined) {
-            this.blocks = block;
-        } else if (current instanceof BasicBlock) {
-            if (current !== block) {
-                this.blocks = new Set([current, block]);
-            }
-        } else {
-            current.add(block);
-        }
+        this.blocks = this.withAddedBlock(this.blocks, block);
     }
 
     /**
      * @deprecated Pass the owning CFG to the {@link BasicBlock} constructor; blocks are registered automatically.
      */
     public addBlock(block: BasicBlock): void {
-        const current = this.blocks;
-        if (current === undefined) {
-            this.blocks = block;
-        } else if (current instanceof BasicBlock) {
-            if (current !== block) {
-                this.blocks = new Set([current, block]);
-            }
-        } else {
-            current.add(block);
-        }
+        this.blocks = this.withAddedBlock(this.blocks, block);
         block.setCfg(this);
 
         for (const stmt of block.getStmts()) {
@@ -200,21 +171,43 @@ export class Cfg {
      * @param _resetStmtToBlock Deprecated and ignored.
      */
     public setBlocks(blocks: Set<BasicBlock>, _resetStmtToBlock: boolean = true): void {
-        if (blocks.size === 0) {
-            this.blocks = undefined;
-        } else if (blocks.size === 1) {
-            this.blocks = blocks.values().next().value as BasicBlock;
-            if (this.blocks.getCfg() !== this) {
-                this.blocks.setCfg(this);
+        this.blocks = this.normalizeBlockSet(blocks);
+        this.forEachBlock(block => {
+            if (block.getCfg() !== this) {
+                block.setCfg(this);
             }
-        } else {
-            this.blocks = blocks;
-            for (const block of this.blocks) {
-                if (block.getCfg() !== this) {
-                    block.setCfg(this);
-                }
-            }
+        });
+    }
+
+    /** 返回把 block 加入存储后的新值（undefined → 单值、单值 → Set、Set → add）。不会直接写入 blocks 字段，调用方必须赋回才生效。 */
+    private withAddedBlock(store: BasicBlock | Set<BasicBlock> | undefined, block: BasicBlock): BasicBlock | Set<BasicBlock> {
+        if (store === undefined) {
+            return block;
         }
+        if (store instanceof BasicBlock) {
+            return store === block ? store : new Set([store, block]);
+        }
+        store.add(block);
+        return store;
+    }
+
+    /** 将 Set 收敛为最省存储形态：0 个 → undefined、1 个 → 单值、多个 → Set。 */
+    private normalizeBlockSet(blocks: Set<BasicBlock>): BasicBlock | Set<BasicBlock> | undefined {
+        if (blocks.size === 0) {
+            return undefined;
+        }
+        if (blocks.size === 1) {
+            return blocks.values().next().value as BasicBlock;
+        }
+        return blocks;
+    }
+
+    /** 将 blocks 的紧凑存储（undefined / 单值 / Set）物化为 Set 返回；undefined 返回新的空 Set，单值返回只含该 block 的 Set。 */
+    private toBlockSet(store: BasicBlock | Set<BasicBlock> | undefined): Set<BasicBlock> {
+        if (store === undefined) {
+            return new Set();
+        }
+        return store instanceof BasicBlock ? new Set([store]) : store;
     }
 
     public getBlockSize(): number {
@@ -255,11 +248,7 @@ export class Cfg {
      * @deprecated Prefer {@link forEachBlock} or {@link getBlockSize} to avoid materializing a Set.
      */
     public getBlocks(): Set<BasicBlock> {
-        const blocks = this.blocks;
-        if (blocks === undefined) {
-            return new Set();
-        }
-        return blocks instanceof BasicBlock ? new Set([blocks]) : blocks;
+        return this.toBlockSet(this.blocks);
     }
 
     public getStartingBlock(): BasicBlock | undefined {

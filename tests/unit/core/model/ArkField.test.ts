@@ -66,5 +66,3 @@ describe('ArkField Source Code and Position Test', () => {
         assert.isNull(field);
     });
 });
-
-

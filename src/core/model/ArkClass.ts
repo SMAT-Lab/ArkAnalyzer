@@ -816,15 +816,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
                 });
             }
         } finally {
-            forEachMethodDepth = depth;
-            if (forEachMethodOverflow[depth] !== undefined) {
-                forEachMethodOverflow[depth] = undefined;
-            }
-            const nullMethod = null as unknown as ArkMethod;
-            for (let i = base; i < forEachMethodSeenTop; i++) {
-                forEachMethodSeenScratch[i] = nullMethod;
-            }
-            forEachMethodSeenTop = base;
+            ArkClass.resetWalkScratch(base, depth);
         }
     }
 
@@ -837,55 +829,70 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      */
     public forEachNestedMethodOf(outerMethodName: string, callback: (method: ArkMethod) => boolean): void {
         const suffix = NAME_DELIMITER + outerMethodName;
-        const canonicalizer = this.registry.methodSigCanonicalizer;
         const base = forEachMethodSeenTop;
         const depth = forEachMethodDepth++;
         try {
-            let stop = false;
-            for (let pass = 0; pass < 2 && !stop; pass++) {
-                const index = pass === 0 ? this.methodNameIndex : this.staticMethodNameIndex;
-                if (index === undefined) {
-                    continue;
-                }
-                for (const name of index.keys()) {
-                    if (!name.startsWith(NAME_PREFIX) || !name.endsWith(suffix)) {
-                        continue;
-                    }
-                    const value = index.get(name)!;
-                    if (Array.isArray(value)) {
-                        for (let i = 0; i < value.length; i++) {
-                            const m = canonicalizer.getModel(value[i]);
-                            if (m !== undefined && !m.isGenerated() && !markSeen(base, depth, m)) {
-                                if (!callback(m)) {
-                                    stop = true;
-                                    break;
-                                }
-                            }
-                        }
-                    } else {
-                        const m = canonicalizer.getModel(value);
-                        if (m !== undefined && !m.isGenerated() && !markSeen(base, depth, m)) {
-                            if (!callback(m)) {
-                                stop = true;
-                            }
-                        }
-                    }
-                    if (stop) {
-                        break;
-                    }
-                }
+            if (this.walkNestedMethodIndex(this.methodNameIndex, suffix, base, depth, callback)) {
+                return;
             }
+            this.walkNestedMethodIndex(this.staticMethodNameIndex, suffix, base, depth, callback);
         } finally {
-            forEachMethodDepth = depth;
-            if (forEachMethodOverflow[depth] !== undefined) {
-                forEachMethodOverflow[depth] = undefined;
-            }
-            const nullMethod = null as unknown as ArkMethod;
-            for (let i = base; i < forEachMethodSeenTop; i++) {
-                forEachMethodSeenScratch[i] = nullMethod;
-            }
-            forEachMethodSeenTop = base;
+            ArkClass.resetWalkScratch(base, depth);
         }
+    }
+
+    private walkNestedMethodIndex(
+        index: MethodNameIndex | undefined,
+        suffix: string,
+        base: number,
+        depth: number,
+        callback: (method: ArkMethod) => boolean
+    ): boolean {
+        if (index === undefined) {
+            return false;
+        }
+        for (const name of index.keys()) {
+            if (!name.startsWith(NAME_PREFIX) || !name.endsWith(suffix)) {
+                continue;
+            }
+            const value = index.get(name)!;
+            const stop = Array.isArray(value)
+                ? this.walkNestedMethodIDs(value, base, depth, callback)
+                : this.walkNestedMethodID(value, base, depth, callback);
+            if (stop) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private walkNestedMethodIDs(ids: number[], base: number, depth: number, callback: (method: ArkMethod) => boolean): boolean {
+        for (let i = 0; i < ids.length; i++) {
+            if (this.walkNestedMethodID(ids[i], base, depth, callback)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private walkNestedMethodID(id: number, base: number, depth: number, callback: (method: ArkMethod) => boolean): boolean {
+        const m = this.registry.methodSigCanonicalizer.getModel(id);
+        if (m === undefined || m.isGenerated() || markSeen(base, depth, m)) {
+            return false;
+        }
+        return !callback(m);
+    }
+
+    private static resetWalkScratch(base: number, depth: number): void {
+        forEachMethodDepth = depth;
+        if (forEachMethodOverflow[depth] !== undefined) {
+            forEachMethodOverflow[depth] = undefined;
+        }
+        const nullMethod = null as unknown as ArkMethod;
+        for (let i = base; i < forEachMethodSeenTop; i++) {
+            forEachMethodSeenScratch[i] = nullMethod;
+        }
+        forEachMethodSeenTop = base;
     }
 
     public getMethod(methodSignature: MethodSignature): ArkMethod | null {
@@ -1387,34 +1394,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * instance method in place. Returns true if replaced.
      */
     private replaceTopMethodSigIDByMatch(newMethod: ArkMethod): boolean {
-        const index = this.methodNameIndex;
-        if (!index) {
-            return false;
-        }
-        const reg = this.registry;
-        const newSig = newMethod.getSignature();
-        const newID = newMethod.getMethodSigID() ?? newMethod.getDeclareSigIDs()?.[0];
-        if (newID === undefined) {
-            return false;
-        }
-        for (const [name, value] of index) {
-            if (Array.isArray(value)) {
-                for (let i = 0; i < value.length; i++) {
-                    const m = reg.methodSigCanonicalizer.getModel(value[i]);
-                    if (m && m.getSignature().isMatch(newSig)) {
-                        value[i] = newID;
-                        return true;
-                    }
-                }
-            } else {
-                const m = reg.methodSigCanonicalizer.getModel(value);
-                if (m && m.getSignature().isMatch(newSig)) {
-                    index.set(name, newID);
-                    return true;
-                }
-            }
-        }
-        return false;
+        return this.replaceMethodSigIDByMatchIn(this.methodNameIndex, newMethod);
     }
 
     /**
@@ -1422,84 +1402,92 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * static method in place. Returns true if replaced.
      */
     private replaceTopStaticMethodSigIDByMatch(newMethod: ArkMethod): boolean {
-        const index = this.staticMethodNameIndex;
-        if (!index) {
+        return this.replaceMethodSigIDByMatchIn(this.staticMethodNameIndex, newMethod);
+    }
+
+    private replaceMethodSigIDByMatchIn(index: MethodNameIndex | undefined, newMethod: ArkMethod): boolean {
+        if (index === undefined) {
             return false;
         }
-        const reg = this.registry;
         const newSig = newMethod.getSignature();
         const newID = newMethod.getMethodSigID() ?? newMethod.getDeclareSigIDs()?.[0];
         if (newID === undefined) {
             return false;
         }
         for (const [name, value] of index) {
-            if (Array.isArray(value)) {
-                for (let i = 0; i < value.length; i++) {
-                    const m = reg.methodSigCanonicalizer.getModel(value[i]);
-                    if (m && m.getSignature().isMatch(newSig)) {
-                        value[i] = newID;
-                        return true;
-                    }
-                }
-            } else {
-                const m = reg.methodSigCanonicalizer.getModel(value);
+            if (this.replaceIndexEntrySigID(index, name, value, newSig, newID)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private replaceIndexEntrySigID(
+        index: MethodNameIndex,
+        name: string,
+        value: number | number[],
+        newSig: MethodSignature,
+        newID: number
+    ): boolean {
+        const canonicalizer = this.registry.methodSigCanonicalizer;
+        if (Array.isArray(value)) {
+            for (let i = 0; i < value.length; i++) {
+                const m = canonicalizer.getModel(value[i]);
                 if (m && m.getSignature().isMatch(newSig)) {
-                    index.set(name, newID);
+                    value[i] = newID;
                     return true;
                 }
             }
+            return false;
+        }
+        const m = canonicalizer.getModel(value);
+        if (m && m.getSignature().isMatch(newSig)) {
+            index.set(name, newID);
+            return true;
         }
         return false;
     }
 
     /** @internal Removes the SigID of one instance method from the index (exact ID match). Returns true if it was held. */
     private removeTopMethodSigID(id: number): boolean {
-        const index = this.methodNameIndex;
-        if (!index) {
+        return this.removeMethodSigIDFrom(this.methodNameIndex, id);
+    }
+
+    /** @internal Removes the SigID of one static method from the index (exact ID match). Returns true if it was held. */
+    private removeTopStaticMethodSigID(id: number): boolean {
+        return this.removeMethodSigIDFrom(this.staticMethodNameIndex, id);
+    }
+
+    private removeMethodSigIDFrom(index: MethodNameIndex | undefined, id: number): boolean {
+        if (index === undefined) {
             return false;
         }
         for (const [name, value] of index) {
-            if (Array.isArray(value)) {
-                const i = value.indexOf(id);
-                if (i >= 0) {
-                    if (value.length === 1) {
-                        index.delete(name);
-                    } else {
-                        value.splice(i, 1);
-                    }
-                    return true;
-                }
-            } else if (value === id) {
-                index.delete(name);
+            if (this.removeIndexEntrySigID(index, name, value, id)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** @internal Removes the SigID of one static method from the index (exact ID match). Returns true if it was held. */
-    private removeTopStaticMethodSigID(id: number): boolean {
-        const index = this.staticMethodNameIndex;
-        if (!index) {
+    private removeIndexEntrySigID(index: MethodNameIndex, name: string, value: number | number[], id: number): boolean {
+        if (Array.isArray(value)) {
+            const i = value.indexOf(id);
+            if (i < 0) {
+                return false;
+            }
+            if (value.length === 1) {
+                index.delete(name);
+            } else {
+                value.splice(i, 1);
+            }
+            return true;
+        }
+        if (value !== id) {
             return false;
         }
-        for (const [name, value] of index) {
-            if (Array.isArray(value)) {
-                const i = value.indexOf(id);
-                if (i >= 0) {
-                    if (value.length === 1) {
-                        index.delete(name);
-                    } else {
-                        value.splice(i, 1);
-                    }
-                    return true;
-                }
-            } else if (value === id) {
-                index.delete(name);
-                return true;
-            }
-        }
-        return false;
+        index.delete(name);
+        return true;
     }
 
     // --- Instance field SigID index ---

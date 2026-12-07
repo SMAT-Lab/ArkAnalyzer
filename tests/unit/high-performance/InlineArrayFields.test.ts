@@ -24,19 +24,19 @@ function rawField(target: object, key: string): unknown {
 describe('inline single-element arrays', () => {
     it('invoke args store a single argument inline and expose count/index APIs', () => {
         const expr = new ArkStaticInvokeExpr(MethodSignature.DEFAULT, []);
-        expect(expr.getArgCount()).toBe(0);
+        expect(expr.getArgsLength()).toBe(0);
         expect(expr.getArgs().length).toBe(0);
 
         const a = new Local('a');
         expr.setArgs([a]);
         expect(rawField(expr, 'args')).toBe(a);
-        expect(expr.getArgCount()).toBe(1);
+        expect(expr.getArgsLength()).toBe(1);
         expect(expr.getArg(0)).toBe(a);
         expect(expr.getArg(1)).toBeUndefined();
 
         expr.setArgs([a, new Local('b')]);
         expect(Array.isArray(rawField(expr, 'args'))).toBe(true);
-        expect(expr.getArgCount()).toBe(2);
+        expect(expr.getArgsLength()).toBe(2);
         expect(expr.getArg(2)).toBeUndefined();
     });
 

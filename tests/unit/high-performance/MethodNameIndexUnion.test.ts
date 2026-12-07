@@ -59,7 +59,7 @@ describe('methodNameIndex single-entry union storage', () => {
         const method = new ArkMethod(arkClass.getClassSigID(), makeSig(arkClass, 'single'));
         arkClass.addMethod(method);
 
-        const index = (arkClass as unknown as Record<string, unknown>)['methodNameIndex'] as Map<string, number[] | number>;
+        const index = (arkClass as unknown as Record<string, unknown>).methodNameIndex as Map<string, number[] | number>;
         expect(index.get('single')).toBe(method.getMethodSigID());
         expect(indexIDs(arkClass.getMethodNameIndex(), 'single')).toEqual([method.getMethodSigID()]);
     });
@@ -72,7 +72,7 @@ describe('methodNameIndex single-entry union storage', () => {
         arkClass.addMethod(first);
         arkClass.addMethod(second);
 
-        const index = (arkClass as unknown as Record<string, unknown>)['methodNameIndex'] as Map<string, number[] | number>;
+        const index = (arkClass as unknown as Record<string, unknown>).methodNameIndex as Map<string, number[] | number>;
         const value = index.get('overloaded');
         expect(Array.isArray(value)).toBe(true);
         expect(indexIDs(arkClass.getMethodNameIndex(), 'overloaded')).toEqual([first.getMethodSigID(), second.getMethodSigID()]);
@@ -85,7 +85,7 @@ describe('methodNameIndex single-entry union storage', () => {
         method.addModifier(ModifierType.STATIC);
         arkClass.addMethod(method);
 
-        const index = (arkClass as unknown as Record<string, unknown>)['staticMethodNameIndex'] as Map<string, number[] | number>;
+        const index = (arkClass as unknown as Record<string, unknown>).staticMethodNameIndex as Map<string, number[] | number>;
         expect(index.get('staticSingle')).toBe(method.getMethodSigID());
         expect(indexIDs(arkClass.getStaticMethodNameIndex(), 'staticSingle')).toEqual([method.getMethodSigID()]);
     });

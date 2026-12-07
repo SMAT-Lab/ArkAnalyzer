@@ -2397,7 +2397,13 @@ export class LexicalEnvType extends Type {
                 this.tempSigID = reg.tempMethodSigCanonicalizer.register(nestedMethod);
             }
         }
-        this.closures = closures === undefined || closures.length === 0 ? [] : closures.length === 1 ? closures[0] : closures;
+        if (closures === undefined || closures.length === 0) {
+            this.closures = [];
+        } else if (closures.length === 1) {
+            this.closures = closures[0];
+        } else {
+            this.closures = closures;
+        }
         this.identitySigKey = this.tempSigID !== undefined ? -this.tempSigID - 1 : this.nestedMethodSigID;
         this.hashCode = hashCombineU32(this.hashCode, this.identitySigKey);
     }

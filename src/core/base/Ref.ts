@@ -660,7 +660,6 @@ export class GlobalRef extends AbstractRef {
         super();
         this.name = Registry.internString(name);
         this.ref = ref ?? null;
-        this._usedStmts = undefined;
     }
 
     public getName(): string {

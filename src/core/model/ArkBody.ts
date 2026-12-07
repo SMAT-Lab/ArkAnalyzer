@@ -39,7 +39,17 @@ export class ArkBody {
         }
         this.locals = new Map<string, Local>();
         locals.forEach(local => this.locals.set(local.getName(), local));
-        this.traps = traps === undefined ? undefined : Array.isArray(traps) ? (traps.length === 0 ? undefined : traps.length === 1 ? traps[0] : traps) : traps;
+        if (traps === undefined) {
+            this.traps = undefined;
+        } else if (!Array.isArray(traps)) {
+            this.traps = traps;
+        } else if (traps.length === 0) {
+            this.traps = undefined;
+        } else if (traps.length === 1) {
+            this.traps = traps[0];
+        } else {
+            this.traps = traps;
+        }
     }
 
     public getLocals(): Map<string, Local> {
@@ -82,7 +92,13 @@ export class ArkBody {
                 for (const trap of traps) {
                     trap.compactOccupiedMemory();
                 }
-                this.traps = traps.length === 0 ? undefined : traps.length === 1 ? traps[0] : traps.slice();
+                if (traps.length === 0) {
+                    this.traps = undefined;
+                } else if (traps.length === 1) {
+                    this.traps = traps[0];
+                } else {
+                    this.traps = traps.slice();
+                }
             } else {
                 traps.compactOccupiedMemory();
             }

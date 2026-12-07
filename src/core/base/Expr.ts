@@ -18,7 +18,7 @@ import { BasicBlock } from '../graph/BasicBlock';
 import { MethodSignature } from '../model/ArkSignature';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import { SdkUtils } from '../common/SdkUtils';
-import { Local } from './Local';
+import { EMPTY_LOCALS, Local } from './Local';
 import {
     AliasType,
     AnyType,
@@ -113,7 +113,13 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
         this.invokeFullPosition = undefined;
-        this.args = args.length === 0 ? EMPTY_VALUES : args.length === 1 ? args[0] : args;
+        if (args.length === 0) {
+            this.args = EMPTY_VALUES;
+        } else if (args.length === 1) {
+            this.args = args[0];
+        } else {
+            this.args = args;
+        }
         if (realGenericArgs !== undefined) {
             if (typeof realGenericArgs[0] === 'number') {
                 this.realGenericTypeIDs = [...(realGenericArgs as number[])];
@@ -232,7 +238,7 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     }
 
     /** @internal Number of arguments without materializing a single-argument array. */
-    public getArgCount(): number {
+    public getArgsLength(): number {
         const args = this.args;
         return Array.isArray(args) ? args.length : 1;
     }
@@ -265,7 +271,13 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     }
 
     public setArgs(newArgs: Value[]): void {
-        this.args = newArgs.length === 0 ? EMPTY_VALUES : newArgs.length === 1 ? newArgs[0] : newArgs;
+        if (newArgs.length === 0) {
+            this.args = EMPTY_VALUES;
+        } else if (newArgs.length === 1) {
+            this.args = newArgs[0];
+        } else {
+            this.args = newArgs;
+        }
     }
 
     /** @internal Replaces one argument in place, promoting the inline single entry when needed. */
@@ -1383,15 +1395,13 @@ export class ArkCastExpr extends AbstractExpr {
     }
 }
 
-const EMPTY_PHI_ARGS: Local[] = Object.freeze([]) as unknown as Local[];
-
 export class ArkPhiExpr extends AbstractExpr {
     private args: Local[];
     private argToBlock: Map<Local, BasicBlock>;
 
     constructor() {
         super();
-        this.args = EMPTY_PHI_ARGS;
+        this.args = EMPTY_LOCALS;
         this.argToBlock = new Map();
     }
 
@@ -1408,7 +1418,7 @@ export class ArkPhiExpr extends AbstractExpr {
     }
 
     public setArgs(args: Local[]): void {
-        this.args = args.length === 0 ? EMPTY_PHI_ARGS : args;
+        this.args = args.length === 0 ? EMPTY_LOCALS : args;
     }
 
     public getArgToBlock(): Map<Local, BasicBlock> {

@@ -18,7 +18,7 @@ import { BasicBlock, Cfg } from '../../../src';
 import { EMPTY_STMTS } from '../../../src/core/base/Value';
 
 function rawBlocks(cfg: Cfg): unknown {
-    return (cfg as unknown as Record<string, unknown>)['blocks'];
+    return (cfg as unknown as Record<string, unknown>).blocks;
 }
 
 describe('Cfg blocks single-entry union storage', () => {

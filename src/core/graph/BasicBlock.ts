@@ -240,11 +240,7 @@ export class BasicBlock {
     ```
      */
     public getSuccessors(): BasicBlock[] {
-        const successors = this.successorBlocks;
-        if (successors === undefined) {
-            return EMPTY_BLOCKS;
-        }
-        return Array.isArray(successors) ? successors : [successors];
+        return this.toBlocks(this.successorBlocks, EMPTY_BLOCKS);
     }
 
     /**
@@ -252,73 +248,34 @@ export class BasicBlock {
      * @returns An array of basic blocks.
      */
     public getPredecessors(): BasicBlock[] {
-        const predecessors = this.predecessorBlocks;
-        if (predecessors === undefined) {
-            return EMPTY_BLOCKS;
-        }
-        return Array.isArray(predecessors) ? predecessors : [predecessors];
+        return this.toBlocks(this.predecessorBlocks, EMPTY_BLOCKS);
     }
 
     public addPredecessorBlock(block: BasicBlock): void {
-        const current = this.predecessorBlocks;
-        if (current === undefined) {
-            this.predecessorBlocks = block;
-        } else if (Array.isArray(current)) {
-            current.push(block);
-        } else {
-            this.predecessorBlocks = [current, block];
-        }
+        this.predecessorBlocks = this.withAppendedBlock(this.predecessorBlocks, block);
     }
 
     public addPredecessorBlocks(blocks: BasicBlock[]): void {
-        if (blocks.length === 0) {
-            return;
-        }
-        const current = this.predecessorBlocks;
-        if (current === undefined) {
-            this.predecessorBlocks = blocks.length === 1 ? blocks[0] : blocks.slice();
-        } else if (Array.isArray(current)) {
-            current.push(...blocks);
-        } else {
-            this.predecessorBlocks = [current, ...blocks];
+        for (let i = 0; i < blocks.length; i++) {
+            this.predecessorBlocks = this.withAppendedBlock(this.predecessorBlocks, blocks[i]);
         }
     }
 
     public setPredecessorBlock(idx: number, block: BasicBlock): boolean {
-        const current = this.predecessorBlocks;
-        if (current === undefined) {
+        const next = this.withBlockAt(this.predecessorBlocks, idx, block);
+        if (next === null) {
             return false;
         }
-        if (Array.isArray(current)) {
-            if (idx < 0 || idx >= current.length) {
-                return false;
-            }
-            current[idx] = block;
-            return true;
-        }
-        if (idx !== 0) {
-            return false;
-        }
-        this.predecessorBlocks = block;
+        this.predecessorBlocks = next;
         return true;
     }
 
     public setSuccessorBlock(idx: number, block: BasicBlock): boolean {
-        const current = this.successorBlocks;
-        if (current === undefined) {
+        const next = this.withBlockAt(this.successorBlocks, idx, block);
+        if (next === null) {
             return false;
         }
-        if (Array.isArray(current)) {
-            if (idx < 0 || idx >= current.length) {
-                return false;
-            }
-            current[idx] = block;
-            return true;
-        }
-        if (idx !== 0) {
-            return false;
-        }
-        this.successorBlocks = block;
+        this.successorBlocks = next;
         return true;
     }
 
@@ -331,16 +288,10 @@ export class BasicBlock {
 
     // Temp just for SSA
     public addSuccessorBlock(block: BasicBlock): void {
-        const current = this.successorBlocks;
-        if (current === undefined) {
-            this.successorBlocks = block;
-        } else if (Array.isArray(current)) {
-            current.push(block);
-        } else {
-            this.successorBlocks = [current, block];
-        }
+        this.successorBlocks = this.withAppendedBlock(this.successorBlocks, block);
     }
 
+    /** 将 block 插入后继列表的最前面（单值会升级为数组），直接写回 successorBlocks 字段。*/
     public prependSuccessorBlock(block: BasicBlock): void {
         const current = this.successorBlocks;
         if (current === undefined) {
@@ -355,76 +306,38 @@ export class BasicBlock {
     public replacePredecessors(deleteCount: number, blocks: BasicBlock[]): void {
         const current = this.predecessorBlocks;
         if (current === undefined) {
-            if (blocks.length === 0) {
-                return;
-            }
-            this.storePredecessorBlocks(blocks.slice());
+            this.predecessorBlocks = blocks.length === 0 ? undefined : this.normalizeBlockStore(blocks.slice());
             return;
         }
-        const arr = Array.isArray(current) ? current : [current];
-        arr.splice(0, deleteCount, ...blocks);
-        this.storePredecessorBlocks(arr);
+        const list = Array.isArray(current) ? current : [current];
+        list.splice(0, deleteCount, ...blocks);
+        this.predecessorBlocks = this.normalizeBlockStore(list);
     }
 
     public removePredecessorBlock(block: BasicBlock): boolean {
-        const current = this.predecessorBlocks;
-        if (current === undefined) {
+        const next = this.withoutBlock(this.predecessorBlocks, block);
+        if (next === null) {
             return false;
         }
-        if (!Array.isArray(current)) {
-            if (current !== block) {
-                return false;
-            }
-            this.predecessorBlocks = undefined;
-            return true;
-        }
-        const index = current.indexOf(block);
-        if (index < 0) {
-            return false;
-        }
-        current.splice(index, 1);
-        this.storePredecessorBlocks(current);
+        this.predecessorBlocks = next;
         return true;
     }
 
     public removePredecessorBlockAt(index: number): boolean {
-        const current = this.predecessorBlocks;
-        if (current === undefined) {
+        const next = this.withoutBlockAt(this.predecessorBlocks, index);
+        if (next === null) {
             return false;
         }
-        if (!Array.isArray(current)) {
-            if (index !== 0) {
-                return false;
-            }
-            this.predecessorBlocks = undefined;
-            return true;
-        }
-        if (index < 0 || index >= current.length) {
-            return false;
-        }
-        current.splice(index, 1);
-        this.storePredecessorBlocks(current);
+        this.predecessorBlocks = next;
         return true;
     }
 
     public removeSuccessorBlock(block: BasicBlock): boolean {
-        const current = this.successorBlocks;
-        if (current === undefined) {
+        const next = this.withoutBlock(this.successorBlocks, block);
+        if (next === null) {
             return false;
         }
-        if (!Array.isArray(current)) {
-            if (current !== block) {
-                return false;
-            }
-            this.successorBlocks = undefined;
-            return true;
-        }
-        const index = current.indexOf(block);
-        if (index < 0) {
-            return false;
-        }
-        current.splice(index, 1);
-        this.storeSuccessorBlocks(current);
+        this.successorBlocks = next;
         return true;
     }
 
@@ -432,12 +345,93 @@ export class BasicBlock {
         this.successorBlocks = undefined;
     }
 
-    private storePredecessorBlocks(blocks: BasicBlock[]): void {
-        this.predecessorBlocks = blocks.length === 0 ? undefined : blocks.length === 1 ? blocks[0] : blocks;
+    /** 将 pred/succ 的紧凑存储（undefined / 单值 / 数组）物化为数组返回；无数据时返回调用方传入的共享空数组，避免每次新建。*/
+    private toBlocks(store: BasicBlock | BasicBlock[] | undefined, sharedEmpty: BasicBlock[]): BasicBlock[] {
+        if (store === undefined) {
+            return sharedEmpty;
+        }
+        return Array.isArray(store) ? store : [store];
     }
 
-    private storeSuccessorBlocks(blocks: BasicBlock[]): void {
-        this.successorBlocks = blocks.length === 0 ? undefined : blocks.length === 1 ? blocks[0] : blocks;
+    /** 返回追加了 block 之后的新存储值（undefined → 单值、单值 → 数组、数组 → 追加）。不会直接写入 pred/succ 字段，调用方必须把返回值赋回对应字段才生效。*/
+    private withAppendedBlock(store: BasicBlock | BasicBlock[] | undefined, block: BasicBlock): BasicBlock | BasicBlock[] {
+        if (store === undefined) {
+            return block;
+        }
+        if (Array.isArray(store)) {
+            store.push(block);
+            return store;
+        }
+        return [store, block];
+    }
+
+    private withBlockAt(store: BasicBlock | BasicBlock[] | undefined, index: number, block: BasicBlock): BasicBlock | BasicBlock[] | undefined | null {
+        if (store === undefined) {
+            return null;
+        }
+        if (Array.isArray(store)) {
+            if (index < 0 || index >= store.length) {
+                return null;
+            }
+            store[index] = block;
+            return store;
+        }
+        if (index !== 0) {
+            return null;
+        }
+        return block;
+    }
+
+    private withoutBlock(store: BasicBlock | BasicBlock[] | undefined, block: BasicBlock): BasicBlock | BasicBlock[] | undefined | null {
+        if (store === undefined) {
+            return null;
+        }
+        if (!Array.isArray(store)) {
+            return store === block ? undefined : null;
+        }
+        const index = store.indexOf(block);
+        if (index < 0) {
+            return null;
+        }
+        store.splice(index, 1);
+        return this.normalizeBlockStore(store);
+    }
+
+    private withoutBlockAt(store: BasicBlock | BasicBlock[] | undefined, index: number): BasicBlock | BasicBlock[] | undefined | null {
+        if (store === undefined) {
+            return null;
+        }
+        if (!Array.isArray(store)) {
+            return index === 0 ? undefined : null;
+        }
+        if (index < 0 || index >= store.length) {
+            return null;
+        }
+        store.splice(index, 1);
+        return this.normalizeBlockStore(store);
+    }
+
+    private normalizeBlockStore(blocks: BasicBlock[]): BasicBlock | BasicBlock[] | undefined {
+        if (blocks.length === 0) {
+            return undefined;
+        }
+        if (blocks.length === 1) {
+            return blocks[0];
+        }
+        return blocks;
+    }
+
+    private compactBlockStore(store: BasicBlock | BasicBlock[] | undefined): BasicBlock | BasicBlock[] | undefined {
+        if (!Array.isArray(store)) {
+            return store;
+        }
+        if (store.length === 0) {
+            return undefined;
+        }
+        if (store.length === 1) {
+            return store[0];
+        }
+        return store.slice();
     }
 
     public toString(): string {
@@ -512,14 +506,8 @@ export class BasicBlock {
         if (this.stmts.length > 0) {
             this.stmts = this.stmts.slice();
         }
-        const predecessors = this.predecessorBlocks;
-        if (predecessors !== undefined && Array.isArray(predecessors)) {
-            this.predecessorBlocks = predecessors.length === 0 ? undefined : predecessors.length === 1 ? predecessors[0] : predecessors.slice();
-        }
-        const successors = this.successorBlocks;
-        if (successors !== undefined && Array.isArray(successors)) {
-            this.successorBlocks = successors.length === 0 ? undefined : successors.length === 1 ? successors[0] : successors.slice();
-        }
+        this.predecessorBlocks = this.compactBlockStore(this.predecessorBlocks);
+        this.successorBlocks = this.compactBlockStore(this.successorBlocks);
         if (this.exceptionalSuccessorBlocks !== undefined && this.exceptionalSuccessorBlocks.length > 0) {
             this.exceptionalSuccessorBlocks = this.exceptionalSuccessorBlocks.slice();
         }

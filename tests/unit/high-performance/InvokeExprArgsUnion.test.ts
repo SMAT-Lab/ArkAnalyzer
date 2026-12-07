@@ -18,7 +18,7 @@ import { ArkInvokeStmt, ArkStaticInvokeExpr, Local, MethodSignature } from '../.
 import { EMPTY_VALUES } from '../../../src/core/base/Value';
 
 function rawArgs(expr: ArkStaticInvokeExpr): unknown {
-    return (expr as unknown as Record<string, unknown>)['args'];
+    return (expr as unknown as Record<string, unknown>).args;
 }
 
 describe('invoke expression args single-entry union storage', () => {
