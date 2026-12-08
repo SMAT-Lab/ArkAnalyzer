@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--project", "tests/resources/scene/mainModule", "--format", "json", "--output", "out/scene-main-json", "--infer", "1"]
+status.code = 0
+fs.sandbox = true

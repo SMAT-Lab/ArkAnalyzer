@@ -1,0 +1,1 @@
+[{"sig":"@%unk/%unk: C.m(number, string)","static":false,"generics":[],"impl":true},{"sig":"@%unk/%unk: C.[static]s(string)","static":true,"generics":[],"impl":true},{"sig":"@%unk/%unk: C.g(T)","static":false,"generics":["T"],"impl":true},{"sig":"@%unk/%unk: C.m(T)","static":false,"generics":[],"impl":true},{"sig":"@%unk/%unk: C.abs()","static":false,"generics":[],"impl":true}]

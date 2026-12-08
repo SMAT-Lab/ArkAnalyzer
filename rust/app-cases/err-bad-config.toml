@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--config", "/nonexistent-config.json", "--format", "text", "--output", "out/err-bad-config", "--infer", "1"]
+status.code = 0
+fs.sandbox = true

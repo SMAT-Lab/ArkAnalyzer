@@ -1,0 +1,5 @@
+bin.name = "dump-ir"
+args = ["--config", "case-config.json", "--format", "text", "--output", "out/scene-config-text", "--infer", "1"]
+status.code = 0
+fs.sandbox = true
+fs.base = "scene-config-text.in"

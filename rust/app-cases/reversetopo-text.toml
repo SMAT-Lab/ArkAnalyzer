@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--project", "tests/resources/reverseTopo", "--format", "text", "--output", "out/reverseTopo-text", "--infer", "1"]
+status.code = 0
+fs.sandbox = true

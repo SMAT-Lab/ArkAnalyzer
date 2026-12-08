@@ -1,0 +1,27 @@
+pub const CONSTRUCTOR_NAME: &str = "constructor";
+pub const SUPER_NAME: &str = "super";
+pub const THIS_NAME: &str = "this";
+pub const GLOBAL_THIS_NAME: &str = "globalThis";
+
+pub const DEFAULT: &str = "default";
+pub const ALL: &str = "*";
+pub const IMPORT: &str = "import";
+pub const PROMISE: &str = "Promise";
+pub const FUNCTION: &str = "Function";
+pub const CALL: &str = "call";
+
+pub const TEMP_EXPORT_ALL_PREFIX: &str = "%*";
+pub const TEMP_IMPORT_EMPTY_PREFIX: &str = "%Empty";
+
+pub const DECLARE_KEYWORD: &str = "DeclareKeyword";
+pub const NULL_KEYWORD: &str = "null";
+pub const UNDEFINED_KEYWORD: &str = "undefined";
+pub const ANY_KEYWORD: &str = "any";
+pub const UNKNOWN_KEYWORD: &str = "unknown";
+pub const BOOLEAN_KEYWORD: &str = "boolean";
+pub const NUMBER_KEYWORD: &str = "number";
+pub const STRING_KEYWORD: &str = "string";
+pub const VOID_KEYWORD: &str = "void";
+pub const NEVER_KEYWORD: &str = "never";
+pub const BIGINT_KEYWORD: &str = "bigint";
+pub const TSCONFIG_JSON: &str = "tsconfig.json";

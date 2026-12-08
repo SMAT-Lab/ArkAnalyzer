@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["--project", "/nonexistent-xyz-project", "--format", "text", "--output", "out/err-missing-project", "--infer", "1"]
+status.code = 1
+fs.sandbox = true

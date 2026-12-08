@@ -1,0 +1,36 @@
+/*
+ * Copyright (c) 2024 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+{
+  "modelVersion": "5.0.0",
+  "description": "Please describe the basic information.",
+  "dependencies": {
+    "@MyLib": "./lib1"
+  },
+  "devDependencies": {
+    "@ohos/hypium": "1.0.19"
+  },
+  "overrides": {
+    "@MyLib": "./libbase/lib1",
+    "@ohos/model2": "file:./libs/model2.har",
+    "@ohos/hamock": "@module:@MyLib"
+  },
+  "overrideDependencyMap": {
+    //overrideDependencyMap依赖替换配置，可配置多条
+    //value对应的文件路径只支持绝对路径，配置为相对路径时，需要手动设置.ohpmrc文件中odm_r2_project_root=true, 此时，相对路径会从项目根目录为起点开始解析。
+    "@libbase": "./dep-debug.json5"
+  },
+  // 开启参数化并指定参数化配置文件路径，只能是版本号，sdk情况暂不考虑。
+  "parameterFile": './parameterFile.json5'
+}

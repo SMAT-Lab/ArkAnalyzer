@@ -1,0 +1,8 @@
+{
+    "targetProjectName": "AppTest",
+    "targetProjectDirectory": "/home/redx/Tests/hm/applications_photos",
+    "sdks": [
+        { "name": "ohosSdk", "path": "/home/redx/OH_SDK/6.1/default/openharmony/ets/", "moduleName": "" },
+        { "name": "hmsSdk", "path": "/home/redx/OH_SDK/6.1/default/hms/ets", "moduleName": "" }
+    ]
+}

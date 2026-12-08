@@ -1,0 +1,4 @@
+bin.name = "dump-ir"
+args = ["cg", "./myapp", "-r", "Dog.sound", "--direction", "backward", "-f", "text"]
+status.code = 1
+fs.sandbox = true
