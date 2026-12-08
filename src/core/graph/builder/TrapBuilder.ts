@@ -935,9 +935,10 @@ export class TrapBuilder {
     }
 
     private copyOriginPosition(source: Stmt, target: Stmt): void {
-        const originPos = source.getOriginFullPosition();
-        if (originPos) {
-            target.setOriginFullPosition(originPos);
+        const first = source.getOriginFirstPacked();
+        const last = source.getOriginLastPacked();
+        if (first !== undefined && last !== undefined) {
+            target.setOriginPositionPacked(first, last);
         }
     }
 }

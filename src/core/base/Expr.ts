@@ -55,7 +55,7 @@ import { ModelUtils } from '../common/ModelUtils';
 import { PointerType } from '../../frontend/cppFrontend/base/Type';
 import { getCxxSourceFileExtensionSet } from '../../frontend/cppFrontend/utils/cppUtils';
 import { ArkAssignStmt } from './Stmt';
-import { FullPosition } from './Position';
+import { FullPosition, LineCol } from './Position';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { TypeUtils } from '../../utils/TypeUtils';
 
@@ -105,14 +105,17 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     /** @internal 物化的泛型实例化结果 ID（签名返回类型 + 调用点实参的合成终值）。undefined = 未物化，读取回退动态合成。*/
     private instantiatedTypeID?: number;
     private spreadFlags?: boolean[]; // flags to indicate whether the argument is spread, which is undefined  when no spread argument exists.
-    /** Absolute `name(...)` span captured from the CallExpression AST at IR construction. */
-    private invokeFullPosition?: FullPosition;
+    /** Packed line/col word of the invoke span start. Undefined when automatically generated. */
+    private invokeFirstPacked?: LineCol;
+    /** Packed line/col word of the invoke span end. */
+    private invokeLastPacked?: LineCol;
 
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypes?: Type[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypeIDs?: number[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
-        this.invokeFullPosition = undefined;
+        this.invokeFirstPacked = undefined;
+        this.invokeLastPacked = undefined;
         if (args.length === 0) {
             this.args = EMPTY_VALUES;
         } else if (args.length === 1) {
@@ -160,11 +163,33 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
      * or undefined when this invoke was synthesized during IR construction.
      */
     public getInvokeFullPosition(): FullPosition | undefined {
-        return this.invokeFullPosition;
+        const first = this.invokeFirstPacked;
+        const last = this.invokeLastPacked;
+        if (first === undefined || last === undefined) {
+            return undefined;
+        }
+        return FullPosition.fromPacked(first, last);
     }
 
+    /** @internal Raw packed line/col word of the invoke span start. */
+    public getInvokeFirstPacked(): LineCol | undefined {
+        return this.invokeFirstPacked;
+    }
+
+    /** @internal Raw packed line/col word of the invoke span end. */
+    public getInvokeLastPacked(): LineCol | undefined {
+        return this.invokeLastPacked;
+    }
+
+    /** @internal Sets the invoke span from raw packed line/col words. */
+    public setInvokePositionPacked(first: LineCol, last: LineCol): void {
+        this.invokeFirstPacked = first;
+        this.invokeLastPacked = last;
+    }
+
+    /** @deprecated Use {@link setInvokePositionPacked} instead. */
     public setInvokeFullPosition(invokeFullPosition: FullPosition): void {
-        this.invokeFullPosition = invokeFullPosition;
+        this.setInvokePositionPacked(invokeFullPosition.getFirstPacked(), invokeFullPosition.getLastPacked());
     }
 
     /**

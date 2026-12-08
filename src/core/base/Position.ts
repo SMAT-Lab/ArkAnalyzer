@@ -167,8 +167,14 @@ export class FullPosition {
         return this.last;
     }
 
-    /** @internal Rebuild a position from raw packed words produced by getFirstPacked/getLastPacked. */
+    /**
+     * @internal Rebuild a position from raw packed words produced by getFirstPacked/getLastPacked.
+     * Packed 0 is FullPosition.DEFAULT: all negative four-tuple coordinates normalize to (0, 0); return the shared singleton then.
+     */
     public static fromPacked(first: LineCol, last: LineCol): FullPosition {
+        if (first === 0 && last === 0) {
+            return FullPosition.DEFAULT;
+        }
         return new FullPosition(getLineNo(first), getColNo(first), getLineNo(last), getColNo(last));
     }
 
@@ -181,6 +187,24 @@ export class FullPosition {
 
         // line start from 1
         return new FullPosition(startLine + 1, startOffset - lineStarts[startLine] + 1, endLine + 1, endOffset - lineStarts[endLine] + 1);
+    }
+
+    /** @internal Packed line/col word of the node start, avoiding FullPosition materialization. */
+    public static getStartPackedFromNode(node: ts.Node, sourceFile: ts.SourceFile): LineCol {
+        const lineStarts = sourceFile.getLineStarts();
+        const startOffset = node.getStart(sourceFile);
+        const startLine = lineIndexOfPosition(lineStarts, startOffset);
+        // line start from 1
+        return setLineCol(startLine + 1, startOffset - lineStarts[startLine] + 1);
+    }
+
+    /** @internal Packed line/col word of the node end, avoiding FullPosition materialization. */
+    public static getEndPackedFromNode(node: ts.Node, sourceFile: ts.SourceFile): LineCol {
+        const lineStarts = sourceFile.getLineStarts();
+        const endOffset = node.getEnd();
+        const endLine = lineIndexOfPosition(lineStarts, endOffset);
+        // line start from 1
+        return setLineCol(endLine + 1, endOffset - lineStarts[endLine] + 1);
     }
 
     /**

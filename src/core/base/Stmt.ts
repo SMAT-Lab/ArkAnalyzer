@@ -19,7 +19,7 @@ import { BasicBlock } from '../graph/BasicBlock';
 import { AbstractExpr, AbstractInvokeExpr, AliasTypeExpr, ArkConditionExpr } from './Expr';
 import { AbstractFieldRef, ArkArrayRef } from './Ref';
 import { EMPTY_VALUES, Value } from './Value';
-import { FullPosition, LineColPosition } from './Position';
+import { FullPosition, getColNo, getLineNo, LineCol, LineColPosition, setLineCol } from './Position';
 import { ArkMetadata, ArkMetadataKind, ArkMetadataType } from '../model/ArkMetadata';
 import { StmtDefReplacer } from '../common/StmtDefReplacer';
 import { IRUtils } from '../common/IRUtils';
@@ -37,11 +37,12 @@ export abstract class Stmt {
     protected text?: string; // just for debug
     protected originalText?: string;
     protected sourceCode?: string;
-    /** The full position (start/end line/col) of this statement in the source file.
-     *  Undefined when this statement is automatically generated during IR construction. */
-    protected originFullPosition?: FullPosition;
+    /** Packed line/col word of the statement start. Undefined when automatically generated. */
+    protected originFirstPacked?: LineCol;
+    /** Packed line/col word of the statement end. */
+    protected originLastPacked?: LineCol;
     public block: BasicBlock;
-    protected operandPositionsPacked?: number[]; // interleaved [first, last] packed LineCol words,
+    protected operandPositionsPacked?: LineCol[]; // interleaved [first, last] packed LineCol words,
     // corresponding with def and uses one by one
     metadata?: ArkMetadata;
 
@@ -53,7 +54,8 @@ export abstract class Stmt {
             block.addStmt(this);
         }
         this.block = block as BasicBlock;
-        this.originFullPosition = undefined;
+        this.originFirstPacked = undefined;
+        this.originLastPacked = undefined;
         this.operandPositionsPacked = undefined;
     }
 
@@ -290,16 +292,13 @@ export abstract class Stmt {
     }
 
     /**
-     * @deprecated Since version 1.0.91. Use setOriginFullPosition() instead.
+     * @deprecated Since version 1.0.91. Use {@link setOriginPositionPacked} instead.
      * @param originPositionInfo - The LineColPosition to set.
      */
     public setOriginPositionInfo(originPositionInfo: LineColPosition): void {
-        this.originFullPosition = new FullPosition(
-            originPositionInfo.getLineNo(),
-            originPositionInfo.getColNo(),
-            originPositionInfo.getLineNo(),
-            originPositionInfo.getColNo()
-        );
+        const packed = setLineCol(originPositionInfo.getLineNo(), originPositionInfo.getColNo());
+        this.originFirstPacked = packed;
+        this.originLastPacked = packed;
     }
 
     /**
@@ -309,7 +308,7 @@ export abstract class Stmt {
      * and the latter (i.e., column number) indicates the position of the statement in the line.
      * The position is described as `LineColPosition(lineNo,colNum)` in ArkAnalyzer,
      * and its default value is LineColPosition(-1,-1).
-     * @deprecated Since version 1.0.91. Use getOriginFullPosition() instead.
+     * @deprecated Since version 1.0.91. Use {@link getOriginFullPosition} instead.
      * @returns The original location of the statement as LineColPosition.
      * @example
      * 1. Get the stmt position info to make some condition judgements.
@@ -323,10 +322,10 @@ export abstract class Stmt {
      ```
      */
     public getOriginPositionInfo(): LineColPosition {
-        if (this.originFullPosition === undefined) {
+        if (this.originFirstPacked === undefined) {
             return LineColPosition.DEFAULT;
         }
-        return new LineColPosition(this.originFullPosition.getFirstLine(), this.originFullPosition.getFirstCol());
+        return new LineColPosition(getLineNo(this.originFirstPacked), getColNo(this.originFirstPacked));
     }
 
     /**
@@ -334,7 +333,8 @@ export abstract class Stmt {
      * @param originFullPosition - The full position in the source code to set.
      */
     public setOriginFullPosition(originFullPosition: FullPosition): void {
-        this.originFullPosition = originFullPosition;
+        this.originFirstPacked = originFullPosition.getFirstPacked();
+        this.originLastPacked = originFullPosition.getLastPacked();
     }
 
     /**
@@ -343,7 +343,28 @@ export abstract class Stmt {
      *          is automatically generated during IR construction.
      */
     public getOriginFullPosition(): FullPosition | undefined {
-        return this.originFullPosition;
+        const first = this.originFirstPacked;
+        const last = this.originLastPacked;
+        if (first === undefined || last === undefined) {
+            return undefined;
+        }
+        return FullPosition.fromPacked(first, last);
+    }
+
+    /** @internal Raw packed line/col word of the statement start. */
+    public getOriginFirstPacked(): LineCol | undefined {
+        return this.originFirstPacked;
+    }
+
+    /** @internal Raw packed line/col word of the statement end. */
+    public getOriginLastPacked(): LineCol | undefined {
+        return this.originLastPacked;
+    }
+
+    /** @internal Sets the origin span from raw packed line/col words. */
+    public setOriginPositionPacked(first: LineCol, last: LineCol): void {
+        this.originFirstPacked = first;
+        this.originLastPacked = last;
     }
 
     abstract toString(): string;
@@ -368,11 +389,13 @@ export abstract class Stmt {
         if (this.sourceCode !== undefined) {
             return this.sourceCode;
         }
-        if (!this.originFullPosition) {
+        const first = this.originFirstPacked;
+        const last = this.originLastPacked;
+        if (first === undefined || last === undefined) {
             return undefined;
         }
         const arkFile = this.getCfg().getDeclaringMethod()?.getDeclaringArkFile();
-        const code = arkFile.getSourceTextByFullPosition(this.originFullPosition);
+        const code = arkFile.getSourceTextByFullPosition(FullPosition.fromPacked(first, last));
         if (code !== undefined) {
             this.sourceCode = code;
         }
@@ -409,7 +432,7 @@ export abstract class Stmt {
     }
 
     public setOperandOriginalPositions(operandOriginalPositions: FullPosition[]): void {
-        const packed = new Array<number>(operandOriginalPositions.length * 2);
+        const packed = new Array<LineCol>(operandOriginalPositions.length * 2);
         for (let i = 0; i < operandOriginalPositions.length; i++) {
             const position = operandOriginalPositions[i];
             if (position === undefined || position === null) {
@@ -437,8 +460,13 @@ export abstract class Stmt {
     }
 
     /** @internal Compact interleaved [first, last] storage; splice in pairs. */
-    public getOperandPositionsPacked(): number[] | undefined {
+    public getOperandPositionsPacked(): LineCol[] | undefined {
         return this.operandPositionsPacked;
+    }
+
+    /** @internal Replaces the packed operand positions with a private copy. */
+    public setOperandPositionsPacked(packed: LineCol[]): void {
+        this.operandPositionsPacked = packed.slice();
     }
 
     /** @internal Re-points the packed storage at an exact-capacity copy, dropping splice slack. */

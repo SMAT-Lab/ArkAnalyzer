@@ -74,7 +74,7 @@ export function buildDefaultArkMethodFromArkClass(mtd: ArkMethod, sourceFile: ts
     const methodSubSignature = ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(DEFAULT_ARK_METHOD_NAME, true);
     const methodSignature = new MethodSignature(mtd.getDeclaringArkClass().getClassSigID(), methodSubSignature);
     mtd.setImplementationSignature(methodSignature);
-    mtd.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
+    mtd.setImplOriginPositionPacked(FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
 
     const defaultMethodNode = node ? node : sourceFile;
 
@@ -117,7 +117,7 @@ export function buildArkMethodFromArkClass(
     const methodSignature = new MethodSignature(mtd.getDeclaringArkClass().getClassSigID(), methodSubSignature);
     if (isMethodImplementation(methodNode)) {
         mtd.setImplementationSignature(methodSignature);
-        mtd.setImplOriginFullPosition(FullPosition.buildFromNode(methodNode, sourceFile));
+        mtd.setImplOriginPositionPacked(FullPosition.getStartPackedFromNode(methodNode, sourceFile), FullPosition.getEndPackedFromNode(methodNode, sourceFile));
         let bodyBuilder = new BodyBuilder(mtd.getSignature(), methodNode, mtd, sourceFile);
         bodyBuilder.setParamsPositions(paramsPosition);
         mtd.setBodyBuilder(bodyBuilder);
@@ -424,7 +424,7 @@ export function buildDefaultConstructor(arkClass: ArkClass, visited: Set<number>
 
     const defaultConstructor: ArkMethod = new ArkMethod(arkClass.getClassSigID(), new MethodSignature(arkClass.getClassSigID(), methodSubSignature));
     defaultConstructor.setIsGeneratedFlag(true);
-    defaultConstructor.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
+    defaultConstructor.setImplOriginPositionPacked(FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
 
     new ArkReturnStmt(thisLocal, basicBlock);
     cfg.setStartingStmt(basicBlock.getHead()!);
@@ -569,9 +569,10 @@ export function updateMethodSignaturesAndLineCols(method: ArkMethod, presentMeth
     if (presentDeclareSignatures === null && presentImplSignature !== null) {
         if (newImplSignature === null) {
             method.setImplementationSignature(presentImplSignature);
-            const position = presentMethod.getImplOriginFullPosition();
-            if (position) {
-                method.setImplOriginFullPosition(position);
+            const first = presentMethod.getImplOriginFirstPacked();
+            const last = presentMethod.getImplOriginLastPacked();
+            if (first !== undefined && last !== undefined) {
+                method.setImplOriginPositionPacked(first, last);
             }
         }
         return;

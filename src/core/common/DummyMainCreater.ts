@@ -155,7 +155,7 @@ export class DummyMainCreater {
         const methodSubSignature = ArkSignatureBuilder.buildMethodSubSignatureFromMethodName(this.dummyMethodName ?? DUMMY_METHOD);
         const methodSignature = new MethodSignature(dummyMainClass.getClassSigID(), methodSubSignature);
         this.dummyMain = new ArkMethod(dummyMainClass.getClassSigID(), methodSignature);
-        this.dummyMain.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
+        this.dummyMain.setImplOriginPositionPacked(FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
         this.dummyMain.setIsGeneratedFlag(true);
         checkAndUpdateMethod(this.dummyMain, dummyMainClass);
         dummyMainClass.addMethod(this.dummyMain);
