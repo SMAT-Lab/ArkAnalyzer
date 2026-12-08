@@ -185,8 +185,6 @@ export function getCallbackMethodFromStmt(stmt: Stmt, scene: Scene): ArkMethod |
 export function addCfg2Stmt(method: ArkMethod): void {
     const cfg = method.getCfg();
     if (cfg) {
-        for (const block of cfg.getBlocks()) {
-            block.setCfg(cfg);
-        }
+        cfg.forEachBlock(block => block.setCfg(cfg));
     }
 }

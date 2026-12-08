@@ -31,6 +31,14 @@ import { buildScene } from './common';
 import path from 'path';
 import ts from 'ohos-typescript';
 
+function indexIDs(index: Map<string, number[] | number> | undefined, name: string): number[] | undefined {
+    const value = index?.get(name);
+    if (value === undefined) {
+        return undefined;
+    }
+    return Array.isArray(value) ? value : [value];
+}
+
 describe('Model Relationship ID Test', () => {
     it('ArkFile.getDefaultClassID returns valid ID after scene setup', () => {
         const scene = new Scene();
@@ -578,7 +586,7 @@ describe('ArkClass method SigID index Test', () => {
         expect(methods.length).toBe(1);
         expect(methods[0]).toBe(method);
         expect(arkClass.getMethodsWithName('indexed')).toEqual([method]);
-        expect(arkClass.getMethodNameIndex()?.get('indexed')).toEqual([method.getMethodSigID()]);
+        expect(indexIDs(arkClass.getMethodNameIndex(), 'indexed')).toEqual([method.getMethodSigID()]);
     });
 
     it('declare-only methods are indexed via their first declare SigID', () => {
@@ -594,7 +602,7 @@ describe('ArkClass method SigID index Test', () => {
         const method = new ArkMethod(arkClass.getClassSigID(), undefined, declareSig);
         arkClass.addMethod(method);
 
-        expect(arkClass.getMethodNameIndex()?.get('declared')).toEqual([method.getDeclareSigIDs()![0]]);
+        expect(indexIDs(arkClass.getMethodNameIndex(), 'declared')).toEqual([method.getDeclareSigIDs()![0]]);
         expect(arkClass.getMethods(true)[0]).toBe(method);
     });
 
@@ -914,7 +922,7 @@ describe('B2 Method Name Index Test', () => {
         expect(found.length).toBe(2);
         expect(found).toContain(a);
         expect(found).toContain(b);
-        expect(arkClass.getMethodNameIndex()?.get('overloaded')?.length).toBe(2);
+        expect(indexIDs(arkClass.getMethodNameIndex(), 'overloaded')?.length).toBe(2);
     });
 
     it('CXX overload: same-signature re-add replaces the SigID in place', () => {
@@ -931,7 +939,7 @@ describe('B2 Method Name Index Test', () => {
 
         expect(arkClass.getMethods(true).length).toBe(2);
         expect(arkClass.getMethodWithName('replaced')).toBe(second);
-        const ids = arkClass.getMethodNameIndex()?.get('replaced');
+        const ids = indexIDs(arkClass.getMethodNameIndex(), 'replaced');
         expect(ids?.length).toBe(1);
         expect(ids![0]).toBe(second.getMethodSigID());
     });
@@ -983,7 +991,7 @@ describe('B2 Method Name Index Test', () => {
 
         expect(arkClass.removeMethod(a)).toBe(true);
         expect(arkClass.getMethodsWithName('sibling')).toEqual([b]);
-        expect(arkClass.getMethodNameIndex()?.get('sibling')).toEqual([b.getMethodSigID()]);
+        expect(indexIDs(arkClass.getMethodNameIndex(), 'sibling')).toEqual([b.getMethodSigID()]);
     });
 
     it('evicted SigIDs (no model) are filtered out by name queries', () => {
@@ -1005,6 +1013,6 @@ describe('B2 Method Name Index Test', () => {
         // of removeMethod: rtn &&= Registry.removeMethod).
         expect(arkClass.removeMethod(a)).toBe(false);
         expect(arkClass.getMethodsWithName('evicted')).toEqual([b]);
-        expect(arkClass.getMethodNameIndex()?.get('evicted')).toEqual([b.getMethodSigID()]);
+        expect(indexIDs(arkClass.getMethodNameIndex(), 'evicted')).toEqual([b.getMethodSigID()]);
     });
 });

@@ -24,9 +24,10 @@ import {
     MethodSignature,
     MethodSubSignature,
     UnknownType,
-} from '../../../../src';
-import { EMPTY_STMTS, EMPTY_VALUES } from '../../../../src/core/base/Value';
-import { EMPTY_METHOD_PARAMETERS } from '../../../../src/core/model/ArkSignature';
+} from '../../../src';
+import { EMPTY_STMTS, EMPTY_VALUES } from '../../../src/core/base/Value';
+import { EMPTY_METHOD_PARAMETERS } from '../../../src/core/model/ArkSignature';
+import { ArkPhiExpr } from '../../../src/core/base/Expr';
 
 describe('frozen shared empty arrays', () => {
     it('EMPTY_VALUES is frozen and shared by getUses()', () => {
@@ -81,6 +82,21 @@ describe('frozen shared empty arrays', () => {
 
         expr.setArgs([]);
         expect(expr.getArgs()).toBe(EMPTY_VALUES);
+    });
+
+    it('ArkPhiExpr shares a frozen empty args array', () => {
+        const phiA = new ArkPhiExpr();
+        const phiB = new ArkPhiExpr();
+        expect(phiA.getArgs()).toBe(phiB.getArgs());
+        expect(Object.isFrozen(phiA.getArgs())).toBe(true);
+        expect(() => phiA.getArgs().push(new Local('x'))).toThrow(TypeError);
+
+        const local = new Local('x');
+        phiA.setArgs([local]);
+        expect(phiA.getArgs()).toEqual([local]);
+
+        phiA.setArgs([]);
+        expect(phiA.getArgs()).toBe(phiB.getArgs());
     });
 
     it('BasicBlock edge lists share a frozen empty until an edge is added', () => {

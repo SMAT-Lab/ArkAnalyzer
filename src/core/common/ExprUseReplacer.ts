@@ -78,10 +78,10 @@ export class ExprUseReplacer {
     }
 
     private caseInvokeExpr(expr: AbstractInvokeExpr): void {
-        let args = expr.getArgs();
-        for (let i = 0; i < args.length; i++) {
-            if (args[i] === this.oldUse) {
-                args[i] = this.newUse;
+        const argCount = expr.getArgsLength();
+        for (let i = 0; i < argCount; i++) {
+            if (expr.getArg(i) === this.oldUse) {
+                expr.setArg(i, this.newUse);
             }
         }
 

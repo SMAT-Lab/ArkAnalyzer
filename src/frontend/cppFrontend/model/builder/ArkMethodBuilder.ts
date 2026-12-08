@@ -379,11 +379,11 @@ export function addInitInConstructor(constructor: ArkMethod): void {
     if (cfg === undefined) {
         return;
     }
-    const blocks = constructor.getCfg()?.getBlocks();
-    if (!blocks) {
+    const blocks = Array.from(cfg.getBlocks());
+    if (blocks.length === 0) {
         return;
     }
-    const firstBlock = [...blocks][0];
+    const firstBlock = blocks[0];
     const firstBlockStmts = firstBlock.getStmts();
     let index = 0;
     for (let i = 0; i < firstBlockStmts.length; i++) {

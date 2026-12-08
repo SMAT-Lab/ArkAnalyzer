@@ -28,13 +28,13 @@ export class StaticSingleAssignmentFormer {
 
         let blockToDefs = new Map<BasicBlock, Set<Local>>();
         let localToBlocks = new Map<Local, Set<BasicBlock>>();
-        for (const block of cfg.getBlocks()) {
+        cfg.forEachBlock(block => {
             let defs = new Set<Local>();
             for (const stmt of block.getStmts()) {
                 this.transformStmt(stmt, defs, localToBlocks, block);
             }
             blockToDefs.set(block, defs);
-        }
+        });
 
         let dominanceFinder = new DominanceFinder(cfg);
         let blockToPhiStmts = this.decideBlockToPhiStmts(body, dominanceFinder, blockToDefs, localToBlocks);
@@ -138,14 +138,14 @@ export class StaticSingleAssignmentFormer {
 
     private addPhiStmts(blockToPhiStmts: Map<BasicBlock, Set<Stmt>>, cfg: Cfg, blockToDefs: Map<BasicBlock, Set<Local>>): void {
         let phiArgsNum = new Map<Stmt, number>();
-        for (const block of cfg.getBlocks()) {
+        cfg.forEachBlock(block => {
             let succs = Array.from(block.getSuccessors());
             for (const succ of succs) {
                 if (blockToPhiStmts.has(succ)) {
                     this.handleBlockWithSucc(blockToPhiStmts, succ, blockToDefs, block, phiArgsNum);
                 }
             }
-        }
+        });
 
         for (const block of blockToPhiStmts.keys()) {
             let phis = blockToPhiStmts.get(block) as Set<Stmt>;
@@ -288,11 +288,10 @@ export class StaticSingleAssignmentFormer {
         for (let use of phiStmt.getUses()) {
             if (use instanceof ArkPhiExpr) {
                 let phiExpr = use as ArkPhiExpr;
-                let args = phiExpr.getArgs();
+                const args = phiExpr.getArgs();
                 let argToBlock = phiExpr.getArgToBlock();
-                args.push(arg);
+                phiExpr.setArgs([...args, arg]);
                 argToBlock.set(arg, block);
-                phiExpr.setArgs(args);
                 phiExpr.setArgToBlock(argToBlock);
                 break;
             }

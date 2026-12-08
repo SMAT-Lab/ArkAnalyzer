@@ -27,11 +27,11 @@ export class ArkBody {
     private usedGlobals?: Map<string, Value>;
     private cfg: Cfg;
     private aliasTypeMap?: Map<string, [number, ArkAliasTypeDefineStmt]>;
-    private traps?: Trap[];
+    private traps?: Trap | Trap[];
 
-    constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap[]) {
+    constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap | Trap[]) {
         this.cfg = cfg;
-        if (aliasTypeMap !== undefined) {
+        if (aliasTypeMap !== undefined && aliasTypeMap.size > 0) {
             this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
             aliasTypeMap.forEach((entry, name) => {
                 this.aliasTypeMap!.set(name, [internChild(entry[0]), entry[1]]);
@@ -39,7 +39,17 @@ export class ArkBody {
         }
         this.locals = new Map<string, Local>();
         locals.forEach(local => this.locals.set(local.getName(), local));
-        this.traps = traps;
+        if (traps === undefined) {
+            this.traps = undefined;
+        } else if (!Array.isArray(traps)) {
+            this.traps = traps;
+        } else if (traps.length === 0) {
+            this.traps = undefined;
+        } else if (traps.length === 1) {
+            this.traps = traps[0];
+        } else {
+            this.traps = traps;
+        }
     }
 
     public getLocals(): Map<string, Local> {
@@ -76,12 +86,21 @@ export class ArkBody {
         for (const local of this.locals.values()) {
             local.compactOccupiedMemory();
         }
-        if (this.traps !== undefined) {
-            for (const trap of this.traps) {
-                trap.compactOccupiedMemory();
-            }
-            if (this.traps.length > 0) {
-                this.traps = this.traps.slice();
+        const traps = this.traps;
+        if (traps !== undefined) {
+            if (Array.isArray(traps)) {
+                for (const trap of traps) {
+                    trap.compactOccupiedMemory();
+                }
+                if (traps.length === 0) {
+                    this.traps = undefined;
+                } else if (traps.length === 1) {
+                    this.traps = traps[0];
+                } else {
+                    this.traps = traps.slice();
+                }
+            } else {
+                traps.compactOccupiedMemory();
             }
         }
         this.cfg.compactOccupiedMemory();
@@ -127,7 +146,11 @@ export class ArkBody {
     }
 
     public getTraps(): Trap[] | undefined {
-        return this.traps;
+        const traps = this.traps;
+        if (traps === undefined) {
+            return undefined;
+        }
+        return Array.isArray(traps) ? traps : [traps];
     }
 
     public getExportLocalByName(name: string): Local | null {
