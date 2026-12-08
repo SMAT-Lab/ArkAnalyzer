@@ -791,6 +791,28 @@ export class ModuleBuilder {
         }
 
         // 3. oh_modules dependency: version number like "^1.0.0"
+        return this.resolveOhModulesDep(alias, depValue, scopeModulePath);
+    }
+
+    /**
+     * Resolve an oh_modules dependency (version-number declaration like "^1.0.0") to its target
+     * {@link ArkModule}.
+     *
+     * Candidates are checked in priority order:
+     * a. current module's oh_modules (scopeModulePath/oh_modules/alias)
+     * b. project-level oh_modules (projectDir/oh_modules/alias)
+     * c. .ohpm cache (projectDir/oh_modules/.ohpm/<name>@<version>/oh_modules/<name>)
+     *
+     * Each candidate is verified as a directory, resolved via fs.realpathSync(), then looked up
+     * in pathToId. For .har dependencies inside the .ohpm cache, the current module's oh_modules
+     * base is recomputed from the enclosing oh_modules ancestor.
+     *
+     * @param alias - The dependency alias (key in oh-package.json5 dependencies).
+     * @param depValue - The dependency version value (e.g. "^1.0.0").
+     * @param scopeModulePath - The absolute path of the source module.
+     * @returns The target ArkModule if resolved, undefined otherwise.
+     */
+    private resolveOhModulesDep(alias: string, depValue: string, scopeModulePath: string): ArkModule | undefined {
         const projectDir = this.scene.getRealProjectDir();
         // For .har dependencies inside the .ohpm cache, recompute the oh_modules base from the
         // enclosing oh_modules ancestor (mirrors processDependency in ModuleUtils).
@@ -815,7 +837,6 @@ export class ModuleBuilder {
                 logger.warn(`Skip unresolvable dependency candidate: ${candidate}`, error);
                 continue;
             }
-            const realPath = fs.realpathSync(candidate);
             const id = this.pathToId.get(realPath);
             if (id !== undefined) {
                 return this.scene.getModule(id);
