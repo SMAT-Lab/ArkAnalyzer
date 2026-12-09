@@ -26,9 +26,10 @@ import { IRUtils } from '../common/IRUtils';
 import { AliasType, ArrayType, IntersectionType, TupleType, Type, UnionType, internChild, resolveChild } from './Type';
 import { ModifierType } from '../model/ArkBaseModel';
 import { AbstractTypeExpr } from './TypeExpr';
+import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 
+const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'Stmt');
 const usesScratch: Value[] = [null as unknown as Value];
-const POSITION_HOLE = -1;
 
 /**
  * @category core/base/stmt
@@ -42,8 +43,10 @@ export abstract class Stmt {
     /** Packed line/col word of the statement end. */
     protected originLastPacked?: LineCol;
     public block: BasicBlock;
-    protected operandPositionsPacked?: LineCol[]; // interleaved [first, last] packed LineCol words,
-    // corresponding with def and uses one by one
+    // interleaved [first, last] packed LineCol words, corresponding with def and uses one by one
+    protected operandPositionsPacked?: LineCol[] | Int32Array;
+    /** @internal Offset into the body-level operand positions pool. 0 = private array / unpooled. */
+    protected operandPositionsPoolOffset: number;
     metadata?: ArkMetadata;
 
     public constructor(block: BasicBlock);
@@ -57,6 +60,7 @@ export abstract class Stmt {
         this.originFirstPacked = undefined;
         this.originLastPacked = undefined;
         this.operandPositionsPacked = undefined;
+        this.operandPositionsPoolOffset = 0;
     }
 
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
@@ -431,68 +435,200 @@ export abstract class Stmt {
         this.sourceCode = undefined;
     }
 
+    /** @internal Installs already-packed operand positions in interleaved [first, last] words; takes ownership of the array. */
+    public setOperandOriginalPositionsPacked(packed: LineCol[]): void {
+        this.operandPositionsPacked = packed;
+        this.operandPositionsPoolOffset = 0;
+    }
+
     public setOperandOriginalPositions(operandOriginalPositions: FullPosition[]): void {
         const packed = new Array<LineCol>(operandOriginalPositions.length * 2);
         for (let i = 0; i < operandOriginalPositions.length; i++) {
             const position = operandOriginalPositions[i];
             if (position === undefined || position === null) {
-                packed[2 * i] = POSITION_HOLE;
-                packed[2 * i + 1] = POSITION_HOLE;
+                packed[2 * i] = FullPosition.DEFAULT.getFirstPacked();
+                packed[2 * i + 1] = FullPosition.DEFAULT.getLastPacked();
             } else {
                 packed[2 * i] = position.getFirstPacked();
                 packed[2 * i + 1] = position.getLastPacked();
             }
         }
         this.operandPositionsPacked = packed;
+        this.operandPositionsPoolOffset = 0;
     }
 
     public getOperandOriginalPositions(): FullPosition[] | undefined {
-        const packed = this.operandPositionsPacked;
-        if (packed === undefined) {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined) {
             return undefined;
         }
-        const positions = new Array<FullPosition>(packed.length >> 1);
+        const positions = new Array<FullPosition>(info.wordCount >> 1);
         for (let i = 0; i < positions.length; i++) {
-            const first = packed[2 * i];
-            positions[i] = first < 0 ? (undefined as unknown as FullPosition) : FullPosition.fromPacked(first, packed[2 * i + 1]);
+            const wordIndex = info.base + 2 * i;
+            positions[i] = FullPosition.fromPacked(info.words[wordIndex], info.words[wordIndex + 1]);
         }
         return positions;
     }
 
-    /** @internal Compact interleaved [first, last] storage; splice in pairs. */
-    public getOperandPositionsPacked(): LineCol[] | undefined {
-        return this.operandPositionsPacked;
-    }
-
-    /** @internal Replaces the packed operand positions with a private copy. */
-    public setOperandPositionsPacked(packed: LineCol[]): void {
-        this.operandPositionsPacked = packed.slice();
-    }
-
-    /** @internal Re-points the packed storage at an exact-capacity copy, dropping splice slack. */
-    public trimOperandPositionsPacked(): void {
-        if (this.operandPositionsPacked !== undefined && this.operandPositionsPacked.length > 0) {
-            this.operandPositionsPacked = this.operandPositionsPacked.slice();
+    /** @internal Packed [first, last] of the operand at the given index/operand; undefined when absent. */
+    public getOperandOriginalPositionPacked(indexOrOperand: number | Value): LineCol[] | undefined {
+        const words = this.getOperandPositionWords(indexOrOperand);
+        if (words === undefined) {
+            return undefined;
         }
+        return [words.words[words.wordIndex], words.words[words.wordIndex + 1]];
     }
 
     public getOperandOriginalPosition(indexOrOperand: number | Value): FullPosition | null {
-        let index: number = -1;
-        if (typeof indexOrOperand !== 'number') {
-            index = IRUtils.findOperandIdx(this, indexOrOperand);
-        } else {
-            index = indexOrOperand;
-        }
-
-        const packed = this.operandPositionsPacked;
-        if (!packed || index < 0 || index > packed.length >> 1) {
+        const words = this.getOperandPositionWords(indexOrOperand);
+        if (words === undefined) {
             return null;
         }
-        if (index === packed.length >> 1) {
-            return undefined as unknown as FullPosition;
+        return FullPosition.fromPacked(words.words[words.wordIndex], words.words[words.wordIndex + 1]);
+    }
+
+    /** @internal Resolves the current packed words without changing storage state. */
+    private getOperandPositionsStorage():
+        | { pooled: true; words: Int32Array; base: number; wordCount: number }
+        | { pooled: false; words: LineCol[]; base: number; wordCount: number }
+        | undefined {
+        const offset = this.operandPositionsPoolOffset;
+        const storage = this.operandPositionsPacked;
+        if (offset > 0) {
+            if (!(storage instanceof Int32Array)) {
+                logger.error(`Operand positions pool offset is set (${offset}) but storage is not an Int32Array.`);
+                return undefined;
+            }
+            return { pooled: true, words: storage, base: offset + 1, wordCount: storage[offset] };
         }
-        const first = packed[2 * index];
-        return first < 0 ? (undefined as unknown as FullPosition) : FullPosition.fromPacked(first, packed[2 * index + 1]);
+        if (storage === undefined) {
+            return undefined;
+        }
+        if (!Array.isArray(storage)) {
+            logger.error('Operand positions pool offset is 0 but storage is not a private array.');
+            return undefined;
+        }
+        return { pooled: false, words: storage, base: 0, wordCount: storage.length };
+    }
+
+    private getOperandPositionWords(indexOrOperand: number | Value): { words: Int32Array | LineCol[]; wordIndex: number } | undefined {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined) {
+            return undefined;
+        }
+        const index = typeof indexOrOperand === 'number' ? indexOrOperand : IRUtils.findOperandIdx(this, indexOrOperand);
+        if (index < 0 || index >= info.wordCount >> 1) {
+            return undefined;
+        }
+        return { words: info.words, wordIndex: info.base + 2 * index };
+    }
+
+    /** @internal Returns a copy of the packed words without detaching from the pool. */
+    public copyOperandPositionsPacked(): LineCol[] | undefined {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined) {
+            return undefined;
+        }
+        const packed = new Array<LineCol>(info.wordCount);
+        for (let i = 0; i < info.wordCount; i++) {
+            packed[i] = info.words[info.base + i];
+        }
+        return packed;
+    }
+
+    /**
+     * @internal Materializes the packed words into a private array so callers can splice them.
+     * A pooled statement is detached from the shared pool in the process.
+     */
+    public materializeOperandPositionsPacked(): LineCol[] | undefined {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined) {
+            return undefined;
+        }
+        if (!info.pooled) {
+            return info.words;
+        }
+        const packed = new Array<LineCol>(info.wordCount);
+        for (let i = 0; i < info.wordCount; i++) {
+            packed[i] = info.words[info.base + i];
+        }
+        this.operandPositionsPacked = packed;
+        this.operandPositionsPoolOffset = 0;
+        return packed;
+    }
+
+    /**
+     * @internal Splices a pooled record in place. Returns false when the caller must materialize
+     * (unpooled statement, or a grow that cannot fit into the pre-allocated record).
+     * A shrink leaves the trailing words as pool slack; the updated wordCount makes them unreachable.
+     */
+    public trySpliceOperandPositionsPackedInPool(start: number, deleteWordCount: number, insertWordCount: number): boolean {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined || !info.pooled) {
+            return false;
+        }
+        const deleteWords = deleteWordCount > 0 ? deleteWordCount : 0;
+        const insertWords = insertWordCount > 0 ? insertWordCount : 0;
+        if (insertWords > deleteWords) {
+            return false;
+        }
+        if (deleteWords === 0 && insertWords === 0) {
+            return true;
+        }
+        if (start < 0 || start + deleteWords > info.wordCount) {
+            return false;
+        }
+        const words = info.words;
+        const base = info.base;
+        const tailStart = base + start + deleteWords;
+        const tailEnd = base + info.wordCount;
+        const destStart = base + start + insertWords;
+        if (tailStart < tailEnd) {
+            words.copyWithin(destStart, tailStart, tailEnd);
+        }
+        for (let i = 0; i < insertWords; i += 2) {
+            words[destStart + i] = FullPosition.DEFAULT.getFirstPacked();
+            words[destStart + i + 1] = FullPosition.DEFAULT.getLastPacked();
+        }
+        words[base - 1] = info.wordCount - deleteWords + insertWords;
+        return true;
+    }
+
+    /** @internal Number of packed words for this statement's operands; -1 when no positions exist. */
+    public getOperandPositionsPackedWordCount(): number {
+        const info = this.getOperandPositionsStorage();
+        return info !== undefined ? info.wordCount : -1;
+    }
+
+    /** @internal Writes the current packed operands into the body pool and returns the next offset. */
+    public compactOperandPositions(pool: Int32Array, offset: number): number {
+        const info = this.getOperandPositionsStorage();
+        if (info === undefined || info.wordCount === 0) {
+            return offset;
+        }
+        pool[offset] = info.wordCount;
+        for (let i = 0; i < info.wordCount; i++) {
+            pool[offset + 1 + i] = info.words[info.base + i];
+        }
+        this.operandPositionsPacked = pool;
+        this.operandPositionsPoolOffset = offset;
+        return offset + info.wordCount + 1;
+    }
+
+    /** @internal Copies packed operand words from another statement. */
+    public copyOperandOriginalPositionsFrom(source: Stmt): void {
+        const info = source.getOperandPositionsStorage();
+        if (info === undefined) {
+            this.operandPositionsPacked = [];
+            this.operandPositionsPoolOffset = 0;
+            return;
+        }
+        const packed = new Array<LineCol>(info.wordCount);
+        for (let i = 0; i < info.wordCount; i++) {
+            packed[i] = info.words[info.base + i];
+        }
+        this.operandPositionsPacked = packed;
+        this.operandPositionsPoolOffset = 0;
     }
 }
 

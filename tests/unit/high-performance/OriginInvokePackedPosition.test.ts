@@ -103,15 +103,18 @@ describe('Stmt origin packed accessors', () => {
 });
 
 describe('Stmt operand position packed accessors', () => {
-    it('setOperandPositionsPacked stores a private copy and materializes coordinates', () => {
+    it('copyOperandPositionsFrom copies packed words and materializes coordinates', () => {
         const first = new FullPosition(1, 2, 3, 4);
         const second = new FullPosition(5, 6, 7, 8);
-        const packed = [first.getFirstPacked(), first.getLastPacked(), second.getFirstPacked(), second.getLastPacked()];
-        const stmt = newStmt();
-        stmt.setOperandPositionsPacked(packed);
-        expect(stmt.getOperandPositionsPacked()).toEqual(packed);
-        expect(stmt.getOperandPositionsPacked()).not.toBe(packed);
-        const positions = stmt.getOperandOriginalPositions()!;
+        const source = newStmt();
+        source.setOperandOriginalPositions([first, second]);
+        const target = newStmt();
+        target.copyOperandOriginalPositionsFrom(source);
+
+        const expected = [first.getFirstPacked(), first.getLastPacked(), second.getFirstPacked(), second.getLastPacked()];
+        expect(target.copyOperandPositionsPacked()).toEqual(expected);
+        expect(target.materializeOperandPositionsPacked()).not.toBe(source.materializeOperandPositionsPacked());
+        const positions = target.getOperandOriginalPositions()!;
         expect(positions).toHaveLength(2);
         expect(positions[0]!.getFirstLine()).toBe(1);
         expect(positions[0]!.getLastCol()).toBe(4);
@@ -119,11 +122,12 @@ describe('Stmt operand position packed accessors', () => {
         expect(positions[1]!.getLastCol()).toBe(8);
     });
 
-    it('setOperandPositionsPacked([]) yields an empty packed array', () => {
-        const stmt = newStmt();
-        stmt.setOperandPositionsPacked([]);
-        expect(stmt.getOperandPositionsPacked()).toEqual([]);
-        expect(stmt.getOperandOriginalPositions()).toEqual([]);
+    it('copyOperandPositionsFrom copies an empty position array', () => {
+        const source = newStmt();
+        const target = newStmt();
+        target.copyOperandOriginalPositionsFrom(source);
+        expect(target.copyOperandPositionsPacked()).toEqual([]);
+        expect(target.getOperandOriginalPositions()).toEqual([]);
     });
 });
 

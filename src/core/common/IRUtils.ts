@@ -26,6 +26,7 @@ import { FullPosition } from '../base/Position';
 import { Local } from '../base/Local';
 import { NAME_PREFIX } from './Const';
 import { ArkMetadataBuilder } from '../model/builder/ArkMetadataBuilder';
+import { ClearArrayAfter, ClearArrayBefore } from '../../utils/HighPerfUtils/ContainerUtils';
 
 const operandCountScratch: Value[] = [];
 const DEFAULT_POSITION_FIRST = FullPosition.DEFAULT.getFirstPacked();
@@ -69,11 +70,9 @@ export class IRUtils {
         return value instanceof Local && value.getName().startsWith(NAME_PREFIX);
     }
 
+    @ClearArrayBefore(operandCountScratch)
     public static findOperandIdx(stmt: Stmt, operand: Value): number {
         let index: number = -1;
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
         const operands = stmt.getDefAndUses(operandCountScratch);
         for (let i = 0; i < operands.length; i++) {
             if (operands[i] === operand) {
@@ -81,63 +80,85 @@ export class IRUtils {
                 break;
             }
         }
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
         return index;
     }
 
+    @ClearArrayBefore(operandCountScratch)
+    private static defUseCount(stmt: Stmt): number {
+        return stmt.getDefAndUses(operandCountScratch).length;
+    }
+
+    @ClearArrayBefore(operandCountScratch)
+    private static usesCount(value: Value): number {
+        return value.getUses(operandCountScratch).length;
+    }
+
+    @ClearArrayAfter(operandCountScratch)
     public static adjustOperandOriginalPositions(stmt: Stmt, oldValue: Value, newValue: Value): void {
-        const packed = stmt.getOperandPositionsPacked();
-        if (!packed) {
+        const wordCount = stmt.getOperandPositionsPackedWordCount();
+        if (wordCount < 0) {
             return;
         }
-        const operandOriginalPositionSize = packed.length >> 1;
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
-        stmt.getDefAndUses(operandCountScratch);
-        const defUseSize = operandCountScratch.length;
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
-        oldValue.getUses(operandCountScratch);
-        const oldValueUseSize = operandCountScratch.length;
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
-        newValue.getUses(operandCountScratch);
-        const newValueUseSize = operandCountScratch.length;
-        while (operandCountScratch.length > 0) {
-            operandCountScratch.pop();
-        }
+        const operandOriginalPositionSize = wordCount >> 1;
+        const defUseSize = IRUtils.defUseCount(stmt);
+        const oldValueUseSize = IRUtils.usesCount(oldValue);
+        const newValueUseSize = IRUtils.usesCount(newValue);
         const oldValueIdx = IRUtils.findOperandIdx(stmt, oldValue);
         const baseValueOffset = 1;
         const fieldValueOffset = 2;
 
+        let spliceStart = -1;
+        let deleteWordCount = 0;
+        let insertPositionCount = 0;
+
         if (oldValue instanceof AbstractRef && newValue instanceof AbstractRef) {
             if (newValue instanceof ArkStaticFieldRef) {
-                packed.splice(2 * (oldValueIdx + baseValueOffset), 2 * (oldValueUseSize - newValueUseSize));
+                spliceStart = 2 * (oldValueIdx + baseValueOffset);
+                deleteWordCount = 2 * (oldValueUseSize - newValueUseSize);
             } else if (oldValue instanceof ArkStaticFieldRef) {
-                packed.splice(2 * (oldValueIdx + baseValueOffset), 0, ...IRUtils.generateDefaultPositionsPacked(newValueUseSize - oldValueUseSize));
+                spliceStart = 2 * (oldValueIdx + baseValueOffset);
+                insertPositionCount = newValueUseSize - oldValueUseSize;
             }
 
             if (oldValue instanceof ArkInstanceFieldRef && newValue instanceof ArkArrayRef) {
                 if (operandOriginalPositionSize === defUseSize) {
                     // may not reserve positions for field name
-                    packed.splice(2 * (oldValueIdx + fieldValueOffset), 0, ...IRUtils.generateDefaultPositionsPacked(newValueUseSize - oldValueUseSize));
+                    spliceStart = 2 * (oldValueIdx + fieldValueOffset);
+                    insertPositionCount = newValueUseSize - oldValueUseSize;
                 }
             } else if (oldValue instanceof ArkArrayRef && newValue instanceof ArkInstanceFieldRef) {
-                packed.splice(2 * (oldValueIdx + fieldValueOffset), 2 * (oldValueUseSize - newValueUseSize));
+                spliceStart = 2 * (oldValueIdx + fieldValueOffset);
+                deleteWordCount = 2 * (oldValueUseSize - newValueUseSize);
             }
         } else if (oldValue instanceof AbstractInvokeExpr && newValue instanceof AbstractInvokeExpr) {
             if (oldValueUseSize === newValueUseSize + 1) {
-                packed.splice(2 * (oldValueIdx + baseValueOffset), 2);
+                spliceStart = 2 * (oldValueIdx + baseValueOffset);
+                deleteWordCount = 2;
             } else if (oldValueUseSize === newValueUseSize - 1) {
-                packed.splice(2 * (oldValueIdx + baseValueOffset), 0, DEFAULT_POSITION_FIRST, DEFAULT_POSITION_LAST);
+                spliceStart = 2 * (oldValueIdx + baseValueOffset);
+                insertPositionCount = 1;
             }
         }
-        stmt.trimOperandPositionsPacked();
+
+        if (spliceStart < 0 || (deleteWordCount <= 0 && insertPositionCount <= 0)) {
+            return;
+        }
+
+        if (stmt.trySpliceOperandPositionsPackedInPool(spliceStart, deleteWordCount, insertPositionCount * 2)) {
+            return;
+        }
+
+        const packed = stmt.materializeOperandPositionsPacked();
+        if (!packed) {
+            return;
+        }
+        if (deleteWordCount > 0 && insertPositionCount > 0) {
+            packed.splice(spliceStart, deleteWordCount, ...IRUtils.generateDefaultPositionsPacked(insertPositionCount));
+        } else if (deleteWordCount > 0) {
+            packed.splice(spliceStart, deleteWordCount);
+        } else {
+            packed.splice(spliceStart, 0, ...IRUtils.generateDefaultPositionsPacked(insertPositionCount));
+        }
     }
 
     public static generateDefaultPositionsPacked(count: number): number[] {

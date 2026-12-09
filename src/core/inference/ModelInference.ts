@@ -513,7 +513,7 @@ export class StmtInference extends ArkModelInference {
             if (originFirst !== undefined && originLast !== undefined) {
                 invokeStmt.setOriginPositionPacked(originFirst, originLast);
             }
-            invokeStmt.setOperandPositionsPacked(stmt.getOperandPositionsPacked() ?? []);
+            invokeStmt.copyOperandOriginalPositionsFrom(stmt);
             invokeStmt.metadata = stmt.metadata;
             replacedStmts = [invokeStmt];
         } else {
