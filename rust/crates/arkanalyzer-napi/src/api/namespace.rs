@@ -1,0 +1,1 @@
+//! ArkNamespace handle bindings.

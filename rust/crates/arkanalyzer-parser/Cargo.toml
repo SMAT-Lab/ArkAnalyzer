@@ -1,0 +1,13 @@
+[package]
+name = "arkanalyzer-parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ArkTS/TypeScript parser subset used by ArkAnalyzer"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = { workspace = true }

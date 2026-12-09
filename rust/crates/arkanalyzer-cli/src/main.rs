@@ -1,0 +1,79 @@
+mod cli;
+
+use std::path::Path;
+use std::process::ExitCode;
+
+use arkanalyzer::{build_scene_config_from_project, dump_file_to_ir, Scene, SceneConfig};
+
+#[global_allocator]
+static GLOBAL_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+fn main() -> ExitCode {
+    match cli::parse() {
+        Ok(opts) => run(opts),
+        Err(error) => {
+            let _ = error.print();
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(opts: cli::Opts) -> ExitCode {
+    if opts.format != "text" {
+        eprintln!("unsupported format: {}", opts.format);
+        return ExitCode::from(2);
+    }
+    if opts.infer != 0 {
+        eprintln!("type inference is not implemented in the Rust CLI yet; pass --infer 0");
+        return ExitCode::from(2);
+    }
+    let (config, input) = match &opts.config {
+        Some(config_path) => {
+            if !Path::new(config_path).exists() {
+                eprintln!("config not found: {config_path}");
+                return ExitCode::from(2);
+            }
+            let mut config = SceneConfig::new(None);
+            config.build_from_json(config_path);
+            (config, config_path.clone())
+        }
+        None => {
+            let project = opts.project.clone().unwrap_or_default();
+            if !Path::new(&project).exists() {
+                eprintln!("project not found: {project}");
+                return ExitCode::from(2);
+            }
+            (build_scene_config_from_project(&project, opts.ohos_sdk_home.as_deref(), None), project)
+        }
+    };
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    if std::fs::create_dir_all(&opts.output).is_err() {
+        eprintln!("cannot create output directory: {}", opts.output);
+        return ExitCode::from(1);
+    }
+    let boundary = scene.registry.first_project_file_sig_id();
+    let size = scene.registry.file_sig_canonicalizer.size();
+    for id in boundary..(size as i32) {
+        let Some(file) = scene.registry.file_sig_canonicalizer.get_model(id as usize).cloned() else {
+            continue;
+        };
+        let name = file.get_name(&scene.registry);
+        let path = format!("{}/{}.ir", opts.output, name);
+        if let Some(parent) = Path::new(&path).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if std::fs::write(&path, dump_file_to_ir(&mut scene, &file)).is_err() {
+            eprintln!("cannot write {path}");
+            return ExitCode::from(1);
+        }
+    }
+    println!(
+        "{{\"input\":{},\"format\":{},\"outputDir\":{},\"fileCount\":{}}}",
+        serde_json::to_string(&input).unwrap_or_default(),
+        serde_json::to_string(&opts.format).unwrap_or_default(),
+        serde_json::to_string(&opts.output).unwrap_or_default(),
+        size
+    );
+    ExitCode::SUCCESS
+}

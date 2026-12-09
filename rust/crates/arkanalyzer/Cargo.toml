@@ -1,0 +1,15 @@
+[package]
+name = "arkanalyzer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Static analysis library for ArkTS/TypeScript with Scene, model, IR and CFG"
+documentation = "https://docs.rs/arkanalyzer"
+readme = "README.md"
+keywords = ["arkts", "harmonyos", "static-analysis", "ir"]
+categories = ["development-tools", "parsing"]
+
+[dependencies]
+arkanalyzer-core = { workspace = true }
