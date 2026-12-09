@@ -1,0 +1,9 @@
+[package]
+name = "arkanalyzer-xtask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Build and maintenance tasks for ArkAnalyzer Rust"
+publish = false

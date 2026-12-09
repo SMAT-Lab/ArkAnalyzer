@@ -1,0 +1,20 @@
+[package]
+name = "arkanalyzer-napi"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.88"
+license.workspace = true
+repository.workspace = true
+description = "Node-API adapter for ArkAnalyzer"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+arkanalyzer = { workspace = true }
+napi = "3"
+napi-derive = "3"
+
+[build-dependencies]
+napi-build = "2"

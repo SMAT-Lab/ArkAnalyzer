@@ -1,0 +1,12 @@
+[package]
+name = "arkanalyzer-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Integration tests for ArkAnalyzer Rust"
+publish = false
+
+[dev-dependencies]
+arkanalyzer = { workspace = true }

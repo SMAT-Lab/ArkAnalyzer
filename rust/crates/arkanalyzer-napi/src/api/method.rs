@@ -1,0 +1,1 @@
+//! ArkMethod handle bindings.
