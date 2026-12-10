@@ -31,7 +31,7 @@ REPO_DIR="$(dirname "$SCRIPT_DIR")"
 DEFAULT_GITHUB_REPO="git@github.com:SMAT-Lab/ArkAnalyzer.git"
 GITHUB_REPO="${1:-$DEFAULT_GITHUB_REPO}"
 # Same-name mapping: origin branch -> GitHub branch of the same name
-BRANCHES=(master arkanalyzer-1.x)
+BRANCHES=(master arkanalyzer-1.x rust-poc)
 
 cd "$REPO_DIR"
 
