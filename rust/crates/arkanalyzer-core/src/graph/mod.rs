@@ -1,6 +1,7 @@
 pub mod call_graph;
 pub mod cfg;
 pub mod cfg_builder;
+pub mod depends_graph;
 pub mod dominance;
 pub mod module_dep_graph;
 pub mod rta;
