@@ -1,4 +1,6 @@
-use crate::base::r#type::{sorted_container_ids, LiteralValue, TypeData};
+#![allow(clippy::type_complexity)]
+
+use crate::base::r#type::{LiteralValue, TypeData, sorted_container_ids};
 use crate::common::consts::{UNKNOWN_CLASS_NAME, UNKNOWN_FIELD_NAME, UNKNOWN_FILE_NAME, UNKNOWN_METHOD_NAME, UNKNOWN_NAMESPACE_NAME, UNKNOWN_PROJECT_NAME};
 use crate::common::signature_canonicalizer::SignatureModelCanonicalizer;
 use crate::common::temp_signature_canonicalizer::TempSignatureCanonicalizer;
@@ -39,6 +41,7 @@ pub struct Registry {
     pub defer_class_bodies: bool,
     pub deferred_class_bodies: Vec<(i32, u32, Vec<(arkanalyzer_parser::ast::NodeId, ArkMethod)>, Vec<(arkanalyzer_parser::ast::NodeId, ArkMethod, u32)>)>,
     pub defer_function_bodies: bool,
+    pub building_project_file: bool,
     pub deferred_function_bodies: Vec<(arkanalyzer_parser::ast::NodeId, ArkMethod)>,
     pub pending_ns_class_ids: indexmap::IndexMap<i32, Vec<u32>>,
     pub pending_ns_anon_numbers: indexmap::IndexMap<i32, u32>,
@@ -66,6 +69,7 @@ impl Registry {
             defer_class_bodies: false,
             deferred_class_bodies: Vec::new(),
             defer_function_bodies: false,
+            building_project_file: false,
             deferred_function_bodies: Vec::new(),
             pending_ns_class_ids: indexmap::IndexMap::new(),
             pending_ns_anon_numbers: indexmap::IndexMap::new(),
@@ -80,11 +84,8 @@ impl Registry {
         self.class_sig_canonicalizer.get_or_create_id(&ClassSignature::new(UNKNOWN_CLASS_NAME, 0, None));
         self.namespace_sig_canonicalizer.get_or_create_id(&NamespaceSignature::new(UNKNOWN_NAMESPACE_NAME, 0, None));
         self.field_sig_canonicalizer.get_or_create_id(&FieldSignature::new_class(UNKNOWN_FIELD_NAME, 0, 0, false, None));
-        self.method_sig_canonicalizer.get_or_create_id(&MethodSignature::new(
-            0,
-            MethodSubSignature::new(UNKNOWN_METHOD_NAME, Vec::new(), 0, false),
-            None,
-        ));
+        self.method_sig_canonicalizer
+            .get_or_create_id(&MethodSignature::new(0, MethodSubSignature::new(UNKNOWN_METHOD_NAME, Vec::new(), 0, false), None));
         self.type_canonicalizer.get_or_create_id(&TypeData::Any, false);
         self.type_canonicalizer.get_or_create_id(&TypeData::Boolean, false);
         self.type_canonicalizer.get_or_create_id(&TypeData::Number, false);
@@ -239,12 +240,19 @@ impl Registry {
     }
 
     pub fn unclear_reference_type_id(&mut self, name: &str, real_generic_type_ids: Option<Vec<u32>>) -> u32 {
-        let td = TypeData::UnclearReference { name: name.to_string(), real_generic_type_ids };
+        let td = TypeData::UnclearReference {
+            name: name.to_string(),
+            real_generic_type_ids,
+        };
         self.type_canonicalizer.get_or_create_id(&td, true)
     }
 
     pub fn array_type_id(&mut self, base_type_id: u32, dimension: u32, readonly_flag: Option<bool>) -> u32 {
-        let td = TypeData::Array { base_type_id, dimension, readonly_flag };
+        let td = TypeData::Array {
+            base_type_id,
+            dimension,
+            readonly_flag,
+        };
         let unclear = id_is_unclear(base_type_id);
         self.type_canonicalizer.get_or_create_id(&td, unclear)
     }
@@ -256,12 +264,23 @@ impl Registry {
     }
 
     pub fn type_query_type_id(&mut self, op_is_local: bool, op_name: &str, declaring_key: u32, generic_type_ids: Option<Vec<u32>>) -> u32 {
-        let td = TypeData::TypeQuery { op_is_local, op_name: op_name.to_string(), declaring_key, generic_type_ids };
+        let td = TypeData::TypeQuery {
+            op_is_local,
+            op_name: op_name.to_string(),
+            declaring_key,
+            generic_type_ids,
+        };
         self.type_canonicalizer.get_or_create_id(&td, true)
     }
 
     pub fn alias_type_id(&mut self, method_sig_id: u32, alias_name: &str, original_type_id: u32, generic_type_ids: Option<Vec<u32>>, real_generic_type_ids: Option<Vec<u32>>) -> u32 {
-        let td = TypeData::AliasType { method_sig_id, alias_name: alias_name.to_string(), original_type_id, generic_type_ids, real_generic_type_ids };
+        let td = TypeData::AliasType {
+            method_sig_id,
+            alias_name: alias_name.to_string(),
+            original_type_id,
+            generic_type_ids,
+            real_generic_type_ids,
+        };
         let unclear = id_is_unclear(original_type_id);
         self.type_canonicalizer.get_or_create_id(&td, unclear)
     }
@@ -286,15 +305,18 @@ impl Registry {
     }
 
     pub fn intersection_type_id(&mut self, type_ids: &[u32]) -> u32 {
-        let sorted = sorted_container_ids(type_ids);
-        let unclear = sorted.iter().any(|&id| id_is_unclear(id));
-        let td = TypeData::Intersection { type_ids: sorted };
+        let ordered = sorted_container_ids(type_ids);
+        let unclear = ordered.iter().any(|&id| id_is_unclear(id));
+        let td = TypeData::Intersection { type_ids: ordered };
         self.type_canonicalizer.get_or_create_id(&td, unclear)
     }
 
     pub fn tuple_type_id(&mut self, type_ids: &[u32], readonly_flag: Option<bool>) -> u32 {
         let unclear = type_ids.iter().any(|&id| id_is_unclear(id));
-        let td = TypeData::Tuple { type_ids: type_ids.to_vec(), readonly_flag };
+        let td = TypeData::Tuple {
+            type_ids: type_ids.to_vec(),
+            readonly_flag,
+        };
         self.type_canonicalizer.get_or_create_id(&td, unclear)
     }
 
@@ -312,12 +334,22 @@ impl Registry {
             }
         };
         let bare_promise = class_sig.get_class_name() == PROMISE && real_generic_type_ids.is_none();
-        let td = TypeData::Class { identity_sig_key, class_sig_id, temp_sig_id, real_generic_type_ids };
+        let td = TypeData::Class {
+            identity_sig_key,
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+        };
         self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise)
     }
 
     pub fn generic_type_id(&mut self, name: &str, default_type_id: Option<u32>, constraint_id: Option<u32>, index: u32) -> u32 {
-        let td = TypeData::Generic { name: name.to_string(), default_type_id, constraint_id, index };
+        let td = TypeData::Generic {
+            name: name.to_string(),
+            default_type_id,
+            constraint_id,
+            index,
+        };
         self.type_canonicalizer.get_or_create_id(&td, true)
     }
 
@@ -344,7 +376,12 @@ impl Registry {
                 (-(temp_id as i32) - 1, -1, Some(temp_id as u32))
             }
         };
-        let td = TypeData::Function { identity_sig_key, method_sig_id, temp_sig_id, real_generic_type_ids };
+        let td = TypeData::Function {
+            identity_sig_key,
+            method_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+        };
         self.type_canonicalizer.get_or_create_id(&td, false)
     }
 
@@ -361,7 +398,12 @@ impl Registry {
                 (-(temp_id as i32) - 1, -1, Some(temp_id as u32))
             }
         };
-        let td = TypeData::LexicalEnv { identity_sig_key, method_sig_id, temp_sig_id, closures };
+        let td = TypeData::LexicalEnv {
+            identity_sig_key,
+            method_sig_id,
+            temp_sig_id,
+            closures,
+        };
         self.type_canonicalizer.get_or_create_id(&td, false)
     }
 
@@ -378,7 +420,13 @@ impl Registry {
                 (-(temp_id as i32) - 1, -1, Some(temp_id as u32))
             }
         };
-        let td = TypeData::Closure { identity_sig_key, method_sig_id, temp_sig_id, real_generic_type_ids, lexical_env_type_id };
+        let td = TypeData::Closure {
+            identity_sig_key,
+            method_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            lexical_env_type_id,
+        };
         self.type_canonicalizer.get_or_create_id(&td, false)
     }
 }

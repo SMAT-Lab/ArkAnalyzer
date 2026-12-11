@@ -1,1 +1,150 @@
-//! ArkNamespace handle bindings.
+//! ArkNamespace bindings.
+
+use napi_derive::napi;
+
+use crate::convert::source::{ExportDto, export_dto};
+use crate::error::{guard, not_found};
+use crate::shared::{SharedScene, with_scene_ref};
+
+#[napi]
+pub struct NativeNamespace {
+    pub(crate) scene: SharedScene,
+    pub(crate) id: i32,
+}
+
+#[napi]
+impl NativeNamespace {
+    #[napi(getter)]
+    pub fn id(&self) -> i32 {
+        self.id
+    }
+
+    #[napi(getter)]
+    pub fn name(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.name", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.get_name(&scene.registry))
+            })
+        })
+    }
+
+    #[napi(js_name = "getClasses")]
+    pub fn get_classes(&self) -> napi::Result<Vec<crate::api::class::NativeClass>> {
+        let scene_handle = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getClasses", move || {
+            with_scene_ref(&scene_handle, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace
+                    .get_classes(&scene.registry)
+                    .iter()
+                    .map(|class| crate::api::class::NativeClass {
+                        scene: scene_handle.clone(),
+                        id: class.get_class_sig_id(),
+                    })
+                    .collect())
+            })
+        })
+    }
+
+    #[napi(js_name = "getNamespaces")]
+    pub fn get_namespaces(&self) -> napi::Result<Vec<NativeNamespace>> {
+        let scene_handle = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getNamespaces", move || {
+            with_scene_ref(&scene_handle, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace
+                    .get_namespaces(&scene.registry)
+                    .iter()
+                    .map(|child| NativeNamespace {
+                        scene: scene_handle.clone(),
+                        id: child.get_namespace_sig_id(),
+                    })
+                    .collect())
+            })
+        })
+    }
+
+    #[napi(js_name = "getDefaultClass")]
+    pub fn get_default_class(&self) -> napi::Result<Option<crate::api::class::NativeClass>> {
+        let scene_handle = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getDefaultClass", move || {
+            with_scene_ref(&scene_handle, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.get_default_class(&scene.registry).map(|class| crate::api::class::NativeClass {
+                    scene: scene_handle.clone(),
+                    id: class.get_class_sig_id(),
+                }))
+            })
+        })
+    }
+
+    #[napi(js_name = "getExports")]
+    pub fn get_exports(&self) -> napi::Result<Vec<ExportDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getExports", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.get_export_infos().iter().map(export_dto).collect())
+            })
+        })
+    }
+
+    #[napi(js_name = "getModifiers")]
+    pub fn get_modifiers(&self) -> napi::Result<u32> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getModifiers", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.get_modifiers())
+            })
+        })
+    }
+
+    #[napi(js_name = "getSignatureText")]
+    pub fn get_signature_text(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getSignatureText", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.get_signature(&scene.registry).to_string_repr(&scene.registry))
+            })
+        })
+    }
+}

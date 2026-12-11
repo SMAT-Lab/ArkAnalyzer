@@ -1,6 +1,6 @@
 use crate::base::position::FullPosition;
 use crate::common::registry::Registry;
-use crate::model::ark_base_model::{base_model_tag, BaseModel};
+use crate::model::ark_base_model::{BaseModel, base_model_tag};
 use crate::model::ark_body::ArkBody;
 use crate::model::ark_signature::MethodSignature;
 use indexmap::IndexMap;
@@ -42,7 +42,10 @@ impl Default for ArkMethod {
 
 impl ArkMethod {
     pub fn new(declaring_class_id: i32) -> Self {
-        Self { declaring_class_id, ..Self::default() }
+        Self {
+            declaring_class_id,
+            ..Self::default()
+        }
     }
 
     pub fn get_declaring_class_id(&self) -> i32 {
@@ -168,8 +171,8 @@ impl ArkMethod {
         self.implement_sig_id = Some(id as u32);
         let impl_params = signature.method_sub_signature.parameters.clone();
         if let Some(canonical) = reg.method_sig_canonicalizer.get_mut(id) {
-            let names_differ = canonical.method_sub_signature.parameters.len() != impl_params.len()
-                || canonical.method_sub_signature.parameters.iter().zip(&impl_params).any(|(a, b)| a.name != b.name);
+            let names_differ =
+                canonical.method_sub_signature.parameters.len() != impl_params.len() || canonical.method_sub_signature.parameters.iter().zip(&impl_params).any(|(a, b)| a.name != b.name);
             if names_differ {
                 canonical.method_sub_signature.parameters = impl_params;
             }

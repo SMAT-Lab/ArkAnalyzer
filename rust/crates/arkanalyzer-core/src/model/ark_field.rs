@@ -1,7 +1,7 @@
 use crate::base::decorator::Decorator;
 use crate::base::position::FullPosition;
 use crate::common::registry::Registry;
-use crate::model::ark_base_model::{base_model_tag, modifier_type, BaseModel, CLASS_SPECIFIC_TAG_SHIFT};
+use crate::model::ark_base_model::{BaseModel, CLASS_SPECIFIC_TAG_SHIFT, base_model_tag, modifier_type};
 use crate::model::ark_signature::FieldSignature;
 
 pub mod field_category {
@@ -44,7 +44,10 @@ impl Default for ArkField {
 
 impl ArkField {
     pub fn new(declaring_class_id: i32) -> Self {
-        Self { declaring_class_id, ..Self::default() }
+        Self {
+            declaring_class_id,
+            ..Self::default()
+        }
     }
 
     pub fn get_category(&self) -> u32 {
@@ -73,7 +76,7 @@ impl ArkField {
         reg.field_sig_canonicalizer.get_ref(0).unwrap()
     }
 
-    pub fn get_name<'a>(&self, reg: &'a Registry) -> String {
+    pub fn get_name(&self, reg: &Registry) -> String {
         self.get_signature(reg).field_name.clone()
     }
     pub fn get_type_id(&self, reg: &Registry) -> u32 {
@@ -88,7 +91,11 @@ impl ArkField {
 
     pub fn set_signature(&mut self, reg: &mut Registry, field_sig: &FieldSignature) {
         let existing = reg.field_sig_canonicalizer.get_existing_id(field_sig);
-        self.field_sig_id = if existing >= 0 { existing as i32 } else { reg.field_sig_canonicalizer.get_or_create_id(field_sig) as i32 };
+        self.field_sig_id = if existing >= 0 {
+            existing as i32
+        } else {
+            reg.field_sig_canonicalizer.get_or_create_id(field_sig) as i32
+        };
         if existing < 0 || reg.field_sig_canonicalizer.get_model(self.field_sig_id as usize).is_none() {
             reg.register_field(self.field_sig_id, self.clone());
         }
@@ -148,7 +155,10 @@ impl ArkField {
         if !self.base.contains_modifier(modifier_type::PUBLIC)
             && !self.base.contains_modifier(modifier_type::PRIVATE)
             && !self.base.contains_modifier(modifier_type::PROTECTED)
-            && matches!(class_category, Some(crate::model::ark_class::class_category::CLASS | crate::model::ark_class::class_category::INTERFACE | crate::model::ark_class::class_category::OBJECT))
+            && matches!(
+                class_category,
+                Some(crate::model::ark_class::class_category::CLASS | crate::model::ark_class::class_category::INTERFACE | crate::model::ark_class::class_category::OBJECT)
+            )
         {
             return true;
         }

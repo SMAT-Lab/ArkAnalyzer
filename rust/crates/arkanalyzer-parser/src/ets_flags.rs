@@ -17,7 +17,25 @@ impl EtsFlags {
     pub const NO_ETS_COMPONENT_CONTEXT: EtsFlags = EtsFlags(4096);
 }
 
-impl std::ops::BitOr for EtsFlags { type Output = EtsFlags; fn bitor(self, rhs: EtsFlags) -> EtsFlags { EtsFlags(self.0 | rhs.0) } }
-impl std::ops::BitAnd for EtsFlags { type Output = EtsFlags; fn bitand(self, rhs: EtsFlags) -> EtsFlags { EtsFlags(self.0 & rhs.0) } }
-impl std::ops::BitOrAssign for EtsFlags { fn bitor_assign(&mut self, rhs: EtsFlags) { self.0 |= rhs.0; } }
-impl std::ops::BitAndAssign for EtsFlags { fn bitand_assign(&mut self, rhs: EtsFlags) { self.0 &= rhs.0; } }
+impl std::ops::BitOr for EtsFlags {
+    type Output = EtsFlags;
+    fn bitor(self, rhs: EtsFlags) -> EtsFlags {
+        EtsFlags(self.0 | rhs.0)
+    }
+}
+impl std::ops::BitAnd for EtsFlags {
+    type Output = EtsFlags;
+    fn bitand(self, rhs: EtsFlags) -> EtsFlags {
+        EtsFlags(self.0 & rhs.0)
+    }
+}
+impl std::ops::BitOrAssign for EtsFlags {
+    fn bitor_assign(&mut self, rhs: EtsFlags) {
+        self.0 |= rhs.0;
+    }
+}
+impl std::ops::BitAndAssign for EtsFlags {
+    fn bitand_assign(&mut self, rhs: EtsFlags) {
+        self.0 &= rhs.0;
+    }
+}

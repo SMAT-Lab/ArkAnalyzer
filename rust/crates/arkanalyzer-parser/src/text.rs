@@ -1,15 +1,10 @@
 use crate::language_variant::LanguageVariant;
 use crate::scanner_tables::{
-    UNICODE_ES3_IDENTIFIER_PART, UNICODE_ES3_IDENTIFIER_START, UNICODE_ES5_IDENTIFIER_PART,
-    UNICODE_ES5_IDENTIFIER_START, UNICODE_ESNEXT_IDENTIFIER_PART, UNICODE_ESNEXT_IDENTIFIER_START,
+    UNICODE_ES3_IDENTIFIER_PART, UNICODE_ES3_IDENTIFIER_START, UNICODE_ES5_IDENTIFIER_PART, UNICODE_ES5_IDENTIFIER_START, UNICODE_ESNEXT_IDENTIFIER_PART, UNICODE_ESNEXT_IDENTIFIER_START,
 };
 
 pub fn char_code_at(text: &[u16], pos: usize) -> i32 {
-    if pos < text.len() {
-        text[pos] as i32
-    } else {
-        -1
-    }
+    if pos < text.len() { text[pos] as i32 } else { -1 }
 }
 
 pub fn code_point_at(text: &[u16], pos: usize) -> i32 {
@@ -27,11 +22,7 @@ pub fn code_point_at(text: &[u16], pos: usize) -> i32 {
 }
 
 pub fn char_size(ch: i32) -> usize {
-    if ch >= 65536 {
-        2
-    } else {
-        1
-    }
+    if ch >= 65536 { 2 } else { 1 }
 }
 
 pub fn utf16_encode_as_string(code_point: u32) -> String {
@@ -55,18 +46,7 @@ pub fn is_line_break(ch: i32) -> bool {
 }
 
 pub fn is_white_space_single_line(ch: i32) -> bool {
-    ch == 32
-        || ch == 9
-        || ch == 11
-        || ch == 12
-        || ch == 160
-        || ch == 133
-        || ch == 5760
-        || (8192..=8203).contains(&ch)
-        || ch == 8239
-        || ch == 8287
-        || ch == 12288
-        || ch == 65279
+    ch == 32 || ch == 9 || ch == 11 || ch == 12 || ch == 160 || ch == 133 || ch == 5760 || (8192..=8203).contains(&ch) || ch == 8239 || ch == 8287 || ch == 12288 || ch == 65279
 }
 
 pub fn is_white_space_like(ch: i32) -> bool {
@@ -132,11 +112,7 @@ pub fn is_unicode_identifier_part(code: i32, language_version: u32) -> bool {
 }
 
 pub fn is_identifier_start(ch: i32, language_version: u32) -> bool {
-    (65..=90).contains(&ch)
-        || (97..=122).contains(&ch)
-        || ch == 36
-        || ch == 95
-        || (ch > 127 && is_unicode_identifier_start(ch, language_version))
+    (65..=90).contains(&ch) || (97..=122).contains(&ch) || ch == 36 || ch == 95 || (ch > 127 && is_unicode_identifier_start(ch, language_version))
 }
 
 pub fn is_identifier_part(ch: i32, language_version: u32, identifier_variant: u32) -> bool {
@@ -162,10 +138,7 @@ pub fn compute_line_starts(text: &[u16]) -> Vec<u32> {
             }
             result.push(line_start);
             line_start = pos as u32;
-        } else if ch == 10 {
-            result.push(line_start);
-            line_start = pos as u32;
-        } else if ch > 127 && is_line_break(ch) {
+        } else if ch == 10 || (ch > 127 && is_line_break(ch)) {
             result.push(line_start);
             line_start = pos as u32;
         }
@@ -178,7 +151,7 @@ pub fn compute_line_of_position(line_starts: &[u32], position: u32) -> usize {
     let mut lo = 0usize;
     let mut hi = line_starts.len() - 1;
     while lo < hi {
-        let mid = (lo + hi + 1) / 2;
+        let mid = (lo + hi).div_ceil(2);
         if line_starts[mid] <= position {
             lo = mid;
         } else {
@@ -346,11 +319,7 @@ pub fn scan_shebang_trivia(text: &[u16], mut pos: usize) -> usize {
 }
 
 pub fn get_shebang(text: &[u16]) -> Option<usize> {
-    if is_shebang_trivia(text, 0) {
-        Some(scan_shebang_trivia(text, 0))
-    } else {
-        None
-    }
+    if is_shebang_trivia(text, 0) { Some(scan_shebang_trivia(text, 0)) } else { None }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -439,7 +408,12 @@ fn iterate_comment_ranges(text: &[u16], mut pos: usize, trailing: bool) -> Vec<C
                         if let Some(p) = pending.take() {
                             comments.push(p);
                         }
-                        pending = Some(CommentRange { pos: start_pos, end: pos, kind, has_trailing_new_line });
+                        pending = Some(CommentRange {
+                            pos: start_pos,
+                            end: pos,
+                            kind,
+                            has_trailing_new_line,
+                        });
                     }
                     continue;
                 }

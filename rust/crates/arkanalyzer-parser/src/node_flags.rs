@@ -42,7 +42,25 @@ impl NodeFlags {
     pub const PERMANENTLY_SET_INCREMENTAL_FLAGS: NodeFlags = NodeFlags(6291456);
 }
 
-impl std::ops::BitOr for NodeFlags { type Output = NodeFlags; fn bitor(self, rhs: NodeFlags) -> NodeFlags { NodeFlags(self.0 | rhs.0) } }
-impl std::ops::BitAnd for NodeFlags { type Output = NodeFlags; fn bitand(self, rhs: NodeFlags) -> NodeFlags { NodeFlags(self.0 & rhs.0) } }
-impl std::ops::BitOrAssign for NodeFlags { fn bitor_assign(&mut self, rhs: NodeFlags) { self.0 |= rhs.0; } }
-impl std::ops::BitAndAssign for NodeFlags { fn bitand_assign(&mut self, rhs: NodeFlags) { self.0 &= rhs.0; } }
+impl std::ops::BitOr for NodeFlags {
+    type Output = NodeFlags;
+    fn bitor(self, rhs: NodeFlags) -> NodeFlags {
+        NodeFlags(self.0 | rhs.0)
+    }
+}
+impl std::ops::BitAnd for NodeFlags {
+    type Output = NodeFlags;
+    fn bitand(self, rhs: NodeFlags) -> NodeFlags {
+        NodeFlags(self.0 & rhs.0)
+    }
+}
+impl std::ops::BitOrAssign for NodeFlags {
+    fn bitor_assign(&mut self, rhs: NodeFlags) {
+        self.0 |= rhs.0;
+    }
+}
+impl std::ops::BitAndAssign for NodeFlags {
+    fn bitand_assign(&mut self, rhs: NodeFlags) {
+        self.0 &= rhs.0;
+    }
+}

@@ -2,7 +2,7 @@ use arkanalyzer_core::base::ir::IrArena;
 use arkanalyzer_core::base::r#type::type_to_string;
 use arkanalyzer_core::common::registry::Registry;
 use arkanalyzer_core::graph::cfg::Cfg;
-use arkanalyzer_core::model::ark_class::{class_category, ArkClass};
+use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::builder::ark_class_builder::build_normal_ark_class;
 
 #[test]

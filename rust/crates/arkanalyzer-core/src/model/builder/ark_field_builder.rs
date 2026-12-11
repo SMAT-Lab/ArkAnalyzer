@@ -2,11 +2,11 @@ use crate::base::position::build_line_starts;
 use crate::common::registry::Registry;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_class::ArkClass;
-use crate::model::ark_field::{field_category, ArkField};
+use crate::model::ark_field::{ArkField, field_category};
 use crate::model::ark_signature::FieldSignature;
 use crate::model::builder::builder_utils::{build_decorators, build_modifiers, handle_property_access_expression};
 use crate::model::builder::method_builder::full_position_from_node;
-use crate::model::builder::ts_node2_type::{ts_node2_type, TypeBuildContext};
+use crate::model::builder::ts_node2_type::{TypeBuildContext, ts_node2_type};
 use crate::utils::canonicalizer::CanonKey;
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::get_text;
@@ -48,6 +48,10 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
             }
         } else if name_kind == 79 {
             field_name = ast.get(name_node).str_field("escapedText").unwrap_or("").to_string();
+            if let Some(stripped) = field_name.strip_prefix('#') {
+                field_name = stripped.to_string();
+                field.add_modifier(modifier_type::PRIVATE);
+            }
         } else if name_kind == 10 {
             field_name = ast.get(name_node).str_field("text").unwrap_or("").to_string();
         } else if name_kind == 8 {
@@ -67,7 +71,10 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
         field.set_question_token(ast.get(member).node_field("questionToken").is_some());
         if let Some(type_node) = ast.get(member).node_field("type") {
             let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
-            let ctx = TypeBuildContext::field(&class_generics).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id()).with_class_sig_id(cls.get_class_sig_id()).with_declaring_key(cls.get_signature(reg).get_hash_code());
+            let ctx = TypeBuildContext::field(&class_generics)
+                .with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id())
+                .with_class_sig_id(cls.get_class_sig_id())
+                .with_declaring_key(cls.get_signature(reg).get_hash_code());
             field_type_id = ts_node2_type(reg, ast, type_node, text, &ctx, None);
         }
     }
@@ -99,9 +106,14 @@ pub fn build_index_signature_to_ark_field(reg: &mut Registry, ast: &Arena, membe
         return;
     }
     let field_name = format!("[{}]", get_text(ast, params[0], text));
-    let type_node = ast.get(member).node_field("type").unwrap();
+    let Some(type_node) = ast.get(member).node_field("type") else {
+        return;
+    };
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
-    let ctx = TypeBuildContext::field(&class_generics).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id()).with_class_sig_id(cls.get_class_sig_id()).with_declaring_key(cls.get_signature(reg).get_hash_code());
+    let ctx = TypeBuildContext::field(&class_generics)
+        .with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id())
+        .with_class_sig_id(cls.get_class_sig_id())
+        .with_declaring_key(cls.get_signature(reg).get_hash_code());
     let field_type_id = ts_node2_type(reg, ast, type_node, text, &ctx, None);
     let is_static = field.is_static();
     let field_sig = FieldSignature::new_class(&field_name, cls.get_class_sig_id(), field_type_id, is_static, None);

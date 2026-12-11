@@ -6,7 +6,11 @@ pub struct TempSignatureCanonicalizer<S: Clone> {
 
 impl<S: Clone> TempSignatureCanonicalizer<S> {
     pub fn new() -> Self {
-        Self { list: Vec::new(), retire_slots: vec![0; 1024], pin_slots: vec![0; 1024] }
+        Self {
+            list: Vec::new(),
+            retire_slots: vec![0; 1024],
+            pin_slots: vec![0; 1024],
+        }
     }
 
     pub fn register(&mut self, sig: S) -> usize {
@@ -14,6 +18,14 @@ impl<S: Clone> TempSignatureCanonicalizer<S> {
         self.list.push(Some(sig));
         self.ensure_capacity(id);
         id
+    }
+
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
     }
 
     pub fn shrink_to_fit(&mut self) {
@@ -61,11 +73,7 @@ impl<S: Clone> TempSignatureCanonicalizer<S> {
     }
 
     pub fn get_replacement(&self, id: usize) -> i32 {
-        if id < self.retire_slots.len() && self.retire_slots[id] > 0 {
-            self.retire_slots[id]
-        } else {
-            -1
-        }
+        if id < self.retire_slots.len() && self.retire_slots[id] > 0 { self.retire_slots[id] } else { -1 }
     }
 
     pub fn pin(&mut self, id: usize) {

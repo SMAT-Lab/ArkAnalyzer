@@ -1,0 +1,131 @@
+# 本地检查
+
+## 推荐命令
+
+在 `rust/` 目录：
+
+```bash
+cargo xtask check
+cargo xtask check-all
+cargo xtask fix
+```
+
+含义：
+
+| 命令 | 内容 |
+|---|---|
+| `cargo xtask check` | `cargo fmt --check` + `cargo clippy -D warnings` |
+| `cargo xtask check-all` | check + `cargo test --workspace --locked` + `cargo doc` |
+| `cargo xtask fix` | `cargo fmt` + `cargo clippy --fix` |
+| `cargo xtask doc` | 只生成对外 API 文档（仅 `arkanalyzer`）；`--open` 直接打开，`--workspace` 出整仓文档 |
+
+`cargo xtask` 由 [rust/.cargo/config.toml](../../rust/.cargo/config.toml) 的 alias 提供，不需要额外安装。
+
+`cargo xtask check-all` 里的文档步骤用 `cargo doc --workspace`（覆盖全部 crate，用于文档 lint），会把整仓文档写进 `target/doc`；需要对外发布版文档时再跑一次 `cargo xtask doc`，它会清空并只重建 `arkanalyzer`。
+
+## TS / Rust IR 对比
+
+M1 的最终门禁需要比较 TS 与 Rust 的 `--infer 1` text IR：
+
+```bash
+# 先构建 TS 侧 lib
+npm run build
+
+# node 可用时
+rust/scripts/compare-ts-ir.sh path/to/project 1
+
+# 没有独立 node 时，可用 Electron 的 Node 模式
+NODE_BIN="/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" \
+ELECTRON_RUN_AS_NODE=1 \
+rust/scripts/compare-ts-ir.sh path/to/project 1
+```
+
+输出为空表示逐字节一致；有 diff 时按文件输出。
+
+## Clippy 阈值
+
+[rust/clippy.toml](../../rust/clippy.toml) 使用 Clippy 默认值：
+
+```toml
+too-many-arguments-threshold = 7
+type-complexity-threshold = 250
+```
+
+已移植的 legacy 模块（parser、value_transformer、cfg_builder、builders、scene、registry）存在少量模块级 `allow`，原因是保留 TS 原函数签名，属于迁移债。新代码不得新增此类豁免；超过 7 个参数应使用 context struct 或拆函数。
+
+## Git hooks
+
+仓库提供可选钩子：
+
+- `.githooks/pre-commit`：只有暂存了 `rust/**/*.rs` 时才跑 `cargo fmt --check`
+- `.githooks/pre-push`：跑完整 `cargo xtask check-all`
+
+每个 clone 需要手动启用一次：
+
+```bash
+git config core.hooksPath .githooks
+```
+
+紧急情况可临时跳过：
+
+```bash
+git commit --no-verify
+git push --no-verify
+```
+
+## rust-analyzer
+
+VS Code 建议配置：
+
+```json
+{
+    "rust-analyzer.check.command": "clippy",
+    "rust-analyzer.check.extraArgs": [
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+    ],
+    "editor.formatOnSave": true
+}
+```
+
+## 与 CI 对齐
+
+CI 工作流 [.github/workflows/rust-ci.yml](../../.github/workflows/rust-ci.yml) 执行同样的四项：
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --locked
+cargo doc --workspace --no-deps
+```
+
+本地提交前至少跑 `cargo xtask check`；改公共 API 或发布前跑 `cargo xtask check-all`。
+
+## 无系统 Node 时的 TS 侧检查
+
+若本机没有独立 `node`/`npm`（例如只有 Electron），可用 shim 复用其内置 Node：
+
+```bash
+mkdir -p /tmp/node-shim
+cat > /tmp/node-shim/node <<'EOF2'
+#!/bin/sh
+export ELECTRON_RUN_AS_NODE=1
+exec "/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness" "$@"
+EOF2
+chmod +x /tmp/node-shim/node
+```
+
+依赖安装与 `ohos-typescript` 准备见 [m2-status.md](m2-status.md) 第 2 节，随后：
+
+```bash
+PATH=/tmp/node-shim:$PATH pnpm install --ignore-scripts
+PATH=/tmp/node-shim:$PATH node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
+PATH=/tmp/node-shim:$PATH node node_modules/typescript/bin/tsc -p tsconfig.prod.json
+PATH=/tmp/node-shim:$PATH node node_modules/vitest/vitest.mjs run
+PATH=/tmp/node-shim:$PATH node node_modules/vitest/vitest.mjs run tests/unit/native
+```
+
+`pnpm run build` 的 `prebuild` 步骤会调用 `npm`（用于安装 ohos-typescript tarball），在无 npm 的环境需按上述方式手动准备。

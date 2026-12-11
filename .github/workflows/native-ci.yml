@@ -1,0 +1,139 @@
+name: napi addon CI
+
+on:
+  push:
+    branches:
+      - rust-poc
+      - rust
+    paths:
+      - "rust/crates/arkanalyzer-napi/**"
+      - "rust/crates/arkanalyzer-core/**"
+      - "rust/crates/arkanalyzer/**"
+      - "rust/crates/arkanalyzer-parser/**"
+      - "src/native/**"
+      - "packages/arkanalyzer-native/**"
+      - "script/native/**"
+      - "tests/unit/native/**"
+      - "package.json"
+      - ".github/workflows/native-ci.yml"
+  pull_request:
+    paths:
+      - "rust/crates/arkanalyzer-napi/**"
+      - "src/native/**"
+      - "packages/arkanalyzer-native/**"
+      - "script/native/**"
+      - "tests/unit/native/**"
+      - ".github/workflows/native-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: rust/target
+
+jobs:
+  define-matrix:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        run: |
+          echo 'matrix={"include":[{"platform":"linux","arch":"x64","runner":"ubuntu-22.04"},{"platform":"linux","arch":"arm64","runner":"ubuntu-22.04-arm"},{"platform":"darwin","arch":"arm64","runner":"macos-15"},{"platform":"darwin","arch":"x64","runner":"macos-15-intel"},{"platform":"win32","arch":"x64","runner":"windows-2022"}]}' >> "$GITHUB_OUTPUT"
+
+  build-addon:
+    needs: define-matrix
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.define-matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Build addon
+        run: cargo build -p arkanalyzer-napi --release
+        working-directory: rust
+
+      - name: Stage platform binary
+        run: node packages/arkanalyzer-native/script/build.js
+        env:
+          ARKANALYZER_PROFILE: release
+
+      - name: Smoke test addon
+        run: node script/native/smoke.js
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arkanalyzer-native-${{ matrix.platform }}-${{ matrix.arch }}
+          path: packages/arkanalyzer-native/bin/*.node
+          if-no-files-found: error
+
+  npm-tests:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts || npm install --ignore-scripts
+          node script/npmInstall.js
+
+      - name: Build addon
+        run: cargo build -p arkanalyzer-napi
+        working-directory: rust
+
+      - name: Stage platform binary
+        run: node packages/arkanalyzer-native/script/build.js
+
+      - name: Typecheck
+        run: npx tsc --noEmit -p tsconfig.json
+
+      - name: Build package output
+        run: npx tsc -p tsconfig.prod.json
+
+      - name: Run unit tests
+        run: npx vitest run --exclude tests/unit/cppCore
+
+  publish-native-package:
+    if: startsWith(github.ref, 'refs/tags/native-v')
+    needs: [build-addon, npm-tests]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: packages/arkanalyzer-native/bin
+          pattern: arkanalyzer-native-*
+          merge-multiple: true
+
+      - name: Publish platform package
+        run: npm publish packages/arkanalyzer-native --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

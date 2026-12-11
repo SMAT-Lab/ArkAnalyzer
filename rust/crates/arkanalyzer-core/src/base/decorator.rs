@@ -7,7 +7,11 @@ pub struct Decorator {
 
 impl Decorator {
     pub fn new(name: &str) -> Self {
-        Self { kind: name.to_string(), content: String::new(), param: String::new() }
+        Self {
+            kind: name.to_string(),
+            content: String::new(),
+            param: String::new(),
+        }
     }
 
     pub fn get_kind(&self) -> &str {

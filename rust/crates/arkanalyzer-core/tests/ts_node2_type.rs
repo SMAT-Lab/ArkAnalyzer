@@ -1,6 +1,6 @@
 use arkanalyzer_core::base::r#type::type_to_string;
 use arkanalyzer_core::common::registry::Registry;
-use arkanalyzer_core::model::builder::ts_node2_type::{ts_node2_type, TypeBuildContext};
+use arkanalyzer_core::model::builder::ts_node2_type::{TypeBuildContext, ts_node2_type};
 
 fn annot_type(reg: &mut Registry, annot: &str, ctx: &TypeBuildContext) -> u32 {
     let src = format!("type __X = {};", annot);
@@ -19,7 +19,16 @@ fn str_of(reg: &Registry, id: u32) -> String {
 fn keyword_types() {
     let mut reg = Registry::new();
     let ctx = TypeBuildContext::class(&[]);
-    for (annot, expect) in [("number", "number"), ("string", "string"), ("any", "any"), ("void", "void"), ("never", "never"), ("bigint", "bigint"), ("undefined", "undefined"), ("boolean", "boolean")] {
+    for (annot, expect) in [
+        ("number", "number"),
+        ("string", "string"),
+        ("any", "any"),
+        ("void", "void"),
+        ("never", "never"),
+        ("bigint", "bigint"),
+        ("undefined", "undefined"),
+        ("boolean", "boolean"),
+    ] {
         let id = annot_type(&mut reg, annot, &ctx);
         assert_eq!(str_of(&reg, id), expect, "annot {}", annot);
     }
@@ -152,7 +161,7 @@ fn unique_symbol_type() {
 #[test]
 fn type_literal_anonymous_class() {
     use arkanalyzer_core::base::r#type::TypeData;
-    use arkanalyzer_core::model::ark_file::{language, ArkFile};
+    use arkanalyzer_core::model::ark_file::{ArkFile, language};
     use arkanalyzer_core::model::ark_signature::FileSignature;
     let mut reg = Registry::new();
     let mut file = ArkFile::new(language::TYPESCRIPT);

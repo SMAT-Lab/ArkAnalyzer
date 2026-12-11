@@ -74,21 +74,77 @@ pub fn load_global_api(reg: &mut crate::common::registry::Registry, ark_file: &c
             load_api(reg, &name, crate::common::registry::SdkGlobal::Class(cid as i32), false);
         }
     }
-    for ns in ark_file.get_namespaces(reg) {
+    let file_id = ark_file.get_file_sig_id();
+    let namespace_count = reg.namespace_sig_canonicalizer.size();
+    for id in 0..namespace_count {
+        let Some(ns) = reg.namespace_sig_canonicalizer.get_model(id).cloned() else {
+            continue;
+        };
+        if ns.get_declaring_file_id() != file_id {
+            continue;
+        }
         let name = ns.get_name(reg);
         load_api(reg, &name, crate::common::registry::SdkGlobal::Namespace(ns.get_namespace_sig_id()), false);
+        load_namespace_classes(reg, &ns);
     }
 }
 
+fn load_namespace_classes(reg: &mut crate::common::registry::Registry, ns: &crate::model::ark_namespace::ArkNamespace) {
+    for &cid in ns.get_top_class_sig_ids() {
+        let Some(cls) = reg.class_sig_canonicalizer.get_model(cid as usize).cloned() else {
+            continue;
+        };
+        let name = cls.get_name(reg);
+        if name.starts_with(crate::common::consts::ANONYMOUS_CLASS_PREFIX) {
+            continue;
+        }
+        load_api(reg, &name, crate::common::registry::SdkGlobal::Class(cid as i32), false);
+    }
+    for child in ns.get_namespaces(reg) {
+        let name = child.get_name(reg);
+        load_api(reg, &name, crate::common::registry::SdkGlobal::Namespace(child.get_namespace_sig_id()), false);
+        load_namespace_classes(reg, &child);
+    }
+}
+
+fn entry_lib_rank(reg: &crate::common::registry::Registry, entry: &crate::common::registry::SdkGlobal) -> Option<u32> {
+    let class_id = match entry {
+        crate::common::registry::SdkGlobal::Class(id) => *id,
+        _ => return None,
+    };
+    if class_id < 0 {
+        return None;
+    }
+    let signature = reg.class_sig_canonicalizer.get(class_id as usize)?;
+    let file = reg.file_sig_canonicalizer.get(signature.declaring_file_sig_id.max(0) as usize)?;
+    let base = file.file_name.clone();
+    let digits: String = base
+        .strip_prefix("lib.es")
+        .and_then(|rest| rest.split('.').next())
+        .unwrap_or("")
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    if digits.is_empty() {
+        return Some(0);
+    }
+    digits.parse::<u32>().ok()
+}
+
 fn load_api(reg: &mut crate::common::registry::Registry, name: &str, entry: crate::common::registry::SdkGlobal, override_first: bool) {
-    let list = reg.sdk_global_map.entry(name.to_string()).or_insert_with(Vec::new);
+    let incoming_rank = entry_lib_rank(reg, &entry);
+    let existing_rank = reg.sdk_global_map.get(name).and_then(|list| list.first()).and_then(|first| entry_lib_rank(reg, first));
+    let list = reg.sdk_global_map.entry(name.to_string()).or_default();
     if list.is_empty() {
         list.push(entry);
     } else if override_first {
         list.retain(|e| e != &entry);
         list.insert(0, entry);
     } else if !list.contains(&entry) {
-        list.push(entry);
+        match (incoming_rank, existing_rank) {
+            (Some(rank), Some(current)) if rank < current => list.insert(0, entry),
+            _ => list.push(entry),
+        }
     }
 }
 

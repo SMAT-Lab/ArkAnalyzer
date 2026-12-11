@@ -1,10 +1,10 @@
 use crate::base::r#type::{LiteralValue, TypeData};
 use crate::common::registry::Registry;
-use indexmap::IndexMap;
 use crate::common::type_inference::BUILTIN_OBJECT;
 use crate::model::builder::builder_utils::{build_type_from_pre_str, handle_qualified_name};
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::{get_text, is_qualified_name_kind};
+use indexmap::IndexMap;
 
 pub enum TypeContextKind {
     Method,
@@ -28,13 +28,49 @@ pub struct TypeBuildContext<'a> {
 
 impl<'a> TypeBuildContext<'a> {
     pub fn class(class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Class, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
+        Self {
+            kind: TypeContextKind::Class,
+            method_generics: None,
+            class_generics,
+            declaring_file_id: 0,
+            declaring_namespace_sig_id: None,
+            declaring_method: None,
+            declaring_class_sig_id: 0,
+            declaring_key: 0,
+            alias_map: None,
+            type_literal_generics: &[],
+            object_as_unknown: false,
+        }
     }
     pub fn method(method_generics: &'a [u32], class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Method, method_generics: Some(method_generics), class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
+        Self {
+            kind: TypeContextKind::Method,
+            method_generics: Some(method_generics),
+            class_generics,
+            declaring_file_id: 0,
+            declaring_namespace_sig_id: None,
+            declaring_method: None,
+            declaring_class_sig_id: 0,
+            declaring_key: 0,
+            alias_map: None,
+            type_literal_generics: &[],
+            object_as_unknown: false,
+        }
     }
     pub fn field(class_generics: &'a [u32]) -> Self {
-        Self { kind: TypeContextKind::Field, method_generics: None, class_generics, declaring_file_id: 0, declaring_namespace_sig_id: None, declaring_method: None, declaring_class_sig_id: 0, declaring_key: 0, alias_map: None, type_literal_generics: &[], object_as_unknown: false }
+        Self {
+            kind: TypeContextKind::Field,
+            method_generics: None,
+            class_generics,
+            declaring_file_id: 0,
+            declaring_namespace_sig_id: None,
+            declaring_method: None,
+            declaring_class_sig_id: 0,
+            declaring_key: 0,
+            alias_map: None,
+            type_literal_generics: &[],
+            object_as_unknown: false,
+        }
     }
     pub fn with_declaring(mut self, file_id: i32, ns: Option<i32>) -> Self {
         self.declaring_file_id = file_id;
@@ -197,26 +233,69 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
                 if reals.is_empty() {
                     return def_id;
                 }
-                if let Some(TypeData::AliasType { method_sig_id, alias_name, original_type_id, generic_type_ids, .. }) = reg.type_canonicalizer.get(def_id) {
+                if let Some(TypeData::AliasType {
+                    method_sig_id,
+                    alias_name,
+                    original_type_id,
+                    generic_type_ids,
+                    ..
+                }) = reg.type_canonicalizer.get(def_id)
+                {
+                    let mut reals = reals;
+                    let generic_ids: Vec<u32> = generic_type_ids.clone().unwrap_or_default();
+                    for &generic_id in generic_ids.get(reals.len()..).unwrap_or_default() {
+                        let default_type_id = match reg.type_canonicalizer.get(generic_id) {
+                            Some(TypeData::Generic { default_type_id, .. }) => default_type_id.unwrap_or_else(|| reg.unknown_type_id()),
+                            _ => reg.unknown_type_id(),
+                        };
+                        reals.push(default_type_id);
+                    }
                     let mut visited = Vec::new();
                     let substituted = crate::base::r#type::replace_type_with_real(reg, original_type_id, Some(&reals), &mut visited);
-                    return reg.alias_type_id(method_sig_id, &alias_name, substituted, generic_type_ids, Some(reals));
+                    return reg.alias_type_id(method_sig_id, &alias_name, substituted, Some(generic_ids), Some(reals));
                 }
                 return def_id;
             }
+        }
+        if let Some(type_id) = resolve_imported_class_type(reg, ctx, &name, real_generic_type_ids.clone()) {
+            return type_id;
+        }
+        if let Some(type_id) = resolve_namespace_class_type(reg, ctx, &name, real_generic_type_ids.clone()) {
+            return type_id;
         }
         reg.unclear_reference_type_id(&name, real_generic_type_ids)
     }
 }
 
+fn resolve_imported_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name: &str, real_generic_type_ids: Option<Vec<u32>>) -> Option<u32> {
+    if ctx.declaring_file_id <= 0 {
+        return None;
+    }
+    let file = reg.file_sig_canonicalizer.get_model(ctx.declaring_file_id as usize)?.clone();
+    for info in file.get_import_infos() {
+        if info.get_import_clause_name() != name {
+            continue;
+        }
+        let from = info.get_from()?;
+        let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, &file, from)?;
+        let target = if info.is_default() {
+            crate::model::builder::ark_method_builder::find_default_export_class(reg, &target_file)
+        } else {
+            let origin = info.get_origin_name();
+            crate::model::builder::ark_method_builder::find_class_in_file(reg, &target_file, &origin)
+        };
+        let class = target?;
+        let signature = reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize)?;
+        let reals = pad_class_type_arguments(reg, &signature, real_generic_type_ids);
+        return Some(reg.class_type_id(&signature, reals));
+    }
+    None
+}
+
 fn build_type_from_union_or_intersection(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u16], ctx: &TypeBuildContext) -> u32 {
     let n = arena.get(node);
     let ids: Vec<u32> = n.nodes_field("types").iter().map(|&t| ts_node2_type(reg, arena, t, text, ctx, None)).collect();
-    if n.kind == 192 {
-        reg.union_type_id(&ids, 0)
-    } else {
-        reg.intersection_type_id(&ids)
-    }
+    if n.kind == 192 { reg.union_type_id(&ids, 0) } else { reg.intersection_type_id(&ids) }
 }
 
 fn build_type_from_type_parameter(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u16], ctx: &TypeBuildContext, index: Option<u32>) -> u32 {
@@ -245,6 +324,7 @@ fn syntax_kind_name(kind: u16) -> &'static str {
         150 => "ObjectKeyword",
         109 => "ThisKeyword",
         182 => "FirstTypeNode",
+        205 => "LastTypeNode",
         _ => "Unknown",
     }
 }
@@ -269,7 +349,13 @@ pub fn ts_node2_type(reg: &mut Registry, arena: &Arena, node: NodeId, text: &[u1
             let inner = n.node_field("type").unwrap();
             ts_node2_type(reg, arena, inner, text, ctx, None)
         }
-        150 => if ctx.object_as_unknown { reg.unknown_type_id() } else { reg.unclear_reference_type_id("object", None) },
+        150 => {
+            if ctx.object_as_unknown {
+                reg.unknown_type_id()
+            } else {
+                reg.unclear_reference_type_id("object", None)
+            }
+        }
         187 => build_type_from_type_literal(reg, arena, node, text, ctx),
         184 => build_type_from_function_type(reg, arena, node, text, ctx),
         198 => build_type_from_type_operator(reg, arena, node, text, ctx),
@@ -389,13 +475,12 @@ fn build_type_from_function_type(reg: &mut Registry, arena: &Arena, node: NodeId
 
 pub fn build_type_parameters(reg: &mut Registry, arena: &Arena, type_params: &[NodeId], text: &[u16], ctx: &TypeBuildContext) -> Vec<u32> {
     let mut generic_types = Vec::new();
-    let mut index = match ctx.kind {
+    let index = match ctx.kind {
         TypeContextKind::Method => ctx.class_generics.len() as u32,
         _ => 0,
     };
-    for &tp in type_params {
-        let id = ts_node2_type(reg, arena, tp, text, ctx, Some(index));
-        index += 1;
+    for (offset, &tp) in type_params.iter().enumerate() {
+        let id = ts_node2_type(reg, arena, tp, text, ctx, Some(index + offset as u32));
         if matches!(reg.type_canonicalizer.get(id), Some(TypeData::Generic { .. })) {
             generic_types.push(id);
         }
@@ -416,9 +501,9 @@ fn replace_unclear_generic_type(reg: &mut Registry, type_id: u32, ctx: &TypeBuil
             None => type_id,
             Some(ids) => {
                 let mut new_ids = ids.clone();
-                for i in 0..new_ids.len() {
-                    if matches!(reg.type_canonicalizer.get(new_ids[i]), Some(TypeData::UnclearReference { .. })) {
-                        new_ids[i] = replace_unclear_generic_type(reg, new_ids[i], ctx);
+                for id in &mut new_ids {
+                    if matches!(reg.type_canonicalizer.get(*id), Some(TypeData::UnclearReference { .. })) {
+                        *id = replace_unclear_generic_type(reg, *id, ctx);
                     }
                 }
                 reg.unclear_reference_type_id(&name, Some(new_ids))
@@ -435,23 +520,27 @@ pub fn build_generic_type(reg: &mut Registry, type_id: u32, ctx: &TypeBuildConte
         TypeData::UnclearReference { .. } => replace_unclear_generic_type(reg, type_id, ctx),
         TypeData::Union { type_ids, curr_type_id } => {
             let mut member_ids = type_ids.clone();
-            for i in 0..member_ids.len() {
-                if matches!(reg.type_canonicalizer.get(member_ids[i]), Some(TypeData::UnclearReference { .. })) {
-                    member_ids[i] = replace_unclear_generic_type(reg, member_ids[i], ctx);
+            for id in &mut member_ids {
+                if matches!(reg.type_canonicalizer.get(*id), Some(TypeData::UnclearReference { .. })) {
+                    *id = replace_unclear_generic_type(reg, *id, ctx);
                 }
             }
             reg.union_type_id(&member_ids, curr_type_id)
         }
         TypeData::Tuple { type_ids, readonly_flag } => {
             let mut member_ids = type_ids.clone();
-            for i in 0..member_ids.len() {
-                if matches!(reg.type_canonicalizer.get(member_ids[i]), Some(TypeData::UnclearReference { .. })) {
-                    member_ids[i] = replace_unclear_generic_type(reg, member_ids[i], ctx);
+            for id in &mut member_ids {
+                if matches!(reg.type_canonicalizer.get(*id), Some(TypeData::UnclearReference { .. })) {
+                    *id = replace_unclear_generic_type(reg, *id, ctx);
                 }
             }
             reg.tuple_type_id(&member_ids, readonly_flag)
         }
-        TypeData::Array { base_type_id, dimension, readonly_flag } => {
+        TypeData::Array {
+            base_type_id,
+            dimension,
+            readonly_flag,
+        } => {
             if matches!(reg.type_canonicalizer.get(base_type_id), Some(TypeData::UnclearReference { .. })) {
                 let new_base = replace_unclear_generic_type(reg, base_type_id, ctx);
                 reg.array_type_id(new_base, dimension, readonly_flag)
@@ -492,4 +581,42 @@ pub fn build_generic_type(reg: &mut Registry, type_id: u32, ctx: &TypeBuildConte
         }
         _ => type_id,
     }
+}
+
+fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name: &str, real_generic_type_ids: Option<Vec<u32>>) -> Option<u32> {
+    let namespace_id = ctx.declaring_namespace_sig_id?;
+    if namespace_id < 0 {
+        return None;
+    }
+    for id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if signature.declaring_namespace_sig_id != Some(namespace_id) || signature.class_name != name {
+            continue;
+        }
+        let signature = signature.clone();
+        let reals = pad_class_type_arguments(reg, &signature, real_generic_type_ids);
+        return Some(reg.class_type_id(&signature, reals));
+    }
+    None
+}
+
+fn pad_class_type_arguments(reg: &mut Registry, signature: &crate::model::ark_signature::ClassSignature, real_generic_type_ids: Option<Vec<u32>>) -> Option<Vec<u32>> {
+    let Some(mut reals) = real_generic_type_ids else {
+        return None;
+    };
+    let class_id = reg.class_sig_canonicalizer.get_existing_id(signature);
+    let class = if class_id >= 0 { reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() } else { None };
+    let Some(generic_ids) = class.and_then(|class| class.get_generic_type_ids().map(|ids| ids.to_vec())) else {
+        return Some(reals);
+    };
+    for &generic_id in generic_ids.get(reals.len()..).unwrap_or_default() {
+        let default_type_id = match reg.type_canonicalizer.get(generic_id) {
+            Some(TypeData::Generic { default_type_id, .. }) => default_type_id.unwrap_or_else(|| reg.unknown_type_id()),
+            _ => reg.unknown_type_id(),
+        };
+        reals.push(default_type_id);
+    }
+    Some(reals)
 }

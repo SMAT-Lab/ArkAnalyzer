@@ -1,7 +1,7 @@
 use arkanalyzer_core::base::r#type::type_to_string;
 use arkanalyzer_core::common::registry::Registry;
 use arkanalyzer_core::model::ark_base_model::modifier_type;
-use arkanalyzer_core::model::ark_class::{class_category, ArkClass};
+use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::ark_field::field_category;
 use arkanalyzer_core::model::ark_signature::ClassSignature;
 use arkanalyzer_core::model::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
@@ -34,7 +34,7 @@ fn class_fields() {
     assert!(fz.base.contains_modifier(modifier_type::PRIVATE));
     assert_eq!(type_to_string(&reg, fz.get_type_id(&reg)), "boolean");
     let fw = cls.get_field_with_name(&mut reg, "w").unwrap();
-    assert_eq!(fw.get_question_token(), true);
+    assert!(fw.get_question_token());
     assert!(cls.get_field_with_name(&mut reg, "y").is_none());
 }
 

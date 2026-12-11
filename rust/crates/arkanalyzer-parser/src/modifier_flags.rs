@@ -31,7 +31,25 @@ impl ModifierFlags {
     pub const MODIFIER: ModifierFlags = ModifierFlags(126975);
 }
 
-impl std::ops::BitOr for ModifierFlags { type Output = ModifierFlags; fn bitor(self, rhs: ModifierFlags) -> ModifierFlags { ModifierFlags(self.0 | rhs.0) } }
-impl std::ops::BitAnd for ModifierFlags { type Output = ModifierFlags; fn bitand(self, rhs: ModifierFlags) -> ModifierFlags { ModifierFlags(self.0 & rhs.0) } }
-impl std::ops::BitOrAssign for ModifierFlags { fn bitor_assign(&mut self, rhs: ModifierFlags) { self.0 |= rhs.0; } }
-impl std::ops::BitAndAssign for ModifierFlags { fn bitand_assign(&mut self, rhs: ModifierFlags) { self.0 &= rhs.0; } }
+impl std::ops::BitOr for ModifierFlags {
+    type Output = ModifierFlags;
+    fn bitor(self, rhs: ModifierFlags) -> ModifierFlags {
+        ModifierFlags(self.0 | rhs.0)
+    }
+}
+impl std::ops::BitAnd for ModifierFlags {
+    type Output = ModifierFlags;
+    fn bitand(self, rhs: ModifierFlags) -> ModifierFlags {
+        ModifierFlags(self.0 & rhs.0)
+    }
+}
+impl std::ops::BitOrAssign for ModifierFlags {
+    fn bitor_assign(&mut self, rhs: ModifierFlags) {
+        self.0 |= rhs.0;
+    }
+}
+impl std::ops::BitAndAssign for ModifierFlags {
+    fn bitand_assign(&mut self, rhs: ModifierFlags) {
+        self.0 &= rhs.0;
+    }
+}

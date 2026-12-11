@@ -1,0 +1,2212 @@
+use std::collections::HashSet;
+
+use crate::base::ir::{FieldRefData, InvokeExprData, StmtKind, ValueData, ValueId};
+use crate::base::r#type::TypeData;
+use crate::common::registry::Registry;
+use crate::common::registry::SdkGlobal;
+use crate::model::ark_class::ArkClass;
+use crate::model::ark_field::ArkField;
+use crate::model::ark_file::ArkFile;
+use crate::model::ark_method::ArkMethod;
+use crate::scene::Scene;
+use crate::utils::type_utils::is_unclear;
+
+pub fn infer_types(scene: &mut Scene, times: u32) {
+    hydrate_invoke_signatures(scene);
+    let rounds = times.clamp(1, 5);
+    for _ in 0..rounds {
+        let files: Vec<ArkFile> = scene.get_files();
+        for file in files {
+            for class in collect_classes(&file, &scene.registry) {
+                infer_class(scene, &class);
+            }
+        }
+        resolve_new_exprs(scene);
+    }
+    resolve_new_exprs(scene);
+    let files: Vec<ArkFile> = scene.get_files();
+    for file in files {
+        for class in collect_classes(&file, &scene.registry) {
+            infer_class(scene, &class);
+        }
+    }
+    resolve_callback_parameters(scene);
+    resolve_array_callback_parameters(scene);
+    sync_parameter_refs(scene);
+    propagate_local_types(scene);
+    sync_this_locals(scene);
+    resolve_array_refs(scene);
+    resolve_function_field_invokes(scene);
+    resolve_callback_parameters(scene);
+    resolve_array_callback_parameters(scene);
+    sync_parameter_refs(scene);
+    let files: Vec<ArkFile> = scene.get_files();
+    for file in files {
+        for class in collect_classes(&file, &scene.registry) {
+            infer_class(scene, &class);
+        }
+    }
+    resolve_instance_invokes(scene);
+    resolve_instance_field_refs(scene);
+    resolve_accessor_refs(scene);
+    resolve_dynamic_import_members(scene);
+    resolve_static_invokes(scene);
+    resolve_type_aliases(scene);
+    resolve_alias_type_defines(scene);
+    finalize_struct_constructor_params(scene);
+    finalize_void_returns(scene);
+    sync_unknown_invoke_locals(scene);
+    sync_unknown_field_locals(scene);
+    hydrate_invoke_signatures(scene);
+}
+
+pub(crate) fn sync_unknown_field_locals(scene: &mut Scene) {
+    let mut candidates = Vec::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            if let (ValueData::Local(local), ValueData::InstanceFieldRef { base, field, .. }) = (scene.ir_arena.value(*left), scene.ir_arena.value(*right)) {
+                if local.type_id == 0 {
+                    continue;
+                }
+                let base_type = match scene.ir_arena.value(*base) {
+                    ValueData::Local(base) => base.type_id,
+                    _ => continue,
+                };
+                candidates.push((*left, base_type, field_name_for_ref(scene, field)));
+            }
+        }
+    }
+    let mut updates = Vec::new();
+    for (left, base_type, field_name) in candidates {
+        let Some((class, _)) = resolve_class(scene, base_type) else {
+            continue;
+        };
+        if class.get_field_with_name(&mut scene.registry, &field_name).is_none() {
+            updates.push(left);
+        }
+    }
+    for left in updates {
+        if let ValueData::Local(local) = scene.ir_arena.value_mut(left) {
+            local.type_id = 0;
+        }
+    }
+}
+fn sync_unknown_invoke_locals(scene: &mut Scene) {
+    let mut updates = Vec::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            if let ValueData::Local(local) = scene.ir_arena.value(*left) {
+                if local.type_id == 0 {
+                    continue;
+                }
+                let invoke = match scene.ir_arena.value(*right) {
+                    ValueData::StaticInvokeExpr { invoke } => Some(invoke),
+                    _ => None,
+                };
+                let Some(invoke) = invoke else {
+                    continue;
+                };
+                let name = invoke
+                    .method_name
+                    .clone()
+                    .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()));
+                if name.as_deref() == Some("create") {
+                    updates.push(*left);
+                }
+            }
+        }
+    }
+    for left in updates {
+        if let ValueData::Local(local) = scene.ir_arena.value_mut(left) {
+            local.type_id = 0;
+        }
+    }
+}
+
+pub(crate) fn resolve_alias_new_exprs(scene: &mut Scene) {
+    let mut aliases: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for file in scene.get_files() {
+        for info in file.export_infos.values() {
+            if let Some(origin) = info.get_name_before_as() {
+                if origin != info.get_export_clause_name() && origin != crate::common::ts_const::DEFAULT {
+                    aliases.insert(info.get_export_clause_name().to_string(), origin.to_string());
+                }
+            }
+        }
+    }
+    if aliases.is_empty() {
+        return;
+    }
+    let mut targets: Vec<(usize, u32)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::NewExpr { class_type_id } = value else {
+            continue;
+        };
+        let name = match scene.registry.type_canonicalizer.get(*class_type_id) {
+            Some(TypeData::Class { class_sig_id, temp_sig_id, .. }) => {
+                let signature = if class_sig_id > 0 {
+                    scene.registry.class_sig_canonicalizer.get(class_sig_id as usize)
+                } else {
+                    temp_sig_id.and_then(|id| scene.registry.temp_class_sig_canonicalizer.get(id as usize))
+                };
+                signature.map(|signature| signature.class_name.clone())
+            }
+            _ => None,
+        };
+        let Some(name) = name else {
+            continue;
+        };
+        let Some(origin) = aliases.get(&name) else {
+            continue;
+        };
+        let Some(class) = find_class_by_name(scene, origin).or_else(|| find_class_by_name(scene, &name)) else {
+            continue;
+        };
+        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) else {
+            continue;
+        };
+        let type_id = scene.registry.class_type_id(&class_sig, None);
+        targets.push((index, type_id));
+    }
+    for (index, type_id) in targets {
+        if let ValueData::NewExpr { class_type_id } = &mut scene.ir_arena.values[index] {
+            *class_type_id = type_id;
+        }
+    }
+}
+
+pub(crate) fn resolve_unclear_constructors(scene: &mut Scene) {
+    let mut candidates: Vec<(usize, String)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        if let ValueData::InstanceInvokeExpr { invoke, .. } = value {
+            let signature = match invoke.signature.clone() {
+                Some(signature) => signature,
+                None => {
+                    let id = invoke.method_sig_id.max(0) as usize;
+                    let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+                        continue;
+                    };
+                    signature
+                }
+            };
+            if signature.method_sub_signature.method_name != "constructor" {
+                continue;
+            }
+            let unclear = match scene.registry.class_sig_canonicalizer.get(signature.declaring_class_sig_id.max(0) as usize) {
+                Some(class) => class.declaring_file_sig_id <= 0,
+                None => true,
+            };
+            if !unclear {
+                continue;
+            }
+            let name = signature
+                .declaring_class_temp_sig_id
+                .and_then(|temp| scene.registry.temp_class_sig_canonicalizer.get(temp as usize))
+                .map(|class| class.class_name.clone())
+                .or_else(|| {
+                    scene
+                        .registry
+                        .class_sig_canonicalizer
+                        .get(signature.declaring_class_sig_id.max(0) as usize)
+                        .map(|class| class.class_name.clone())
+                })
+                .unwrap_or_default();
+            if name.is_empty() || name.starts_with(crate::common::consts::ANONYMOUS_CLASS_PREFIX) {
+                continue;
+            }
+            candidates.push((index, name));
+        }
+    }
+    let mut alias_targets: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for file in scene.get_files() {
+        for info in file.export_infos.values() {
+            if let Some(origin) = info.get_name_before_as() {
+                if origin != info.get_export_clause_name() {
+                    alias_targets.insert(info.get_export_clause_name().to_string(), origin.to_string());
+                }
+            }
+        }
+    }
+    for (index, name) in candidates {
+        let resolved_name = if find_class_by_name(scene, &name).is_some() {
+            name.clone()
+        } else {
+            alias_targets.get(&name).cloned().unwrap_or(name.clone())
+        };
+        let Some(class) = find_class_by_name(scene, &resolved_name) else {
+            continue;
+        };
+        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) else {
+            continue;
+        };
+        let Some(method) = class.get_method_with_name(&scene.registry, "constructor") else {
+            continue;
+        };
+        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        let _ = class_sig;
+        signature.declaring_class_sig_id = class.get_class_sig_id();
+        signature.declaring_class_temp_sig_id = None;
+        let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
+        if let ValueData::InstanceInvokeExpr { invoke, .. } = &mut scene.ir_arena.values[index] {
+            invoke.method_sig_id = sig_id;
+            invoke.temp_method_sig_id = temp_id;
+            invoke.signature = Some(signature);
+        }
+    }
+}
+
+pub(crate) fn expand_export_all(scene: &mut Scene) {
+    let files: Vec<crate::model::ark_file::ArkFile> = scene.get_files();
+    for file in files {
+        let mut additions: Vec<crate::model::ark_export::ExportInfo> = Vec::new();
+        for info in file.export_infos.values() {
+            if !info.get_export_clause_name().starts_with(crate::common::ts_const::TEMP_EXPORT_ALL_PREFIX) {
+                continue;
+            }
+            let Some(from) = info.get_from().map(|value| value.to_string()) else {
+                continue;
+            };
+            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, &from) else {
+                continue;
+            };
+            for nested in target.export_infos.values() {
+                let name = nested.get_export_clause_name();
+                if name == crate::common::ts_const::DEFAULT || name.starts_with(crate::common::ts_const::TEMP_EXPORT_ALL_PREFIX) {
+                    continue;
+                }
+                if nested.get_export_clause_type() != crate::model::ark_export::export_type::CLASS {
+                    continue;
+                }
+                let mut copy = nested.clone();
+                copy.base.remove_modifier(crate::model::ark_base_model::modifier_type::EXPORT);
+                copy.export_from = None;
+                copy.declaring_file_id = file.get_file_sig_id();
+                additions.push(copy);
+            }
+        }
+        if additions.is_empty() {
+            continue;
+        }
+        if let Some(mut model) = scene.registry.file_sig_canonicalizer.get_model(file.get_file_sig_id().max(0) as usize).cloned() {
+            for addition in additions {
+                model.add_export_info(addition);
+            }
+            scene.registry.register_file(file.get_file_sig_id(), model);
+        }
+    }
+}
+
+pub(crate) fn resolve_export_aliases(scene: &mut Scene) {
+    let mut aliases = std::collections::HashMap::new();
+    for file in scene.get_files() {
+        for info in file.export_infos.values() {
+            if let Some(crate::model::ark_export::ExportRef::Class(class_id)) = info.ark_export {
+                if info.export_clause_name != info.get_origin_name() {
+                    if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class_id as usize) {
+                        aliases.insert(info.export_clause_name.clone(), signature);
+                    } else if let Some(class) = find_class_by_name(scene, &info.get_origin_name()) {
+                        if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+                            aliases.insert(info.export_clause_name.clone(), signature);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if aliases.is_empty() {
+        return;
+    }
+    for id in 0..scene.registry.temp_class_sig_canonicalizer.len() {
+        let Some(signature) = scene.registry.temp_class_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if let Some(target) = aliases.get(&signature.class_name) {
+            if let Some(slot) = scene.registry.temp_class_sig_canonicalizer.get_mut(id) {
+                *slot = target.clone();
+            }
+        }
+    }
+}
+
+pub(crate) fn hydrate_invoke_signatures(scene: &mut Scene) {
+    for value in &mut scene.ir_arena.values {
+        let invoke = match value {
+            ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => invoke,
+            _ => continue,
+        };
+        if invoke.signature.is_some() {
+            continue;
+        }
+        if invoke.method_sig_id >= 0 {
+            if let Some(signature) = scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id as usize) {
+                invoke.signature = Some(signature);
+            }
+        } else if let Some(temp_id) = invoke.temp_method_sig_id {
+            invoke.signature = scene.registry.temp_method_sig_canonicalizer.get(temp_id as usize);
+        }
+    }
+}
+
+fn resolve_array_callback_parameters(scene: &mut Scene) {
+    let mut updates: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut invokes = Vec::new();
+    for value in &scene.ir_arena.values {
+        if let ValueData::InstanceInvokeExpr { base, invoke } = value {
+            invokes.push((*base, invoke.clone()));
+        }
+    }
+    for (base, invoke) in invokes {
+        let name = invoke_name(scene, &invoke);
+        if !matches!(name.as_str(), "map" | "forEach" | "filter" | "find" | "some" | "every") {
+            continue;
+        }
+        let base_type = match scene.ir_arena.value(base) {
+            ValueData::Local(local) => local.type_id,
+            _ => continue,
+        };
+        let Some(TypeData::Array { base_type_id, dimension, .. }) = scene.registry.type_canonicalizer.get(base_type) else {
+            continue;
+        };
+        if dimension == 0 {
+            continue;
+        }
+        let Some(arg) = invoke.args.first().copied() else {
+            continue;
+        };
+        let arg_type = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+        let Some(callback_id) = function_method_sig_id(scene, arg_type) else {
+            continue;
+        };
+        let number_type_id = scene.registry.number_type_id();
+        let element_type = if matches!(scene.registry.type_canonicalizer.get(base_type_id), Some(TypeData::Generic { .. })) {
+            0
+        } else {
+            base_type_id
+        };
+        updates.push((callback_id as u32, vec![element_type, number_type_id, base_type]));
+    }
+    for (callback_id, types) in updates {
+        if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
+            for (index, type_id) in types.into_iter().enumerate() {
+                if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index) {
+                    if is_unclear(parameter.type_id) {
+                        parameter.type_id = type_id;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn sync_parameter_refs(scene: &mut Scene) {
+    let methods: Vec<ArkMethod> = scene
+        .get_files()
+        .into_iter()
+        .flat_map(|file| collect_classes(&file, &scene.registry))
+        .flat_map(|class| class.get_methods(&scene.registry, false))
+        .collect();
+    for method in methods {
+        let Some(signature_id) = method.get_method_sig_id() else {
+            continue;
+        };
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(signature_id as usize) else {
+            continue;
+        };
+        let is_anonymous = method.get_name(&scene.registry).starts_with("%AM");
+        let types: Vec<u32> = signature
+            .method_sub_signature
+            .parameters
+            .iter()
+            .map(|parameter| {
+                if is_anonymous && matches!(scene.registry.type_canonicalizer.get(parameter.type_id), Some(TypeData::Generic { .. })) {
+                    0
+                } else {
+                    parameter.type_id
+                }
+            })
+            .collect();
+        let Some(body) = method.get_body() else {
+            continue;
+        };
+        let Some(cfg_id) = body.get_cfg() else {
+            continue;
+        };
+        let stmt_ids = scene.cfgs[cfg_id as usize].get_stmts();
+        let mut value_ids = Vec::new();
+        for stmt_id in stmt_ids {
+            let stmt = scene.ir_arena.stmt(stmt_id).kind.clone();
+            match stmt {
+                StmtKind::Assign { left, right } => {
+                    value_ids.push(left);
+                    value_ids.push(right);
+                }
+                StmtKind::Invoke { invoke_expr } | StmtKind::If { condition_expr: invoke_expr } | StmtKind::Return { op: invoke_expr } | StmtKind::Throw { op: invoke_expr } => {
+                    value_ids.push(invoke_expr)
+                }
+                _ => {}
+            }
+        }
+        for value_id in value_ids {
+            if let ValueData::ParameterRef { index, param_type_id } = &mut scene.ir_arena.values[value_id as usize] {
+                if let Some(type_id) = types.get(*index as usize) {
+                    *param_type_id = *type_id;
+                }
+            }
+        }
+    }
+}
+
+fn resolve_callback_parameters(scene: &mut Scene) {
+    let mut updates: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut invokes = Vec::new();
+    for value in &scene.ir_arena.values {
+        match value {
+            ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => invokes.push(invoke.clone()),
+            _ => {}
+        }
+    }
+    for invoke in invokes {
+        let signature = if invoke.method_sig_id >= 0 {
+            scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id as usize)
+        } else {
+            invoke.temp_method_sig_id.and_then(|id| scene.registry.temp_method_sig_canonicalizer.get(id as usize))
+        };
+        let Some(signature) = signature else {
+            continue;
+        };
+        for (index, &arg) in invoke.args.iter().enumerate() {
+            let Some(parameter) = signature.method_sub_signature.parameters.get(index) else {
+                break;
+            };
+            let Some(target_id) = function_method_sig_id(scene, parameter.type_id) else {
+                continue;
+            };
+            let arg_type = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+            let callback_id = function_method_sig_id(scene, arg_type).or_else(|| value_method_sig_id(scene, arg));
+            let Some(callback_id) = callback_id else {
+                continue;
+            };
+            let Some(target) = scene.registry.method_sig_canonicalizer.get(target_id.max(0) as usize) else {
+                continue;
+            };
+            let types: Vec<u32> = target.method_sub_signature.parameters.iter().map(|parameter| parameter.type_id).collect();
+            updates.push((callback_id as u32, types));
+        }
+    }
+    for (callback_id, types) in updates {
+        if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
+            for (index, type_id) in types.into_iter().enumerate() {
+                if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index) {
+                    if is_unclear(parameter.type_id) {
+                        parameter.type_id = type_id;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn value_method_sig_id(scene: &Scene, value: ValueId) -> Option<i32> {
+    let name = match scene.ir_arena.value(value) {
+        ValueData::Local(local) => local.name.clone(),
+        _ => return None,
+    };
+    if name.is_empty() {
+        return None;
+    }
+    for id in 0..scene.registry.method_sig_canonicalizer.size() {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if signature.method_sub_signature.method_name == name {
+            return Some(id as i32);
+        }
+    }
+    None
+}
+
+fn function_method_sig_id(scene: &Scene, type_id: u32) -> Option<i32> {
+    match scene.registry.type_canonicalizer.get(type_id)? {
+        TypeData::Function { method_sig_id, .. } | TypeData::Closure { method_sig_id, .. } if method_sig_id >= 0 => Some(method_sig_id),
+        _ => None,
+    }
+}
+
+fn resolve_function_field_invokes(scene: &mut Scene) {
+    let candidates: Vec<(usize, ValueId, String, u32)> = scene
+        .ir_arena
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| match value {
+            ValueData::InstanceInvokeExpr { base, invoke } => {
+                let base_type = match scene.ir_arena.value(*base) {
+                    ValueData::Local(local) => local.type_id,
+                    _ => return None,
+                };
+                let name = invoke.method_name.clone().or_else(|| {
+                    scene
+                        .registry
+                        .method_sig_canonicalizer
+                        .get(invoke.method_sig_id.max(0) as usize)
+                        .map(|signature| signature.method_sub_signature.method_name.clone())
+                })?;
+                if name.is_empty() {
+                    return None;
+                }
+                Some((index, *base, name, base_type))
+            }
+            _ => None,
+        })
+        .collect();
+    for (index, base, name, base_type) in candidates {
+        let Some((class, _)) = resolve_class(scene, base_type) else {
+            continue;
+        };
+        if class.get_method_with_name(&scene.registry, &name).is_some() {
+            continue;
+        }
+        let field = class
+            .get_field_with_name(&mut scene.registry, &name)
+            .or_else(|| class.get_static_field_with_name(&mut scene.registry, &name));
+        let Some(field) = field else {
+            continue;
+        };
+        let field_type = field.get_type_id(&scene.registry);
+        let Some(TypeData::Function { method_sig_id, temp_sig_id, .. }) = scene.registry.type_canonicalizer.get(field_type) else {
+            continue;
+        };
+        let field_ref = scene.ir_arena.add_value(ValueData::InstanceFieldRef {
+            base,
+            field: FieldRefData {
+                field_sig_id: field.get_field_sig_id(),
+                temp_field_sig_id: None,
+                real_generic_type_ids: None,
+                instantiated_type_id: Some(field_type),
+            },
+            dynamic: false,
+        });
+        if let ValueData::InstanceInvokeExpr { invoke, .. } = &mut scene.ir_arena.values[index] {
+            invoke.method_sig_id = method_sig_id;
+            invoke.temp_method_sig_id = temp_sig_id;
+            scene.ir_arena.values[index] = ValueData::PtrInvokeExpr {
+                ptr: field_ref,
+                invoke: invoke.clone(),
+            };
+        }
+    }
+}
+
+fn sync_this_locals(scene: &mut Scene) {
+    let mut updates = Vec::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            if let (ValueData::Local(local), ValueData::ThisRef { type_id }) = (scene.ir_arena.value(*left), scene.ir_arena.value(*right)) {
+                if local.name == "this" {
+                    updates.push((*left, *type_id));
+                }
+            }
+        }
+    }
+    for (left, type_id) in updates {
+        if let ValueData::Local(local) = scene.ir_arena.value_mut(left) {
+            local.type_id = type_id;
+        }
+    }
+}
+
+fn resolve_array_refs(scene: &mut Scene) {
+    let local_by_name: std::collections::HashMap<String, ValueId> = scene
+        .ir_arena
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| match value {
+            ValueData::Local(local) => Some((local.name.clone(), index as ValueId)),
+            _ => None,
+        })
+        .collect();
+    let candidates: Vec<(usize, ValueId, u32, String)> = scene
+        .ir_arena
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| match value {
+            ValueData::InstanceFieldRef { base, field, dynamic: true } => {
+                let base_type = match scene.ir_arena.value(*base) {
+                    ValueData::Local(local) => local.type_id,
+                    _ => return None,
+                };
+                if !matches!(scene.registry.type_canonicalizer.get(base_type), Some(TypeData::Array { .. })) {
+                    return None;
+                }
+                Some((index, *base, base_type, field_name_for_ref(scene, field)))
+            }
+            _ => None,
+        })
+        .collect();
+    for (index, base, _base_type, name) in candidates {
+        let index_value = if let Some(value) = local_by_name.get(&name).copied() {
+            value
+        } else if name.parse::<f64>().is_ok() {
+            let type_id = scene.registry.number_type_id();
+            scene.ir_arena.add_value(ValueData::Constant(crate::base::constant::Constant::number(&name, type_id)))
+        } else {
+            continue;
+        };
+        scene.ir_arena.values[index] = ValueData::ArrayRef { base, index: index_value };
+    }
+}
+
+fn propagate_local_types(scene: &mut Scene) {
+    for _ in 0..3 {
+        let mut changed = false;
+        let mut updates = Vec::new();
+        for stmt in &scene.ir_arena.stmts {
+            if let StmtKind::Assign { left, right } = &stmt.kind {
+                let right_type = match scene.ir_arena.value(*right) {
+                    ValueData::Local(local) => local.type_id,
+                    _ => continue,
+                };
+                if is_unclear(right_type) {
+                    continue;
+                }
+                if let ValueData::Local(local) = scene.ir_arena.value(*left) {
+                    if is_unclear(local.type_id) {
+                        updates.push((*left, right_type));
+                    }
+                }
+            }
+        }
+        for (left, type_id) in updates {
+            if let ValueData::Local(local) = scene.ir_arena.value_mut(left) {
+                local.type_id = type_id;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let known: std::collections::HashMap<String, u32> = scene
+        .ir_arena
+        .values
+        .iter()
+        .filter_map(|value| match value {
+            ValueData::Local(local) if !is_unclear(local.type_id) && !local.name.starts_with(crate::common::consts::TEMP_LOCAL_PREFIX) => Some((local.name.clone(), local.type_id)),
+            _ => None,
+        })
+        .collect();
+    for value in &mut scene.ir_arena.values {
+        if let ValueData::Local(local) = value {
+            if is_unclear(local.type_id) && !local.name.starts_with(crate::common::consts::TEMP_LOCAL_PREFIX) {
+                if let Some(type_id) = known.get(&local.name) {
+                    local.type_id = *type_id;
+                }
+            }
+        }
+    }
+}
+
+fn resolve_static_invokes(scene: &mut Scene) {
+    let mut candidates = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        if let ValueData::StaticInvokeExpr { invoke } = value {
+            let name = invoke
+                .method_name
+                .clone()
+                .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()))
+                .or_else(|| {
+                    scene
+                        .registry
+                        .method_sig_canonicalizer
+                        .get(invoke.method_sig_id.max(0) as usize)
+                        .map(|signature| signature.method_sub_signature.method_name.clone())
+                });
+            if let Some(name) = name.filter(|name| !name.is_empty()) {
+                candidates.push((index, name));
+            }
+        }
+    }
+    for (index, name) in candidates {
+        let found = scene.get_classes().into_iter().find_map(|class| {
+            if !class.is_default_ark_class(&scene.registry) {
+                return None;
+            }
+            let direct = class.get_method_with_name(&scene.registry, &name).or_else(|| class.get_static_method_with_name(&scene.registry, &name));
+            let nested_name = format!("%{name}$");
+            let nested = if direct.is_some() {
+                None
+            } else {
+                class.get_methods(&scene.registry, true).into_iter().find(|method| {
+                    let candidate = method.get_name(&scene.registry);
+                    let Some(rest) = candidate.strip_prefix(&nested_name) else {
+                        return false;
+                    };
+                    !rest.is_empty() && class.get_method_with_name(&scene.registry, rest).is_some()
+                })
+            };
+            direct.or(nested).map(|method| (class, method))
+        });
+        let Some((class, method)) = found else {
+            continue;
+        };
+        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        signature.declaring_class_sig_id = class.get_class_sig_id();
+        signature.declaring_class_temp_sig_id = None;
+        let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
+        if let ValueData::StaticInvokeExpr { invoke } = &mut scene.ir_arena.values[index] {
+            invoke.method_sig_id = sig_id;
+            invoke.temp_method_sig_id = temp_id;
+            invoke.signature = Some(signature);
+        }
+    }
+}
+
+fn resolve_instance_field_refs(scene: &mut Scene) {
+    let mut candidates: Vec<(usize, u32, FieldRefData)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        if let ValueData::InstanceFieldRef { base, field, .. } = value {
+            let base_type = match scene.ir_arena.value(*base) {
+                ValueData::Local(local) => local.type_id,
+                _ => continue,
+            };
+            if is_unclear(base_type) {
+                continue;
+            }
+            candidates.push((index, base_type, field.clone()));
+        }
+    }
+    for (index, base_type, field) in candidates {
+        let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field) else {
+            continue;
+        };
+        if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[index] {
+            if value_field.field_sig_id == field_sig_id && value_field.temp_field_sig_id.is_none() {
+                continue;
+            }
+            value_field.field_sig_id = field_sig_id;
+            value_field.temp_field_sig_id = None;
+            value_field.instantiated_type_id = Some(type_id);
+        }
+    }
+}
+
+fn resolve_accessor_refs(scene: &mut Scene) {
+    let mut candidates: Vec<(usize, u32, String)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::InstanceFieldRef { base, field, .. } = value else {
+            continue;
+        };
+        let base_type = match scene.ir_arena.value(*base) {
+            ValueData::Local(local) => local.type_id,
+            _ => continue,
+        };
+        if is_unclear(base_type) {
+            continue;
+        }
+        let name = field_name_for_ref(scene, field);
+        candidates.push((index, base_type, name));
+    }
+    for (index, base_type, name) in candidates {
+        let Some((class, _)) = resolve_class(scene, base_type) else {
+            continue;
+        };
+        if class.get_field_with_name(&mut scene.registry, &name).is_some() {
+            continue;
+        }
+        let accessor_name = format!("{}{}", crate::common::consts::GETTER_PREFIX, name);
+        let Some(method) = class.get_method_with_name(&scene.registry, &accessor_name) else {
+            continue;
+        };
+        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        let return_type = signature.method_sub_signature.return_type_id;
+        signature.declaring_class_sig_id = class.get_class_sig_id();
+        signature.declaring_class_temp_sig_id = None;
+        let (method_sig_id, temp_method_sig_id) = scene.registry.route_method_signature(&signature);
+        let base = match scene.ir_arena.value(index as u32) {
+            ValueData::InstanceFieldRef { base, .. } => *base,
+            _ => continue,
+        };
+        let invoke = InvokeExprData {
+            signature: Some(signature),
+            method_name: Some(accessor_name),
+            method_sig_id,
+            temp_method_sig_id,
+            args: Vec::new(),
+            real_generic_type_ids: None,
+            instantiated_type_id: None,
+            spread_flags: None,
+        };
+        *scene.ir_arena.value_mut(index as u32) = ValueData::InstanceInvokeExpr { base, invoke };
+        let _ = return_type;
+    }
+}
+
+fn resolve_instance_invokes(scene: &mut Scene) {
+    let mut candidates = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        if let ValueData::InstanceInvokeExpr { base, invoke } = value {
+            let base_type = match scene.ir_arena.value(*base) {
+                ValueData::Local(local) => {
+                    if local.name == "this" {
+                        continue;
+                    }
+                    local.type_id
+                }
+                _ => continue,
+            };
+            let name = invoke.method_name.clone().or_else(|| {
+                scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get(invoke.method_sig_id.max(0) as usize)
+                    .map(|signature| signature.method_sub_signature.method_name.clone())
+            });
+            let Some(name) = name.filter(|name| !name.is_empty() && name != "constructor") else {
+                continue;
+            };
+            if is_unclear(base_type) {
+                continue;
+            }
+            candidates.push((index, base_type, name));
+        }
+    }
+    for (index, base_type, name) in candidates {
+        let Some((class, _)) = resolve_class(scene, base_type) else {
+            continue;
+        };
+        let Some(method) = class.get_method_with_name(&scene.registry, &name) else {
+            continue;
+        };
+        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        signature.declaring_class_sig_id = class.get_class_sig_id();
+        signature.declaring_class_temp_sig_id = None;
+        let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
+        if let ValueData::InstanceInvokeExpr { invoke, .. } = &mut scene.ir_arena.values[index] {
+            invoke.method_sig_id = sig_id;
+            invoke.temp_method_sig_id = temp_id;
+            invoke.signature = Some(signature);
+        }
+    }
+}
+
+fn resolve_dynamic_import_members(scene: &mut Scene) {
+    let mut module_locals: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = &stmt.kind else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(*left) else {
+            continue;
+        };
+        let mut value = *right;
+        if let ValueData::AwaitExpr { promise } = scene.ir_arena.value(value) {
+            value = *promise;
+        }
+        let ValueData::PtrInvokeExpr { invoke, .. } = scene.ir_arena.value(value) else {
+            continue;
+        };
+        let name = invoke
+            .method_name
+            .clone()
+            .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()));
+        if name.as_deref() != Some("import") {
+            continue;
+        }
+        let Some(specifier) = invoke.args.first().copied() else {
+            continue;
+        };
+        let raw = match scene.ir_arena.value(specifier) {
+            ValueData::Constant(constant) => constant.get_value().to_string(),
+            _ => continue,
+        };
+        let target = raw.trim_matches(|c| c == '\'' || c == '"').to_string();
+        if target.is_empty() {
+            continue;
+        }
+        let mut resolved = None;
+        for candidate in scene.get_files() {
+            if let Some(file) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &candidate, &target) {
+                resolved = Some(file.get_file_sig_id());
+                break;
+            }
+        }
+        if let Some(file_id) = resolved {
+            module_locals.insert(local.name.clone(), file_id);
+        }
+    }
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = &stmt.kind else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(*left) else {
+            continue;
+        };
+        let ValueData::AwaitExpr { promise } = scene.ir_arena.value(*right) else {
+            continue;
+        };
+        let ValueData::Local(promise_local) = scene.ir_arena.value(*promise) else {
+            continue;
+        };
+        if let Some(&file_id) = module_locals.get(&promise_local.name) {
+            module_locals.insert(local.name.clone(), file_id);
+        }
+    }
+    if module_locals.is_empty() {
+        return;
+    }
+    let mut candidates: Vec<(usize, i32, String)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::InstanceFieldRef { base, field, .. } = value else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(*base) else {
+            continue;
+        };
+        let Some(&file_id) = module_locals.get(&local.name) else {
+            continue;
+        };
+        candidates.push((index, file_id, field_name_for_ref(scene, field)));
+    }
+    for (index, file_id, name) in candidates {
+        let Some(file) = scene.registry.file_sig_canonicalizer.get_model(file_id.max(0) as usize).cloned() else {
+            continue;
+        };
+        let Some(default_class) = file.get_default_class(&scene.registry) else {
+            continue;
+        };
+        let exported = file.get_export_infos().iter().any(|info| info.get_export_clause_name() == name) || default_class.get_static_method_with_name(&scene.registry, &name).is_some();
+        if !exported {
+            continue;
+        }
+        let class_sig = default_class.get_signature(&scene.registry).clone();
+        let (class_sig_id, temp_sig_id) = scene.registry.route_class_signature(&class_sig);
+        let field_sig = crate::model::ark_signature::FieldSignature::new_class(&name, class_sig_id, scene.registry.unknown_type_id(), true, temp_sig_id);
+        let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&field_sig);
+        *scene.ir_arena.value_mut(index as u32) = ValueData::StaticFieldRef {
+            field: FieldRefData {
+                field_sig_id,
+                temp_field_sig_id,
+                real_generic_type_ids: None,
+                instantiated_type_id: None,
+            },
+        };
+    }
+}
+
+fn resolve_new_exprs(scene: &mut Scene) {
+    let candidates: Vec<(usize, u32)> = scene
+        .ir_arena
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| match value {
+            ValueData::NewExpr { class_type_id } => Some((index, *class_type_id)),
+            _ => None,
+        })
+        .collect();
+    let local_types: std::collections::HashMap<String, u32> = scene
+        .ir_arena
+        .values
+        .iter()
+        .filter_map(|value| match value {
+            ValueData::Local(local) => Some((local.name.clone(), local.type_id)),
+            _ => None,
+        })
+        .collect();
+    for (index, class_type_id) in candidates {
+        let resolved = resolve_class(scene, class_type_id).or_else(|| {
+            let name = match scene.registry.type_canonicalizer.get(class_type_id) {
+                Some(TypeData::Class { temp_sig_id: Some(temp_id), .. }) => scene.registry.temp_class_sig_canonicalizer.get(temp_id as usize).map(|signature| signature.class_name.clone()),
+                _ => None,
+            }?;
+            let local_type = *local_types.get(&name)?;
+            resolve_class(scene, local_type)
+        });
+        if let Some((_, formal_id)) = resolved {
+            if let ValueData::NewExpr { class_type_id } = &mut scene.ir_arena.values[index] {
+                *class_type_id = formal_id;
+            }
+        }
+    }
+    for stmt_index in 0..scene.ir_arena.stmts.len() {
+        let assigned_type = match &scene.ir_arena.stmts[stmt_index].kind {
+            StmtKind::Assign { left, right } => match (&scene.ir_arena.values[*left as usize], &scene.ir_arena.values[*right as usize]) {
+                (ValueData::Local(_), ValueData::NewExpr { class_type_id }) => Some((*left, *class_type_id)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((left, type_id)) = assigned_type {
+            if let ValueData::Local(local) = &mut scene.ir_arena.values[left as usize] {
+                local.type_id = type_id;
+            }
+        }
+    }
+}
+
+fn collect_classes(file: &ArkFile, reg: &Registry) -> Vec<ArkClass> {
+    let mut classes = file.get_classes(reg);
+    for namespace in file.get_namespaces(reg) {
+        collect_namespace_classes(reg, &namespace, &mut classes);
+    }
+    classes
+}
+
+fn collect_namespace_classes(reg: &Registry, namespace: &crate::model::ark_namespace::ArkNamespace, classes: &mut Vec<ArkClass>) {
+    classes.extend(namespace.get_classes(reg));
+    for child in namespace.get_namespaces(reg) {
+        collect_namespace_classes(reg, &child, classes);
+    }
+}
+
+fn infer_class(scene: &mut Scene, class: &ArkClass) {
+    for field in class.get_fields(&scene.registry) {
+        infer_field(scene, &field);
+    }
+    for method in class.get_methods(&scene.registry, true) {
+        infer_method(scene, &method);
+    }
+}
+
+fn is_unknown_type(scene: &Scene, type_id: u32) -> bool {
+    type_id == 0 || matches!(scene.registry.type_canonicalizer.get(type_id), Some(TypeData::Unknown) | None)
+}
+
+fn infer_field(scene: &mut Scene, field: &ArkField) {
+    if is_unclear(field.get_type_id(&scene.registry)) {
+        if let Some(type_id) = resolve_unclear_type(scene, field.get_type_id(&scene.registry)) {
+            if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field.get_field_sig_id() as usize) {
+                signature.type_id = type_id;
+            }
+        }
+    }
+    let initializer = field.get_initializer().to_vec();
+    for stmt in initializer {
+        infer_stmt(scene, None, stmt, &mut HashSet::new());
+    }
+    if !is_unknown_type(scene, field.get_type_id(&scene.registry)) {
+        return;
+    }
+    let Some(last) = field.get_initializer().last().copied() else {
+        return;
+    };
+    let initializer_value = match scene.ir_arena.stmt(last).kind.clone() {
+        StmtKind::Assign { right, .. } => right,
+        StmtKind::Invoke { invoke_expr } => invoke_expr,
+        _ => return,
+    };
+    let type_id = infer_value(scene, initializer_value, &mut HashSet::new());
+    if is_unclear(type_id) {
+        return;
+    }
+    if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field.get_field_sig_id() as usize) {
+        signature.type_id = type_id;
+    }
+}
+
+fn infer_method(scene: &mut Scene, method: &ArkMethod) {
+    infer_method_parameters(scene, method);
+    let Some(body) = method.get_body() else {
+        return;
+    };
+    let Some(cfg_id) = body.get_cfg() else {
+        return;
+    };
+    let stmt_ids: Vec<u32> = scene.cfgs[cfg_id as usize].get_stmts();
+    for &stmt_id in &stmt_ids {
+        infer_stmt(scene, Some(method), stmt_id, &mut HashSet::new());
+    }
+}
+
+fn collect_alias_type_ids(scene: &Scene) -> std::collections::HashMap<String, u32> {
+    let mut aliases = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::AliasTypeDefine { alias_type_id, .. } = stmt.kind {
+            if let Some(TypeData::AliasType { alias_name, .. }) = scene.registry.type_canonicalizer.get(alias_type_id) {
+                aliases.insert(alias_name, alias_type_id);
+            }
+        }
+    }
+    aliases
+}
+
+fn alias_original_is_tuple(scene: &Scene, alias_id: u32) -> bool {
+    let Some(TypeData::AliasType { original_type_id, .. }) = scene.registry.type_canonicalizer.get(alias_id) else {
+        return false;
+    };
+    let original_type_id = original_type_id;
+    matches!(scene.registry.type_canonicalizer.get(original_type_id), Some(TypeData::Tuple { .. }))
+}
+
+fn alias_replacement(scene: &mut Scene, aliases: &std::collections::HashMap<String, u32>, type_id: u32) -> Option<u32> {
+    if let Some(TypeData::Union { type_ids, curr_type_id }) = scene.registry.type_canonicalizer.get(type_id) {
+        let members = type_ids.clone();
+        let curr = curr_type_id;
+        let mut changed = false;
+        let mut rebuilt = Vec::with_capacity(members.len());
+        for member in members {
+            let keep_unresolved = matches!(scene.registry.type_canonicalizer.get(member), Some(TypeData::UnclearReference { name, .. }) if aliases.get(name.as_str()).map(|&alias_id| alias_original_is_tuple(scene, alias_id)).unwrap_or(false));
+            if keep_unresolved {
+                rebuilt.push(member);
+                continue;
+            }
+            match alias_replacement(scene, aliases, member) {
+                Some(new_id) => {
+                    changed = true;
+                    rebuilt.push(new_id);
+                }
+                None => rebuilt.push(member),
+            }
+        }
+        return if changed { Some(scene.registry.union_type_id(&rebuilt, curr)) } else { None };
+    }
+    if let Some(TypeData::Array {
+        base_type_id,
+        dimension,
+        readonly_flag,
+    }) = scene.registry.type_canonicalizer.get(type_id)
+    {
+        let base = base_type_id;
+        let dimension = dimension;
+        let readonly_flag = readonly_flag;
+        let new_base = alias_replacement(scene, aliases, base)?;
+        return Some(scene.registry.array_type_id(new_base, dimension, readonly_flag));
+    }
+    if let Some(TypeData::Intersection { type_ids }) = scene.registry.type_canonicalizer.get(type_id) {
+        let members = type_ids.clone();
+        let mut changed = false;
+        let mut rebuilt = Vec::with_capacity(members.len());
+        for member in members {
+            match alias_replacement(scene, aliases, member) {
+                Some(new_id) => {
+                    changed = true;
+                    rebuilt.push(new_id);
+                }
+                None => rebuilt.push(member),
+            }
+        }
+        return if changed { Some(scene.registry.intersection_type_id(&rebuilt)) } else { None };
+    }
+    let (name, real_generic_type_ids) = match scene.registry.type_canonicalizer.get(type_id)? {
+        TypeData::UnclearReference { name, real_generic_type_ids } => (name.clone(), real_generic_type_ids.clone()),
+        _ => return None,
+    };
+    let alias_id = *aliases.get(&name)?;
+    let Some(mut reals) = real_generic_type_ids else {
+        return Some(alias_id);
+    };
+    let (method_sig_id, alias_name, original_type_id, generic_type_ids) = match scene.registry.type_canonicalizer.get(alias_id)? {
+        TypeData::AliasType {
+            method_sig_id,
+            alias_name,
+            original_type_id,
+            generic_type_ids,
+            ..
+        } => (method_sig_id, alias_name.clone(), original_type_id, generic_type_ids.clone()),
+        _ => return Some(alias_id),
+    };
+    let declared_generics: Vec<u32> = generic_type_ids.clone().unwrap_or_default();
+    for &generic_id in declared_generics.get(reals.len()..).unwrap_or_default() {
+        let default_type_id = match scene.registry.type_canonicalizer.get(generic_id) {
+            Some(TypeData::Generic { default_type_id, .. }) => default_type_id.unwrap_or_else(|| scene.registry.unknown_type_id()),
+            _ => scene.registry.unknown_type_id(),
+        };
+        reals.push(default_type_id);
+    }
+    Some(scene.registry.alias_type_id(method_sig_id, &alias_name, original_type_id, Some(declared_generics), Some(reals)))
+}
+
+type AliasUpdate = (usize, Vec<(usize, u32)>, Option<u32>);
+
+fn resolve_type_aliases(scene: &mut Scene) {
+    let aliases = collect_alias_type_ids(scene);
+    if aliases.is_empty() {
+        return;
+    }
+    let method_count = scene.registry.method_sig_canonicalizer.size();
+    let mut updates: Vec<AliasUpdate> = Vec::new();
+    for id in 0..method_count {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        let mut param_updates = Vec::new();
+        for (index, parameter) in signature.method_sub_signature.parameters.iter().enumerate() {
+            if let Some(new_id) = alias_replacement(scene, &aliases, parameter.type_id) {
+                param_updates.push((index, new_id));
+            }
+        }
+        let return_update = alias_replacement(scene, &aliases, signature.method_sub_signature.return_type_id);
+        if !param_updates.is_empty() || return_update.is_some() {
+            updates.push((id, param_updates, return_update));
+        }
+    }
+    for (id, param_updates, return_update) in updates {
+        if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(id) {
+            for (index, new_id) in param_updates {
+                if let Some(parameter) = signature.method_sub_signature.parameters.get_mut(index) {
+                    parameter.type_id = new_id;
+                }
+            }
+            if let Some(new_id) = return_update {
+                signature.method_sub_signature.return_type_id = new_id;
+            }
+        }
+    }
+    let field_count = scene.registry.field_sig_canonicalizer.size();
+    let mut field_updates: Vec<(usize, u32)> = Vec::new();
+    for id in 0..field_count {
+        let Some(signature) = scene.registry.field_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if let Some(new_id) = alias_replacement(scene, &aliases, signature.type_id) {
+            field_updates.push((id, new_id));
+        }
+    }
+    for (id, new_id) in field_updates {
+        if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(id) {
+            signature.type_id = new_id;
+        }
+    }
+}
+
+fn resolve_alias_type_defines(scene: &mut Scene) {
+    let candidates: Vec<(usize, u32)> = scene
+        .ir_arena
+        .stmts
+        .iter()
+        .enumerate()
+        .filter_map(|(index, stmt)| match stmt.kind {
+            StmtKind::AliasTypeDefine { right_type_id, .. } => Some((index, right_type_id)),
+            _ => None,
+        })
+        .collect();
+    let mut updates: Vec<(usize, u32)> = Vec::new();
+    for (index, right_type_id) in candidates {
+        if let Some(new_right) = resolve_unclear_type(scene, right_type_id) {
+            updates.push((index, new_right));
+        }
+    }
+    for (index, new_right) in updates {
+        if let StmtKind::AliasTypeDefine { right_type_id, .. } = &mut scene.ir_arena.stmts[index].kind {
+            *right_type_id = new_right;
+        }
+    }
+}
+
+fn finalize_struct_constructor_params(scene: &mut Scene) {
+    let class_count = scene.registry.class_sig_canonicalizer.size();
+    for id in 0..class_count {
+        let Some(mut class) = scene.registry.class_sig_canonicalizer.get_model(id).cloned() else {
+            continue;
+        };
+        if class.get_category() != crate::model::ark_class::class_category::STRUCT {
+            continue;
+        }
+        let Some(mut ctor) = class.get_method_with_name(&scene.registry, "constructor") else {
+            continue;
+        };
+        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) else {
+            continue;
+        };
+        let class_type_id = scene.registry.class_type_id(&class_sig, None);
+        let Some(mut signature) = ctor.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        let mut changed = false;
+        for parameter in &mut signature.method_sub_signature.parameters {
+            if parameter.name == "value" && matches!(scene.registry.type_canonicalizer.get(parameter.type_id), Some(TypeData::Class { .. })) && parameter.type_id != class_type_id {
+                parameter.type_id = class_type_id;
+                changed = true;
+            }
+        }
+        if !changed {
+            continue;
+        }
+        ctor.set_implementation_signature(&mut scene.registry, signature);
+        class.add_method(&mut scene.registry, &ctor);
+        scene.registry.register_class(class.get_class_sig_id(), class);
+    }
+}
+
+fn finalize_void_returns(scene: &mut Scene) {
+    let method_count = scene.registry.method_sig_canonicalizer.size();
+    for id in 0..method_count {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        let method = match scene.registry.method_sig_canonicalizer.get_model(id) {
+            Some(method) => method.clone(),
+            None => continue,
+        };
+        let Some(body) = method.get_body() else {
+            continue;
+        };
+        if body.get_cfg().is_none() {
+            continue;
+        }
+        let is_async = method.get_modifiers() & crate::model::ark_base_model::modifier_type::ASYNC != 0;
+        let is_generator = method.get_asterisk_token();
+        if is_async || is_generator {
+            continue;
+        }
+        let return_type_id = signature.method_sub_signature.return_type_id;
+        let unknown_return = matches!(
+            scene.registry.type_canonicalizer.get(return_type_id),
+            Some(TypeData::Unknown) | Some(TypeData::UnclearReference { .. }) | None
+        );
+        if !unknown_return {
+            continue;
+        }
+        let void_type = scene.registry.type_canonicalizer.get_or_create_id(&TypeData::Void, false);
+        if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(id) {
+            signature.method_sub_signature.return_type_id = void_type;
+        }
+    }
+}
+
+fn infer_method_parameters(scene: &mut Scene, method: &ArkMethod) {
+    let Some(signature_id) = method.get_method_sig_id() else {
+        return;
+    };
+    let Some(signature) = scene.registry.method_sig_canonicalizer.get(signature_id as usize) else {
+        return;
+    };
+    let mut updates = Vec::new();
+    for (index, parameter) in signature.method_sub_signature.parameters.iter().enumerate() {
+        if is_unclear(parameter.type_id) {
+            if let Some(type_id) = resolve_unclear_type(scene, parameter.type_id) {
+                updates.push((index, type_id));
+            }
+        }
+    }
+    let return_update = if is_unclear(signature.method_sub_signature.return_type_id) {
+        resolve_unclear_type(scene, signature.method_sub_signature.return_type_id)
+    } else {
+        None
+    };
+    if updates.is_empty() && return_update.is_none() {
+        return;
+    }
+    if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(signature_id as usize) {
+        for (index, type_id) in updates {
+            if let Some(parameter) = signature.method_sub_signature.parameters.get_mut(index) {
+                parameter.type_id = type_id;
+            }
+        }
+        if let Some(type_id) = return_update {
+            signature.method_sub_signature.return_type_id = type_id;
+        }
+    }
+}
+
+fn pad_real_generic_type_ids(scene: &mut Scene, class: &ArkClass, real_generic_type_ids: Option<Vec<u32>>) -> Option<Vec<u32>> {
+    let Some(mut reals) = real_generic_type_ids else {
+        return None;
+    };
+    let Some(generic_ids) = class.get_generic_type_ids().map(|ids| ids.to_vec()) else {
+        return Some(reals);
+    };
+    for &generic_id in generic_ids.get(reals.len()..).unwrap_or_default() {
+        let default_type_id = match scene.registry.type_canonicalizer.get(generic_id) {
+            Some(TypeData::Generic { default_type_id, .. }) => default_type_id.unwrap_or_else(|| scene.registry.unknown_type_id()),
+            _ => scene.registry.unknown_type_id(),
+        };
+        reals.push(default_type_id);
+    }
+    Some(reals)
+}
+
+fn resolve_unclear_type(scene: &mut Scene, type_id: u32) -> Option<u32> {
+    resolve_unclear_type_at(scene, type_id, 0)
+}
+
+fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Option<u32> {
+    if depth > 4 {
+        return None;
+    }
+    if let Some(TypeData::Union { type_ids, curr_type_id }) = scene.registry.type_canonicalizer.get(type_id) {
+        let members = type_ids.clone();
+        let curr = curr_type_id;
+        let mut changed = false;
+        let mut resolved = Vec::with_capacity(members.len());
+        for member in members {
+            match resolve_unclear_type_at(scene, member, depth + 1) {
+                Some(new_id) => {
+                    changed = true;
+                    resolved.push(new_id);
+                }
+                None => resolved.push(member),
+            }
+        }
+        if changed {
+            return Some(scene.registry.union_type_id(&resolved, curr));
+        }
+        return None;
+    }
+    if let Some(TypeData::Intersection { type_ids }) = scene.registry.type_canonicalizer.get(type_id) {
+        let members = type_ids.clone();
+        let mut changed = false;
+        let mut resolved = Vec::with_capacity(members.len());
+        for member in members {
+            match resolve_unclear_type_at(scene, member, depth + 1) {
+                Some(new_id) => {
+                    changed = true;
+                    resolved.push(new_id);
+                }
+                None => resolved.push(member),
+            }
+        }
+        if changed {
+            return Some(scene.registry.intersection_type_id(&resolved));
+        }
+        return None;
+    }
+    if let Some(TypeData::AliasType {
+        method_sig_id,
+        alias_name,
+        original_type_id,
+        generic_type_ids,
+        real_generic_type_ids,
+    }) = scene.registry.type_canonicalizer.get(type_id)
+    {
+        if let Some(new_original) = resolve_unclear_type_at(scene, original_type_id, depth + 1) {
+            return Some(scene.registry.alias_type_id(method_sig_id, &alias_name, new_original, generic_type_ids, real_generic_type_ids));
+        }
+        return None;
+    }
+    let (name, generic_ids) = match scene.registry.type_canonicalizer.get(type_id)? {
+        TypeData::UnclearReference { name, real_generic_type_ids } => {
+            if name == crate::common::type_inference::BUILTIN_ARRAY {
+                if let Some(&first) = real_generic_type_ids.as_ref().and_then(|reals| reals.first()) {
+                    return Some(scene.registry.array_type_id(first, 1, None));
+                }
+            }
+            (name.clone(), real_generic_type_ids)
+        }
+        TypeData::Class {
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            ..
+        } if class_sig_id <= 0 => {
+            let temp_sig_id = temp_sig_id?;
+            let signature = scene.registry.temp_class_sig_canonicalizer.get(temp_sig_id as usize)?;
+            (signature.class_name.clone(), real_generic_type_ids)
+        }
+        _ => return None,
+    };
+    if let Some(SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(&scene.registry, &name) {
+        if let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+            let reals = pad_real_generic_type_ids(scene, &class, generic_ids.clone());
+            if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class_id as usize) {
+                return Some(scene.registry.class_type_id(&signature, reals));
+            }
+        }
+    }
+    if let Some(class) = find_class_by_name(scene, &name) {
+        let reals = pad_real_generic_type_ids(scene, &class, generic_ids.clone());
+        if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+            return Some(scene.registry.class_type_id(&signature, reals));
+        }
+    }
+    if let Some(class) = find_qualified_class(scene, &name) {
+        let reals = pad_real_generic_type_ids(scene, &class, generic_ids.clone());
+        if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+            return Some(scene.registry.class_type_id(&signature, reals));
+        }
+    }
+    let builtin = crate::common::type_inference::build_type_id_from_str(&mut scene.registry, &name);
+    if !is_unclear(builtin) { Some(builtin) } else { None }
+}
+
+fn infer_stmt(scene: &mut Scene, method: Option<&ArkMethod>, stmt_id: u32, visited: &mut HashSet<ValueId>) {
+    let kind = scene.ir_arena.stmt(stmt_id).kind.clone();
+    match kind {
+        StmtKind::Assign { left, right } => {
+            let right_type = infer_value(scene, right, visited);
+            assign_type(scene, left, right_type, visited);
+            let _ = infer_value(scene, left, visited);
+            if let ValueData::InstanceFieldRef { base, field, .. } = scene.ir_arena.value(left).clone() {
+                if !is_unclear(right_type) {
+                    let base_type = infer_value(scene, base, visited);
+                    if let Some((field_sig_id, _)) = resolve_instance_field(scene, base_type, &field) {
+                        if let ValueData::InstanceFieldRef { field: value_field, .. } = scene.ir_arena.value_mut(left) {
+                            value_field.field_sig_id = field_sig_id;
+                        }
+                        set_field_type_by_id(scene, field_sig_id, right_type);
+                    } else {
+                        set_field_type(scene, &field, right_type);
+                    }
+                }
+            }
+        }
+        StmtKind::Invoke { invoke_expr } => {
+            infer_value(scene, invoke_expr, visited);
+        }
+        StmtKind::If { condition_expr } => {
+            infer_value(scene, condition_expr, visited);
+        }
+        StmtKind::Return { op } => {
+            let type_id = infer_value(scene, op, visited);
+            if let Some(method) = method {
+                set_method_return_type(scene, method, type_id);
+            }
+        }
+        StmtKind::Throw { op } => {
+            infer_value(scene, op, visited);
+        }
+        StmtKind::ReturnVoid | StmtKind::Dummy { .. } | StmtKind::AliasTypeDefine { .. } => {}
+    }
+}
+
+fn assign_type(scene: &mut Scene, left: u32, right_type: u32, visited: &mut HashSet<ValueId>) {
+    if is_unclear(right_type) {
+        return;
+    }
+    if let ValueData::Local(local) = scene.ir_arena.value_mut(left) {
+        if is_unclear(local.type_id) {
+            local.type_id = right_type;
+        }
+    }
+    let _ = visited;
+}
+
+fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u32 {
+    if !visited.insert(id) {
+        return 0;
+    }
+    let value = scene.ir_arena.value(id).clone();
+    match value {
+        ValueData::Local(local) => {
+            let mut type_id = local.type_id;
+            if is_unclear(type_id) {
+                if let Some(class) = find_class_by_name(scene, &local.name) {
+                    if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+                        type_id = scene.registry.class_type_id(&signature, None);
+                        if let ValueData::Local(value) = scene.ir_arena.value_mut(id) {
+                            value.type_id = type_id;
+                        }
+                    }
+                }
+            }
+            type_id
+        }
+        ValueData::Constant(constant) => constant.get_type_id(),
+        ValueData::ThisRef { type_id } => type_id,
+        ValueData::ParameterRef { param_type_id, .. } => {
+            if is_unclear(param_type_id) {
+                if let Some(resolved) = resolve_unclear_type(scene, param_type_id) {
+                    if let ValueData::ParameterRef { param_type_id: value, .. } = scene.ir_arena.value_mut(id) {
+                        *value = resolved;
+                    }
+                    resolved
+                } else {
+                    param_type_id
+                }
+            } else {
+                param_type_id
+            }
+        }
+        ValueData::CaughtExceptionRef { type_id } => type_id,
+        ValueData::ClosureFieldRef { type_id, .. } => type_id,
+        ValueData::ArrayRef { base, .. } => {
+            let base_type = infer_value(scene, base, visited);
+            element_type(scene, base_type)
+        }
+        ValueData::InstanceFieldRef { base, field, dynamic } => {
+            let base_type = infer_value(scene, base, visited);
+            if dynamic {
+                if let Some(TypeData::Array { base_type_id, .. }) = scene.registry.type_canonicalizer.get(base_type) {
+                    let field_name = field_name_for_ref(scene, &field);
+                    if let Some(index) = scene.ir_arena.values.iter().position(|value| matches!(value, ValueData::Local(local) if local.name == field_name)) {
+                        *scene.ir_arena.value_mut(id) = ValueData::ArrayRef { base, index: index as ValueId };
+                        return base_type_id;
+                    }
+                }
+            }
+            if let Some((class, _)) = resolve_class(scene, base_type) {
+                let field_name = field_name_for_ref(scene, &field);
+                if let Some(resolved_field) = class.get_static_field_with_name(&mut scene.registry, &field_name.clone()) {
+                    let field_sig_id = resolved_field.get_field_sig_id();
+                    let field_type_id = resolved_field.get_type_id(&scene.registry);
+                    *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef {
+                        field: FieldRefData {
+                            field_sig_id,
+                            temp_field_sig_id: None,
+                            real_generic_type_ids: None,
+                            instantiated_type_id: Some(field_type_id),
+                        },
+                    };
+                    return field_type_id;
+                }
+            }
+            if let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field) {
+                if let ValueData::InstanceFieldRef { field: value_field, .. } = scene.ir_arena.value_mut(id) {
+                    value_field.field_sig_id = field_sig_id;
+                    value_field.temp_field_sig_id = None;
+                }
+                if let Some((class, _)) = resolve_class(scene, base_type) {
+                    let static_field_name = field_name_for_ref(scene, &field);
+                    if let Some(resolved_field) = class.get_static_field_with_name(&mut scene.registry, &static_field_name) {
+                        let field_sig_id = resolved_field.get_field_sig_id();
+                        let field_type_id = resolved_field.get_type_id(&scene.registry);
+                        *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef {
+                            field: FieldRefData {
+                                field_sig_id,
+                                temp_field_sig_id: None,
+                                real_generic_type_ids: None,
+                                instantiated_type_id: Some(field_type_id),
+                            },
+                        };
+                        return field_type_id;
+                    }
+                }
+                if let Some((class, _)) = resolve_class(scene, base_type) {
+                    let field_name = field_name_for_ref(scene, &field);
+                    if let Some(resolved_field) = class.get_field_with_name(&mut scene.registry, &field_name) {
+                        if resolved_field.is_static() {
+                            let mut static_field = field.clone();
+                            static_field.field_sig_id = field_sig_id;
+                            *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef { field: static_field };
+                        }
+                    }
+                }
+                type_id
+            } else {
+                field_type(&scene.registry, &field)
+            }
+        }
+        ValueData::StaticFieldRef { field } => field_type(&scene.registry, &field),
+        ValueData::InstanceInvokeExpr { base, invoke } => {
+            let base_type = infer_value(scene, base, visited);
+            let is_constructor = invoke
+                .signature
+                .as_ref()
+                .map(|signature| signature.method_sub_signature.method_name == "constructor")
+                .or_else(|| {
+                    scene
+                        .registry
+                        .method_sig_canonicalizer
+                        .get(invoke.method_sig_id.max(0) as usize)
+                        .map(|signature| signature.method_sub_signature.method_name == "constructor")
+                })
+                .unwrap_or(false);
+            if is_constructor && !is_unclear(base_type) {
+                if let Some((method_sig_id, _)) = resolve_invoke(scene, Some(base_type), &invoke) {
+                    if let ValueData::InstanceInvokeExpr { invoke: value_invoke, .. } = scene.ir_arena.value_mut(id) {
+                        value_invoke.method_sig_id = method_sig_id;
+                        value_invoke.temp_method_sig_id = None;
+                    }
+                }
+                return base_type;
+            }
+            if let Some((method_sig_id, return_type)) = resolve_invoke(scene, Some(base_type), &invoke) {
+                if let ValueData::InstanceInvokeExpr { invoke: value_invoke, .. } = scene.ir_arena.value_mut(id) {
+                    value_invoke.method_sig_id = method_sig_id;
+                    value_invoke.temp_method_sig_id = None;
+                }
+                let name = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get(method_sig_id.max(0) as usize)
+                    .map(|signature| signature.method_sub_signature.method_name.clone())
+                    .unwrap_or_else(|| invoke_name(scene, &invoke));
+                let static_invoke = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get(method_sig_id.max(0) as usize)
+                    .map(|signature| signature.method_sub_signature.static_flag)
+                    .unwrap_or(false);
+                if let Some((class, _)) = resolve_class(scene, base_type) {
+                    let base_is_class_name = matches!(scene.ir_arena.value(base), ValueData::Local(local) if local.name == class.get_name(&scene.registry));
+                    if base_is_class_name && static_invoke {
+                        *scene.ir_arena.value_mut(id) = ValueData::StaticInvokeExpr { invoke: invoke.clone() };
+                    } else if let Some(field) = class.get_field_with_name(&mut scene.registry, &name) {
+                        let field_type = field.get_type_id(&scene.registry);
+                        if let Some(TypeData::Function { method_sig_id, temp_sig_id, .. }) = scene.registry.type_canonicalizer.get(field_type) {
+                            let field_ref = scene.ir_arena.add_value(ValueData::InstanceFieldRef {
+                                base,
+                                field: FieldRefData {
+                                    field_sig_id: field.get_field_sig_id(),
+                                    temp_field_sig_id: None,
+                                    real_generic_type_ids: None,
+                                    instantiated_type_id: Some(field_type),
+                                },
+                                dynamic: false,
+                            });
+                            let mut ptr_invoke = invoke.clone();
+                            ptr_invoke.method_sig_id = method_sig_id;
+                            ptr_invoke.temp_method_sig_id = temp_sig_id;
+                            *scene.ir_arena.value_mut(id) = ValueData::PtrInvokeExpr { ptr: field_ref, invoke: ptr_invoke };
+                            return invoke_return_type(&scene.registry, &invoke);
+                        }
+                    }
+                }
+                return_type
+            } else {
+                invoke_return_type(&scene.registry, &invoke)
+            }
+        }
+        ValueData::PtrInvokeExpr { ptr, invoke } => {
+            let ptr_type = infer_value(scene, ptr, visited);
+            if let Some(method_sig_id) = function_method_sig_id(scene, ptr_type) {
+                let formal_type = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get(method_sig_id.max(0) as usize)
+                    .map(|signature| signature.method_sub_signature.return_type_id)
+                    .unwrap_or_else(|| invoke_return_type(&scene.registry, &invoke));
+                if let ValueData::PtrInvokeExpr { invoke: value_invoke, .. } = scene.ir_arena.value_mut(id) {
+                    value_invoke.method_sig_id = method_sig_id;
+                    value_invoke.temp_method_sig_id = None;
+                }
+                formal_type
+            } else {
+                invoke_return_type(&scene.registry, &invoke)
+            }
+        }
+        ValueData::StaticInvokeExpr { invoke } => {
+            if let Some((method_sig_id, return_type)) = resolve_invoke(scene, None, &invoke) {
+                match scene.ir_arena.value_mut(id) {
+                    ValueData::StaticInvokeExpr { invoke: value_invoke } => value_invoke.method_sig_id = method_sig_id,
+                    ValueData::PtrInvokeExpr { invoke: value_invoke, .. } => value_invoke.method_sig_id = method_sig_id,
+                    _ => {}
+                }
+                return_type
+            } else {
+                invoke_return_type(&scene.registry, &invoke)
+            }
+        }
+        ValueData::NewExpr { class_type_id } => {
+            if let Some((_, formal_id)) = resolve_class(scene, class_type_id) {
+                if let ValueData::NewExpr { class_type_id: value_type_id } = scene.ir_arena.value_mut(id) {
+                    *value_type_id = formal_id;
+                }
+                formal_id
+            } else {
+                class_type_id
+            }
+        }
+        ValueData::NewArrayExpr { base_type_id, .. } => scene.registry.array_type_id(base_type_id, 1, None),
+        ValueData::ConditionExpr { binop } | ValueData::NormalBinopExpr { binop } => {
+            let left = infer_value(scene, binop.op1, visited);
+            let right = infer_value(scene, binop.op2, visited);
+            if left == right && !is_unclear(left) { left } else { binop.type_id }
+        }
+        ValueData::CastExpr { type_id, .. } => type_id,
+        ValueData::InstanceOfExpr { .. } => scene.registry.boolean_type_id(),
+        ValueData::TypeOfExpr { .. } => scene.registry.string_type_id(),
+        ValueData::UnopExpr { op, type_id, .. } => {
+            let operand = infer_value(scene, op, visited);
+            if is_unclear(type_id) { operand } else { type_id }
+        }
+        ValueData::PhiExpr { args, .. } => args.first().map(|&arg| infer_value(scene, arg, visited)).unwrap_or(0),
+        ValueData::DeleteExpr { .. } | ValueData::AwaitExpr { .. } | ValueData::YieldExpr { .. } => 0,
+        ValueData::GlobalRef { .. } => 0,
+    }
+}
+
+fn resolve_class(scene: &mut Scene, type_id: u32) -> Option<(ArkClass, u32)> {
+    let type_data = scene.registry.type_canonicalizer.get(type_id)?;
+    let (class_sig_id, temp_sig_id, real_generic_type_ids) = match type_data {
+        TypeData::Class {
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            ..
+        } => (class_sig_id, temp_sig_id, real_generic_type_ids),
+        TypeData::Union { type_ids, .. } => {
+            for type_id in type_ids {
+                if let Some(resolved) = resolve_class(scene, type_id) {
+                    return Some(resolved);
+                }
+            }
+            return None;
+        }
+        other => {
+            let name = builtin_class_name(&other)?;
+            let class = find_class_by_name(scene, name)?;
+            let signature = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize)?;
+            let formal_id = scene.registry.class_type_id(&signature, None);
+            return Some((class, formal_id));
+        }
+    };
+    let signature = if class_sig_id > 0 {
+        scene.registry.class_sig_canonicalizer.get(class_sig_id as usize)?
+    } else {
+        scene.registry.temp_class_sig_canonicalizer.get(temp_sig_id? as usize)?
+    };
+    let class = if class_sig_id > 0 {
+        scene.registry.class_sig_canonicalizer.get_model(class_sig_id as usize)?.clone()
+    } else {
+        find_class_by_signature(scene, &signature)?
+    };
+    let formal_signature = if class_sig_id > 0 { signature } else { class.get_signature(&scene.registry).clone() };
+    let formal_id = scene.registry.class_type_id(&formal_signature, real_generic_type_ids);
+    Some((class, formal_id))
+}
+
+fn builtin_class_name(type_data: &TypeData) -> Option<&'static str> {
+    match type_data {
+        TypeData::Number => Some("Number"),
+        TypeData::String => Some("String"),
+        TypeData::Boolean => Some("Boolean"),
+        TypeData::BigInt => Some("BigInt"),
+        TypeData::Array { .. } => Some("Array"),
+        TypeData::Any | TypeData::Unknown => Some("Object"),
+        TypeData::Literal { literal } => match literal {
+            crate::base::r#type::LiteralValue::Str(_) => Some("String"),
+            crate::base::r#type::LiteralValue::Number(_) => Some("Number"),
+            crate::base::r#type::LiteralValue::Bool(_) => Some("Boolean"),
+        },
+        _ => None,
+    }
+}
+
+fn find_qualified_class(scene: &Scene, name: &str) -> Option<ArkClass> {
+    let (namespace_name, class_name) = name.rsplit_once('.')?;
+    let namespace_names: Vec<&str> = namespace_name.split('.').collect();
+    for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
+        let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if namespace.get_name(&scene.registry) != *namespace_names.last().unwrap_or(&"") {
+            continue;
+        }
+        for class in namespace.get_classes(&scene.registry) {
+            if class.get_name(&scene.registry) == class_name {
+                return Some(class);
+            }
+        }
+    }
+    None
+}
+
+fn find_class_by_name(scene: &Scene, name: &str) -> Option<ArkClass> {
+    let size = scene.registry.class_sig_canonicalizer.size();
+    (0..size).find_map(|id| {
+        let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
+        if class.get_name(&scene.registry) == name { Some(class.clone()) } else { None }
+    })
+}
+
+fn find_class_by_signature(scene: &Scene, signature: &crate::model::ark_signature::ClassSignature) -> Option<ArkClass> {
+    let size = scene.registry.class_sig_canonicalizer.size();
+    let prefix = format!("{}{}", signature.class_name, crate::common::consts::ANONYMOUS_CLASS_DELIMITER);
+    let nested = (0..size).find_map(|id| {
+        let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
+        if class.get_name(&scene.registry).starts_with(&prefix) { Some(class.clone()) } else { None }
+    });
+    if nested.is_some() {
+        return nested;
+    }
+    (0..size).find_map(|id| {
+        let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
+        if class.get_name(&scene.registry) != signature.class_name {
+            return None;
+        }
+        if signature.declaring_file_sig_id > 0 && class.get_declaring_file_id() != signature.declaring_file_sig_id {
+            return None;
+        }
+        Some(class.clone())
+    })
+}
+
+fn field_type(reg: &Registry, field: &FieldRefData) -> u32 {
+    if field.field_sig_id >= 0 {
+        if let Some(signature) = reg.field_sig_canonicalizer.get(field.field_sig_id as usize) {
+            if signature.is_unclear() {
+                return 0;
+            }
+            return signature.type_id;
+        }
+    }
+    if let Some(temp_id) = field.temp_field_sig_id {
+        if let Some(signature) = reg.temp_field_sig_canonicalizer.get(temp_id as usize) {
+            if signature.is_unclear() {
+                return 0;
+            }
+            return signature.type_id;
+        }
+    }
+    0
+}
+
+fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefData) -> Option<(i32, u32)> {
+    let (class, _) = resolve_class(scene, base_type)?;
+    let name = if field.field_sig_id >= 0 {
+        scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize)?.field_name.clone()
+    } else {
+        scene.registry.temp_field_sig_canonicalizer.get(field.temp_field_sig_id? as usize)?.field_name.clone()
+    };
+    if let Some(resolved) = class.get_field_with_name(&mut scene.registry, &name) {
+        return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+    }
+    let mut super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &class);
+    while let Some(parent) = super_class {
+        if let Some(resolved) = parent.get_field_with_name(&mut scene.registry, &name) {
+            return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+        }
+        super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &parent);
+    }
+    if class.get_declaring_file_id() > 0 {
+        let is_sdk = scene
+            .registry
+            .file_sig_canonicalizer
+            .get_model(class.get_declaring_file_id() as usize)
+            .map(|file| !file.is_project_file())
+            .unwrap_or(false);
+        if is_sdk {
+            let class_name = class.get_name(&scene.registry);
+            for id in 0..scene.registry.class_sig_canonicalizer.size() {
+                let Some(candidate) = scene.registry.class_sig_canonicalizer.get_model(id).cloned() else {
+                    continue;
+                };
+                if candidate.get_class_sig_id() == class.get_class_sig_id() || candidate.get_name(&scene.registry) != class_name {
+                    continue;
+                }
+                if let Some(resolved) = candidate.get_field_with_name(&mut scene.registry, &name) {
+                    return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn builtin_constructor_class(scene: &Scene, class_name: &str) -> Option<ArkClass> {
+    let constructor_name = format!("{class_name}Constructor");
+    let SdkGlobal::Class(class_id) = crate::sdk::get_sdk_global(&scene.registry, &constructor_name)? else {
+        return None;
+    };
+    scene.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned()
+}
+
+fn resolve_builtin_constructor_method(scene: &mut Scene, class_name: &str, method_name: &str) -> Option<(i32, u32)> {
+    let class = builtin_constructor_class(scene, class_name)?;
+    let method = class.get_static_method_with_name(&scene.registry, method_name)?;
+    if !method.is_static() {
+        return None;
+    }
+    let mut signature = method.get_signature(&scene.registry)?.clone();
+    let return_type = signature.method_sub_signature.return_type_id;
+    signature.declaring_class_sig_id = class.get_class_sig_id();
+    signature.declaring_class_temp_sig_id = None;
+    let (signature_id, _) = scene.registry.route_method_signature(&signature);
+    Some((signature_id, return_type))
+}
+
+fn resolve_invoke(scene: &mut Scene, base_type: Option<u32>, invoke: &InvokeExprData) -> Option<(i32, u32)> {
+    let signature = if invoke.method_sig_id >= 0 {
+        scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id as usize)
+    } else if let Some(temp_id) = invoke.temp_method_sig_id {
+        scene.registry.temp_method_sig_canonicalizer.get(temp_id as usize)
+    } else {
+        None
+    };
+    let name = signature
+        .as_ref()
+        .map(|signature| signature.method_sub_signature.method_name.clone())
+        .or_else(|| invoke.method_name.clone())?;
+    let return_type_id = signature.as_ref().map(|signature| signature.method_sub_signature.return_type_id).unwrap_or(0);
+    if name == "constructor" && signature.as_ref().map(|signature| signature.declaring_class_sig_id > 0).unwrap_or(false) {
+        return Some((invoke.method_sig_id, return_type_id));
+    }
+    if let Some(base_type) = base_type.filter(|type_id| !is_unclear(*type_id)) {
+        let is_function_like = matches!(scene.registry.type_canonicalizer.get(base_type), Some(TypeData::Function { .. }) | Some(TypeData::Closure { .. }));
+        if is_function_like {
+            if let Some(SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(&scene.registry, "Function") {
+                if let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    if let Some(signature) = class.get_method_with_name(&scene.registry, &name).and_then(|method| method.get_signature(&scene.registry).cloned()) {
+                        let (sig_id, _) = scene.registry.route_method_signature(&signature);
+                        return Some((sig_id, signature.method_sub_signature.return_type_id));
+                    }
+                }
+            }
+        }
+        if let Some((class, _)) = resolve_class(scene, base_type) {
+            if let Some(method) = class.get_method_with_name(&scene.registry, &name) {
+                if let Some(signature) = method.get_signature(&scene.registry).cloned() {
+                    let method_return_type = signature.method_sub_signature.return_type_id;
+                    let mut formal = signature;
+                    formal.declaring_class_sig_id = class.get_class_sig_id();
+                    formal.declaring_class_temp_sig_id = None;
+                    let (sig_id, _) = scene.registry.route_method_signature(&formal);
+                    return Some((sig_id, method_return_type));
+                }
+            }
+            if let Some((sig_id, return_type)) = find_method_signature(scene, &class.get_name(&scene.registry), &name) {
+                return Some((sig_id, return_type));
+            }
+        }
+    }
+    if name == "construct-signature" {
+        return Some((invoke.method_sig_id, return_type_id));
+    }
+    if let Some(signature) = signature.as_ref() {
+        let declaring_name = signature
+            .declaring_class_sig_id
+            .checked_sub(0)
+            .filter(|id| *id >= 0)
+            .and_then(|id| scene.registry.class_sig_canonicalizer.get(id as usize))
+            .map(|class| class.class_name.clone())
+            .or_else(|| {
+                signature
+                    .declaring_class_temp_sig_id
+                    .and_then(|id| scene.registry.temp_class_sig_canonicalizer.get(id as usize))
+                    .map(|class| class.class_name.clone())
+            });
+        if let Some(declaring_name) = declaring_name {
+            if let Some(resolved) = resolve_builtin_constructor_method(scene, &declaring_name, &name) {
+                return Some(resolved);
+            }
+        }
+    }
+    if let Some(method) = find_method_by_name(scene, &name) {
+        if method.get_signature(&scene.registry).is_some() {
+            if let Some(sig_id) = method.get_method_sig_id() {
+                return Some((sig_id as i32, return_type_id));
+            }
+        }
+    }
+    if name == "toString" {
+        let object_sig = crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_OBJECT);
+        let (class_sig_id, temp_class_id) = scene.registry.route_class_signature(&object_sig);
+        let sub = crate::model::ark_signature::MethodSubSignature::new("toString", Vec::new(), scene.registry.string_type_id(), false);
+        let method_sig = crate::model::ark_signature::MethodSignature::new(class_sig_id, sub, temp_class_id);
+        let (sig_id, _) = scene.registry.route_method_signature(&method_sig);
+        return Some((sig_id, scene.registry.string_type_id()));
+    }
+    Some((invoke.method_sig_id, return_type_id))
+}
+
+fn field_name_for_ref(scene: &Scene, field: &FieldRefData) -> String {
+    if field.field_sig_id >= 0 {
+        if let Some(signature) = scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize) {
+            return signature.field_name.clone();
+        }
+    }
+    field
+        .temp_field_sig_id
+        .and_then(|id| scene.registry.temp_field_sig_canonicalizer.get(id as usize))
+        .map(|signature| signature.field_name.clone())
+        .unwrap_or_default()
+}
+
+fn invoke_name(scene: &Scene, invoke: &InvokeExprData) -> String {
+    if let Some(signature) = scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id.max(0) as usize) {
+        return signature.method_sub_signature.method_name.clone();
+    }
+    invoke
+        .temp_method_sig_id
+        .and_then(|id| scene.registry.temp_method_sig_canonicalizer.get(id as usize))
+        .map(|signature| signature.method_sub_signature.method_name.clone())
+        .unwrap_or_default()
+}
+
+fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> Option<(i32, u32)> {
+    let size = scene.registry.method_sig_canonicalizer.size();
+    for id in 0..size {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if signature.method_sub_signature.method_name != method_name {
+            continue;
+        }
+        let class_sig_id = signature.declaring_class_sig_id;
+        if class_sig_id < 0 {
+            continue;
+        }
+        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get(class_sig_id as usize) else {
+            continue;
+        };
+        if class_sig.class_name == class_name {
+            return Some((id as i32, signature.method_sub_signature.return_type_id));
+        }
+    }
+    None
+}
+
+fn find_method_by_name(scene: &Scene, name: &str) -> Option<ArkMethod> {
+    let mut found = None;
+    for class in scene.get_classes() {
+        if let Some(method) = class.get_method_with_name(&scene.registry, name).or_else(|| class.get_static_method_with_name(&scene.registry, name)) {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(method);
+        }
+    }
+    found
+}
+
+fn invoke_return_type(reg: &Registry, invoke: &InvokeExprData) -> u32 {
+    if invoke.method_sig_id >= 0 {
+        if let Some(signature) = reg.method_sig_canonicalizer.get(invoke.method_sig_id as usize) {
+            return signature.method_sub_signature.return_type_id;
+        }
+    }
+    if let Some(temp_id) = invoke.temp_method_sig_id {
+        if let Some(signature) = reg.temp_method_sig_canonicalizer.get(temp_id as usize) {
+            return signature.method_sub_signature.return_type_id;
+        }
+    }
+    0
+}
+
+fn element_type(scene: &mut Scene, type_id: u32) -> u32 {
+    if let Some(TypeData::Array { base_type_id, .. }) = scene.registry.type_canonicalizer.get(type_id) {
+        base_type_id
+    } else {
+        0
+    }
+}
+
+fn set_field_type(scene: &mut Scene, field: &FieldRefData, type_id: u32) {
+    if field.field_sig_id >= 0 {
+        let current = scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize).map(|signature| signature.type_id);
+        if let Some(current) = current {
+            if !is_unknown_type(scene, current) {
+                return;
+            }
+        }
+        if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field.field_sig_id as usize) {
+            signature.type_id = type_id;
+        }
+    }
+}
+
+fn set_field_type_by_id(scene: &mut Scene, field_sig_id: i32, type_id: u32) {
+    if field_sig_id < 0 {
+        return;
+    }
+    if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field_sig_id as usize) {
+        if is_unclear(signature.type_id) {
+            signature.type_id = type_id;
+        }
+    }
+}
+
+fn set_method_return_type(scene: &mut Scene, method: &ArkMethod, type_id: u32) {
+    if is_unclear(type_id) {
+        return;
+    }
+    let Some(signature_id) = method.get_method_sig_id() else {
+        return;
+    };
+    if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(signature_id as usize) {
+        if is_unclear(signature.method_sub_signature.return_type_id) {
+            signature.method_sub_signature.return_type_id = type_id;
+        }
+    }
+}

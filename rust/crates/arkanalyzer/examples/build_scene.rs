@@ -1,4 +1,4 @@
-use arkanalyzer::{Scene, SceneConfig};
+use arkanalyzer::{Scene, SceneConfig, project_file_names};
 
 fn main() {
     let project = std::env::args().nth(1).expect("usage: build_scene <project-dir>");
@@ -6,5 +6,9 @@ fn main() {
     config.build_from_project_dir(&project, &[]);
     let mut scene = Scene::new();
     scene.build_scene_from_project_dir(&config);
-    println!("{}", scene.registry.file_sig_canonicalizer.size());
+    let names = project_file_names(&scene);
+    println!("project files: {}", names.len());
+    for name in names {
+        println!("{name}");
+    }
 }

@@ -33,28 +33,80 @@ pub enum TypeData {
     Undefined,
     Void,
     Never,
-    Literal { literal: LiteralValue },
-    UnclearReference { name: String, real_generic_type_ids: Option<Vec<u32>> },
-    Union { type_ids: Vec<u32>, curr_type_id: u32 },
-    Intersection { type_ids: Vec<u32> },
-    Array { base_type_id: u32, dimension: u32, readonly_flag: Option<bool> },
-    Tuple { type_ids: Vec<u32>, readonly_flag: Option<bool> },
-    Class { identity_sig_key: i32, class_sig_id: i32, temp_sig_id: Option<u32>, real_generic_type_ids: Option<Vec<u32>> },
-    Generic { name: String, default_type_id: Option<u32>, constraint_id: Option<u32>, index: u32 },
-    Function { identity_sig_key: i32, method_sig_id: i32, temp_sig_id: Option<u32>, real_generic_type_ids: Option<Vec<u32>> },
-    Closure { identity_sig_key: i32, method_sig_id: i32, temp_sig_id: Option<u32>, real_generic_type_ids: Option<Vec<u32>>, lexical_env_type_id: u32 },
-    Keyof { op_type_id: u32 },
-    TypeQuery { op_is_local: bool, op_name: String, declaring_key: u32, generic_type_ids: Option<Vec<u32>> },
-    AliasType { method_sig_id: u32, alias_name: String, original_type_id: u32, generic_type_ids: Option<Vec<u32>>, real_generic_type_ids: Option<Vec<u32>> },
-    LexicalEnv { identity_sig_key: i32, method_sig_id: i32, temp_sig_id: Option<u32>, closures: Vec<(String, u32)> },
+    Literal {
+        literal: LiteralValue,
+    },
+    UnclearReference {
+        name: String,
+        real_generic_type_ids: Option<Vec<u32>>,
+    },
+    Union {
+        type_ids: Vec<u32>,
+        curr_type_id: u32,
+    },
+    Intersection {
+        type_ids: Vec<u32>,
+    },
+    Array {
+        base_type_id: u32,
+        dimension: u32,
+        readonly_flag: Option<bool>,
+    },
+    Tuple {
+        type_ids: Vec<u32>,
+        readonly_flag: Option<bool>,
+    },
+    Class {
+        identity_sig_key: i32,
+        class_sig_id: i32,
+        temp_sig_id: Option<u32>,
+        real_generic_type_ids: Option<Vec<u32>>,
+    },
+    Generic {
+        name: String,
+        default_type_id: Option<u32>,
+        constraint_id: Option<u32>,
+        index: u32,
+    },
+    Function {
+        identity_sig_key: i32,
+        method_sig_id: i32,
+        temp_sig_id: Option<u32>,
+        real_generic_type_ids: Option<Vec<u32>>,
+    },
+    Closure {
+        identity_sig_key: i32,
+        method_sig_id: i32,
+        temp_sig_id: Option<u32>,
+        real_generic_type_ids: Option<Vec<u32>>,
+        lexical_env_type_id: u32,
+    },
+    Keyof {
+        op_type_id: u32,
+    },
+    TypeQuery {
+        op_is_local: bool,
+        op_name: String,
+        declaring_key: u32,
+        generic_type_ids: Option<Vec<u32>>,
+    },
+    AliasType {
+        method_sig_id: u32,
+        alias_name: String,
+        original_type_id: u32,
+        generic_type_ids: Option<Vec<u32>>,
+        real_generic_type_ids: Option<Vec<u32>>,
+    },
+    LexicalEnv {
+        identity_sig_key: i32,
+        method_sig_id: i32,
+        temp_sig_id: Option<u32>,
+        closures: Vec<(String, u32)>,
+    },
 }
 
 pub fn container_sort_key(id: u32) -> i64 {
-    if id < TEMP_TYPE_BASE {
-        id as i64
-    } else {
-        -((id - TEMP_TYPE_BASE) as i64)
-    }
+    if id < TEMP_TYPE_BASE { id as i64 } else { -((id - TEMP_TYPE_BASE) as i64) }
 }
 
 pub fn sorted_container_ids(ids: &[u32]) -> Vec<u32> {
@@ -75,14 +127,17 @@ impl TypeData {
     pub fn is_unclear(&self, reg: &Registry) -> bool {
         match self {
             TypeData::Unknown | TypeData::UnclearReference { .. } | TypeData::Generic { .. } => true,
-            TypeData::Union { type_ids, .. } | TypeData::Intersection { type_ids } | TypeData::Tuple { type_ids, .. } => {
-                type_ids.iter().any(|&id| id_is_unclear(id))
-            }
+            TypeData::Union { type_ids, .. } | TypeData::Intersection { type_ids } | TypeData::Tuple { type_ids, .. } => type_ids.iter().any(|&id| id_is_unclear(id)),
             TypeData::Array { base_type_id, .. } => id_is_unclear(*base_type_id),
             TypeData::Keyof { op_type_id } => id_is_unclear(*op_type_id),
             TypeData::TypeQuery { .. } => true,
             TypeData::AliasType { original_type_id, .. } => id_is_unclear(*original_type_id),
-            TypeData::Class { class_sig_id, temp_sig_id, real_generic_type_ids, .. } => {
+            TypeData::Class {
+                class_sig_id,
+                temp_sig_id,
+                real_generic_type_ids,
+                ..
+            } => {
                 if temp_sig_id.is_some() || *class_sig_id == 0 {
                     return true;
                 }
@@ -97,6 +152,7 @@ impl TypeData {
         }
     }
 
+    #[allow(clippy::collapsible_match)]
     pub fn for_each_held_type_id(&self, reg: &Registry, f: &mut dyn FnMut(u32)) {
         match self {
             TypeData::UnclearReference { real_generic_type_ids, .. } | TypeData::Class { real_generic_type_ids, .. } => {
@@ -126,7 +182,12 @@ impl TypeData {
                     }
                 }
             }
-            TypeData::AliasType { original_type_id, generic_type_ids, real_generic_type_ids, .. } => {
+            TypeData::AliasType {
+                original_type_id,
+                generic_type_ids,
+                real_generic_type_ids,
+                ..
+            } => {
                 for_each_held_type_id(reg, *original_type_id, f);
                 if let Some(ids) = generic_type_ids {
                     for &id in ids {
@@ -154,7 +215,11 @@ impl TypeData {
                     }
                 }
             }
-            TypeData::Closure { real_generic_type_ids, lexical_env_type_id, .. } => {
+            TypeData::Closure {
+                real_generic_type_ids,
+                lexical_env_type_id,
+                ..
+            } => {
                 if let Some(ids) = real_generic_type_ids {
                     for &id in ids {
                         for_each_held_type_id(reg, id, f);
@@ -177,7 +242,18 @@ pub fn for_each_held_type_id(reg: &Registry, type_id: u32, f: &mut dyn FnMut(u32
 fn can_participate_in_cycle(t: &TypeData) -> bool {
     matches!(
         t,
-        TypeData::UnclearReference { .. } | TypeData::Union { .. } | TypeData::Intersection { .. } | TypeData::Array { .. } | TypeData::Tuple { .. } | TypeData::Class { .. } | TypeData::Generic { .. } | TypeData::Function { .. } | TypeData::Closure { .. } | TypeData::Keyof { .. } | TypeData::TypeQuery { .. } | TypeData::AliasType { .. }
+        TypeData::UnclearReference { .. }
+            | TypeData::Union { .. }
+            | TypeData::Intersection { .. }
+            | TypeData::Array { .. }
+            | TypeData::Tuple { .. }
+            | TypeData::Class { .. }
+            | TypeData::Generic { .. }
+            | TypeData::Function { .. }
+            | TypeData::Closure { .. }
+            | TypeData::Keyof { .. }
+            | TypeData::TypeQuery { .. }
+            | TypeData::AliasType { .. }
     )
 }
 
@@ -274,7 +350,11 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             let parts: Vec<String> = type_ids.iter().map(|&id| paren_if_container(reg, id, visited)).collect();
             parts.join("&")
         }
-        TypeData::Array { base_type_id, dimension, readonly_flag } => {
+        TypeData::Array {
+            base_type_id,
+            dimension,
+            readonly_flag,
+        } => {
             let mut s = String::new();
             if *readonly_flag == Some(true) {
                 s.push_str("readonly ");
@@ -288,17 +368,20 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
         TypeData::Tuple { type_ids, readonly_flag } => {
             let parts: Vec<String> = type_ids.iter().map(|&id| child_str(reg, id, visited)).collect();
             let inner = format!("[{}]", parts.join(", "));
-            if *readonly_flag == Some(true) {
-                format!("readonly {inner}")
-            } else {
-                inner
-            }
+            if *readonly_flag == Some(true) { format!("readonly {inner}") } else { inner }
         }
-        TypeData::Class { class_sig_id, temp_sig_id, real_generic_type_ids, .. } => {
+        TypeData::Class {
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            ..
+        } => {
             let sig_str = class_signature_string(reg, *class_sig_id, *temp_sig_id);
             format!("{}{}", sig_str, generics_suffix(reg, real_generic_type_ids, visited, ","))
         }
-        TypeData::Generic { name, default_type_id, constraint_id, .. } => {
+        TypeData::Generic {
+            name, default_type_id, constraint_id, ..
+        } => {
             let mut s = name.clone();
             if let Some(cid) = constraint_id {
                 s.push_str(" extends ");
@@ -310,42 +393,53 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             }
             s
         }
-        TypeData::Function { method_sig_id, temp_sig_id, .. } => {
-            match resolve_method_signature(reg, *method_sig_id, *temp_sig_id) {
-                Some(sig) => {
-                    let sub = &sig.method_sub_signature;
-                    let param_strs: Vec<String> = sub.parameters.iter().map(|p| child_str(reg, p.type_id, visited)).collect();
-                    let method_part = format!("{}{}({})", if sub.static_flag { "[static]" } else { "" }, sub.method_name, param_strs.join(", "));
-                    format!("{}.{}", sig.declaring_class_string(reg), method_part)
-                }
-                None => String::new(),
+        TypeData::Function { method_sig_id, temp_sig_id, .. } => match resolve_method_signature(reg, *method_sig_id, *temp_sig_id) {
+            Some(sig) => {
+                let sub = &sig.method_sub_signature;
+                let param_strs: Vec<String> = sub.parameters.iter().map(|p| child_str(reg, p.type_id, visited)).collect();
+                let method_part = format!("{}{}({})", if sub.static_flag { "[static]" } else { "" }, sub.method_name, param_strs.join(", "));
+                format!("{}.{}", sig.declaring_class_string(reg), method_part)
             }
-        }
-        TypeData::Closure { method_sig_id, temp_sig_id, .. } => {
-            match resolve_method_signature(reg, *method_sig_id, *temp_sig_id) {
-                Some(sig) => {
-                    let sub = &sig.method_sub_signature;
-                    let param_strs: Vec<String> = sub.parameters.iter().map(|p| child_str(reg, p.type_id, visited)).collect();
-                    let method_part = format!("{}{}({})", if sub.static_flag { "[static]" } else { "" }, sub.method_name, param_strs.join(", "));
-                    format!("closures: {}.{}", sig.declaring_class_string(reg), method_part)
-                }
-                None => String::new(),
+            None => String::new(),
+        },
+        TypeData::Closure { method_sig_id, temp_sig_id, .. } => match resolve_method_signature(reg, *method_sig_id, *temp_sig_id) {
+            Some(sig) => {
+                let sub = &sig.method_sub_signature;
+                let param_strs: Vec<String> = sub.parameters.iter().map(|p| child_str(reg, p.type_id, visited)).collect();
+                let method_part = format!("{}{}({})", if sub.static_flag { "[static]" } else { "" }, sub.method_name, param_strs.join(", "));
+                format!("closures: {}.{}", sig.declaring_class_string(reg), method_part)
             }
-        }
+            None => String::new(),
+        },
         TypeData::Keyof { op_type_id } => {
             format!("keyof {}", paren_if_container(reg, *op_type_id, visited))
         }
-        TypeData::TypeQuery { op_is_local, op_name, generic_type_ids, .. } => {
+        TypeData::TypeQuery {
+            op_is_local,
+            op_name,
+            generic_type_ids,
+            ..
+        } => {
             if *op_is_local {
                 "typeof unknown".to_string()
             } else {
                 format!("typeof {}{}", op_name, generics_suffix(reg, generic_type_ids, visited, ","))
             }
         }
-        TypeData::AliasType { method_sig_id, alias_name, generic_type_ids, real_generic_type_ids, .. } => {
+        TypeData::AliasType {
+            method_sig_id,
+            alias_name,
+            generic_type_ids,
+            real_generic_type_ids,
+            ..
+        } => {
             let method_str = reg.method_sig_canonicalizer.get(*method_sig_id as usize).map(|s| s.to_string_repr(reg)).unwrap_or_default();
             let has_real = real_generic_type_ids.as_ref().map(|ids| !ids.is_empty()).unwrap_or(false);
-            let suffix = if has_real { generics_suffix(reg, real_generic_type_ids, visited, ",") } else { generics_suffix(reg, generic_type_ids, visited, ",") };
+            let suffix = if has_real {
+                generics_suffix(reg, real_generic_type_ids, visited, ",")
+            } else {
+                generics_suffix(reg, generic_type_ids, visited, ",")
+            };
             format!("{}#{}{}", method_str, alias_name, suffix)
         }
         TypeData::LexicalEnv { closures, .. } => {
@@ -382,6 +476,16 @@ fn class_signature_string(reg: &Registry, class_sig_id: i32, temp_sig_id: Option
     }
     if let Some(temp_id) = temp_sig_id {
         if let Some(sig) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
+            if sig.class_name.starts_with('%') {
+                return sig.to_string_repr(reg);
+            }
+            for id in 0..reg.class_sig_canonicalizer.size() {
+                if let Some(candidate) = reg.class_sig_canonicalizer.get(id) {
+                    if candidate.class_name == sig.class_name && candidate.declaring_file_sig_id > 0 {
+                        return candidate.to_string_repr(reg);
+                    }
+                }
+            }
             return sig.to_string_repr(reg);
         }
         let formal_id = reg.temp_class_sig_canonicalizer.get_replacement(temp_id as usize);
@@ -424,11 +528,19 @@ pub fn replace_type_with_real(reg: &mut Registry, id: u32, real: Option<&[u32]>,
         None => return id,
     };
     match t {
-        TypeData::Generic { index, default_type_id, constraint_id, .. } => {
-            real.and_then(|r| r.get(index as usize).copied()).or(default_type_id).or(constraint_id).unwrap_or(id)
-        }
+        TypeData::Generic {
+            index,
+            default_type_id,
+            constraint_id,
+            ..
+        } => real.and_then(|r| r.get(index as usize).copied()).or(default_type_id).or(constraint_id).unwrap_or(id),
         TypeData::Any => real.and_then(|r| r.first().copied()).unwrap_or(id),
-        TypeData::Class { class_sig_id, temp_sig_id, real_generic_type_ids, .. } => {
+        TypeData::Class {
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            ..
+        } => {
             let replaced = match real_generic_type_ids {
                 Some(ids) => ids.iter().map(|&g| replace_type_with_real(reg, g, real, visited)).collect::<Vec<u32>>(),
                 None => match real {
@@ -444,7 +556,12 @@ pub fn replace_type_with_real(reg: &mut Registry, id: u32, real: Option<&[u32]>,
                 None => id,
             }
         }
-        TypeData::Function { method_sig_id, temp_sig_id, real_generic_type_ids, .. } => {
+        TypeData::Function {
+            method_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            ..
+        } => {
             let replaced = match real_generic_type_ids {
                 Some(ids) => ids.iter().map(|&g| replace_type_with_real(reg, g, real, visited)).collect::<Vec<u32>>(),
                 None => match real {
@@ -460,7 +577,13 @@ pub fn replace_type_with_real(reg: &mut Registry, id: u32, real: Option<&[u32]>,
                 None => id,
             }
         }
-        TypeData::Closure { method_sig_id, temp_sig_id, real_generic_type_ids, lexical_env_type_id, .. } => {
+        TypeData::Closure {
+            method_sig_id,
+            temp_sig_id,
+            real_generic_type_ids,
+            lexical_env_type_id,
+            ..
+        } => {
             let replaced = match real_generic_type_ids {
                 Some(ids) => ids.iter().map(|&g| replace_type_with_real(reg, g, real, visited)).collect::<Vec<u32>>(),
                 None => match real {
@@ -476,7 +599,13 @@ pub fn replace_type_with_real(reg: &mut Registry, id: u32, real: Option<&[u32]>,
                 None => id,
             }
         }
-        TypeData::AliasType { method_sig_id, alias_name, original_type_id, generic_type_ids, real_generic_type_ids } => {
+        TypeData::AliasType {
+            method_sig_id,
+            alias_name,
+            original_type_id,
+            generic_type_ids,
+            real_generic_type_ids,
+        } => {
             let real = match real {
                 Some(r) => r,
                 None => return id,
@@ -593,7 +722,11 @@ impl CanonKey for TypeData {
                 }
                 h
             }
-            TypeData::Array { base_type_id, dimension, readonly_flag } => {
+            TypeData::Array {
+                base_type_id,
+                dimension,
+                readonly_flag,
+            } => {
                 let mut h = hash_combine_u32(hash_string32("ArrayType"), *base_type_id);
                 h = hash_combine_u32(h, *dimension);
                 if *readonly_flag == Some(true) {
@@ -611,7 +744,11 @@ impl CanonKey for TypeData {
                 }
                 h
             }
-            TypeData::Class { identity_sig_key, real_generic_type_ids, .. } => {
+            TypeData::Class {
+                identity_sig_key,
+                real_generic_type_ids,
+                ..
+            } => {
                 let mut h = hash_combine_u32(hash_string32("ClassType"), *identity_sig_key as u32);
                 if let Some(ids) = real_generic_type_ids {
                     h = hash_combine_u32(h, ids.len() as u32);
@@ -621,13 +758,22 @@ impl CanonKey for TypeData {
                 }
                 h
             }
-            TypeData::Generic { name, default_type_id, constraint_id, index } => {
+            TypeData::Generic {
+                name,
+                default_type_id,
+                constraint_id,
+                index,
+            } => {
                 let h = hash_combine_u32(hash_string32("GenericType"), hash_string32(name));
                 let h = hash_combine_optional_u32(h, *default_type_id);
                 let h = hash_combine_optional_u32(h, *constraint_id);
                 hash_combine_u32(h, *index)
             }
-            TypeData::Function { identity_sig_key, real_generic_type_ids, .. } => {
+            TypeData::Function {
+                identity_sig_key,
+                real_generic_type_ids,
+                ..
+            } => {
                 let mut h = hash_combine_u32(hash_string32("FunctionType"), *identity_sig_key as u32);
                 if let Some(ids) = real_generic_type_ids {
                     h = hash_combine_u32(h, ids.len() as u32);
@@ -637,7 +783,12 @@ impl CanonKey for TypeData {
                 }
                 h
             }
-            TypeData::Closure { identity_sig_key, real_generic_type_ids, lexical_env_type_id, .. } => {
+            TypeData::Closure {
+                identity_sig_key,
+                real_generic_type_ids,
+                lexical_env_type_id,
+                ..
+            } => {
                 let mut h = hash_combine_u32(hash_string32("FunctionType"), *identity_sig_key as u32);
                 if let Some(ids) = real_generic_type_ids {
                     h = hash_combine_u32(h, ids.len() as u32);
@@ -648,7 +799,12 @@ impl CanonKey for TypeData {
                 hash_combine_u32(h, *lexical_env_type_id)
             }
             TypeData::Keyof { op_type_id } => hash_combine_u32(hash_string32("KeyofTypeExpr"), *op_type_id),
-            TypeData::TypeQuery { op_is_local, op_name, declaring_key, generic_type_ids } => {
+            TypeData::TypeQuery {
+                op_is_local,
+                op_name,
+                declaring_key,
+                generic_type_ids,
+            } => {
                 let projection = if *op_is_local {
                     hash_combine_u32(hash_combine_u32(1, *declaring_key), hash_string32(op_name))
                 } else {
@@ -663,7 +819,13 @@ impl CanonKey for TypeData {
                 }
                 h
             }
-            TypeData::AliasType { method_sig_id, alias_name, original_type_id, real_generic_type_ids, .. } => {
+            TypeData::AliasType {
+                method_sig_id,
+                alias_name,
+                original_type_id,
+                real_generic_type_ids,
+                ..
+            } => {
                 let mut h = hash_combine_u32(hash_string32("AliasTypeExpr"), *method_sig_id);
                 h = hash_combine_u32(h, hash_string32(alias_name));
                 h = hash_combine_u32(h, *original_type_id);
@@ -692,45 +854,104 @@ impl CanonKey for TypeData {
             | (TypeData::Void, TypeData::Void)
             | (TypeData::Never, TypeData::Never) => true,
             (TypeData::Literal { literal: a }, TypeData::Literal { literal: b }) => a == b,
-            (
-                TypeData::UnclearReference { name: an, real_generic_type_ids: ai },
-                TypeData::UnclearReference { name: bn, real_generic_type_ids: bi },
-            ) => an == bn && type_id_array_equals(ai, bi),
-            (TypeData::Union { type_ids: ai, curr_type_id: ac }, TypeData::Union { type_ids: bi, curr_type_id: bc }) => {
-                ac == bc && ai == bi
-            }
+            (TypeData::UnclearReference { name: an, real_generic_type_ids: ai }, TypeData::UnclearReference { name: bn, real_generic_type_ids: bi }) => an == bn && type_id_array_equals(ai, bi),
+            (TypeData::Union { type_ids: ai, curr_type_id: ac }, TypeData::Union { type_ids: bi, curr_type_id: bc }) => ac == bc && ai == bi,
             (TypeData::Intersection { type_ids: ai }, TypeData::Intersection { type_ids: bi }) => ai == bi,
             (
-                TypeData::Array { base_type_id: ab, dimension: ad, readonly_flag: ar },
-                TypeData::Array { base_type_id: bb, dimension: bd, readonly_flag: br },
+                TypeData::Array {
+                    base_type_id: ab,
+                    dimension: ad,
+                    readonly_flag: ar,
+                },
+                TypeData::Array {
+                    base_type_id: bb,
+                    dimension: bd,
+                    readonly_flag: br,
+                },
             ) => ab == bb && ad == bd && (*ar == Some(true)) == (*br == Some(true)),
-            (TypeData::Tuple { type_ids: ai, readonly_flag: ar }, TypeData::Tuple { type_ids: bi, readonly_flag: br }) => {
-                (*ar == Some(true)) == (*br == Some(true)) && ai == bi
-            }
+            (TypeData::Tuple { type_ids: ai, readonly_flag: ar }, TypeData::Tuple { type_ids: bi, readonly_flag: br }) => (*ar == Some(true)) == (*br == Some(true)) && ai == bi,
             (
-                TypeData::Class { identity_sig_key: ak, real_generic_type_ids: ai, .. },
-                TypeData::Class { identity_sig_key: bk, real_generic_type_ids: bi, .. },
+                TypeData::Class {
+                    identity_sig_key: ak,
+                    real_generic_type_ids: ai,
+                    ..
+                },
+                TypeData::Class {
+                    identity_sig_key: bk,
+                    real_generic_type_ids: bi,
+                    ..
+                },
             ) => ak == bk && type_id_array_equals(ai, bi),
             (
-                TypeData::Generic { name: an, default_type_id: ad, constraint_id: ac, index: ai },
-                TypeData::Generic { name: bn, default_type_id: bd, constraint_id: bc, index: bi },
+                TypeData::Generic {
+                    name: an,
+                    default_type_id: ad,
+                    constraint_id: ac,
+                    index: ai,
+                },
+                TypeData::Generic {
+                    name: bn,
+                    default_type_id: bd,
+                    constraint_id: bc,
+                    index: bi,
+                },
             ) => an == bn && ai == bi && ad == bd && ac == bc,
             (
-                TypeData::Function { identity_sig_key: ak, real_generic_type_ids: ai, .. },
-                TypeData::Function { identity_sig_key: bk, real_generic_type_ids: bi, .. },
+                TypeData::Function {
+                    identity_sig_key: ak,
+                    real_generic_type_ids: ai,
+                    ..
+                },
+                TypeData::Function {
+                    identity_sig_key: bk,
+                    real_generic_type_ids: bi,
+                    ..
+                },
             ) => ak == bk && type_id_array_equals(ai, bi),
             (
-                TypeData::Closure { identity_sig_key: ak, real_generic_type_ids: ai, lexical_env_type_id: al, .. },
-                TypeData::Closure { identity_sig_key: bk, real_generic_type_ids: bi, lexical_env_type_id: bl, .. },
+                TypeData::Closure {
+                    identity_sig_key: ak,
+                    real_generic_type_ids: ai,
+                    lexical_env_type_id: al,
+                    ..
+                },
+                TypeData::Closure {
+                    identity_sig_key: bk,
+                    real_generic_type_ids: bi,
+                    lexical_env_type_id: bl,
+                    ..
+                },
             ) => ak == bk && al == bl && type_id_array_equals(ai, bi),
             (TypeData::Keyof { op_type_id: a }, TypeData::Keyof { op_type_id: b }) => a == b,
             (
-                TypeData::TypeQuery { op_is_local: al, op_name: an, declaring_key: ad, generic_type_ids: ai },
-                TypeData::TypeQuery { op_is_local: bl, op_name: bn, declaring_key: bd, generic_type_ids: bi },
+                TypeData::TypeQuery {
+                    op_is_local: al,
+                    op_name: an,
+                    declaring_key: ad,
+                    generic_type_ids: ai,
+                },
+                TypeData::TypeQuery {
+                    op_is_local: bl,
+                    op_name: bn,
+                    declaring_key: bd,
+                    generic_type_ids: bi,
+                },
             ) => al == bl && an == bn && ad == bd && type_id_array_equals(ai, bi),
             (
-                TypeData::AliasType { method_sig_id: am, alias_name: an, original_type_id: ao, real_generic_type_ids: ar, .. },
-                TypeData::AliasType { method_sig_id: bm, alias_name: bn, original_type_id: bo, real_generic_type_ids: br, .. },
+                TypeData::AliasType {
+                    method_sig_id: am,
+                    alias_name: an,
+                    original_type_id: ao,
+                    real_generic_type_ids: ar,
+                    ..
+                },
+                TypeData::AliasType {
+                    method_sig_id: bm,
+                    alias_name: bn,
+                    original_type_id: bo,
+                    real_generic_type_ids: br,
+                    ..
+                },
             ) => am == bm && an == bn && ao == bo && type_id_array_equals(ar, br),
             (TypeData::LexicalEnv { identity_sig_key: a, .. }, TypeData::LexicalEnv { identity_sig_key: b, .. }) => a == b,
             _ => false,

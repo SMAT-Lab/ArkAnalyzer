@@ -1,10 +1,16 @@
-use arkanalyzer_core::base::r#type::{type_to_string, TypeData};
+use arkanalyzer_core::base::r#type::{TypeData, type_to_string};
 use arkanalyzer_core::common::registry::Registry;
 use arkanalyzer_core::model::ark_signature::{ClassSignature, MethodParameter, MethodSignature, MethodSubSignature};
 use arkanalyzer_core::utils::canonicalizer::CanonKey;
 
 fn param(name: &str, type_id: u32) -> MethodParameter {
-    MethodParameter { name: name.to_string(), type_id, optional: false, rest_flag: false, ..Default::default() }
+    MethodParameter {
+        name: name.to_string(),
+        type_id,
+        optional: false,
+        rest_flag: false,
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -36,10 +42,7 @@ fn generic_index_is_identity() {
     let a = reg.generic_type_id("T", None, None, 0);
     let b = reg.generic_type_id("T", None, None, 1);
     assert_ne!(a, b);
-    assert_ne!(
-        reg.type_canonicalizer.get(a).unwrap().get_hash_code(),
-        reg.type_canonicalizer.get(b).unwrap().get_hash_code()
-    );
+    assert_ne!(reg.type_canonicalizer.get(a).unwrap().get_hash_code(), reg.type_canonicalizer.get(b).unwrap().get_hash_code());
 }
 
 #[test]

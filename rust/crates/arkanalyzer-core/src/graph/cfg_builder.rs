@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::ir::{InvokeExprData, IrArena, StmtId, StmtKind, ValueData};
 use crate::common::ir_transformer::IrTransformer;
 use crate::common::registry::Registry;
@@ -116,7 +118,24 @@ impl CfgBuilder {
         stmts.push(StmtBuilder::new("entry", String::new(), None, 0));
         let exit = 1;
         stmts.push(StmtBuilder::new("exit", "return;".to_string(), None, 0));
-        Self { stmts, blocks: Vec::new(), entry, exit, exits: Vec::new(), loop_stack: Vec::new(), break_stack: Vec::new(), statement_array: Vec::new(), scopes_count: 0, empty_body: false, declaring_method_sig_id: None, line_starts: Vec::new(), in_builder_method: false, nested_methods: Vec::new(), nested_classes: Vec::new(), ast_root: None }
+        Self {
+            stmts,
+            blocks: Vec::new(),
+            entry,
+            exit,
+            exits: Vec::new(),
+            loop_stack: Vec::new(),
+            break_stack: Vec::new(),
+            statement_array: Vec::new(),
+            scopes_count: 0,
+            empty_body: false,
+            declaring_method_sig_id: None,
+            line_starts: Vec::new(),
+            in_builder_method: false,
+            nested_methods: Vec::new(),
+            nested_classes: Vec::new(),
+            ast_root: None,
+        }
     }
 
     fn add_sb(&mut self, type_tag: &str, code: String, ast_node: Option<NodeId>, scope_id: u32) -> SBId {
@@ -219,14 +238,22 @@ impl CfgBuilder {
         let cond_text = get_text(ast, condition, text);
         self.stmts[ifstm as usize].code = format!("if ({})", cond_text);
         let then_stmt = ast.get(c).node_field("thenStatement").unwrap();
-        let then_nodes = if ast.get(then_stmt).kind == 242 { ast.get(then_stmt).nodes_field("statements") } else { vec![then_stmt] };
+        let then_nodes = if ast.get(then_stmt).kind == 242 {
+            ast.get(then_stmt).nodes_field("statements")
+        } else {
+            vec![then_stmt]
+        };
         self.walk_ast(ifstm, ifexit, &then_nodes, ast, text);
         if self.stmts[ifstm as usize].next_t.is_none() {
             self.stmts[ifstm as usize].next_t = Some(ifexit);
             self.stmts[ifexit as usize].lasts.insert(ifstm);
         }
         if let Some(else_stmt) = ast.get(c).node_field("elseStatement") {
-            let else_nodes = if ast.get(else_stmt).kind == 242 { ast.get(else_stmt).nodes_field("statements") } else { vec![else_stmt] };
+            let else_nodes = if ast.get(else_stmt).kind == 242 {
+                ast.get(else_stmt).nodes_field("statements")
+            } else {
+                vec![else_stmt]
+            };
             self.walk_ast(ifstm, ifexit, &else_nodes, ast, text);
         }
         if self.stmts[ifstm as usize].next_f.is_none() {
@@ -453,12 +480,10 @@ impl CfgBuilder {
     fn link_abrupt_completion(&mut self, last: SBId, target: SBId) {
         let last_is_try = self.stmts[last as usize].is_try();
         let last_type = self.stmts[last as usize].type_tag.clone();
-        if !last_is_try && last_type != "catchOrNot" {
-            self.judge_last_type(target, last);
-            self.stmts[target as usize].lasts.insert(last);
-            return;
-        }
-        panic!("abrupt completion in try/catch deferred to CfgBuilder Stage C");
+        let _ = last_is_try;
+        let _ = last_type;
+        self.judge_last_type(target, last);
+        self.stmts[target as usize].lasts.insert(last);
     }
 
     fn ast_node_break_statement(&mut self, last: SBId) {
@@ -696,7 +721,12 @@ impl CfgBuilder {
                 continue;
             }
             let block_id = self.blocks.len() as BBId;
-            self.blocks.push(BlockBuilder { id: block_id, stmts: Vec::new(), nexts: Vec::new(), lasts: Vec::new() });
+            self.blocks.push(BlockBuilder {
+                id: block_id,
+                stmts: Vec::new(),
+                nexts: Vec::new(),
+                lasts: Vec::new(),
+            });
             loop {
                 if handled.contains(&stmt) {
                     break;
@@ -844,7 +874,12 @@ impl CfgBuilder {
 
     fn add_return_block(&mut self, return_statement: SBId, not_return_stmts: &[SBId]) {
         let return_block = self.blocks.len() as BBId;
-        self.blocks.push(BlockBuilder { id: return_block, stmts: vec![return_statement], nexts: Vec::new(), lasts: Vec::new() });
+        self.blocks.push(BlockBuilder {
+            id: return_block,
+            stmts: vec![return_statement],
+            nexts: Vec::new(),
+            lasts: Vec::new(),
+        });
         self.stmts[return_statement as usize].block = Some(return_block);
         for &nr in not_return_stmts {
             if self.stmts[nr as usize].is_condition() {
@@ -962,7 +997,15 @@ impl CfgBuilder {
         arena.add_stmt(StmtKind::ReturnVoid)
     }
 
-    pub fn build_cfg(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, text: &[u16], parameters: &[(String, u32)], this_type_id: u32) -> (Cfg, indexmap::IndexMap<String, u32>, indexmap::IndexMap<String, u32>) {
+    pub fn build_cfg(
+        &mut self,
+        arena: &mut IrArena,
+        reg: &mut Registry,
+        ast: &Arena,
+        text: &[u16],
+        parameters: &[(String, u32)],
+        this_type_id: u32,
+    ) -> (Cfg, indexmap::IndexMap<String, u32>, indexmap::IndexMap<String, u32>) {
         let active: Vec<BBId> = self.blocks.iter().enumerate().filter(|(_, b)| !b.stmts.is_empty()).map(|(i, _)| i as BBId).collect();
         let mut stable_to_cfg: std::collections::HashMap<BBId, u32> = std::collections::HashMap::new();
         for (cfg_idx, &stable) in active.iter().enumerate() {
@@ -981,6 +1024,9 @@ impl CfgBuilder {
                     it.vt.set_model_context(cls.clone(), Some(method_name));
                 }
             }
+        }
+        if let Some(root) = self.ast_root {
+            it.pre_register_local_classes(arena, reg, ast, root, text);
         }
         let mut cfg = Cfg::new();
         let mut loop_condition_cfg_blocks: Vec<u32> = Vec::new();
@@ -1070,9 +1116,7 @@ impl CfgBuilder {
         if let Some(head) = cfg.block(cfg.entry_block).get_head() {
             cfg.set_starting_stmt(head);
         }
-        let empty_blocks: Vec<u32> = (1..cfg.blocks.len() as u32)
-            .filter(|&i| !cfg.removed_blocks.contains(&i) && cfg.block(i).stmts.is_empty())
-            .collect();
+        let empty_blocks: Vec<u32> = (1..cfg.blocks.len() as u32).filter(|&i| !cfg.removed_blocks.contains(&i) && cfg.block(i).stmts.is_empty()).collect();
         for e in empty_blocks {
             let preds = cfg.block(e).predecessor_blocks.clone();
             let succs = cfg.block(e).successor_blocks.clone();
@@ -1111,7 +1155,9 @@ impl CfgBuilder {
 
     fn rebuild_loop_block(&self, cfg: &mut Cfg, arena: &IrArena, reg: &Registry, cond_idx: u32) {
         let stmts = cfg.block(cond_idx).stmts.clone();
-        let dummy_idx = stmts.iter().position(|&s| matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker == crate::common::ir_transformer::DUMMY_LOOP_INITIALIZER_STMT));
+        let dummy_idx = stmts
+            .iter()
+            .position(|&s| matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker == crate::common::ir_transformer::DUMMY_LOOP_INITIALIZER_STMT));
         let next_idx = self.find_iterator_next_idx(cfg, arena, reg, cond_idx);
         if dummy_idx.is_none() {
             if let Some(ni) = next_idx {
@@ -1120,7 +1166,13 @@ impl CfgBuilder {
             return;
         }
         let dummy_idx = dummy_idx.unwrap();
-        let if_idx = stmts.iter().rposition(|&s| matches!(arena.stmt(s).kind, StmtKind::If { .. }) || matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker.starts_with(crate::common::ir_transformer::DUMMY_IF_OPERATOR_END))).unwrap_or(dummy_idx);
+        let if_idx = stmts
+            .iter()
+            .rposition(|&s| {
+                matches!(arena.stmt(s).kind, StmtKind::If { .. })
+                    || matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker.starts_with(crate::common::ir_transformer::DUMMY_IF_OPERATOR_END))
+            })
+            .unwrap_or(dummy_idx);
         let (before_end, condition_start) = match next_idx {
             Some(ni) if ni < dummy_idx => (ni, ni),
             _ => (dummy_idx, dummy_idx + 1),
@@ -1307,7 +1359,16 @@ impl CfgBuilder {
         }
     }
 
-    fn rebuild_switch_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, switch_cfg_blocks: &[(u32, SBId)], it: &mut IrTransformer, stable_to_cfg: &std::collections::HashMap<BBId, u32>, switch_values: &std::collections::HashMap<SBId, Vec<crate::common::value_transformer::ValueAndStmts>>) {
+    fn rebuild_switch_blocks(
+        &self,
+        cfg: &mut Cfg,
+        arena: &mut IrArena,
+        reg: &mut Registry,
+        switch_cfg_blocks: &[(u32, SBId)],
+        it: &mut IrTransformer,
+        stable_to_cfg: &std::collections::HashMap<BBId, u32>,
+        switch_values: &std::collections::HashMap<SBId, Vec<crate::common::value_transformer::ValueAndStmts>>,
+    ) {
         for &(cfg_idx, switch_sb) in switch_cfg_blocks {
             let value_and_stmts = match switch_values.get(&switch_sb) {
                 Some(v) => v,
@@ -1361,14 +1422,20 @@ impl CfgBuilder {
     fn link_if_block_and_case_block(&self, cfg: &mut Cfg, block_contain_switch: u32, case_if_blocks: &[u32], switch_sb: SBId, stable_to_cfg: &std::collections::HashMap<BBId, u32>) {
         let mut successors = cfg.block(block_contain_switch).successor_blocks.clone();
         let mut expected: Vec<u32> = Vec::new();
-        let default_block = self.stmts[switch_sb as usize].switch_default.and_then(|d| self.stmts[d as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
+        let default_block = self.stmts[switch_sb as usize]
+            .switch_default
+            .and_then(|d| self.stmts[d as usize].block)
+            .and_then(|b| stable_to_cfg.get(&b).copied());
         if let Some(db) = default_block {
             if let Some(pos) = successors.iter().position(|&s| s == db) {
                 successors.remove(pos);
             }
             expected.push(db);
         } else {
-            let after_switch_block = self.stmts[switch_sb as usize].after_switch.and_then(|a| self.stmts[a as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
+            let after_switch_block = self.stmts[switch_sb as usize]
+                .after_switch
+                .and_then(|a| self.stmts[a as usize].block)
+                .and_then(|b| stable_to_cfg.get(&b).copied());
             match after_switch_block {
                 Some(ab) => {
                     expected.push(ab);
@@ -1403,7 +1470,11 @@ impl CfgBuilder {
             }
             let true_branch = expected[j];
             let false_branch = if j == case_cnt - 1 {
-                if j + 1 < expected.len() { expected[j + 1] } else { continue; }
+                if j + 1 < expected.len() {
+                    expected[j + 1]
+                } else {
+                    continue;
+                }
             } else {
                 case_if_blocks[j + 1]
             };
@@ -1416,19 +1487,34 @@ impl CfgBuilder {
     fn rebuild_try_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, try_cfg_blocks: &[(u32, SBId)], stable_to_cfg: &std::collections::HashMap<BBId, u32>) {
         let mut pruned: std::collections::HashSet<u32> = std::collections::HashSet::new();
         for &(_try_block_idx, try_sb) in try_cfg_blocks {
-            let try_head = match self.stmts[try_sb as usize].try_first.and_then(|tf| self.stmts[tf as usize].block).and_then(|b| stable_to_cfg.get(&b).copied()) {
+            let try_head = match self.stmts[try_sb as usize]
+                .try_first
+                .and_then(|tf| self.stmts[tf as usize].block)
+                .and_then(|b| stable_to_cfg.get(&b).copied())
+            {
                 Some(t) => t,
                 None => continue,
             };
             if let Some(try_block_cfg) = self.stmts[try_sb as usize].block.and_then(|b| stable_to_cfg.get(&b).copied()) {
-                if try_block_cfg != cfg.entry_block && !cfg.removed_blocks.contains(&try_block_cfg) && cfg.block(try_block_cfg).stmts.len() == cfg.for_of_spliced.get(&try_block_cfg).copied().unwrap_or(0) && cfg.block(try_block_cfg).successor_blocks.len() == 1 && cfg.block(try_block_cfg).successor_blocks[0] == try_head {
+                if try_block_cfg != cfg.entry_block
+                    && !cfg.removed_blocks.contains(&try_block_cfg)
+                    && cfg.block(try_block_cfg).stmts.len() == cfg.for_of_spliced.get(&try_block_cfg).copied().unwrap_or(0)
+                    && cfg.block(try_block_cfg).successor_blocks.len() == 1
+                    && cfg.block(try_block_cfg).successor_blocks[0] == try_head
+                {
                     cfg.prune_basic_block(try_block_cfg);
                 }
             }
-            let catch_head = self.stmts[try_sb as usize].catch_statement.and_then(|cs| self.stmts[cs as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
+            let catch_head = self.stmts[try_sb as usize]
+                .catch_statement
+                .and_then(|cs| self.stmts[cs as usize].block)
+                .and_then(|b| stable_to_cfg.get(&b).copied());
             let finally_sb = self.stmts[try_sb as usize].finally_statement;
             let finally_block = finally_sb.and_then(|fs| self.stmts[fs as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
-            let after_finally_block = self.stmts[try_sb as usize].after_final.and_then(|a| self.stmts[a as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
+            let after_finally_block = self.stmts[try_sb as usize]
+                .after_final
+                .and_then(|a| self.stmts[a as usize].block)
+                .and_then(|b| stable_to_cfg.get(&b).copied());
             let (try_bfs, try_tails) = self.bfs_region(cfg, try_head, finally_block);
             let (catch_bfs, catch_tails) = match catch_head {
                 Some(ch) => self.bfs_region(cfg, ch, finally_block),
@@ -1470,25 +1556,32 @@ impl CfgBuilder {
             return;
         }
         let exceptional_finally = self.copy_finally_blocks(cfg, arena, reg, it, &finally_bfs, &finally_tails, after_finally_block);
-        self.connect_exits(cfg, arena, reg, it, try_bfs, try_tails, catch_bfs, catch_tails, &finally_bfs, &finally_tails, after_finally_block, &exceptional_finally, pruned);
+        self.connect_exits(
+            cfg,
+            arena,
+            reg,
+            it,
+            try_bfs,
+            try_tails,
+            catch_bfs,
+            catch_tails,
+            &finally_bfs,
+            &finally_tails,
+            after_finally_block,
+            &exceptional_finally,
+            pruned,
+        );
         self.prune_original_finally_if_unreachable(cfg, &finally_bfs, pruned);
     }
 
-    fn copy_finally_blocks(
-        &self,
-        cfg: &mut Cfg,
-        arena: &mut IrArena,
-        reg: &mut Registry,
-        it: &mut IrTransformer,
-        finally_bfs: &[u32],
-        finally_tails: &[u32],
-        finally_end: Option<u32>,
-    ) -> Vec<u32> {
+    fn copy_finally_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, finally_bfs: &[u32], finally_tails: &[u32], finally_end: Option<u32>) -> Vec<u32> {
         let copied_blocks = self.copy_blocks(cfg, arena, finally_bfs, finally_end);
         let copied_tails = self.get_copied_tails(finally_bfs, finally_tails, &copied_blocks);
         let caught_ref = arena.add_value(ValueData::CaughtExceptionRef { type_id: reg.unknown_type_id() });
         let mut exception_stmts = Vec::new();
-        let (exception_value, _) = it.vt.generate_assign_stmt_for_value_into(arena, caught_ref, &[crate::base::position::FullPosition::DEFAULT], &mut exception_stmts);
+        let (exception_value, _) = it
+            .vt
+            .generate_assign_stmt_for_value_into(arena, caught_ref, &[crate::base::position::FullPosition::DEFAULT], &mut exception_stmts);
         cfg.block_mut(copied_blocks[0]).add_head(&exception_stmts);
         cfg.update_stmt_to_block(copied_blocks[0], &exception_stmts);
         cfg.unlink_predecessors_of_basic_block(copied_blocks[0]);
@@ -1721,7 +1814,7 @@ impl CfgBuilder {
 
     fn return_positions(&self, arena: &IrArena, stmt: StmtId) -> Vec<crate::base::position::FullPosition> {
         match &arena.stmt(stmt).common.origin_full_position {
-            Some(origin) => vec![origin.clone()],
+            Some(origin) => vec![*origin],
             None => vec![crate::base::position::FullPosition::DEFAULT],
         }
     }
@@ -1744,7 +1837,7 @@ impl CfgBuilder {
         let mut return_block = BasicBlock::new();
         return_block.id = return_idx as i32;
         let return_stmt = arena.add_stmt(StmtKind::Return { op: slot });
-        arena.stmt_mut(return_stmt).common.origin_full_position = arena.stmt(source_return).common.origin_full_position.clone();
+        arena.stmt_mut(return_stmt).common.origin_full_position = arena.stmt(source_return).common.origin_full_position;
         return_block.add_stmt(return_stmt);
         cfg.add_block(return_block);
         cfg.update_stmt_to_block(return_idx, &[return_stmt]);
@@ -1833,7 +1926,11 @@ impl CfgBuilder {
                 }
             }
             for &catch_block in catch_bfs {
-                if pruned.contains(&catch_block) || !cfg.block(catch_block).successor_blocks.is_empty() || self.is_return_terminator(cfg, arena, catch_block) || self.ends_with_throw(cfg, arena, catch_block) {
+                if pruned.contains(&catch_block)
+                    || !cfg.block(catch_block).successor_blocks.is_empty()
+                    || self.is_return_terminator(cfg, arena, catch_block)
+                    || self.ends_with_throw(cfg, arena, catch_block)
+                {
                     continue;
                 }
                 cfg.link_basic_block(catch_block, after);
@@ -1854,11 +1951,7 @@ impl CfgBuilder {
                 }
             }
         }
-        if targets.len() == 1 {
-            Some(targets[0])
-        } else {
-            None
-        }
+        if targets.len() == 1 { Some(targets[0]) } else { None }
     }
 
     fn link_unprotected_tails(&self, cfg: &mut Cfg, tails: &[u32], handler: u32) {
@@ -1971,7 +2064,12 @@ impl CfgBuilder {
         let end_prefix = crate::common::ir_transformer::DUMMY_CONDITIONAL_OPERATOR_END_STMT;
         let mut worklist: Vec<u32> = Vec::new();
         for i in 0..cfg.blocks.len() as u32 {
-            if cfg.block(i).stmts.iter().any(|&s| matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker.starts_with(end_prefix))) {
+            if cfg
+                .block(i)
+                .stmts
+                .iter()
+                .any(|&s| matches!(&arena.stmt(s).kind, StmtKind::Dummy { marker } if marker.starts_with(end_prefix)))
+            {
                 worklist.push(i);
             }
         }
@@ -2139,7 +2237,15 @@ impl CfgBuilder {
         }
     }
 
-    fn replace_temp_recursively(&self, cfg: &mut Cfg, arena: &mut IrArena, block_idx: u32, target_value: crate::base::ir::ValueId, temp_result_value: crate::base::ir::ValueId, replace_success: &mut bool) -> Vec<u32> {
+    fn replace_temp_recursively(
+        &self,
+        cfg: &mut Cfg,
+        arena: &mut IrArena,
+        block_idx: u32,
+        target_value: crate::base::ir::ValueId,
+        temp_result_value: crate::base::ir::ValueId,
+        replace_success: &mut bool,
+    ) -> Vec<u32> {
         let stmts = cfg.block(block_idx).stmts.clone();
         let mut temp_reassign_stmt: Option<StmtId> = None;
         for &s in stmts.iter().rev() {
@@ -2160,7 +2266,15 @@ impl CfgBuilder {
         self.resolve_bottom_blocks_for_temp_reassign(cfg, arena, temp_reassign_stmt, block_idx, target_value, replace_success)
     }
 
-    fn resolve_bottom_blocks_for_temp_reassign(&self, cfg: &mut Cfg, arena: &mut IrArena, reassign: Option<StmtId>, block_idx: u32, target_value: crate::base::ir::ValueId, replace_success: &mut bool) -> Vec<u32> {
+    fn resolve_bottom_blocks_for_temp_reassign(
+        &self,
+        cfg: &mut Cfg,
+        arena: &mut IrArena,
+        reassign: Option<StmtId>,
+        block_idx: u32,
+        target_value: crate::base::ir::ValueId,
+        replace_success: &mut bool,
+    ) -> Vec<u32> {
         let reassign = match reassign {
             Some(s) => s,
             None => return vec![block_idx],

@@ -1,3 +1,5 @@
+//! ArkFile, ArkClass, ArkMethod, ArkField, ArkNamespace and ArkBody.
+
 pub use arkanalyzer_core::model::ark_body::ArkBody;
 pub use arkanalyzer_core::model::ark_class::ArkClass;
 pub use arkanalyzer_core::model::ark_field::ArkField;

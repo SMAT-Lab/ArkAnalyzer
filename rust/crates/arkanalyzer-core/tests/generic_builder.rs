@@ -1,6 +1,6 @@
 use arkanalyzer_core::base::r#type::type_to_string;
 use arkanalyzer_core::common::registry::Registry;
-use arkanalyzer_core::model::builder::ts_node2_type::{build_generic_type, build_type_parameters, ts_node2_type, TypeBuildContext};
+use arkanalyzer_core::model::builder::ts_node2_type::{TypeBuildContext, build_generic_type, build_type_parameters, ts_node2_type};
 
 fn parse_class(src: &str) -> (arkanalyzer_parser::ast::Arena, arkanalyzer_parser::ast::NodeId, Vec<u16>) {
     let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());

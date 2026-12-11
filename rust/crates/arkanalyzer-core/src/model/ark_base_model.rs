@@ -43,7 +43,21 @@ pub mod base_model_tag {
 }
 
 const MODIFIER_TYPE_STRINGS: [&str; 15] = [
-    "private", "protected", "public", "export", "static", "abstract", "async", "const", "accessor", "default", "in", "readonly", "out", "override", "declare",
+    "private",
+    "protected",
+    "public",
+    "export",
+    "static",
+    "abstract",
+    "async",
+    "const",
+    "accessor",
+    "default",
+    "in",
+    "readonly",
+    "out",
+    "override",
+    "declare",
 ];
 
 pub fn modifier_kind2_enum(kind: u16) -> u32 {
@@ -86,7 +100,21 @@ pub const BUILDER_DECORATOR: &str = "Builder";
 pub const BUILDER_PARAM_DECORATOR: &str = "BuilderParam";
 
 const COMPONENT_MEMBER_DECORATORS: [&str; 15] = [
-    "State", "Prop", "Link", "StorageProp", "StorageLink", "Provide", "Consume", "ObjectLink", "LocalStorageLink", "LocalStorageProp", "Local", "Param", "Event", "Provider", "Consumer",
+    "State",
+    "Prop",
+    "Link",
+    "StorageProp",
+    "StorageLink",
+    "Provide",
+    "Consume",
+    "ObjectLink",
+    "LocalStorageLink",
+    "LocalStorageProp",
+    "Local",
+    "Param",
+    "Event",
+    "Provider",
+    "Consumer",
 ];
 
 #[derive(Clone, Debug, Default)]

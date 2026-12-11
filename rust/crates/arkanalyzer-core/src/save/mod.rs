@@ -1,3 +1,5 @@
+pub mod json;
+
 use crate::base::ir::{IrArena, StmtKind};
 use crate::base::position::FullPosition;
 use crate::base::r#type::type_to_string;
@@ -5,11 +7,11 @@ use crate::common::registry::Registry;
 use crate::common::ts_const::TEMP_EXPORT_ALL_PREFIX;
 use crate::graph::cfg::Cfg;
 use crate::model::ark_base_model::modifiers2string_array;
-use crate::model::ark_class::{class_category, ArkClass};
-use crate::model::ark_export::{export_type, ExportInfo};
-use crate::model::ark_field::{field_category, ArkField};
+use crate::model::ark_class::{ArkClass, class_category};
+use crate::model::ark_export::{ExportInfo, export_type};
+use crate::model::ark_field::{ArkField, field_category};
 use crate::model::ark_file::ArkFile;
-use crate::model::ark_import::{import_type, ImportInfo};
+use crate::model::ark_import::{ImportInfo, import_type};
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_namespace::ArkNamespace;
 use crate::scene::Scene;
@@ -22,7 +24,10 @@ struct CodeBuffer {
 
 impl CodeBuffer {
     fn new(indent: &str) -> Self {
-        Self { output: String::new(), indent: indent.to_string() }
+        Self {
+            output: String::new(),
+            indent: indent.to_string(),
+        }
     }
     fn write(&mut self, s: &str) {
         self.output.push_str(s);
@@ -82,28 +87,32 @@ fn resolve_method_name(name: &str) -> String {
 pub fn dump_file_to_ir(scene: &mut Scene, ark_file: &ArkFile) -> String {
     let string_type_id = scene.registry.string_type_id();
     let reg = &scene.registry;
-    let mut items: Vec<(i32, String)> = Vec::new();
+    let mut items: Vec<(i32, i32, String)> = Vec::new();
     for (line, dumped) in dump_imports(&ark_file.get_import_infos()) {
-        items.push((line, dumped));
+        items.push((line, 0, dumped));
     }
     for ns in ark_file.get_namespaces(reg) {
         let line = ns.origin_full_positions.first().map(|p| p.get_first_line()).unwrap_or(0);
         let dumped = dump_namespace(reg, &scene.ir_arena, &scene.cfgs, string_type_id, &ns, "");
-        items.push((line, dumped));
+        items.push((line, 0, dumped));
     }
     for cls in ark_file.get_classes(reg) {
         let line = cls.get_origin_full_position().map(|p| p.get_first_line()).unwrap_or(0);
         let dumped = dump_class(reg, &scene.ir_arena, &scene.cfgs, string_type_id, &cls, "");
-        items.push((line, dumped));
+        let priority = if cls.get_category() == class_category::TYPE_LITERAL { 0 } else { 1 };
+        items.push((line, priority, dumped));
     }
     for info in ark_file.get_export_infos() {
+        if info.get_from().is_some() && info.get_export_clause_name().starts_with(TEMP_EXPORT_ALL_PREFIX) {
+            continue;
+        }
         let line = info.get_origin_full_position().get_first_line();
         let dumped = dump_export(&info, "");
-        items.push((line, dumped));
+        items.push((line, 0, dumped));
     }
-    items.sort_by_key(|(line, _)| *line);
+    items.sort_by_key(|(line, seq, _)| (*line, *seq));
     let mut out = String::new();
-    for (_, dumped) in items {
+    for (_, _, dumped) in items {
         out.push_str(&dumped);
     }
     out
@@ -431,4 +440,90 @@ fn dump_cfg_into(buf: &mut CodeBuffer, reg: &Registry, arena: &IrArena, cfg: &Cf
         buf.dec_indent();
         is_first = false;
     }
+}
+
+pub fn dump_file_to_dot(scene: &mut Scene, ark_file: &ArkFile) -> String {
+    let string_type_id = scene.registry.string_type_id();
+    let mut out = String::new();
+    out.push_str(&format!("digraph \"{}\" {{\n", dot_escape(&ark_file.get_name(&scene.registry))));
+    for namespace in ark_file.get_namespaces(&scene.registry) {
+        dump_namespace_dot(scene, string_type_id, &namespace, &mut out);
+    }
+    for class in ark_file.get_classes(&scene.registry) {
+        dump_class_dot(scene, string_type_id, &class, &mut out);
+    }
+    out.push_str("}\n");
+    out
+}
+
+fn dump_namespace_dot(scene: &Scene, string_type_id: u32, namespace: &ArkNamespace, out: &mut String) {
+    for class in namespace.get_classes(&scene.registry) {
+        dump_class_dot(scene, string_type_id, &class, out);
+    }
+    for child in namespace.get_namespaces(&scene.registry) {
+        dump_namespace_dot(scene, string_type_id, &child, out);
+    }
+}
+
+fn dump_class_dot(scene: &Scene, string_type_id: u32, class: &ArkClass, out: &mut String) {
+    for method in class.get_methods(&scene.registry, false) {
+        dump_method_dot(scene, string_type_id, &method, out);
+    }
+}
+
+fn dump_method_dot(scene: &Scene, string_type_id: u32, method: &ArkMethod, out: &mut String) {
+    let signature = method.get_signature(&scene.registry).map(|signature| signature.to_string_repr(&scene.registry)).unwrap_or_default();
+    let body = match method.get_body() {
+        Some(body) => body,
+        None => return,
+    };
+    let cfg_id = match body.get_cfg() {
+        Some(id) => id,
+        None => return,
+    };
+    let cfg = &scene.cfgs[cfg_id as usize];
+    let prefix = format!("Node{}", string_hash_code(&signature));
+    out.push_str(&format!("  subgraph \"cluster_{}\" {{\n", dot_escape(&signature)));
+    out.push_str(&format!("    label=\"{}\";\n", dot_escape(&signature)));
+    let mut names = std::collections::HashMap::new();
+    for (index, &block_id) in cfg.get_blocks().iter().enumerate() {
+        let block = &cfg.blocks[block_id as usize];
+        let name = format!("{prefix}{index}");
+        names.insert(block_id, name.clone());
+        out.push_str(&format!("    {} [label=\"{}\"];\n", name, dot_block_label(scene, string_type_id, block)));
+    }
+    for &block_id in cfg.get_blocks() {
+        let block = &cfg.blocks[block_id as usize];
+        let Some(from) = names.get(&block_id) else { continue };
+        for &successor in &block.successor_blocks {
+            if let Some(to) = names.get(&successor) {
+                out.push_str(&format!("    {from} -> {to};\n"));
+            }
+        }
+        if let Some(exceptional) = &block.exceptional_successor_blocks {
+            for &successor in exceptional.iter() {
+                if let Some(to) = names.get(&successor) {
+                    out.push_str(&format!("    {from} -> {to}[style=\"dotted\"];\n"));
+                }
+            }
+        }
+    }
+    out.push_str("  }\n");
+}
+
+fn dot_block_label(scene: &Scene, string_type_id: u32, block: &crate::graph::cfg::BasicBlock) -> String {
+    let mut parts = vec![format!("id:{}", block.id)];
+    for &stmt_id in &block.stmts {
+        parts.push(dot_escape(&scene.ir_arena.stmt_to_string(&scene.registry, stmt_id, string_type_id)));
+    }
+    parts.join("\\n")
+}
+
+fn dot_escape(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+}
+
+fn string_hash_code(value: &str) -> u32 {
+    let hash: i64 = value.encode_utf16().map(|code| code as i64).sum();
+    hash.unsigned_abs() as u32
 }

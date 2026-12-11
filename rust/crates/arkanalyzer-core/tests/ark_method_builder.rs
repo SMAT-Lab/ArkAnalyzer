@@ -1,7 +1,7 @@
 use arkanalyzer_core::base::ir::IrArena;
 use arkanalyzer_core::common::registry::Registry;
 use arkanalyzer_core::graph::cfg::Cfg;
-use arkanalyzer_core::model::ark_class::{class_category, ArkClass};
+use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::ark_signature::ClassSignature;
 use arkanalyzer_core::model::builder::ark_method_builder::build_ark_method_from_class;
 
@@ -26,7 +26,7 @@ fn impl_method_with_body() {
     assert_eq!(cfgs.len(), 1);
     assert_eq!(mtd.get_body().unwrap().get_cfg(), Some(0));
     assert!(cls.get_method_with_name(&reg, "foo").is_some());
-    assert!(cfgs[0].blocks.len() > 0);
+    assert!(!cfgs[0].blocks.is_empty());
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use crate::base::position::FullPosition;
-use crate::model::ark_base_model::{modifier_type, BaseModel, CLASS_SPECIFIC_TAG_SHIFT};
+use crate::model::ark_base_model::{BaseModel, CLASS_SPECIFIC_TAG_SHIFT, modifier_type};
 
 pub mod export_type {
     pub const NAME_SPACE: u32 = 0;

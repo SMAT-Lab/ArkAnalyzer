@@ -53,7 +53,10 @@ fn get_existing_id_null_for_unregistered() {
     assert!(foo > 0);
     let num = r.number_type_id();
     let str_id = r.string_type_id();
-    let fresh = TypeData::Tuple { type_ids: vec![num, str_id], readonly_flag: None };
+    let fresh = TypeData::Tuple {
+        type_ids: vec![num, str_id],
+        readonly_flag: None,
+    };
     assert_eq!(r.type_canonicalizer.get_existing_id(&fresh, false), None);
 }
 

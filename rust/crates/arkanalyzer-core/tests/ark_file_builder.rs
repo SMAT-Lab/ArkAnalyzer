@@ -2,7 +2,7 @@ use arkanalyzer_core::base::ir::IrArena;
 use arkanalyzer_core::common::registry::Registry;
 use arkanalyzer_core::graph::cfg::Cfg;
 use arkanalyzer_core::model::ark_class::ArkClass;
-use arkanalyzer_core::model::ark_file::{language, ArkFile};
+use arkanalyzer_core::model::ark_file::{ArkFile, language};
 use arkanalyzer_core::model::builder::ark_file_builder::build_ark_file;
 
 fn find_class_by_name(reg: &Registry, ark_file: &ArkFile, name: &str) -> Option<ArkClass> {

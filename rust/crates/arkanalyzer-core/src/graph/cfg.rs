@@ -37,7 +37,7 @@ impl BasicBlock {
     }
     pub fn add_head(&mut self, stmts: &[StmtId]) {
         let mut new_stmts = stmts.to_vec();
-        new_stmts.extend(self.stmts.drain(..));
+        new_stmts.append(&mut self.stmts);
         self.stmts = new_stmts;
     }
     pub fn add_tail(&mut self, stmts: &[StmtId]) {
@@ -165,7 +165,16 @@ impl Cfg {
     }
 
     pub fn get_starting_block(&self) -> Option<BlockId> {
-        self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).copied())
+        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).copied()) {
+            return Some(block);
+        }
+        if self.blocks.is_empty() {
+            return None;
+        }
+        if !self.removed_blocks.contains(&self.entry_block) {
+            return Some(self.entry_block);
+        }
+        self.block_order.iter().copied().find(|block| !self.removed_blocks.contains(block))
     }
     pub fn set_starting_stmt(&mut self, stmt: StmtId) {
         self.starting_stmt = Some(stmt);

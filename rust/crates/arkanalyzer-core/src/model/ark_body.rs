@@ -12,7 +12,21 @@ pub struct ArkBody {
 
 impl ArkBody {
     pub fn new(locals: IndexMap<String, u32>, cfg: u32) -> Self {
-        Self { locals, cfg: Some(cfg), ..Self::default() }
+        Self {
+            locals,
+            cfg: Some(cfg),
+            ..Self::default()
+        }
+    }
+
+    pub fn apply_globals(&mut self, globals: &IndexMap<String, u32>) {
+        if globals.is_empty() {
+            return;
+        }
+        for name in globals.keys() {
+            self.locals.shift_remove(name);
+        }
+        self.used_globals = Some(globals.clone());
     }
 
     pub fn get_locals(&self) -> &IndexMap<String, u32> {

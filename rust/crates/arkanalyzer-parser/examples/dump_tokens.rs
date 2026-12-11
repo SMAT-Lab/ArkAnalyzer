@@ -11,12 +11,7 @@ fn blank_jsdoc_openers(text: &[u16]) -> Vec<u16> {
         let k = scanner.scan();
         if k == 3 {
             let pos = scanner.token_pos;
-            if pos + 3 < text.len()
-                && char_code_at(text, pos) == 47
-                && char_code_at(text, pos + 1) == 42
-                && char_code_at(text, pos + 2) == 42
-                && char_code_at(text, pos + 3) != 47
-            {
+            if pos + 3 < text.len() && char_code_at(text, pos) == 47 && char_code_at(text, pos + 1) == 42 && char_code_at(text, pos + 2) == 42 && char_code_at(text, pos + 3) != 47 {
                 openers.push(pos);
             }
         }

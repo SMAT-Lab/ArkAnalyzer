@@ -77,7 +77,11 @@ impl Default for ArkClass {
 
 impl ArkClass {
     pub fn new(declaring_file_id: i32, declaring_namespace_sig_id: Option<i32>) -> Self {
-        Self { declaring_file_id, declaring_namespace_sig_id, ..Self::default() }
+        Self {
+            declaring_file_id,
+            declaring_namespace_sig_id,
+            ..Self::default()
+        }
     }
 
     pub fn get_category(&self) -> u32 {
@@ -158,7 +162,11 @@ impl ArkClass {
 
     pub fn set_signature(&mut self, reg: &mut Registry, class_sig: &ClassSignature) {
         let existing = reg.class_sig_canonicalizer.get_existing_id(class_sig);
-        self.class_sig_id = if existing >= 0 { existing as i32 } else { reg.class_sig_canonicalizer.get_or_create_id(class_sig) as i32 };
+        self.class_sig_id = if existing >= 0 {
+            existing as i32
+        } else {
+            reg.class_sig_canonicalizer.get_or_create_id(class_sig) as i32
+        };
     }
 
     pub fn get_anonymous_method_number(&mut self) -> u32 {
@@ -233,23 +241,29 @@ impl ArkClass {
     }
 
     pub fn get_field_with_name(&self, reg: &mut Registry, name: &str) -> Option<ArkField> {
+        for &field_id in &self.top_field_sig_ids {
+            if let Some(field) = reg.field_sig_canonicalizer.get_model(field_id as usize) {
+                if field.get_name(reg) == name {
+                    return Some(field.clone());
+                }
+            }
+        }
         let probe = FieldSignature::new_class(name, self.class_sig_id, reg.unknown_type_id(), false, None);
         let id = reg.field_sig_canonicalizer.get_existing_id(&probe);
-        if id >= 0 {
-            reg.field_sig_canonicalizer.get_model(id as usize).cloned()
-        } else {
-            None
-        }
+        if id >= 0 { reg.field_sig_canonicalizer.get_model(id as usize).cloned() } else { None }
     }
 
     pub fn get_static_field_with_name(&self, reg: &mut Registry, name: &str) -> Option<ArkField> {
+        for &field_id in &self.top_static_field_sig_ids {
+            if let Some(field) = reg.field_sig_canonicalizer.get_model(field_id as usize) {
+                if field.get_name(reg) == name {
+                    return Some(field.clone());
+                }
+            }
+        }
         let probe = FieldSignature::new_class(name, self.class_sig_id, reg.unknown_type_id(), true, None);
         let id = reg.field_sig_canonicalizer.get_existing_id(&probe);
-        if id >= 0 {
-            reg.field_sig_canonicalizer.get_model(id as usize).cloned()
-        } else {
-            None
-        }
+        if id >= 0 { reg.field_sig_canonicalizer.get_model(id as usize).cloned() } else { None }
     }
 
     pub fn get_fields(&self, reg: &Registry) -> Vec<ArkField> {
@@ -300,7 +314,12 @@ impl ArkClass {
         self.base.has_component_decorator()
     }
     pub fn get_super_class_name(&self) -> String {
-        self.heritage_classes.keys().next().cloned().unwrap_or_default()
+        let name = self.heritage_classes.keys().next().cloned().unwrap_or_default();
+        if name.is_empty() && self.get_category() == class_category::STRUCT {
+            "CustomComponent".to_string()
+        } else {
+            name
+        }
     }
     pub fn get_implemented_interface_names(&self) -> Vec<String> {
         if self.get_category() == class_category::INTERFACE {

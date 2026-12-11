@@ -1,4 +1,5 @@
 use crate::base::constant::Constant;
+use crate::model::ark_signature::MethodSignature;
 
 pub type ValueId = u32;
 pub type StmtId = u32;
@@ -23,8 +24,10 @@ pub struct FieldRefData {
 
 #[derive(Clone, Debug)]
 pub struct InvokeExprData {
+    pub signature: Option<MethodSignature>,
     pub method_sig_id: i32,
     pub temp_method_sig_id: Option<u32>,
+    pub method_name: Option<String>,
     pub args: Vec<ValueId>,
     pub real_generic_type_ids: Option<Box<Vec<u32>>>,
     pub instantiated_type_id: Option<u32>,
@@ -70,14 +73,32 @@ pub enum ValueData {
 
 #[derive(Clone, Debug)]
 pub enum StmtKind {
-    Assign { left: ValueId, right: ValueId },
-    Invoke { invoke_expr: ValueId },
-    If { condition_expr: ValueId },
-    Return { op: ValueId },
+    Assign {
+        left: ValueId,
+        right: ValueId,
+    },
+    Invoke {
+        invoke_expr: ValueId,
+    },
+    If {
+        condition_expr: ValueId,
+    },
+    Return {
+        op: ValueId,
+    },
     ReturnVoid,
-    Throw { op: ValueId },
-    Dummy { marker: String },
-    AliasTypeDefine { alias_type_id: u32, right_type_id: u32, modifiers: u32, import_rhs: Option<String> },
+    Throw {
+        op: ValueId,
+    },
+    Dummy {
+        marker: String,
+    },
+    AliasTypeDefine {
+        alias_type_id: u32,
+        right_type_id: u32,
+        modifiers: u32,
+        import_rhs: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -139,7 +160,14 @@ impl IrArena {
 
     pub fn value_uses(&self, id: ValueId, acc: &mut Vec<ValueId>) {
         match self.value(id) {
-            ValueData::Local(_) | ValueData::Constant(_) | ValueData::ParameterRef { .. } | ValueData::ThisRef { .. } | ValueData::CaughtExceptionRef { .. } | ValueData::ClosureFieldRef { .. } | ValueData::StaticFieldRef { .. } | ValueData::NewExpr { .. } => {}
+            ValueData::Local(_)
+            | ValueData::Constant(_)
+            | ValueData::ParameterRef { .. }
+            | ValueData::ThisRef { .. }
+            | ValueData::CaughtExceptionRef { .. }
+            | ValueData::ClosureFieldRef { .. }
+            | ValueData::StaticFieldRef { .. }
+            | ValueData::NewExpr { .. } => {}
             ValueData::ArrayRef { base, index } => {
                 acc.push(*base);
                 self.value_uses(*base, acc);
@@ -279,7 +307,9 @@ impl IrArena {
             ValueData::ClosureFieldRef { base, field_name, .. } => format!("{}.{}", self.value_to_string(reg, *base, string_type_id), field_name),
             ValueData::GlobalRef { name, .. } => name.clone(),
             ValueData::InstanceInvokeExpr { base, invoke } => {
-                format!("instanceinvoke {}.<{}>{}", self.value_to_string(reg, *base, string_type_id), method_sig_string(reg, invoke), self.args_to_string(reg, invoke, string_type_id))
+                let base_string = self.value_to_string(reg, *base, string_type_id);
+                let signature = method_sig_string(reg, invoke);
+                format!("instanceinvoke {}.<{}>{}", base_string, signature, self.args_to_string(reg, invoke, string_type_id))
             }
             ValueData::StaticInvokeExpr { invoke } => {
                 format!("staticinvoke <{}>{}", method_sig_string(reg, invoke), self.args_to_string(reg, invoke, string_type_id))
@@ -294,7 +324,12 @@ impl IrArena {
                 format!("ptrinvoke {}<{}>{}", ptr_name, method_sig_string(reg, invoke), self.args_to_string(reg, invoke, string_type_id))
             }
             ValueData::ConditionExpr { binop } | ValueData::NormalBinopExpr { binop } => {
-                format!("{} {} {}", self.value_to_string(reg, binop.op1, string_type_id), binop.operator, self.value_to_string(reg, binop.op2, string_type_id))
+                format!(
+                    "{} {} {}",
+                    self.value_to_string(reg, binop.op1, string_type_id),
+                    binop.operator,
+                    self.value_to_string(reg, binop.op2, string_type_id)
+                )
             }
             ValueData::NewExpr { class_type_id } => format!("new {}", type_to_string(reg, *class_type_id)),
             ValueData::NewArrayExpr { base_type_id, size, .. } => {
@@ -346,16 +381,17 @@ impl IrArena {
             StmtKind::ReturnVoid => "return".to_string(),
             StmtKind::Throw { op } => format!("throw {}", self.value_to_string(reg, *op, string_type_id)),
             StmtKind::Dummy { marker } => marker.clone(),
-            StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers, import_rhs } => {
+            StmtKind::AliasTypeDefine {
+                alias_type_id,
+                right_type_id,
+                modifiers,
+                import_rhs,
+            } => {
                 let rhs = match import_rhs {
                     Some(text) => text.clone(),
                     None => crate::base::r#type::type_to_string(reg, *right_type_id),
                 };
-                let mut s = format!(
-                    "type {} = {}",
-                    crate::base::r#type::type_to_string(reg, *alias_type_id),
-                    rhs
-                );
+                let mut s = format!("type {} = {}", crate::base::r#type::type_to_string(reg, *alias_type_id), rhs);
                 if modifiers & crate::model::ark_base_model::modifier_type::DECLARE != 0 {
                     s = format!("declare {}", s);
                 }
@@ -369,8 +405,27 @@ impl IrArena {
 }
 
 fn field_sig_string(reg: &crate::common::registry::Registry, field: &FieldRefData) -> String {
-    if field.field_sig_id >= 0 {
+    if field.field_sig_id > 0 {
         if let Some(sig) = reg.field_sig_canonicalizer.get(field.field_sig_id as usize) {
+            if let Some(target) = match (sig.declaring_class_sig_id, sig.field_name.as_str()) {
+                (Some(class_id), "done") if class_id > 0 => reg
+                    .class_sig_canonicalizer
+                    .get(class_id as usize)
+                    .and_then(|class| (class.class_name == "IteratorResult").then_some("IteratorReturnResult")),
+                (Some(class_id), "value") if class_id > 0 => reg
+                    .class_sig_canonicalizer
+                    .get(class_id as usize)
+                    .and_then(|class| (class.class_name == "IteratorResult").then_some("IteratorYieldResult")),
+                _ => None,
+            } {
+                if let Some(crate::common::registry::SdkGlobal::Class(target_id)) = crate::sdk::get_sdk_global(reg, target) {
+                    if let Some(target_sig) = reg.class_sig_canonicalizer.get(target_id as usize) {
+                        let resolved = crate::model::ark_signature::FieldSignature::new_class(&sig.field_name, target_id, sig.type_id, sig.static_flag, None);
+                        let _ = target_sig;
+                        return resolved.to_string_repr(reg);
+                    }
+                }
+            }
             return sig.to_string_repr(reg);
         }
     }
@@ -389,7 +444,7 @@ fn field_sig_string(reg: &crate::common::registry::Registry, field: &FieldRefDat
 }
 
 fn field_ref_name(reg: &crate::common::registry::Registry, field: &FieldRefData) -> String {
-    if field.field_sig_id >= 0 {
+    if field.field_sig_id > 0 {
         if let Some(sig) = reg.field_sig_canonicalizer.get(field.field_sig_id as usize) {
             return sig.field_name.clone();
         }
@@ -409,9 +464,25 @@ fn field_ref_name(reg: &crate::common::registry::Registry, field: &FieldRefData)
 }
 
 fn method_sig_string(reg: &crate::common::registry::Registry, invoke: &InvokeExprData) -> String {
+    if let Some(signature) = &invoke.signature {
+        let formal = signature.declaring_class_sig_id > 0;
+        let id_class = reg
+            .method_sig_canonicalizer
+            .get(invoke.method_sig_id.max(0) as usize)
+            .map(|stored| stored.declaring_class_sig_id)
+            .unwrap_or(-1);
+        if formal && id_class != signature.declaring_class_sig_id {
+            let value = signature.to_string_repr(reg);
+            if !value.is_empty() {
+                return value;
+            }
+        }
+    }
     if invoke.method_sig_id >= 0 {
         if let Some(sig) = reg.method_sig_canonicalizer.get(invoke.method_sig_id as usize) {
-            return sig.to_string_repr(reg);
+            if !sig.method_sub_signature.method_name.is_empty() {
+                return sig.to_string_repr(reg);
+            }
         }
     }
     if let Some(temp_id) = invoke.temp_method_sig_id {
@@ -423,6 +494,12 @@ fn method_sig_string(reg: &crate::common::registry::Registry, invoke: &InvokeExp
             if let Some(sig) = reg.method_sig_canonicalizer.get(formal_id as usize) {
                 return sig.to_string_repr(reg);
             }
+        }
+    }
+    if let Some(signature) = &invoke.signature {
+        let value = signature.to_string_repr(reg);
+        if !value.is_empty() {
+            return value;
         }
     }
     String::new()

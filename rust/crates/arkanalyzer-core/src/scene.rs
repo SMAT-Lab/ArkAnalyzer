@@ -1,10 +1,16 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::ir::IrArena;
 use crate::common::consts::DEFAULT_ARK_CLASS_NAME;
 use crate::common::registry::Registry;
 use crate::config::{SceneConfig, SceneOptions};
 use crate::graph::cfg::Cfg;
 use crate::graph::cfg_builder::CfgBuilder;
+use crate::model::ark_class::ArkClass;
+use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
+use crate::model::ark_method::ArkMethod;
+use crate::model::ark_namespace::ArkNamespace;
 use crate::model::ark_signature::{ClassSignature, FileSignature};
 use crate::model::builder::ark_file_builder::build_ark_file;
 use crate::model::builder::ark_method_builder::wire_nested_into_class;
@@ -23,6 +29,17 @@ pub struct Scene {
     pub module_path2name_map: indexmap::IndexMap<String, String>,
     pub overrides: indexmap::IndexMap<String, String>,
     pub es_version: String,
+    pub tolerant_parse: bool,
+    pub parse_diagnostics: Vec<ParseDiagnosticRecord>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ParseDiagnosticRecord {
+    pub file_path: String,
+    pub start: u32,
+    pub end: u32,
+    pub code: String,
+    pub message: String,
 }
 
 impl Default for Scene {
@@ -45,14 +62,36 @@ impl Scene {
             module_path2name_map: indexmap::IndexMap::new(),
             overrides: indexmap::IndexMap::new(),
             es_version: "ES2021".to_string(),
+            tolerant_parse: false,
+            parse_diagnostics: Vec::new(),
         }
     }
 
+    pub fn try_build_scene_from_project_dir(&mut self, config: &SceneConfig) -> crate::error::Result<()> {
+        let project = config.get_target_project_directory();
+        if project.is_empty() {
+            return Err(crate::error::ArkError::Config("target project directory is empty".to_string()));
+        }
+        if !Path::new(project).exists() {
+            return Err(crate::error::ArkError::Io(format!("project not found: {project}")));
+        }
+        self.build_scene_from_project_dir_inner(config, true)
+    }
+
     pub fn build_scene_from_project_dir(&mut self, config: &SceneConfig) {
+        let _ = self.build_scene_from_project_dir_inner(config, false);
+    }
+
+    fn build_scene_from_project_dir_inner(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
         self.build_scene_sdk_only(config);
+        self.tolerant_parse = !strict;
         self.pre_register_components(config);
         for project_file in config.get_project_files() {
-            self.build_project_file(project_file);
+            if let Err(error) = self.try_build_project_file(project_file) {
+                if strict {
+                    return Err(error);
+                }
+            }
         }
         self.lower_closures();
         self.update_or_add_default_constructors();
@@ -79,6 +118,12 @@ impl Scene {
         r.temp_method_sig_canonicalizer.shrink_to_fit();
         r.temp_field_sig_canonicalizer.shrink_to_fit();
         r.type_canonicalizer.shrink_to_fit();
+        crate::inference::resolve_export_aliases(self);
+        crate::inference::expand_export_all(self);
+        crate::inference::resolve_unclear_constructors(self);
+        crate::inference::resolve_alias_new_exprs(self);
+        crate::inference::hydrate_invoke_signatures(self);
+        Ok(())
     }
 
     fn lower_closures(&mut self) {
@@ -111,10 +156,19 @@ impl Scene {
                 Some(b) => b.get_locals().clone(),
                 None => continue,
             };
-            let nested_ids: Vec<u32> = nested_by_outer.get(&(outer_sig_id as u32)).cloned().unwrap_or_default();
+            let nested_ids: Vec<u32> = nested_by_outer.get(&{ outer_sig_id }).cloned().unwrap_or_default();
             let mut closures_index = 0u32;
             for nid in nested_ids {
-                closures_index = self.build_lexical_env(nid, outer_sig_id as u32, &outer_locals, &outer.captured_globals, closures_index, &nested_by_outer, &mut closure_func_type_updates, &mut closure_type_updates);
+                closures_index = self.build_lexical_env(
+                    nid,
+                    outer_sig_id,
+                    &outer_locals,
+                    &outer.captured_globals,
+                    closures_index,
+                    &nested_by_outer,
+                    &mut closure_func_type_updates,
+                    &mut closure_type_updates,
+                );
             }
         }
         self.update_closure_field_types(&closure_func_type_updates);
@@ -127,19 +181,15 @@ impl Scene {
             Some(crate::base::r#type::TypeData::Function { method_sig_id, .. }) => updates.get(&method_sig_id).copied().unwrap_or(type_id),
             Some(crate::base::r#type::TypeData::Union { type_ids, curr_type_id }) => {
                 let mapped: Vec<u32> = type_ids.iter().map(|&t| self.map_closure_type(t, updates)).collect();
-                if mapped == type_ids {
-                    type_id
-                } else {
-                    self.registry.union_type_id(&mapped, curr_type_id)
-                }
+                if mapped == type_ids { type_id } else { self.registry.union_type_id(&mapped, curr_type_id) }
             }
-            Some(crate::base::r#type::TypeData::Array { base_type_id, dimension, readonly_flag }) => {
+            Some(crate::base::r#type::TypeData::Array {
+                base_type_id,
+                dimension,
+                readonly_flag,
+            }) => {
                 let mb = self.map_closure_type(base_type_id, updates);
-                if mb == base_type_id {
-                    type_id
-                } else {
-                    self.registry.array_type_id(mb, dimension, readonly_flag)
-                }
+                if mb == base_type_id { type_id } else { self.registry.array_type_id(mb, dimension, readonly_flag) }
             }
             _ => type_id,
         }
@@ -259,7 +309,16 @@ impl Scene {
             let new_base_locals = nested.get_body().map(|b| b.get_locals().clone()).unwrap_or_default();
             let new_outer_captured = if captured.is_empty() { nested.captured_globals.clone() } else { indexmap::IndexMap::new() };
             for cid in child_ids {
-                index = self.build_lexical_env(cid, current_id, &new_base_locals, &new_outer_captured, index, nested_by_outer, closure_func_type_updates, closure_type_updates);
+                index = self.build_lexical_env(
+                    cid,
+                    current_id,
+                    &new_base_locals,
+                    &new_outer_captured,
+                    index,
+                    nested_by_outer,
+                    closure_func_type_updates,
+                    closure_type_updates,
+                );
             }
         }
         index
@@ -355,8 +414,14 @@ impl Scene {
             used_stmts: Vec::new(),
             const_flag: false,
         }));
-        let param_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ParameterRef { index: 0, param_type_id: closure_type_id });
-        let param_assign = self.ir_arena.add_stmt(crate::base::ir::StmtKind::Assign { left: closure_local, right: param_ref });
+        let param_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ParameterRef {
+            index: 0,
+            param_type_id: closure_type_id,
+        });
+        let param_assign = self.ir_arena.add_stmt(crate::base::ir::StmtKind::Assign {
+            left: closure_local,
+            right: param_ref,
+        });
         let mut closure_reads = Vec::new();
         let mut captured_locals: Vec<(String, crate::base::ir::ValueId)> = Vec::new();
         for (name, type_id) in captured {
@@ -377,7 +442,11 @@ impl Scene {
                 })),
             };
             captured_locals.push((name.clone(), local));
-            let closure_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ClosureFieldRef { base: closure_local, field_name: name.clone(), type_id: *type_id });
+            let closure_ref = self.ir_arena.add_value(crate::base::ir::ValueData::ClosureFieldRef {
+                base: closure_local,
+                field_name: name.clone(),
+                type_id: *type_id,
+            });
             closure_reads.push(self.ir_arena.add_stmt(crate::base::ir::StmtKind::Assign { left: local, right: closure_ref }));
         }
         let cfg = &mut self.cfgs[cfg_id];
@@ -455,11 +524,19 @@ impl Scene {
             None => return,
         };
         let stmt_ids: Vec<u32> = self.cfgs[cfg_id].blocks.iter().flat_map(|b| b.stmts.iter().copied()).collect();
-        let nested_name = self.registry.method_sig_canonicalizer.get_model(old_nested_id as usize).map(|m| m.get_name(&self.registry)).unwrap_or_default();
+        let nested_name = self
+            .registry
+            .method_sig_canonicalizer
+            .get_model(old_nested_id as usize)
+            .map(|m| m.get_name(&self.registry))
+            .unwrap_or_default();
         let mut assigned_from_nested: std::collections::HashSet<String> = std::collections::HashSet::new();
         for &sid in &stmt_ids {
             if let crate::base::ir::StmtKind::Assign { left, right } = &self.ir_arena.stmt(sid).kind {
-                let right_name = match self.ir_arena.value(*right) { crate::base::ir::ValueData::Local(l) => l.name.as_str(), _ => "" };
+                let right_name = match self.ir_arena.value(*right) {
+                    crate::base::ir::ValueData::Local(l) => l.name.as_str(),
+                    _ => "",
+                };
                 if right_name == nested_name {
                     if let crate::base::ir::ValueData::Local(l) = self.ir_arena.value(*left) {
                         assigned_from_nested.insert(l.name.clone());
@@ -494,13 +571,14 @@ impl Scene {
                     });
                     ptr_func_match || sig_match || name_chain_match
                 }
-                crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } | crate::base::ir::ValueData::StaticInvokeExpr { invoke } => {
-                    invoke.method_sig_id == old_nested_id as i32
-                }
+                crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } | crate::base::ir::ValueData::StaticInvokeExpr { invoke } => invoke.method_sig_id == old_nested_id as i32,
                 _ => false,
             };
             if matches {
-                if let crate::base::ir::ValueData::PtrInvokeExpr { invoke, .. } | crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } | crate::base::ir::ValueData::StaticInvokeExpr { invoke } = self.ir_arena.value_mut(iv) {
+                if let crate::base::ir::ValueData::PtrInvokeExpr { invoke, .. }
+                | crate::base::ir::ValueData::InstanceInvokeExpr { invoke, .. }
+                | crate::base::ir::ValueData::StaticInvokeExpr { invoke } = self.ir_arena.value_mut(iv)
+                {
                     invoke.method_sig_id = new_nested_id as i32;
                     invoke.temp_method_sig_id = None;
                     invoke.args.insert(0, closure_local);
@@ -547,7 +625,6 @@ impl Scene {
             }
         }
     }
-
     pub fn build_scene_sdk_only(&mut self, config: &SceneConfig) {
         self.project_name = config.get_target_project_name().to_string();
         self.real_project_dir = std::fs::canonicalize(config.get_target_project_directory())
@@ -614,9 +691,7 @@ impl Scene {
     fn set_es_version(&mut self, build_profile: &serde_json::Value) {
         let mut version: Option<String> = None;
         if let Some(products) = build_profile["app"]["products"].as_array() {
-            let access = |p: &serde_json::Value| -> Option<String> {
-                p["buildOption"]["arkOptions"]["tscConfig"]["targetESVersion"].as_str().map(|s| s.to_string())
-            };
+            let access = |p: &serde_json::Value| -> Option<String> { p["buildOption"]["arkOptions"]["tscConfig"]["targetESVersion"].as_str().map(|s| s.to_string()) };
             if let Some(default_product) = products.iter().find(|p| p["name"].as_str() == Some("default")) {
                 version = access(default_product);
             }
@@ -637,6 +712,8 @@ impl Scene {
                 let mut ark_file = ArkFile::new(get_file_language(&name));
                 ark_file.set_file_signature(&mut self.registry, &FileSignature::new(crate::sdk::BUILT_IN_NAME, &name));
                 ark_file.set_project_file(false);
+                ark_file.set_source_code(content);
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
                 let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
                 crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
@@ -677,8 +754,14 @@ impl Scene {
             let is_ets = relative.ends_with(".ets");
             let is_common = relative == "component/common.d.ts";
             if let Ok(content) = std::fs::read_to_string(&file) {
+                ark_file.set_source_code(&content);
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
                 let script_kind = if is_ets { 8 } else { 3 };
-                let components: Vec<String> = if is_ets { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+                let components: Vec<String> = if is_ets {
+                    crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
+                } else {
+                    Vec::new()
+                };
                 let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&file, &content, 99, script_kind, components, String::new(), String::new(), Vec::new());
                 crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
@@ -727,10 +810,15 @@ impl Scene {
                 Err(_) => continue,
             };
             let script_kind = if ext == ".ets" { 8 } else { 3 };
-            let components: Vec<String> = if ext == ".ets" { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+            let components: Vec<String> = if ext == ".ets" {
+                crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
+            } else {
+                Vec::new()
+            };
             let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
             let extend_components: Vec<(String, String)> = if ext == ".ets" {
-                crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter()
+                crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS
+                    .iter()
                     .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
                     .map(|n| (n.to_string(), format!("{}Attribute", n)))
                     .collect()
@@ -758,47 +846,71 @@ impl Scene {
         }
     }
 
-    fn build_project_file(&mut self, project_file: &str) {
+    fn try_build_project_file(&mut self, project_file: &str) -> crate::error::Result<()> {
         let ext = extname(project_file);
         if !self.options.support_file_exts.iter().any(|e| e == &ext) {
-            return;
+            return Ok(());
         }
         let relative = path_relative(&self.real_project_dir, project_file);
         if relative.starts_with("..") || Path::new(&relative).is_absolute() {
-            return;
+            return Ok(());
         }
         let sig = FileSignature::new(&self.project_name, &relative);
         let existing = self.registry.file_sig_canonicalizer.get_existing_id(&sig);
         if existing >= 0 && self.registry.file_sig_canonicalizer.get_model(existing as usize).is_some() {
-            return;
+            return Ok(());
         }
-        let source_text = match std::fs::read_to_string(project_file) {
-            Ok(t) => t,
-            Err(_) => return,
-        };
+        let source_text = std::fs::read_to_string(project_file).map_err(|error| crate::error::ArkError::Io(format!("cannot read {project_file}: {error}")))?;
         let script_kind = if ext == ".ets" { 8 } else { 3 };
-        let components: Vec<String> = if ext == ".ets" { crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect() } else { Vec::new() };
+        let components: Vec<String> = if ext == ".ets" {
+            crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
+        } else {
+            Vec::new()
+        };
         let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
         let extend_components: Vec<(String, String)> = if ext == ".ets" {
-            crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter()
+            crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS
+                .iter()
                 .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
                 .map(|n| (n.to_string(), format!("{}Attribute", n)))
                 .collect()
         } else {
             Vec::new()
         };
-        let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        let parsed = arkanalyzer_parser::parser::parse_with_full_options_result(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        for diagnostic in &parsed.diagnostics {
+            self.parse_diagnostics.push(ParseDiagnosticRecord {
+                file_path: project_file.to_string(),
+                start: diagnostic.start,
+                end: diagnostic.end,
+                code: diagnostic.code.to_string(),
+                message: diagnostic.message.to_string(),
+            });
+        }
+        if let Some(diagnostic) = parsed.diagnostics.first() {
+            if !self.tolerant_parse {
+                return Err(crate::error::ArkError::Parse(format!(
+                    "{}:{}:{}: {} ({})",
+                    project_file, diagnostic.start, diagnostic.end, diagnostic.message, diagnostic.code
+                )));
+            }
+        }
+        let (ast, root) = parsed.into_parts();
         crate::base::position::clear_line_starts_cache();
         let utf16: Vec<u16> = source_text.encode_utf16().collect();
         let mut ark_file = ArkFile::new(get_file_language(project_file));
         ark_file.set_file_path(project_file);
         ark_file.set_project_dir(&self.real_project_dir);
+        ark_file.set_source_code(&source_text);
+        ark_file.set_line_starts(crate::base::position::build_line_starts(&source_text.encode_utf16().collect::<Vec<u16>>()));
         ark_file.set_file_signature(&mut self.registry, &sig);
         let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
         let this_type_id = self.registry.class_type_id(&dflt_sig, None);
         self.registry.defer_class_bodies = true;
         self.registry.defer_function_bodies = true;
+        self.registry.building_project_file = true;
         build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+        self.registry.building_project_file = false;
         self.registry.defer_class_bodies = false;
         self.registry.defer_function_bodies = false;
         if self.options.enable_method_body_build {
@@ -808,7 +920,17 @@ impl Scene {
         if !deferred_functions.is_empty() {
             if let Some(mut default_cls) = ark_file.get_default_class(&self.registry) {
                 for (node, mut mtd) in deferred_functions {
-                    crate::model::builder::ark_method_builder::build_deferred_method_body(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, node, &utf16, &mut default_cls, this_type_id, &mut mtd);
+                    crate::model::builder::ark_method_builder::build_deferred_method_body(
+                        &mut self.registry,
+                        &mut self.ir_arena,
+                        &mut self.cfgs,
+                        &ast,
+                        node,
+                        &utf16,
+                        &mut default_cls,
+                        this_type_id,
+                        &mut mtd,
+                    );
                 }
                 self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
             }
@@ -825,6 +947,7 @@ impl Scene {
         }
         self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
         self.built_file_order.push(ark_file.get_file_sig_id());
+        Ok(())
     }
 
     fn build_default_method_body(&mut self, ast: &arkanalyzer_parser::ast::Arena, root: arkanalyzer_parser::ast::NodeId, text: &[u16], ark_file: &mut ArkFile, this_type_id: u32) {
@@ -858,6 +981,92 @@ impl Scene {
         method.set_body(body);
         method.captured_globals = globals;
         self.registry.register_method(default_method_sig_id, method);
+    }
+
+    pub fn get_file(&self, id: i32) -> Option<ArkFile> {
+        if id < 0 {
+            return None;
+        }
+        self.registry.file_sig_canonicalizer.get_model(id as usize).cloned()
+    }
+
+    pub fn get_files(&self) -> Vec<ArkFile> {
+        let start = self.registry.first_project_file_sig_id();
+        if start < 0 {
+            return Vec::new();
+        }
+        let end = self.registry.file_sig_canonicalizer.size() as i32;
+        (start..end).filter_map(|id| self.get_file(id)).collect()
+    }
+
+    pub fn get_sdk_files(&self) -> Vec<ArkFile> {
+        let end = self.registry.first_project_file_sig_id();
+        let end = if end < 0 { self.registry.file_sig_canonicalizer.size() as i32 } else { end };
+        (0..end).filter_map(|id| self.get_file(id)).collect()
+    }
+
+    pub fn get_class(&self, id: i32) -> Option<ArkClass> {
+        if id < 0 {
+            return None;
+        }
+        self.registry.class_sig_canonicalizer.get_model(id as usize).cloned()
+    }
+
+    pub fn get_classes(&self) -> Vec<ArkClass> {
+        let mut result = Vec::new();
+        for file in self.get_files() {
+            result.extend(file.get_classes(&self.registry));
+        }
+        result
+    }
+
+    pub fn get_namespace(&self, id: i32) -> Option<ArkNamespace> {
+        if id < 0 {
+            return None;
+        }
+        self.registry.namespace_sig_canonicalizer.get_model(id as usize).cloned()
+    }
+
+    pub fn get_namespaces(&self) -> Vec<ArkNamespace> {
+        let mut result = Vec::new();
+        for file in self.get_files() {
+            result.extend(file.get_namespaces(&self.registry));
+        }
+        result
+    }
+
+    pub fn get_method(&self, id: u32) -> Option<ArkMethod> {
+        self.registry.method_sig_canonicalizer.get_model(id as usize).cloned()
+    }
+
+    /// Returns every method of the project classes, including compiler-generated
+    /// ones, matching `Scene.getMethods()` in the TypeScript implementation.
+    pub fn get_methods(&self) -> Vec<ArkMethod> {
+        let mut result = Vec::new();
+        for class in self.get_classes() {
+            result.extend(class.get_methods(&self.registry, true));
+        }
+        result
+    }
+
+    pub fn get_fields(&self) -> Vec<ArkField> {
+        let mut result = Vec::new();
+        for class in self.get_classes() {
+            result.extend(class.get_fields(&self.registry));
+        }
+        result
+    }
+
+    /// Runs the current best-effort type inference pass.
+    ///
+    /// This is an initial Rust implementation; it is not yet byte-for-byte
+    /// equivalent to the TypeScript inference pipeline.
+    pub fn infer_types(&mut self, times: u32) {
+        crate::inference::infer_types(self, times);
+    }
+
+    pub fn clear(&mut self) {
+        *self = Scene::new();
     }
 }
 

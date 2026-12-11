@@ -22,10 +22,37 @@ pub fn infer_sdk_signature_parameters(reg: &mut Registry) {
             }
             ids
         };
-        for cid in class_ids {
+        for &cid in &class_ids {
             for mid in collect_method_ids(reg, cid) {
                 for sid in collect_signature_ids(reg, mid) {
                     infer_signature_parameters(reg, sid, cid, fid);
+                }
+            }
+        }
+        clear_anonymous_signature_parameter_names(reg, &class_ids);
+    }
+}
+
+fn clear_anonymous_signature_parameter_names(reg: &mut Registry, class_ids: &[u32]) {
+    for &cid in class_ids {
+        let class_name = match reg.class_sig_canonicalizer.get(cid as usize) {
+            Some(signature) => signature.class_name.clone(),
+            None => continue,
+        };
+        for mid in collect_method_ids(reg, cid) {
+            let is_anonymous = match reg.method_sig_canonicalizer.get(mid as usize) {
+                Some(signature) => signature.method_sub_signature.method_name.starts_with("%AM"),
+                None => continue,
+            };
+            if !is_anonymous {
+                continue;
+            }
+            let _ = &class_name;
+            for sid in collect_signature_ids(reg, mid) {
+                if let Some(signature) = reg.method_sig_canonicalizer.get_mut(sid as usize) {
+                    for parameter in &mut signature.method_sub_signature.parameters {
+                        parameter.name = String::new();
+                    }
                 }
             }
         }
@@ -48,10 +75,8 @@ fn collect_method_ids(reg: &Registry, class_id: u32) -> Vec<u32> {
             ids.insert(id);
         }
     }
-    for opt in [cls.default_method_sig_id, cls.instance_init_method_sig_id, cls.static_init_method_sig_id] {
-        if let Some(id) = opt {
-            ids.insert(id);
-        }
+    for id in [cls.default_method_sig_id, cls.instance_init_method_sig_id, cls.static_init_method_sig_id].into_iter().flatten() {
+        ids.insert(id);
     }
     ids.into_iter().collect()
 }
@@ -105,7 +130,11 @@ fn infer_type_id(reg: &mut Registry, type_id: u32, class_id: u32, file_id: usize
     };
     match t {
         TypeData::UnclearReference { name, real_generic_type_ids } => infer_unclear_reference(reg, &name, real_generic_type_ids, class_id, file_id, type_id),
-        TypeData::Array { base_type_id, dimension, readonly_flag } => {
+        TypeData::Array {
+            base_type_id,
+            dimension,
+            readonly_flag,
+        } => {
             let new_base = infer_type_id(reg, base_type_id, class_id, file_id);
             if new_base != base_type_id {
                 reg.array_type_id(new_base, dimension, readonly_flag)
@@ -115,27 +144,15 @@ fn infer_type_id(reg: &mut Registry, type_id: u32, class_id: u32, file_id: usize
         }
         TypeData::Union { type_ids, curr_type_id } => {
             let (ids, changed) = infer_members(reg, &type_ids, class_id, file_id);
-            if changed {
-                reg.union_type_id(&ids, curr_type_id)
-            } else {
-                type_id
-            }
+            if changed { reg.union_type_id(&ids, curr_type_id) } else { type_id }
         }
         TypeData::Intersection { type_ids } => {
             let (ids, changed) = infer_members(reg, &type_ids, class_id, file_id);
-            if changed {
-                reg.intersection_type_id(&ids)
-            } else {
-                type_id
-            }
+            if changed { reg.intersection_type_id(&ids) } else { type_id }
         }
         TypeData::Tuple { type_ids, readonly_flag } => {
             let (ids, changed) = infer_members(reg, &type_ids, class_id, file_id);
-            if changed {
-                reg.tuple_type_id(&ids, readonly_flag)
-            } else {
-                type_id
-            }
+            if changed { reg.tuple_type_id(&ids, readonly_flag) } else { type_id }
         }
         _ => type_id,
     }

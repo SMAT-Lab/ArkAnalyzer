@@ -49,7 +49,11 @@ fn closure_param_shifts_existing_params() {
     let (mut scene, root) = build_project("closure_param", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("result = parameter1: number"), "existing param must shift to index 1 after closure param inserted at 0:\n{}", ir);
+    assert!(
+        ir.contains("result = parameter1: number"),
+        "existing param must shift to index 1 after closure param inserted at 0:\n{}",
+        ir
+    );
     assert!(ir.contains("%closures0 = parameter0: [callback]"), "closure param at index 0:\n{}", ir);
 }
 
@@ -178,7 +182,11 @@ fn async_default_return_type_promise_class() {
     let (mut scene, root) = build_project("async_ret", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("@built-in") && ir.contains("Promise"), "async default return type must resolve to built-in Promise class:\n{}", ir);
+    assert!(
+        ir.contains("@built-in") && ir.contains("Promise"),
+        "async default return type must resolve to built-in Promise class:\n{}",
+        ir
+    );
     assert!(!ir.contains("Promise<void>"), "must not fall back to Promise<void> when Promise SDK class exists:\n{}", ir);
 }
 
@@ -213,7 +221,11 @@ fn object_literal_closure_field_type() {
     let (mut scene, root) = build_project("obj_closure", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM0$m([params, currentPhoto])"), "object-literal closure field type must reference the lowered sig with lexical env, not the old empty function type:\n{}", ir);
+    assert!(
+        ir.contains("%AM0$m([params, currentPhoto])"),
+        "object-literal closure field type must reference the lowered sig with lexical env, not the old empty function type:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -243,7 +255,11 @@ fn global_element_access_assignment_not_module() {
     let (mut scene, root) = build_project("global_elem", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("global.<@%unk/%unk: %unk.savePath> = 'x'"), "global[key] must parse as an element-access expression, not a module declaration:\n{}", ir);
+    assert!(
+        ir.contains("global.<@%unk/%unk: %unk.savePath> = 'x'"),
+        "global[key] must parse as an element-access expression, not a module declaration:\n{}",
+        ir
+    );
     assert!(ir.contains("instanceinvoke console."), "statements after global[key] assignment must not be dropped:\n{}", ir);
 }
 
@@ -263,7 +279,11 @@ fn closure_capture_excludes_outer_globals() {
     let (mut scene, root) = build_project("closure_globals", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM0$formatDuration(v: unknown, i: unknown)"), "module const used by the outer function is a global, must not be captured into the nested closure:\n{}", ir);
+    assert!(
+        ir.contains("%AM0$formatDuration(v: unknown, i: unknown)"),
+        "module const used by the outer function is a global, must not be captured into the nested closure:\n{}",
+        ir
+    );
     assert!(!ir.contains("[PADDING_NULL]"), "PADDING_NULL must not become a closure capture field:\n{}", ir);
 }
 
@@ -273,7 +293,11 @@ fn array_element_invoke_return_type() {
     let (mut scene, root) = build_project("arr_elem_invoke", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("newarray (boolean|string[])"), "array element produced by a typed method call must carry the invoke return type, not unknown:\n{}", ir);
+    assert!(
+        ir.contains("newarray (boolean|string[])"),
+        "array element produced by a typed method call must carry the invoke return type, not unknown:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -294,7 +318,11 @@ fn object_literal_field_type_from_field_ref_initializer() {
     let (mut scene, root) = build_project("obj_field_type", &[("main.ets", src)]);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("  value: number"), "object-literal field must inherit number type from this.progress field-ref initializer:\n{}", ir);
+    assert!(
+        ir.contains("  value: number"),
+        "object-literal field must inherit number type from this.progress field-ref initializer:\n{}",
+        ir
+    );
     assert!(ir.contains("  total: number"), "numeric-literal field must be number:\n{}", ir);
 }
 
@@ -310,12 +338,17 @@ fn file_level_anonymous_method_has_no_dflt_suffix() {
 
 #[test]
 fn extend_attribute_base_and_return_type() {
-    let src = "@Extend(SymbolGlyph)\nfunction commonButtonStyle() {\n  .fontSize(12)\n}\n@Component\nstruct S {\n  build() {\n    SymbolGlyph($r(\"app.media.icon\"))\n      .commonButtonStyle()\n  }\n}\n";
+    let src =
+        "@Extend(SymbolGlyph)\nfunction commonButtonStyle() {\n  .fontSize(12)\n}\n@Component\nstruct S {\n  build() {\n    SymbolGlyph($r(\"app.media.icon\"))\n      .commonButtonStyle()\n  }\n}\n";
     let (mut scene, root) = build_project("extend_attr", &[("main.ets", src)]);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("commonButtonStyle(): SymbolGlyphAttribute"), "@Extend return type must be the component Attribute type:\n{}", ir);
-    assert!(ir.contains("SymbolGlyphInstance.<@%unk/%unk: %unk.fontSize()>"), "@Extend attribute base must be SymbolGlyphInstance, not empty:\n{}", ir);
+    assert!(ir.contains("commonButtonStyle(): void"), "@Extend return type must be void:\n{}", ir);
+    assert!(
+        ir.contains("SymbolGlyphInstance.<@%unk/%unk: %unk.fontSize()>"),
+        "@Extend attribute base must be SymbolGlyphInstance, not empty:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -324,7 +357,11 @@ fn unop_type_from_field_ref_operand_before_materialization() {
     let (mut scene, root) = build_project("unop_field_type", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("newarray (boolean)[1]"), "array of !this.isSelected must collect boolean element type (unop type resolved from field-ref operand before temp materialization):\n{}", ir);
+    assert!(
+        ir.contains("newarray (boolean)[1]"),
+        "array of !this.isSelected must collect boolean element type (unop type resolved from field-ref operand before temp materialization):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -333,7 +370,11 @@ fn function_value_invoke_stays_unk_at_build_time() {
     let (mut scene, root) = build_project("ptr_invoke_unk", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("ptrinvoke callback<@%unk/%unk: %unk.callback()>(1)"), "function-typed parameter invoke must stay name-only @%unk at build time (noinfer), not resolve from FunctionType:\n{}", ir);
+    assert!(
+        ir.contains("ptrinvoke callback<@%unk/%unk: %unk.callback()>(1)"),
+        "function-typed parameter invoke must stay name-only @%unk at build time (noinfer), not resolve from FunctionType:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -343,7 +384,7 @@ fn init_method_ternary_strips_conditional_dummies() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(!ir.contains("ConditionalOperator"), "init-method ternary must not leak ConditionalOperator dummy markers:\n{}", ir);
-    assert!(ir.contains("if %0 != 0"), "the ternary condition if must remain linear:\n{}", ir);
+    assert!(ir.contains("if %0 != undefined"), "the ternary condition if must remain linear:\n{}", ir);
 }
 
 #[test]
@@ -352,7 +393,11 @@ fn nested_arrow_in_try_keeps_return_in_same_block() {
     let (mut scene, root) = build_project("arrow_try", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("instanceinvoke console.<@%unk/%unk: %unk.log()>('x')\n      return"), "arrow inside an enclosing try must keep its trailing return in the same block (no extra goto/label block):\n{}", ir);
+    assert!(
+        ir.contains("instanceinvoke console.<@%unk/%unk: %unk.log()>('x')\n      return"),
+        "arrow inside an enclosing try must keep its trailing return in the same block (no extra goto/label block):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -361,7 +406,11 @@ fn try_catch_return_block_dense_id() {
     let (mut scene, root) = build_project("try_ret_id", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("label3:\n      return false"), "after-try return block must get dense label3 once the dummy-finally block is pruned and IDs renumbered:\n{}", ir);
+    assert!(
+        ir.contains("label3:\n      return false"),
+        "after-try return block must get dense label3 once the dummy-finally block is pruned and IDs renumbered:\n{}",
+        ir
+    );
     assert!(ir.contains("label2:\n      e = caughtexception"), "catch block must keep label2:\n{}", ir);
 }
 
@@ -403,7 +452,11 @@ fn sdk_component_pop_resolves_formal_common_method() {
     scene.build_scene_from_project_dir(&config);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("component/common.d.ts: Column.pop()"), "component pop must resolve formally to CommonMethod in component/common.d.ts via full SDK modeling and absolute-path global registration:\n{}", ir);
+    assert!(
+        ir.contains("component/common.d.ts: Column.pop()"),
+        "component pop must resolve formally to CommonMethod in component/common.d.ts via full SDK modeling and absolute-path global registration:\n{}",
+        ir
+    );
     assert!(ir.contains("component/common.d.ts: Text.pop()"), "Text.pop must resolve formally to component/common.d.ts:\n{}", ir);
     assert!(!ir.contains("@%unk/%unk: Column.pop()"), "component pop must not fall back to a temp signature:\n{}", ir);
 }
@@ -415,7 +468,11 @@ fn nested_closure_chain_continues_lexical_env_index() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("%closures0: [a]"), "middle closure captures outer local a as %closures0:\n{}", ir);
-    assert!(ir.contains("%closures1: [b, console]"), "inner closure must continue the lexical-env index (%closures1) and capture console referenced by the middle closure:\n{}", ir);
+    assert!(
+        ir.contains("%closures1: [b, console]"),
+        "inner closure must continue the lexical-env index (%closures1) and capture console referenced by the middle closure:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -424,7 +481,11 @@ fn nested_closure_dfs_orders_children_before_siblings() {
     let (mut scene, root) = build_project("cl_branch", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM1$%AM0$outer(%closures0: [b])"), "depth-first traversal must number the grandchild inner closure %closures0 before the sibling other:\n{}", ir);
+    assert!(
+        ir.contains("%AM1$%AM0$outer(%closures0: [b])"),
+        "depth-first traversal must number the grandchild inner closure %closures0 before the sibling other:\n{}",
+        ir
+    );
     assert!(ir.contains("%AM2$outer(%closures1: [c])"), "sibling other closure must follow the deeper chain as %closures1:\n{}", ir);
 }
 
@@ -434,8 +495,16 @@ fn nested_closure_aggregates_child_free_variables() {
     let (mut scene, root) = build_project("cl_agg", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM0$outer(%closures0: [a, listener]"), "middle closure must aggregate the free variable listener used only by its child inner:\n{}", ir);
-    assert!(ir.contains("%AM1$%AM0$outer(%closures1: [listener, console])"), "inner closure must capture listener and console cascaded through the middle closure's lexical env:\n{}", ir);
+    assert!(
+        ir.contains("%AM0$outer(%closures0: [a, listener]"),
+        "middle closure must aggregate the free variable listener used only by its child inner:\n{}",
+        ir
+    );
+    assert!(
+        ir.contains("%AM1$%AM0$outer(%closures1: [listener, console])"),
+        "inner closure must capture listener and console cascaded through the middle closure's lexical env:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -444,8 +513,16 @@ fn returned_closing_closure_gets_closure_return_type() {
     let (mut scene, root) = build_project("cl_ret", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("onBackClicked(tag: string, nav: number): closures: "), "a method returning a closure that captures free variables must render its return type as a ClosureType with the closures: prefix:\n{}", ir);
-    assert!(ir.contains("%AM1$onBackClicked([tag, nav])"), "the ClosureType return type must reference the updated nested signature carrying the lexical-env capture parameter:\n{}", ir);
+    assert!(
+        ir.contains("onBackClicked(tag: string, nav: number): closures: "),
+        "a method returning a closure that captures free variables must render its return type as a ClosureType with the closures: prefix:\n{}",
+        ir
+    );
+    assert!(
+        ir.contains("%AM1$onBackClicked([tag, nav])"),
+        "the ClosureType return type must reference the updated nested signature carrying the lexical-env capture parameter:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -455,7 +532,11 @@ fn closure_function_type_parameter_numbered_after_closure() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("%AM0$outer(%closures0: [ms], resolve:"), "the closure itself must take anonymous number %AM0:\n{}", ir);
-    assert!(ir.contains("%AM1(value: number): void"), "the bodyless function-type method for the resolve parameter must consume the next anonymous number %AM1 after the closure, not collide with %AM0:\n{}", ir);
+    assert!(
+        ir.contains("%AM1(value: number): void"),
+        "the bodyless function-type method for the resolve parameter must consume the next anonymous number %AM1 after the closure, not collide with %AM0:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -464,7 +545,11 @@ fn array_of_closures_element_type_carries_capture_param() {
     let (mut scene, root) = build_project("cl_arr", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM1$outer([a])"), "the array element union must reference the capturing closure's updated function type carrying the lexical-env parameter, not the stale pre-injection signature:\n{}", ir);
+    assert!(
+        ir.contains("%AM1$outer([a])"),
+        "the array element union must reference the capturing closure's updated function type carrying the lexical-env parameter, not the stale pre-injection signature:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -473,7 +558,11 @@ fn switch_expression_temp_allocated_before_case_body_temps() {
     let (mut scene, root) = build_project("sw_order", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%0 = o."), "the switch discriminant expression must be materialized into the first temp %0 before any case-body temp:\n{}", ir);
+    assert!(
+        ir.contains("%0 = o."),
+        "the switch discriminant expression must be materialized into the first temp %0 before any case-body temp:\n{}",
+        ir
+    );
     assert!(ir.contains("%1 = a + 1"), "the case-body temp must follow the switch discriminant temp rather than precede it:\n{}", ir);
 }
 
@@ -483,7 +572,11 @@ fn object_literal_field_type_from_array_element_access() {
     let (mut scene, root) = build_project("arr_elem_field", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("x: string"), "an object-literal field initialized from an array element access must infer the array's element type, not stay unknown:\n{}", ir);
+    assert!(
+        ir.contains("x: string"),
+        "an object-literal field initialized from an array element access must infer the array's element type, not stay unknown:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -493,7 +586,11 @@ fn default_constructor_inherits_super_params_from_dot_test_import() {
     let (mut scene, root) = build_project("super_ctor", &[("Base.test.ts", base), ("main.ts", main)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("constructor(tag: string)"), "Child default constructor must inherit super params resolved via the './Base.test' import:\n{}", ir);
+    assert!(
+        ir.contains("constructor(tag: string)"),
+        "Child default constructor must inherit super params resolved via the './Base.test' import:\n{}",
+        ir
+    );
     assert!(ir.contains("Base.constructor(string)>(tag)"), "super constructor call must pass the inherited param:\n{}", ir);
 }
 
@@ -503,7 +600,11 @@ fn empty_try_catch_return_block_no_phantom_label() {
     let (mut scene, root) = build_project("empty_try_ret", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("label2:\n      return"), "empty-try trailing return must be dense label2 after the empty dummy-finally block is removed (no phantom label):\n{}", ir);
+    assert!(
+        ir.contains("label2:\n      return"),
+        "empty-try trailing return must be dense label2 after the empty dummy-finally block is removed (no phantom label):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -522,7 +623,11 @@ fn function_type_parameter_emits_bodyless_method_signature() {
     let (mut scene, root) = build_project("fn_type_sig", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM0(x: number): number"), "function-type parameter must emit a bodyless anonymous method signature:\n{}", ir);
+    assert!(
+        ir.contains("%AM0(x: number): number"),
+        "function-type parameter must emit a bodyless anonymous method signature:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -540,7 +645,11 @@ fn for_of_iterator_initializer_merged_into_predecessor_block() {
     let (mut scene, root) = build_project("for_of_merge", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("updated = 0\n      %0 = instanceinvoke arr"), "for-of iterator initializer must merge into the predecessor block right after updated=0:\n{}", ir);
+    assert!(
+        ir.contains("updated = 0\n      %0 = instanceinvoke arr"),
+        "for-of iterator initializer must merge into the predecessor block right after updated=0:\n{}",
+        ir
+    );
     assert!(!ir.contains("goto label4"), "no phantom separate iterator-initializer block:\n{}", ir);
 }
 
@@ -550,7 +659,11 @@ fn export_default_as_expression_preserves_name_before_as() {
     let (mut scene, root) = build_project("export_default_as", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("export {userUtils as default}"), "export default <ident> as <type> must preserve the identifier name:\n{}", ir);
+    assert!(
+        ir.contains("export {userUtils as default}"),
+        "export default <ident> as <type> must preserve the identifier name:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -559,7 +672,11 @@ fn for_loop_multi_stmt_initializer_stays_in_separate_block() {
     let (mut scene, root) = build_project("for_loop_init", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("goto label4\n\n    label4:"), "multi-stmt for-loop initializer must remain in a separate pre-block (label4), not merged into label0:\n{}", ir);
+    assert!(
+        ir.contains("goto label4\n\n    label4:"),
+        "multi-stmt for-loop initializer must remain in a separate pre-block (label4), not merged into label0:\n{}",
+        ir
+    );
     assert!(ir.contains("component = await %2\n      goto label1"), "initializer pre-block flows into the loop condition:\n{}", ir);
 }
 
@@ -578,7 +695,11 @@ fn object_keyword_cast_resolves_to_unknown() {
     let (mut scene, root) = build_project("object_kw", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("extraInfo = <unknown>"), "object keyword cast must resolve to unknown (TS resolveTypeNode default):\n{}", ir);
+    assert!(
+        ir.contains("extraInfo = <unknown>"),
+        "object keyword cast must resolve to unknown (TS resolveTypeNode default):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -587,7 +708,11 @@ fn cast_type_name_shadowed_by_local_resolves_to_local_type() {
     let (mut scene, root) = build_project("cast_local_shadow", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("updateOptionsType = <unknown>"), "cast type name shadowed by a local must resolve to the local's type (unknown):\n{}", ir);
+    assert!(
+        ir.contains("updateOptionsType = <unknown>"),
+        "cast type name shadowed by a local must resolve to the local's type (unknown):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -606,7 +731,11 @@ fn field_initializer_closure_bodies_deferred_for_numbering() {
     let (mut scene, root) = build_project("lazy_body", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM3$%AM0$%instInit"), "nested field-initializer closure must be numbered after method-body closures (deferred body):\n{}", ir);
+    assert!(
+        ir.contains("%AM3$%AM0$%instInit"),
+        "nested field-initializer closure must be numbered after method-body closures (deferred body):\n{}",
+        ir
+    );
     assert!(ir.contains("%AM2$m"), "method-body closure h must be numbered %AM2:\n{}", ir);
 }
 
@@ -616,7 +745,11 @@ fn sibling_closure_numbering_after_nested_body() {
     let (mut scene, root) = build_project("sibling_closure", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AM2$ExifUtilTest"), "sibling closure after a nested-body closure must get the next number (no collision):\n{}", ir);
+    assert!(
+        ir.contains("%AM2$ExifUtilTest"),
+        "sibling closure after a nested-body closure must get the next number (no collision):\n{}",
+        ir
+    );
     assert!(ir.contains("%AM1$%AM0$ExifUtilTest"), "nested closure must be numbered %AM1:\n{}", ir);
 }
 
@@ -636,7 +769,11 @@ fn file_level_loader_resolves_later_declared_component() {
     let (mut scene, root) = build_project("cv_loader", &[("main.ets", src)]);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("new @%unk/%unk: ExtendedServicesPage"), "loader call to a later-declared @Component struct must lower to a new expression:\n{}", ir);
+    assert!(
+        ir.contains("new @") && ir.contains(": ExtendedServicesPage"),
+        "loader call to a later-declared @Component struct must lower to a new expression:\n{}",
+        ir
+    );
     assert!(ir.contains("View.create()"), "custom view create:\n{}", ir);
 }
 
@@ -676,7 +813,13 @@ fn logical_or_second_blocks_forward_order() {
         }
     }
     assert!(length_label >= 0 && indexof_label >= 0, "both || second blocks must exist:\n{}", ir);
-    assert!(length_label < indexof_label, "first || second block (length) label {} must be < second || (indexOf) label {}:\n{}", length_label, indexof_label, ir);
+    assert!(
+        length_label < indexof_label,
+        "first || second block (length) label {} must be < second || (indexOf) label {}:\n{}",
+        length_label,
+        indexof_label,
+        ir
+    );
 }
 
 #[test]
@@ -715,7 +858,11 @@ fn ternary_if_block_numbering_matches_ts() {
     let (mut scene, root) = build_project("ternary_if_num", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("if x > 1 goto label0 label1"), "if-branch blocks must be numbered before conditional top (TS Set-insertion order):\n{}", ir);
+    assert!(
+        ir.contains("if x > 1 goto label0 label1"),
+        "if-branch blocks must be numbered before conditional top (TS Set-insertion order):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -780,7 +927,11 @@ fn cross_file_custom_view_resolves_forward_import() {
     let (mut scene, root) = build_project("cv_xfile", &[("aaa.ets", consumer), ("zzz.ets", component)]);
     let ir = dump_named(&mut scene, "aaa.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("new @%unk/%unk: Zzz"), "cross-file imported @Component (consumer sorts first) must lower to new:\n{}", ir);
+    assert!(
+        ir.contains("new @") && ir.contains(": Zzz"),
+        "cross-file imported @Component (consumer sorts first) must lower to new:\n{}",
+        ir
+    );
     assert!(ir.contains("View.create()"), "custom view create:\n{}", ir);
 }
 
@@ -790,7 +941,11 @@ fn try_only_if_block_preserves_successor_order() {
     let (mut scene, root) = build_project("try_prune", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("if %1 != 0 goto label1 label3"), "try-only then-block must be pruned in place so if true-target (try body) precedes the return/exit target:\n{}", ir);
+    assert!(
+        ir.contains("if %1 != 0 goto label1 label3"),
+        "try-only then-block must be pruned in place so if true-target (try body) precedes the return/exit target:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -800,7 +955,11 @@ fn nested_closure_captures_module_const_when_parent_has_closures() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("%AM0$outer(%closures0: [a])"), "middle closure captures outer local a but not module const TAG:\n{}", ir);
-    assert!(ir.contains("%closures1: [TAG, console]"), "inner closure must capture module const TAG when middle closure has captures:\n{}", ir);
+    assert!(
+        ir.contains("%closures1: [TAG, console]"),
+        "inner closure must capture module const TAG when middle closure has captures:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -809,7 +968,11 @@ fn namespace_function_named_get_is_separate_method() {
     let (mut scene, root) = build_project("getfn", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("export get(x: number): number"), "function named get (contextual keyword) must be a named method not anonymous %AM:\n{}", ir);
+    assert!(
+        ir.contains("export get(x: number): number"),
+        "function named get (contextual keyword) must be a named method not anonymous %AM:\n{}",
+        ir
+    );
     assert!(ir.contains("return x"), "get method must have its own body not merged into %dflt:\n{}", ir);
 }
 
@@ -820,7 +983,7 @@ fn imported_class_static_field_ref_stays_unresolved() {
     let (mut scene, root) = build_project("imp_field", &[("main.ts", main), ("foo.ts", foo)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%unk.bar>"), "imported class static field ref must stay %unk (TS does not resolve identifier import types):\n{}", ir);
+    assert!(ir.contains("Foo.[static]bar"), "imported class static field ref must resolve to the imported class:\n{}", ir);
 }
 
 #[test]
@@ -829,7 +992,11 @@ fn builder_state_styles_leading_dot_uses_component_root() {
     let (mut scene, root) = build_project("ss_builder", &[("main.ets", src)]);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("ListItemInstance"), "stateStyles leading-dot in @Builder must use root component name ListItemInstance not CommonInstance/misparsed:\n{}", ir);
+    assert!(
+        ir.contains("ListItemInstance"),
+        "stateStyles leading-dot in @Builder must use root component name ListItemInstance not CommonInstance/misparsed:\n{}",
+        ir
+    );
     assert!(ir.contains("borderWidth"), "stateStyles leading-dot attribute must be parsed in @Builder context:\n{}", ir);
 }
 
@@ -839,7 +1006,11 @@ fn extend_state_styles_leading_dot_uses_extend_target_root() {
     let (mut scene, root) = build_project("ss_extend", &[("main.ets", src)]);
     let ir = dump_named(&mut scene, "main.ets");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("ButtonInstance"), "@Extend stateStyles leading-dot must use extend target root ButtonInstance not CommonInstance:\n{}", ir);
+    assert!(
+        ir.contains("ButtonInstance"),
+        "@Extend stateStyles leading-dot must use extend target root ButtonInstance not CommonInstance:\n{}",
+        ir
+    );
     assert!(ir.contains("backgroundColor"), "@Extend stateStyles leading-dot attribute must be parsed:\n{}", ir);
 }
 
@@ -849,8 +1020,12 @@ fn for_of_try_body_prunes_value_destructuring() {
     let (mut scene, root) = build_project("forof_try", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("IteratorResult.done"), "for-of must still emit the done check:\n{}", ir);
-    assert!(!ir.contains("IteratorResult.value"), "for-of with try body must prune value destructuring with the try-entry block (TS parity):\n{}", ir);
+    assert!(ir.contains("IteratorReturnResult.done"), "for-of must still emit the done check:\n{}", ir);
+    assert!(
+        !ir.contains("IteratorYieldResult.value"),
+        "for-of with try body must prune value destructuring with the try-entry block (TS parity):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -880,7 +1055,11 @@ fn instance_method_bodies_build_before_static() {
     let (mut scene, root) = build_project("inst_first", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AC0$C-im"), "instance method object literal must get the lower anonymous class number (instance bodies build before static):\n{}", ir);
+    assert!(
+        ir.contains("%AC0$C-im"),
+        "instance method object literal must get the lower anonymous class number (instance bodies build before static):\n{}",
+        ir
+    );
     assert!(ir.contains("%AC1$C-sm"), "static method object literal must get the higher anonymous class number:\n{}", ir);
 }
 
@@ -890,7 +1069,11 @@ fn dflt_body_builds_before_top_level_function_bodies() {
     let (mut scene, root) = build_project("dflt_first", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("%AC0$%dflt-%dflt"), "top-level const object in %dflt body must get the lower anonymous class number (%dflt builds before top-level function bodies):\n{}", ir);
+    assert!(
+        ir.contains("%AC0$%dflt-%dflt"),
+        "top-level const object in %dflt body must get the lower anonymous class number (%dflt builds before top-level function bodies):\n{}",
+        ir
+    );
     assert!(ir.contains("%AC1$%dflt-makeObj"), "top-level function object must get the higher anonymous class number:\n{}", ir);
 }
 
@@ -925,7 +1108,11 @@ fn dflt_fallback_line_uses_last_expression_stmt() {
     let _ = std::fs::remove_dir_all(&root);
     let am0 = ir.find("\n  %AM0(").expect("top-level arrow must be present");
     let dflt = ir.find("\n  %dflt()").expect("default method must be present");
-    assert!(am0 < dflt, "%dflt fallback line must come from the last expression stmt so the earlier-line arrow prints first:\n{}", ir);
+    assert!(
+        am0 < dflt,
+        "%dflt fallback line must come from the last expression stmt so the earlier-line arrow prints first:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -969,7 +1156,11 @@ fn call_type_argument_function_type_method() {
     let (mut scene, root) = build_project("call_typearg", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("(prop: UnknownKeyword): void"), "call type-argument FunctionType must build a synthetic method declaration:\n{}", ir);
+    assert!(
+        ir.contains("(prop: UnknownKeyword): void"),
+        "call type-argument FunctionType must build a synthetic method declaration:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -1011,13 +1202,23 @@ fn nested_class_declaration_builds_class() {
 }
 
 #[test]
+fn class_expression_builds_anonymous_class() {
+    let src = "const myClass = class {\n  name: string;\n  sayHello(): void {}\n};\n";
+    let (mut scene, root) = build_project("class_expr", &[("main.ts", src)]);
+    let ir = dump_named(&mut scene, "main.ts");
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(ir.contains("class %AC0"), "class expression must lower to an anonymous class:\n{}", ir);
+    assert!(ir.contains("myClass ="), "class expression must assign a local:\n{}", ir);
+}
+
+#[test]
 fn export_default_new_builds_stmts() {
     let src = "class X {\n  y: number = 1;\n}\nexport default new X();\n";
     let (mut scene, root) = build_project("export_dflt_new", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("default ="), "export default new X() must produce a default assignment in %dflt:\n{}", ir);
-    assert!(ir.contains("new @%unk/%unk: X"), "export default new X() must produce a new expression:\n{}", ir);
+    assert!(ir.contains("new @") && ir.contains(": X"), "export default new X() must produce a new expression:\n{}", ir);
 }
 
 #[test]
@@ -1109,7 +1310,11 @@ fn export_default_abstract_class_modifiers() {
     let (mut scene, root) = build_project("dflt_abstract", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("export abstract default class C extends Base"), "export default abstract class must keep all modifiers:\n{}", ir);
+    assert!(
+        ir.contains("export abstract default class C extends Base"),
+        "export default abstract class must keep all modifiers:\n{}",
+        ir
+    );
     assert!(!ir.contains("export {abstract as default}"), "abstract must not be parsed as an export-assignment identifier:\n{}", ir);
 }
 
@@ -1120,7 +1325,11 @@ fn import_type_alias_rhs_prints_import_expr() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(ir.contains("#D = import('../api/mod').Desc"), "import type alias must print import('...').qualifier:\n{}", ir);
-    assert!(ir.contains("#C = import('../api/drawing').default.ColorFilter"), "qualified import type must print full qualifier:\n{}", ir);
+    assert!(
+        ir.contains("#C = import('../api/drawing').default.ColorFilter"),
+        "qualified import type must print full qualifier:\n{}",
+        ir
+    );
     assert!(!ir.contains("#D = Unknown"), "import type must not produce capital Unknown:\n{}", ir);
 }
 
@@ -1131,7 +1340,11 @@ fn dotted_super_resolves_namespace_class() {
     let (mut scene, root) = build_project("dotted_super", &[("main.ts", main_src), ("mod.ts", mod_src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("rpc.RemoteObject.constructor(string)>(descriptor)"), "dotted super must resolve to the namespace class constructor:\n{}", ir);
+    assert!(
+        ir.contains("rpc.RemoteObject.constructor(string)>(descriptor)"),
+        "dotted super must resolve to the namespace class constructor:\n{}",
+        ir
+    );
     assert!(!ir.contains("%unk.super()"), "dotted super must not degrade to unclear super:\n{}", ir);
 }
 

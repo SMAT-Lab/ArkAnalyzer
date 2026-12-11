@@ -1,1 +1,74 @@
-//! Source text and AST conversion helpers.
+use arkanalyzer::Scene;
+use napi_derive::napi;
+
+use crate::convert::position::{PositionDto, full_position_to_dto};
+
+#[napi(object)]
+pub struct ImportDto {
+    pub name: String,
+    pub origin_name: String,
+    pub from: Option<String>,
+    pub is_default: bool,
+    pub is_namespace: bool,
+    pub kind: String,
+    pub position: PositionDto,
+}
+
+#[napi(object)]
+pub struct ExportDto {
+    pub name: String,
+    pub origin_name: String,
+    pub from: Option<String>,
+    pub export_type: u32,
+    pub is_default: bool,
+    pub modifiers: u32,
+    pub position: PositionDto,
+}
+
+#[napi(object)]
+pub struct DiagnosticDto {
+    pub file_path: String,
+    pub start: u32,
+    pub end: u32,
+    pub code: String,
+    pub message: String,
+}
+
+pub fn import_dto(reg: &arkanalyzer::common::registry::Registry, info: &arkanalyzer::model::ark_import::ImportInfo) -> ImportDto {
+    let _ = reg;
+    ImportDto {
+        name: info.get_import_clause_name().to_string(),
+        origin_name: info.get_origin_name(),
+        from: info.get_from().map(|value| value.to_string()),
+        is_default: info.is_default(),
+        is_namespace: info.get_import_type_tag() == arkanalyzer::model::ark_import::import_type::NAMESPACE_IMPORT,
+        kind: info.get_import_type().to_string(),
+        position: full_position_to_dto(Some(&info.origin_full_position)),
+    }
+}
+
+pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo) -> ExportDto {
+    ExportDto {
+        name: info.get_export_clause_name().to_string(),
+        origin_name: info.get_origin_name(),
+        from: info.get_from().map(|value| value.to_string()),
+        export_type: info.get_export_clause_type(),
+        is_default: info.is_default(),
+        modifiers: info.base.get_modifiers(),
+        position: full_position_to_dto(Some(&info.get_origin_full_position())),
+    }
+}
+
+pub fn diagnostics_dto(scene: &Scene) -> Vec<DiagnosticDto> {
+    scene
+        .parse_diagnostics
+        .iter()
+        .map(|diagnostic| DiagnosticDto {
+            file_path: diagnostic.file_path.clone(),
+            start: diagnostic.start,
+            end: diagnostic.end,
+            code: diagnostic.code.clone(),
+            message: diagnostic.message.clone(),
+        })
+        .collect()
+}

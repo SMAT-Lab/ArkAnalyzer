@@ -158,7 +158,6 @@ impl Scanner {
                     is_previous_token_separator = true;
                     result.push_str(&substring(&self.text, start, self.pos));
                 } else if is_previous_token_separator {
-                } else {
                 }
                 self.pos += 1;
                 start = self.pos;
@@ -263,7 +262,6 @@ impl Scanner {
                     allow_separator = false;
                     is_previous_token_separator = true;
                 } else if is_previous_token_separator {
-                } else {
                 }
                 self.pos += 1;
                 continue;
@@ -286,11 +284,7 @@ impl Scanner {
 
     fn scan_exact_number_of_hex_digits(&mut self, count: usize, can_have_separators: bool) -> i64 {
         let s = self.scan_hex_digits(count, false, can_have_separators);
-        if s.is_empty() {
-            -1
-        } else {
-            i64::from_str_radix(&s, 16).unwrap_or(-1)
-        }
+        if s.is_empty() { -1 } else { i64::from_str_radix(&s, 16).unwrap_or(-1) }
     }
 
     fn scan_minimum_number_of_hex_digits(&mut self, count: usize, can_have_separators: bool) -> String {
@@ -430,7 +424,11 @@ impl Scanner {
                     if is_tagged_template {
                         let save_pos = self.pos;
                         let escaped_value_string = self.scan_minimum_number_of_hex_digits(1, false);
-                        let escaped_value = if escaped_value_string.is_empty() { -1 } else { i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1) };
+                        let escaped_value = if escaped_value_string.is_empty() {
+                            -1
+                        } else {
+                            i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1)
+                        };
                         if !is_code_point(escaped_value as i32) || self.cc(self.pos) != 125 {
                             self.token_flags |= 2048;
                             return substring(&self.text, start, self.pos);
@@ -470,20 +468,18 @@ impl Scanner {
 
     fn scan_hexadecimal_escape(&mut self, num_digits: usize) -> String {
         let escaped_value = self.scan_exact_number_of_hex_digits(num_digits, false);
-        if escaped_value >= 0 {
-            utf16_encode_as_string(escaped_value as u32)
-        } else {
-            String::new()
-        }
+        if escaped_value >= 0 { utf16_encode_as_string(escaped_value as u32) } else { String::new() }
     }
 
     fn scan_extended_unicode_escape(&mut self) -> String {
         let escaped_value_string = self.scan_minimum_number_of_hex_digits(1, false);
-        let escaped_value = if escaped_value_string.is_empty() { -1 } else { i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1) };
+        let escaped_value = if escaped_value_string.is_empty() {
+            -1
+        } else {
+            i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1)
+        };
         let mut is_invalid = false;
-        if escaped_value < 0 {
-            is_invalid = true;
-        } else if escaped_value > 1114111 {
+        if !(0..=1114111).contains(&escaped_value) {
             is_invalid = true;
         }
         if self.pos >= self.end {
@@ -515,7 +511,11 @@ impl Scanner {
             let start = self.pos;
             self.pos += 3;
             let escaped_value_string = self.scan_minimum_number_of_hex_digits(1, false);
-            let escaped_value = if escaped_value_string.is_empty() { -1 } else { i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1) };
+            let escaped_value = if escaped_value_string.is_empty() {
+                -1
+            } else {
+                i64::from_str_radix(&escaped_value_string, 16).unwrap_or(-1)
+            };
             self.pos = start;
             return escaped_value;
         }
@@ -585,7 +585,6 @@ impl Scanner {
                     separator_allowed = false;
                     is_previous_token_separator = true;
                 } else if is_previous_token_separator {
-                } else {
                 }
                 self.pos += 1;
                 continue;
@@ -909,7 +908,7 @@ impl Scanner {
                     self.token_value = value;
                     return self.token;
                 }
-                49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 => {
+                49..=57 => {
                     let (typ, value) = self.scan_number();
                     self.token = typ;
                     self.token_value = value;
@@ -1560,23 +1559,20 @@ impl Scanner {
         let trimmed = text_slice.trim_start();
         let kind = get_directive_from_comment(trimmed, single_line);
         if let Some(k) = kind {
-            self.comment_directives.push(CommentDirective { range_pos: line_start, range_end: self.pos, kind: k });
+            self.comment_directives.push(CommentDirective {
+                range_pos: line_start,
+                range_end: self.pos,
+                kind: k,
+            });
         }
     }
 }
 
 fn get_directive_from_comment(text: &str, single_line: bool) -> Option<u8> {
     let rest = if single_line {
-        if let Some(r) = text.strip_prefix("///") {
-            r
-        } else if let Some(r) = text.strip_prefix("//") {
-            r
-        } else {
-            return None;
-        }
+        if let Some(r) = text.strip_prefix("///") { r } else { text.strip_prefix("//")? }
     } else {
-        let t = text.trim_start_matches(|c| c == '/' || c == '*');
-        t
+        text.trim_start_matches(['/', '*'])
     };
     let rest = rest.trim_start();
     if rest.starts_with("@ts-expect-error") {
