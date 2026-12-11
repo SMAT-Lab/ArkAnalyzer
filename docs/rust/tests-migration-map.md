@@ -42,8 +42,8 @@
 | TS 测试 | Rust 目标 | 状态 |
 |---|---|---|
 | `GetAllFiles.test.ts` | `utils::get_all_files::get_all_files` | ✅ 已迁移（`tests/get_all_files.rs`） |
-| `TempSignatureCanonicalizer.test.ts` | `common::temp_signature_canonicalizer` | 可迁移（API 同名） |
-| `Canonicalizer.test.ts` | `common::signature_canonicalizer::SignatureModelCanonicalizer` | 可迁移（字段/方法需对照） |
+| `TempSignatureCanonicalizer.test.ts` | `common::temp_signature_canonicalizer` | ✅ 已迁移（`tests/temp_signature_canonicalizer.rs`，7 例） |
+| `Canonicalizer.test.ts` | `common::signature_canonicalizer::SignatureModelCanonicalizer` | 下一个单元（字段/方法需对照） |
 | `core/base/Decorator.test.ts` | `base::decorator::Decorator` | 可迁移 |
 | `Json5Parser.test.ts` | `core::json5::parse_json5` | 部分可迁移（`fetchDependenciesFromFile` 无对应，用 `parse_json5` + 文件读取） |
 | `core/common/StringUtils.test.ts` | `line_starts` / position 工具 | 部分可迁移（`buildLineStarts` 属内部函数，需用 `scene` 侧 API 断言） |
@@ -69,6 +69,18 @@ PrinterBuilder 4           ContextType 4
 ```
 
 解读：缺失集中在 **TS 侧具体类名**（`ArkXxxStmt` 家族、`SourceXxxPrinter`、`PrinterBuilder`）与 **尚未移植的子系统**（PTA 的 `Pag`/`PointerAnalysis`、`CallGraphBuilder`、`ModuleDepthLevel`）。Rust 侧对应实现是不同形态（`StmtKind` 枚举、`save::*` 函数、`graph::call_graph`），因此这些测试**不能逐字迁移**，只能按 Rust API 重写断言。
+
+## 5.1 已迁移单元的行为差异记录
+
+`TempSignatureCanonicalizer` 迁移时确认的差异（Rust 与 TS 语义不同，测试按 Rust 语义断言）：
+
+| 行为 | TS | Rust |
+|---|---|---|
+| 同值不同实例 `register` | 不同 ID | 不同 ID（一致） |
+| **同一实例重复** `register` | 幂等，返回同一 ID | **每次分配新 ID**（临时空间只做实例索引，不做值去重） |
+| 查询既有 ID | `getExistingTempId`（-1 表示没有） | 无此方法，只有 `get` / `get_replacement` |
+| 统计 | `getStats()` 返回五元组 | 分散为 `live_count` / `total_registered` / `retired_count` |
+| 越界查询 | `get(-1)` 返回 undefined | `usize` 参数，无负值；越界返回 `None` |
 
 ## 6. 推进策略
 
