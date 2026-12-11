@@ -54,7 +54,14 @@
 | `ImportCircularDependency.test.ts` | `Scene` + 循环导入 | ✅ 已迁移（`tests/circular_import.rs`，4 例；整目录构建替代按文件集构建） |
 | `Promise.test.ts` / `ViewTreeRecursion.test.ts` / `logger.test.ts` | 无直接对应（Promise/日志为 JS 语义） | **不迁移**，改由 Rust 侧等价能力单独覆盖 |
 
-### 4.1 明确不迁移的单元与理由
+### 4.1 第二波及之后已迁移
+
+| TS 测试 | Rust 测试 | 用例数 | 说明 |
+|---|---|---|---|
+| `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 3 | 装饰器/修饰符增删（经 `base`）、`is_static`、签名与类别设置；TS 的 `getCode`/位置断言待 Rust 暴露源码 getter 后再补 |
+| `core/model/ArkImport.test.ts` | `tests/ark_import.rs` | 4 | 结构断言（clause/from/import 类型/default/重命名）；TS 的三种位置断言 Rust 侧尚无对应 getter |
+
+### 4.2 明确不迁移的单元与理由
 
 | TS 测试 | 不迁移理由 |
 |---|---|
