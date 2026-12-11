@@ -34,6 +34,7 @@ pub struct Scene {
     pub modules: Vec<crate::model::ark_module::ArkModule>,
     pub module_path_to_id: std::collections::HashMap<String, i32>,
     pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
+    pub unhandled_file_paths: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -70,6 +71,7 @@ impl Scene {
             modules: Vec::new(),
             module_path_to_id: std::collections::HashMap::new(),
             module_dep_graph: None,
+            unhandled_file_paths: Vec::new(),
         }
     }
 
@@ -97,6 +99,7 @@ impl Scene {
                 if strict {
                     return Err(error);
                 }
+                self.unhandled_file_paths.push(project_file.to_string());
             }
         }
         self.lower_closures();
@@ -987,6 +990,14 @@ impl Scene {
         method.set_body(body);
         method.captured_globals = globals;
         self.registry.register_method(default_method_sig_id, method);
+    }
+
+    pub fn get_unhandled_file_paths(&self) -> &[String] {
+        &self.unhandled_file_paths
+    }
+
+    pub fn unhandled_file_count(&self) -> usize {
+        self.unhandled_file_paths.len()
     }
 
     pub fn get_file(&self, id: i32) -> Option<ArkFile> {

@@ -123,6 +123,13 @@ impl ArkClass {
         self.get_signature(reg).class_name.clone()
     }
 
+    pub fn get_language(&self, reg: &Registry) -> i32 {
+        reg.file_sig_canonicalizer
+            .get_model(self.declaring_file_id.max(0) as usize)
+            .map(|file| file.get_language())
+            .unwrap_or(-1)
+    }
+
     pub fn is_default_ark_class(&self, reg: &Registry) -> bool {
         self.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME
     }

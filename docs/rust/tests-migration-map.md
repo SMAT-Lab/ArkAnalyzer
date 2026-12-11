@@ -61,12 +61,22 @@
 | `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 4 | 装饰器/修饰符增删、`is_static`、签名与类别，**位置与源码断言与 TS 期望一致**（`f` 字段 213:5-215:7，源码按位置切片） |
 | `core/model/ArkImport.test.ts` | `tests/ark_import.rs` | 6 | 结构断言 + 位置断言：`get_origin_full_position`、`get_item_origin_full_position`、`get_origin_ts_position`（`cc` 的 16:1-16:29 / 16:10-16:12 与 TS 期望一致） |
 
+| `core/model/ArkFileTest.test.ts` | `tests/ark_file.rs` | 5 | 未处理文件、工程文件顺序、模型语言继承、ArkTS1.1/1.2/TS 三种语言标签、文件源码首尾；差异见 §4.4 |
+
 ### 4.2 本轮补齐的产品 getter（A6 缺口）
 
 | 类型 | 新增 |
 |---|---|
 | `ArkField` | `get_code()`、`set_source_code()`（`origin_full_position` 原已存在） |
 | `ImportInfo` | `get_origin_full_position()`、`get_item_origin_full_position()`、`get_origin_ts_position()`（无 item 位置时回退到整体位置）、`get_source_code()` |
+
+### 4.4 ArkFile 迁移中的行为差异
+
+| 行为 | TS | Rust |
+|---|---|---|
+| 未处理文件 | `CompilationErrorFile.ts` 记为 unhandled | 宽容解析下能构建成功，`unhandled` 为空；已实现 `Scene::get_unhandled_file_paths()` 记录真正失败的文件 |
+| 语言判定 | `.ets` 依次判 ARKTS1_1 / ARKTS1_2 | 一致（`.ets` 文件分别得到 1 和 2），`.ts` 得到 0 |
+| 语言 getter 位置 | 文件/类/字段/方法/命名空间/导入/导出都有 | 已补文件、类、字段、方法；命名空间/导入/导出仍缺 |
 
 ### 4.3 明确不迁移的单元与理由
 

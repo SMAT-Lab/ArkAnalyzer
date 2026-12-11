@@ -79,6 +79,13 @@ impl ArkField {
     pub fn get_name(&self, reg: &Registry) -> String {
         self.get_signature(reg).field_name.clone()
     }
+
+    pub fn get_language(&self, reg: &Registry) -> i32 {
+        reg.class_sig_canonicalizer
+            .get_model(self.declaring_class_id.max(0) as usize)
+            .map(|class| class.get_language(reg))
+            .unwrap_or(-1)
+    }
     pub fn get_type_id(&self, reg: &Registry) -> u32 {
         self.get_signature(reg).type_id
     }

@@ -85,6 +85,13 @@ impl ArkMethod {
         self.get_signature(reg).map(|s| s.method_sub_signature.method_name.clone()).unwrap_or_default()
     }
 
+    pub fn get_language(&self, reg: &Registry) -> i32 {
+        reg.class_sig_canonicalizer
+            .get_model(self.declaring_class_id.max(0) as usize)
+            .map(|class| class.get_language(reg))
+            .unwrap_or(-1)
+    }
+
     pub fn get_return_type_id(&self, reg: &Registry) -> u32 {
         self.get_signature(reg).map(|s| s.method_sub_signature.return_type_id).unwrap_or(0)
     }
