@@ -455,11 +455,11 @@ export class ArkValueTransformer {
     }
 
     private setFieldInitializerWithPosition(field: ArkField, fieldInitStmts: Stmt[], initValue: Value): void {
-        const originFirst = field.getOriginFirstPacked() ?? FullPosition.DEFAULT.getFirstPacked();
-        const originLast = field.getOriginLastPacked() ?? FullPosition.DEFAULT.getLastPacked();
+        const originFirst = field.getStartPositionPacked() ?? FullPosition.DEFAULT.getFirstPacked();
+        const originLast = field.getEndPositionPacked() ?? FullPosition.DEFAULT.getLastPacked();
         for (const initStmt of fieldInitStmts) {
-            if (initStmt.getOriginFirstPacked() === undefined) {
-                initStmt.setOriginPositionPacked(originFirst, originLast);
+            if (initStmt.getStartPositionPacked() === undefined) {
+                initStmt.setOriginFullPositionPacked(originFirst, originLast);
             }
         }
         field.setInitializer(fieldInitStmts);
@@ -1037,8 +1037,8 @@ export class ArkValueTransformer {
     ): void {
         const nameNode: ts.Node = this.getCallNameNode(calleeNode);
         invoke.setInvokePositionPacked(
-            FullPosition.getStartPackedFromNode(nameNode, this.sourceFile),
-            FullPosition.getEndPackedFromNode(callExpression, this.sourceFile)
+            FullPosition.buildStartPackedFromNode(nameNode, this.sourceFile),
+            FullPosition.buildEndPackedFromNode(callExpression, this.sourceFile)
         );
     }
 

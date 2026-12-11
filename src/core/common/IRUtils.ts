@@ -29,8 +29,6 @@ import { ArkMetadataBuilder } from '../model/builder/ArkMetadataBuilder';
 import { ClearArrayAfter, ClearArrayBefore } from '../../utils/HighPerfUtils/ContainerUtils';
 
 const operandCountScratch: Value[] = [];
-const DEFAULT_POSITION_FIRST = FullPosition.DEFAULT.getFirstPacked();
-const DEFAULT_POSITION_LAST = FullPosition.DEFAULT.getLastPacked();
 
 export class IRUtils {
     public static moreThanOneAddress(value: Value): boolean {
@@ -95,9 +93,21 @@ export class IRUtils {
 
     @ClearArrayAfter(operandCountScratch)
     public static adjustOperandOriginalPositions(stmt: Stmt, oldValue: Value, newValue: Value): void {
+        const splice = IRUtils.computeOperandPositionSplice(stmt, oldValue, newValue);
+        if (splice === undefined) {
+            return;
+        }
+        IRUtils.applyOperandPositionSplice(stmt, splice.spliceStart, splice.deleteWordCount, splice.insertPositionCount);
+    }
+
+    private static computeOperandPositionSplice(
+        stmt: Stmt,
+        oldValue: Value,
+        newValue: Value
+    ): { spliceStart: number; deleteWordCount: number; insertPositionCount: number } | undefined {
         const wordCount = stmt.getOperandPositionsPackedWordCount();
         if (wordCount < 0) {
-            return;
+            return undefined;
         }
         const operandOriginalPositionSize = wordCount >> 1;
         const defUseSize = IRUtils.defUseCount(stmt);
@@ -141,9 +151,12 @@ export class IRUtils {
         }
 
         if (spliceStart < 0 || (deleteWordCount <= 0 && insertPositionCount <= 0)) {
-            return;
+            return undefined;
         }
+        return { spliceStart, deleteWordCount, insertPositionCount };
+    }
 
+    private static applyOperandPositionSplice(stmt: Stmt, spliceStart: number, deleteWordCount: number, insertPositionCount: number): void {
         if (stmt.trySpliceOperandPositionsPackedInPool(spliceStart, deleteWordCount, insertPositionCount * 2)) {
             return;
         }
@@ -164,7 +177,7 @@ export class IRUtils {
     public static generateDefaultPositionsPacked(count: number): number[] {
         const packed: number[] = [];
         for (let i = 0; i < count; i++) {
-            packed.push(DEFAULT_POSITION_FIRST, DEFAULT_POSITION_LAST);
+            packed.push(...FullPosition.DEFAULT_PACKED);
         }
         return packed;
     }

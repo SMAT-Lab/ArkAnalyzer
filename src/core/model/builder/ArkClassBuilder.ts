@@ -524,7 +524,7 @@ function buildParameterProperty2ArkField(params: ts.NodeArray<ParameterDeclarati
         let field = new ArkField(cls.getClassSigID());
 
         field.setCategory(FieldCategory.PARAMETER_PROPERTY);
-        field.setOriginPositionPacked(FullPosition.getStartPackedFromNode(parameter, sourceFile), FullPosition.getEndPackedFromNode(parameter, sourceFile));
+        field.setOriginPositionPacked(FullPosition.buildStartPackedFromNode(parameter, sourceFile), FullPosition.buildEndPackedFromNode(parameter, sourceFile));
 
         let fieldTypeID: number;
         if (parameter.type) {
@@ -555,8 +555,8 @@ function buildStaticBlocksForClass(clsNode: ClassLikeNodeWithMethod, cls: ArkCla
             const staticBlockMethod = new ArkMethod(cls.getClassSigID(), methodSignature);
             staticBlockMethod.setIsGeneratedFlag(true);
             staticBlockMethod.setImplOriginPositionPacked(
-                FullPosition.getStartPackedFromNode(member, sourceFile),
-                FullPosition.getEndPackedFromNode(member, sourceFile)
+                FullPosition.buildStartPackedFromNode(member, sourceFile),
+                FullPosition.buildEndPackedFromNode(member, sourceFile)
             );
 
             let bodyBuilder = new BodyBuilder(staticBlockMethod.getSignature(), member, staticBlockMethod, sourceFile);
@@ -660,16 +660,16 @@ function createEnumInitValue(field: ArkField, enumFieldInfo: { lastFieldName: st
 }
 
 function setFieldInitPositionInfo(field: ArkField, stmts: Stmt[], initValue: Value): void {
-    const originFirst = field.getOriginFirstPacked() ?? FullPosition.DEFAULT.getFirstPacked();
-    const originLast = field.getOriginLastPacked() ?? FullPosition.DEFAULT.getLastPacked();
+    const originFirst = field.getStartPositionPacked() ?? FullPosition.DEFAULT.getFirstPacked();
+    const originLast = field.getEndPositionPacked() ?? FullPosition.DEFAULT.getLastPacked();
     const fieldInitStmts: Stmt[] = [];
     for (const stmt of stmts) {
         if (stmt instanceof DummyStmt) {
             stmt.block?.remove(stmt);
             continue;
         }
-        if (stmt.getOriginFirstPacked() === undefined) {
-            stmt.setOriginPositionPacked(originFirst, originLast);
+        if (stmt.getStartPositionPacked() === undefined) {
+            stmt.setOriginFullPositionPacked(originFirst, originLast);
         }
         fieldInitStmts.push(stmt);
     }

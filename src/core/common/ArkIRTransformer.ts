@@ -865,16 +865,16 @@ export class ArkIRTransformer {
         let first: LineCol | undefined;
         let last: LineCol | undefined;
         for (const stmt of stmts) {
-            if (stmt.getOriginFirstPacked() !== undefined) {
+            if (stmt.getStartPositionPacked() !== undefined) {
                 continue;
             }
             if (first === undefined) {
-                first = FullPosition.getStartPackedFromNode(node, this.sourceFile);
+                first = FullPosition.buildStartPackedFromNode(node, this.sourceFile);
             }
             if (last === undefined) {
-                last = FullPosition.getEndPackedFromNode(node, this.sourceFile);
+                last = FullPosition.buildEndPackedFromNode(node, this.sourceFile);
             }
-            stmt.setOriginPositionPacked(first, last);
+            stmt.setOriginFullPositionPacked(first, last);
         }
     }
 

@@ -102,9 +102,9 @@ export interface heritageClassWithInfo {
 export class ArkClass extends ArkBaseModel implements ArkExport {
     private sourceCode?: string;
     /** Packed line/col word of the class start. Undefined when automatically generated. */
-    private originFirstPacked?: LineCol;
+    private startPosPacked?: LineCol;
     /** Packed line/col word of the class end. */
-    private originLastPacked?: LineCol;
+    private endPosPacked?: LineCol;
 
     /** @internal Formal FileSigID for the declaring file. -1 = not yet interned. */
     private declaringFileID: number = -1;
@@ -190,8 +190,8 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     constructor(declaringFileID: number, declaringNamespaceSigID?: number, classSig?: ClassSignature);
     constructor(declaringFileID?: number, declaringNamespaceSigID?: number, classSig?: ClassSignature) {
         super();
-        this.originFirstPacked = undefined;
-        this.originLastPacked = undefined;
+        this.startPosPacked = undefined;
+        this.endPosPacked = undefined;
         if (declaringFileID !== undefined) {
             this.declaringFileID = declaringFileID;
         }
@@ -246,12 +246,12 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      *          is an automatically generated default class during IR construction.
      */
     public getOriginFullPosition(): FullPosition | undefined {
-        const first = this.originFirstPacked;
-        const last = this.originLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
             return undefined;
         }
-        return FullPosition.fromPacked(first, last);
+        return FullPosition.fromPacked(start, end);
     }
 
     /**
@@ -259,14 +259,14 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * @param position - The full position in the source code to set.
      */
     public setOriginFullPosition(position: FullPosition): void {
-        this.originFirstPacked = position.getFirstPacked();
-        this.originLastPacked = position.getLastPacked();
+        this.startPosPacked = position.getFirstPacked();
+        this.endPosPacked = position.getLastPacked();
     }
 
     /** @internal Sets the origin span from raw packed line/col words. */
-    public setOriginPositionPacked(first: LineCol, last: LineCol): void {
-        this.originFirstPacked = first;
-        this.originLastPacked = last;
+    public setOriginPositionPacked(start: LineCol, end: LineCol): void {
+        this.startPosPacked = start;
+        this.endPosPacked = end;
     }
 
     /**
@@ -275,10 +275,10 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      *          is an automatically generated default class during IR construction.
      */
     public getLine(): number {
-        if (this.originFirstPacked === undefined) {
+        if (this.startPosPacked === undefined) {
             return INVALID_LINE;
         }
-        return getLineNo(this.originFirstPacked);
+        return getLineNo(this.startPosPacked);
     }
 
     /**
@@ -286,11 +286,11 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * @param line - The line number in the source code to set.
      */
     public setLine(line: number): void {
-        const first = this.originFirstPacked;
-        if (first === undefined) {
+        const start = this.startPosPacked;
+        if (start === undefined) {
             return;
         }
-        this.originFirstPacked = setLineCol(line, getColNo(first));
+        this.startPosPacked = setLineCol(line, getColNo(start));
     }
 
     /**
@@ -299,10 +299,10 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      *          is an automatically generated default class during IR construction.
      */
     public getColumn(): number {
-        if (this.originFirstPacked === undefined) {
+        if (this.startPosPacked === undefined) {
             return INVALID_LINE;
         }
-        return getColNo(this.originFirstPacked);
+        return getColNo(this.startPosPacked);
     }
 
     /**
@@ -310,11 +310,11 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * @param column - The column number in the source code to set.
      */
     public setColumn(column: number): void {
-        const first = this.originFirstPacked;
-        if (first === undefined) {
+        const start = this.startPosPacked;
+        if (start === undefined) {
             return;
         }
-        this.originFirstPacked = setLineCol(getLineNo(first), column);
+        this.startPosPacked = setLineCol(getLineNo(start), column);
     }
 
     public getCategory(): ClassCategory {

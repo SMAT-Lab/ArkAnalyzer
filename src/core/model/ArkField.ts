@@ -62,9 +62,9 @@ export class ArkField extends ArkBaseModel {
     private fieldSigID: number = -1;
 
     /** Packed line/col word of the field start. */
-    private originFirstPacked?: LineCol;
+    private startPosPacked?: LineCol;
     /** Packed line/col word of the field end. */
-    private originLastPacked?: LineCol;
+    private endPosPacked?: LineCol;
     private sourceCode?: string;
 
     private initializer?: Stmt[] | Stmt;
@@ -85,8 +85,8 @@ export class ArkField extends ArkBaseModel {
     constructor(declaringClassID: number, fieldSig?: FieldSignature);
     constructor(declaringClassID?: number, fieldSig?: FieldSignature) {
         super();
-        this.originFirstPacked = undefined;
-        this.originLastPacked = undefined;
+        this.startPosPacked = undefined;
+        this.endPosPacked = undefined;
         this.initializer = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
@@ -291,8 +291,8 @@ export class ArkField extends ArkBaseModel {
      */
     public setOriginPosition(position: LineColPosition): void {
         const packed = setLineCol(position.getLineNo(), position.getColNo());
-        this.originFirstPacked = packed;
-        this.originLastPacked = packed;
+        this.startPosPacked = packed;
+        this.endPosPacked = packed;
     }
 
     /**
@@ -300,10 +300,10 @@ export class ArkField extends ArkBaseModel {
      * @returns The original position of the field at source code.
      */
     public getOriginPosition(): LineColPosition {
-        if (this.originFirstPacked === undefined) {
+        if (this.startPosPacked === undefined) {
             return LineColPosition.DEFAULT;
         }
-        return new LineColPosition(getLineNo(this.originFirstPacked), getColNo(this.originFirstPacked));
+        return new LineColPosition(getLineNo(this.startPosPacked), getColNo(this.startPosPacked));
     }
 
     /**
@@ -311,8 +311,8 @@ export class ArkField extends ArkBaseModel {
      * @param position - The full position in the source code to set.
      */
     public setOriginFullPosition(position: FullPosition): void {
-        this.originFirstPacked = position.getFirstPacked();
-        this.originLastPacked = position.getLastPacked();
+        this.startPosPacked = position.getFirstPacked();
+        this.endPosPacked = position.getLastPacked();
     }
 
     /**
@@ -320,28 +320,28 @@ export class ArkField extends ArkBaseModel {
      * @returns The full position of this field in the source code.
      */
     public getOriginFullPosition(): FullPosition {
-        const first = this.originFirstPacked;
-        const last = this.originLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
             return FullPosition.DEFAULT;
         }
-        return FullPosition.fromPacked(first, last);
+        return FullPosition.fromPacked(start, end);
     }
 
     /** @internal Raw packed line/col word of the field start. */
-    public getOriginFirstPacked(): LineCol | undefined {
-        return this.originFirstPacked;
+    public getStartPositionPacked(): LineCol | undefined {
+        return this.startPosPacked;
     }
 
     /** @internal Raw packed line/col word of the field end. */
-    public getOriginLastPacked(): LineCol | undefined {
-        return this.originLastPacked;
+    public getEndPositionPacked(): LineCol | undefined {
+        return this.endPosPacked;
     }
 
     /** @internal Sets the origin span from raw packed line/col words. */
-    public setOriginPositionPacked(first: LineCol, last: LineCol): void {
-        this.originFirstPacked = first;
-        this.originLastPacked = last;
+    public setOriginPositionPacked(start: LineCol, end: LineCol): void {
+        this.startPosPacked = start;
+        this.endPosPacked = end;
     }
 
     public validate(): ArkError {

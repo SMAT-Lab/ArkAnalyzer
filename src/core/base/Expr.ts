@@ -106,16 +106,16 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
     private instantiatedTypeID?: number;
     private spreadFlags?: boolean[]; // flags to indicate whether the argument is spread, which is undefined  when no spread argument exists.
     /** Packed line/col word of the invoke span start. Undefined when automatically generated. */
-    private invokeFirstPacked?: LineCol;
+    private startPosPacked?: LineCol;
     /** Packed line/col word of the invoke span end. */
-    private invokeLastPacked?: LineCol;
+    private endPosPacked?: LineCol;
 
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypes?: Type[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericTypeIDs?: number[], spreadFlags?: boolean[]);
     constructor(methodSignature: MethodSignature, args: Value[], realGenericArgs?: Type[] | number[], spreadFlags?: boolean[]) {
         super();
-        this.invokeFirstPacked = undefined;
-        this.invokeLastPacked = undefined;
+        this.startPosPacked = undefined;
+        this.endPosPacked = undefined;
         if (args.length === 0) {
             this.args = EMPTY_VALUES;
         } else if (args.length === 1) {
@@ -163,28 +163,28 @@ export abstract class AbstractInvokeExpr extends AbstractExpr {
      * or undefined when this invoke was synthesized during IR construction.
      */
     public getInvokeFullPosition(): FullPosition | undefined {
-        const first = this.invokeFirstPacked;
-        const last = this.invokeLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
             return undefined;
         }
-        return FullPosition.fromPacked(first, last);
+        return FullPosition.fromPacked(start, end);
     }
 
     /** @internal Raw packed line/col word of the invoke span start. */
-    public getInvokeFirstPacked(): LineCol | undefined {
-        return this.invokeFirstPacked;
+    public getStartPositionPacked(): LineCol | undefined {
+        return this.startPosPacked;
     }
 
     /** @internal Raw packed line/col word of the invoke span end. */
-    public getInvokeLastPacked(): LineCol | undefined {
-        return this.invokeLastPacked;
+    public getEndPositionPacked(): LineCol | undefined {
+        return this.endPosPacked;
     }
 
     /** @internal Sets the invoke span from raw packed line/col words. */
-    public setInvokePositionPacked(first: LineCol, last: LineCol): void {
-        this.invokeFirstPacked = first;
-        this.invokeLastPacked = last;
+    public setInvokePositionPacked(start: LineCol, end: LineCol): void {
+        this.startPosPacked = start;
+        this.endPosPacked = end;
     }
 
     /** @deprecated Use {@link setInvokePositionPacked} instead. */

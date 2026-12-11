@@ -78,9 +78,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     private localClassSigIDs?: Map<string, number>;
 
     /** Packed line/col word of the method implementation start. Undefined when the method has no implementation. */
-    private implOriginFirstPacked?: LineCol;
+    private implStartPosPacked?: LineCol;
     /** Packed line/col word of the method implementation end. */
-    private implOriginLastPacked?: LineCol;
+    private implEndPosPacked?: LineCol;
     /** The full positions of the method declarations (for interface/abstract methods with separate declarations). */
     private declareOriginFullPositions?: FullPosition[];
 
@@ -129,8 +129,8 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     ) {
         super();
         this.body = undefined;
-        this.implOriginFirstPacked = undefined;
-        this.implOriginLastPacked = undefined;
+        this.implStartPosPacked = undefined;
+        this.implEndPosPacked = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
@@ -281,10 +281,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the number of the line.
      */
     public getLine(): number | null {
-        if (this.implOriginFirstPacked === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return getLineNo(this.implOriginFirstPacked);
+        return getLineNo(this.implStartPosPacked);
     }
 
     /**
@@ -292,12 +292,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param line - the line number of the method implementation.
      */
     public setLine(line: number): void {
-        const first = this.implOriginFirstPacked;
-        if (first !== undefined) {
-            this.implOriginFirstPacked = setLineCol(line, getColNo(first));
+        const start = this.implStartPosPacked;
+        if (start !== undefined) {
+            this.implStartPosPacked = setLineCol(line, getColNo(start));
         } else {
-            this.implOriginFirstPacked = setLineCol(line, INVALID_LINE);
-            this.implOriginLastPacked = setLineCol(INVALID_LINE, INVALID_LINE);
+            this.implStartPosPacked = setLineCol(line, INVALID_LINE);
+            this.implEndPosPacked = setLineCol(INVALID_LINE, INVALID_LINE);
         }
     }
 
@@ -306,10 +306,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the number of the column.
      */
     public getColumn(): number | null {
-        if (this.implOriginFirstPacked === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return getColNo(this.implOriginFirstPacked);
+        return getColNo(this.implStartPosPacked);
     }
 
     /**
@@ -317,12 +317,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param column - the column number of the method implementation.
      */
     public setColumn(column: number): void {
-        const first = this.implOriginFirstPacked;
-        if (first !== undefined) {
-            this.implOriginFirstPacked = setLineCol(getLineNo(first), column);
+        const start = this.implStartPosPacked;
+        if (start !== undefined) {
+            this.implStartPosPacked = setLineCol(getLineNo(start), column);
         } else {
-            this.implOriginFirstPacked = setLineCol(INVALID_LINE, column);
-            this.implOriginLastPacked = setLineCol(INVALID_LINE, INVALID_LINE);
+            this.implStartPosPacked = setLineCol(INVALID_LINE, column);
+            this.implEndPosPacked = setLineCol(INVALID_LINE, INVALID_LINE);
         }
     }
 
@@ -331,10 +331,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the encoded line and column of the method's implementation with LineCol type.
      */
     public getLineCol(): LineCol | null {
-        if (this.implOriginFirstPacked === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return setLineCol(getLineNo(this.implOriginFirstPacked), getColNo(this.implOriginFirstPacked));
+        return setLineCol(getLineNo(this.implStartPosPacked), getColNo(this.implStartPosPacked));
     }
 
     /**
@@ -345,8 +345,8 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         const line = getLineNo(lineCol);
         const col = getColNo(lineCol);
         const packed = setLineCol(line, col);
-        this.implOriginFirstPacked = packed;
-        this.implOriginLastPacked = packed;
+        this.implStartPosPacked = packed;
+        this.implEndPosPacked = packed;
     }
 
     /**
@@ -356,12 +356,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      *          generated during IR construction.
      */
     public getImplOriginFullPosition(): FullPosition | undefined {
-        const first = this.implOriginFirstPacked;
-        const last = this.implOriginLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.implStartPosPacked;
+        const end = this.implEndPosPacked;
+        if (start === undefined || end === undefined) {
             return undefined;
         }
-        return FullPosition.fromPacked(first, last);
+        return FullPosition.fromPacked(start, end);
     }
 
     /**
@@ -369,24 +369,24 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param position - The full position in the source code to set.
      */
     public setImplOriginFullPosition(position: FullPosition): void {
-        this.implOriginFirstPacked = position.getFirstPacked();
-        this.implOriginLastPacked = position.getLastPacked();
+        this.implStartPosPacked = position.getFirstPacked();
+        this.implEndPosPacked = position.getLastPacked();
     }
 
     /** @internal Raw packed line/col word of the implementation start. */
-    public getImplOriginFirstPacked(): LineCol | undefined {
-        return this.implOriginFirstPacked;
+    public getImplStartPositionPacked(): LineCol | undefined {
+        return this.implStartPosPacked;
     }
 
     /** @internal Raw packed line/col word of the implementation end. */
-    public getImplOriginLastPacked(): LineCol | undefined {
-        return this.implOriginLastPacked;
+    public getImplEndPositionPacked(): LineCol | undefined {
+        return this.implEndPosPacked;
     }
 
     /** @internal Sets the implementation span from raw packed line/col words. */
-    public setImplOriginPositionPacked(first: LineCol, last: LineCol): void {
-        this.implOriginFirstPacked = first;
-        this.implOriginLastPacked = last;
+    public setImplOriginPositionPacked(start: LineCol, end: LineCol): void {
+        this.implStartPosPacked = start;
+        this.implEndPosPacked = end;
     }
 
     /**

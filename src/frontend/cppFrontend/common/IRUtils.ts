@@ -92,9 +92,21 @@ export class IRUtils {
     }
 
     public static adjustOperandOriginalPositions(stmt: Stmt, oldValue: Value, newValue: Value): void {
+        const splice = IRUtils.computeOperandPositionSplice(stmt, oldValue, newValue);
+        if (splice === undefined) {
+            return;
+        }
+        IRUtils.applyOperandPositionSplice(stmt, splice.spliceStart, splice.deleteWordCount, splice.insertPositionCount);
+    }
+
+    private static computeOperandPositionSplice(
+        stmt: Stmt,
+        oldValue: Value,
+        newValue: Value
+    ): { spliceStart: number; deleteWordCount: number; insertPositionCount: number } | undefined {
         const wordCount = stmt.getOperandPositionsPackedWordCount();
         if (wordCount < 0) {
-            return;
+            return undefined;
         }
         const operandOriginalPositionSize = wordCount >> 1;
         const defUseSize = stmt.getDefAndUses().length;
@@ -138,9 +150,12 @@ export class IRUtils {
         }
 
         if (spliceStart < 0 || (deleteWordCount <= 0 && insertPositionCount <= 0)) {
-            return;
+            return undefined;
         }
+        return { spliceStart, deleteWordCount, insertPositionCount };
+    }
 
+    private static applyOperandPositionSplice(stmt: Stmt, spliceStart: number, deleteWordCount: number, insertPositionCount: number): void {
         if (stmt.trySpliceOperandPositionsPackedInPool(spliceStart, deleteWordCount, insertPositionCount * 2)) {
             return;
         }

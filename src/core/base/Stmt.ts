@@ -39,11 +39,11 @@ export abstract class Stmt {
     protected originalText?: string;
     protected sourceCode?: string;
     /** Packed line/col word of the statement start. Undefined when automatically generated. */
-    protected originFirstPacked?: LineCol;
+    protected startPosPacked?: LineCol;
     /** Packed line/col word of the statement end. */
-    protected originLastPacked?: LineCol;
+    protected endPosPacked?: LineCol;
     public block: BasicBlock;
-    // interleaved [first, last] packed LineCol words, corresponding with def and uses one by one
+    // interleaved [start, end] packed LineCol words, corresponding with def and uses one by one
     protected operandPositionsPacked?: LineCol[] | Int32Array;
     /** @internal Offset into the body-level operand positions pool. 0 = private array / unpooled. */
     protected operandPositionsPoolOffset: number;
@@ -57,8 +57,8 @@ export abstract class Stmt {
             block.addStmt(this);
         }
         this.block = block as BasicBlock;
-        this.originFirstPacked = undefined;
-        this.originLastPacked = undefined;
+        this.startPosPacked = undefined;
+        this.endPosPacked = undefined;
         this.operandPositionsPacked = undefined;
         this.operandPositionsPoolOffset = 0;
     }
@@ -296,13 +296,13 @@ export abstract class Stmt {
     }
 
     /**
-     * @deprecated Since version 1.0.91. Use {@link setOriginPositionPacked} instead.
+     * @deprecated Since version 1.0.91. Use {@link setOriginFullPositionPacked} instead.
      * @param originPositionInfo - The LineColPosition to set.
      */
     public setOriginPositionInfo(originPositionInfo: LineColPosition): void {
         const packed = setLineCol(originPositionInfo.getLineNo(), originPositionInfo.getColNo());
-        this.originFirstPacked = packed;
-        this.originLastPacked = packed;
+        this.startPosPacked = packed;
+        this.endPosPacked = packed;
     }
 
     /**
@@ -326,10 +326,10 @@ export abstract class Stmt {
      ```
      */
     public getOriginPositionInfo(): LineColPosition {
-        if (this.originFirstPacked === undefined) {
+        if (this.startPosPacked === undefined) {
             return LineColPosition.DEFAULT;
         }
-        return new LineColPosition(getLineNo(this.originFirstPacked), getColNo(this.originFirstPacked));
+        return new LineColPosition(getLineNo(this.startPosPacked), getColNo(this.startPosPacked));
     }
 
     /**
@@ -337,8 +337,8 @@ export abstract class Stmt {
      * @param originFullPosition - The full position in the source code to set.
      */
     public setOriginFullPosition(originFullPosition: FullPosition): void {
-        this.originFirstPacked = originFullPosition.getFirstPacked();
-        this.originLastPacked = originFullPosition.getLastPacked();
+        this.startPosPacked = originFullPosition.getFirstPacked();
+        this.endPosPacked = originFullPosition.getLastPacked();
     }
 
     /**
@@ -347,28 +347,28 @@ export abstract class Stmt {
      *          is automatically generated during IR construction.
      */
     public getOriginFullPosition(): FullPosition | undefined {
-        const first = this.originFirstPacked;
-        const last = this.originLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
             return undefined;
         }
-        return FullPosition.fromPacked(first, last);
+        return FullPosition.fromPacked(start, end);
     }
 
     /** @internal Raw packed line/col word of the statement start. */
-    public getOriginFirstPacked(): LineCol | undefined {
-        return this.originFirstPacked;
+    public getStartPositionPacked(): LineCol | undefined {
+        return this.startPosPacked;
     }
 
     /** @internal Raw packed line/col word of the statement end. */
-    public getOriginLastPacked(): LineCol | undefined {
-        return this.originLastPacked;
+    public getEndPositionPacked(): LineCol | undefined {
+        return this.endPosPacked;
     }
 
     /** @internal Sets the origin span from raw packed line/col words. */
-    public setOriginPositionPacked(first: LineCol, last: LineCol): void {
-        this.originFirstPacked = first;
-        this.originLastPacked = last;
+    public setOriginFullPositionPacked(start: LineCol, end: LineCol): void {
+        this.startPosPacked = start;
+        this.endPosPacked = end;
     }
 
     abstract toString(): string;
@@ -393,13 +393,13 @@ export abstract class Stmt {
         if (this.sourceCode !== undefined) {
             return this.sourceCode;
         }
-        const first = this.originFirstPacked;
-        const last = this.originLastPacked;
-        if (first === undefined || last === undefined) {
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
             return undefined;
         }
         const arkFile = this.getCfg().getDeclaringMethod()?.getDeclaringArkFile();
-        const code = arkFile.getSourceTextByFullPosition(FullPosition.fromPacked(first, last));
+        const code = arkFile.getSourceTextByFullPosition(FullPosition.fromPacked(start, end));
         if (code !== undefined) {
             this.sourceCode = code;
         }
@@ -435,7 +435,7 @@ export abstract class Stmt {
         this.sourceCode = undefined;
     }
 
-    /** @internal Installs already-packed operand positions in interleaved [first, last] words; takes ownership of the array. */
+    /** @internal Installs already-packed operand positions in interleaved [start, end] words; takes ownership of the array. */
     public setOperandOriginalPositionsPacked(packed: LineCol[]): void {
         this.operandPositionsPacked = packed;
         this.operandPositionsPoolOffset = 0;
@@ -470,7 +470,7 @@ export abstract class Stmt {
         return positions;
     }
 
-    /** @internal Packed [first, last] of the operand at the given index/operand; undefined when absent. */
+    /** @internal Packed [start, end] of the operand at the given index/operand; undefined when absent. */
     public getOperandOriginalPositionPacked(indexOrOperand: number | Value): LineCol[] | undefined {
         const words = this.getOperandPositionWords(indexOrOperand);
         if (words === undefined) {

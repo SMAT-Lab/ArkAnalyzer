@@ -934,10 +934,10 @@ export class TrapBuilder {
     }
 
     private copyOriginPosition(source: Stmt, target: Stmt): void {
-        const first = source.getOriginFirstPacked();
-        const last = source.getOriginLastPacked();
+        const first = source.getStartPositionPacked();
+        const last = source.getEndPositionPacked();
         if (first !== undefined && last !== undefined) {
-            target.setOriginPositionPacked(first, last);
+            target.setOriginFullPositionPacked(first, last);
         }
     }
 }

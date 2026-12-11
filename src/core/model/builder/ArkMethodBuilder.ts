@@ -117,7 +117,10 @@ export function buildArkMethodFromArkClass(
     const methodSignature = new MethodSignature(mtd.getDeclaringArkClass().getClassSigID(), methodSubSignature);
     if (isMethodImplementation(methodNode)) {
         mtd.setImplementationSignature(methodSignature);
-        mtd.setImplOriginPositionPacked(FullPosition.getStartPackedFromNode(methodNode, sourceFile), FullPosition.getEndPackedFromNode(methodNode, sourceFile));
+        mtd.setImplOriginPositionPacked(
+            FullPosition.buildStartPackedFromNode(methodNode, sourceFile),
+            FullPosition.buildEndPackedFromNode(methodNode, sourceFile)
+        );
         let bodyBuilder = new BodyBuilder(mtd.getSignature(), methodNode, mtd, sourceFile);
         bodyBuilder.setParamsPositions(paramsPosition);
         mtd.setBodyBuilder(bodyBuilder);
@@ -569,8 +572,8 @@ export function updateMethodSignaturesAndLineCols(method: ArkMethod, presentMeth
     if (presentDeclareSignatures === null && presentImplSignature !== null) {
         if (newImplSignature === null) {
             method.setImplementationSignature(presentImplSignature);
-            const first = presentMethod.getImplOriginFirstPacked();
-            const last = presentMethod.getImplOriginLastPacked();
+            const first = presentMethod.getImplStartPositionPacked();
+            const last = presentMethod.getImplEndPositionPacked();
             if (first !== undefined && last !== undefined) {
                 method.setImplOriginPositionPacked(first, last);
             }

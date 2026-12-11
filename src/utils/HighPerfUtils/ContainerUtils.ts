@@ -23,22 +23,49 @@ export function clearArray<T>(array: T[]): void {
     }
 }
 
+/**
+ * 高性能数组复用装饰器：在方法执行前清空共享数组。
+ *
+ * 适用于复用同一个 scratch 数组、又不想在上次调用的残留数据上继续追加的场景：
+ * 进入方法前清空 `array`（保留底层存储复用），再以原 `this`/参数调用原方法并原样返回结果。
+ *
+ * 注意：单独使用时，方法返回后不会清空；若希望退出后也清空（包括异常路径），请叠加 `@ClearArrayAfter`。
+ *
+ * @param array 需要复用的共享数组（不要传每次新建的临时数组）
+ * @example
+ * - 单独使用：@ClearArrayBefore(scratch) function foo() {}
+ * - 叠加使用：@ClearArrayBefore(scratch) @ClearArrayAfter(scratch) function foo() {}
+ */
 export function ClearArrayBefore<T>(array: T[]) {
-    return function (_target: any, _propertyKey: string, descriptor: PropertyDescriptor): void {
-        const originalMethod = descriptor.value;
-        descriptor.value = function (this: any) {
+    return function (_target: object, _propertyKey: string | symbol, descriptor: PropertyDescriptor): void {
+        const originalMethod = descriptor.value as (...args: unknown[]) => unknown;
+        descriptor.value = function (this: unknown, ...args: unknown[]): unknown {
             clearArray(array);
-            return originalMethod.apply(this, arguments as any);
+            return originalMethod.apply(this, args);
         };
     };
 }
 
+/**
+ * 高性能数组复用装饰器：在方法执行后清空共享数组。
+ *
+ * 适用于复用同一个 scratch 数组的高频调用场景：方法结束（包括提前返回、抛异常）后清空 `array`，
+ * 避免把上一次的引用/数据带到下一次调用，同时保留底层存储供后续复用，减少重新分配与 GC。
+ *
+ * 注意：只负责“退出后清空”，不保证进入时是空的；若调用方可能留下脏数据，
+ * 请叠加 `@ClearArrayBefore`。
+ *
+ * @param array 需要复用的共享数组（不要传每次新建的临时数组）
+ * @example
+ * - 单独使用：@ClearArrayAfter(scratch) function foo() {}
+ * - 与 Before 叠加：@ClearArrayBefore(scratch) @ClearArrayAfter(scratch) function foo() {}
+ */
 export function ClearArrayAfter<T>(array: T[]) {
-    return function (_target: any, _propertyKey: string, descriptor: PropertyDescriptor): void {
-        const originalMethod = descriptor.value;
-        descriptor.value = function (this: any) {
+    return function (_target: object, _propertyKey: string | symbol, descriptor: PropertyDescriptor): void {
+        const originalMethod = descriptor.value as (...args: unknown[]) => unknown;
+        descriptor.value = function (this: unknown, ...args: unknown[]): unknown {
             try {
-                return originalMethod.apply(this, arguments as any);
+                return originalMethod.apply(this, args);
             } finally {
                 clearArray(array);
             }

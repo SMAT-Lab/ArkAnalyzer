@@ -50,8 +50,8 @@ export class StmtUseReplacer {
 
     private transferInvokeFullPosition(): void {
         if (this.oldUse instanceof AbstractInvokeExpr && this.newUse instanceof AbstractInvokeExpr) {
-            const first = this.oldUse.getInvokeFirstPacked();
-            const last = this.oldUse.getInvokeLastPacked();
+            const first = this.oldUse.getStartPositionPacked();
+            const last = this.oldUse.getEndPositionPacked();
             if (first !== undefined && last !== undefined) {
                 this.newUse.setInvokePositionPacked(first, last);
             }

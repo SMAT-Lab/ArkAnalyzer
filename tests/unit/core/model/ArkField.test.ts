@@ -73,8 +73,8 @@ describe('ArkField packed origin position', () => {
         const field = new ArkField();
         expect(field.getOriginFullPosition()).toBe(FullPosition.DEFAULT);
         expect(field.getOriginPosition()).toBe(LineColPosition.DEFAULT);
-        expect(field.getOriginFirstPacked()).toBeUndefined();
-        expect(field.getOriginLastPacked()).toBeUndefined();
+        expect(field.getStartPositionPacked()).toBeUndefined();
+        expect(field.getEndPositionPacked()).toBeUndefined();
     });
 
     it('round-trips setOriginFullPosition', () => {
@@ -86,8 +86,8 @@ describe('ArkField packed origin position', () => {
         expect(position.getFirstCol()).toBe(4);
         expect(position.getLastLine()).toBe(5);
         expect(position.getLastCol()).toBe(6);
-        expect(field.getOriginFirstPacked()).toBe(expected.getFirstPacked());
-        expect(field.getOriginLastPacked()).toBe(expected.getLastPacked());
+        expect(field.getStartPositionPacked()).toBe(expected.getFirstPacked());
+        expect(field.getEndPositionPacked()).toBe(expected.getLastPacked());
     });
 
     it('setOriginPosition points first and last at the same coordinate', () => {

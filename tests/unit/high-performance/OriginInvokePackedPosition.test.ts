@@ -77,18 +77,18 @@ describe('Stmt origin position packed storage', () => {
 describe('Stmt origin packed accessors', () => {
     it('returns undefined packed words when no origin is set', () => {
         const stmt = newStmt();
-        expect(stmt.getOriginFirstPacked()).toBeUndefined();
-        expect(stmt.getOriginLastPacked()).toBeUndefined();
+        expect(stmt.getStartPositionPacked()).toBeUndefined();
+        expect(stmt.getEndPositionPacked()).toBeUndefined();
     });
 
     it('setOriginPositionPacked matches setOriginFullPosition', () => {
         const expected = new FullPosition(21, 22, 23, 24);
         const viaPacked = newStmt();
-        viaPacked.setOriginPositionPacked(expected.getFirstPacked(), expected.getLastPacked());
+        viaPacked.setOriginFullPositionPacked(expected.getFirstPacked(), expected.getLastPacked());
         const viaFull = newStmt();
         viaFull.setOriginFullPosition(expected);
-        expect(viaPacked.getOriginFirstPacked()).toBe(viaFull.getOriginFirstPacked());
-        expect(viaPacked.getOriginLastPacked()).toBe(viaFull.getOriginLastPacked());
+        expect(viaPacked.getStartPositionPacked()).toBe(viaFull.getStartPositionPacked());
+        expect(viaPacked.getEndPositionPacked()).toBe(viaFull.getEndPositionPacked());
         expect(viaPacked.getOriginFullPosition()!.getFirstLine()).toBe(21);
         expect(viaPacked.getOriginFullPosition()!.getLastCol()).toBe(24);
     });
@@ -96,8 +96,8 @@ describe('Stmt origin packed accessors', () => {
     it('round-trips maximum packed origin coordinates', () => {
         const stmt = newStmt();
         const max = new FullPosition(MAX, MAX, MAX, MAX);
-        stmt.setOriginPositionPacked(max.getFirstPacked(), max.getLastPacked());
-        expect(stmt.getOriginFirstPacked()).toBe(max.getFirstPacked());
+        stmt.setOriginFullPositionPacked(max.getFirstPacked(), max.getLastPacked());
+        expect(stmt.getStartPositionPacked()).toBe(max.getFirstPacked());
         expect(stmt.getOriginFullPosition()!.getLastLine()).toBe(MAX);
     });
 });
@@ -148,8 +148,8 @@ describe('AbstractInvokeExpr invoke position packed storage', () => {
     it('returns undefined when no invoke position is set', () => {
         const invoke = new ArkStaticInvokeExpr(MethodSignature.DEFAULT, []);
         expect(invoke.getInvokeFullPosition()).toBeUndefined();
-        expect(invoke.getInvokeFirstPacked()).toBeUndefined();
-        expect(invoke.getInvokeLastPacked()).toBeUndefined();
+        expect(invoke.getStartPositionPacked()).toBeUndefined();
+        expect(invoke.getEndPositionPacked()).toBeUndefined();
     });
 
     it('round-trips a normal invoke position', () => {
@@ -180,8 +180,8 @@ describe('AbstractInvokeExpr invoke position packed storage', () => {
         const expected = new FullPosition(11, 12, 13, 14);
         const invoke = new ArkStaticInvokeExpr(MethodSignature.DEFAULT, []);
         invoke.setInvokePositionPacked(expected.getFirstPacked(), expected.getLastPacked());
-        expect(invoke.getInvokeFirstPacked()).toBe(expected.getFirstPacked());
-        expect(invoke.getInvokeLastPacked()).toBe(expected.getLastPacked());
+        expect(invoke.getStartPositionPacked()).toBe(expected.getFirstPacked());
+        expect(invoke.getEndPositionPacked()).toBe(expected.getLastPacked());
         const position = invoke.getInvokeFullPosition();
         expect(position!.getFirstLine()).toBe(11);
         expect(position!.getFirstCol()).toBe(12);

@@ -137,8 +137,8 @@ describe('FullPosition packed node helpers', () => {
     it('getStartPackedFromNode/getEndPackedFromNode match buildFromNode', () => {
         for (const statement of sourceFile.statements) {
             const full = FullPosition.buildFromNode(statement, sourceFile);
-            expect(FullPosition.getStartPackedFromNode(statement, sourceFile)).toBe(full.getFirstPacked());
-            expect(FullPosition.getEndPackedFromNode(statement, sourceFile)).toBe(full.getLastPacked());
+            expect(FullPosition.buildStartPackedFromNode(statement, sourceFile)).toBe(full.getFirstPacked());
+            expect(FullPosition.buildEndPackedFromNode(statement, sourceFile)).toBe(full.getLastPacked());
         }
     });
 });
