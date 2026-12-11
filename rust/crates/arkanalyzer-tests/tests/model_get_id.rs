@@ -1,6 +1,6 @@
 use arkanalyzer::Scene;
 use arkanalyzer_core::config::SceneConfig;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn game_class(scene: &Scene) -> arkanalyzer_core::model::ark_class::ArkClass {
     scene.get_classes().into_iter().find(|class| class.get_name(&scene.registry) == "TestClass").expect("TestClass")
