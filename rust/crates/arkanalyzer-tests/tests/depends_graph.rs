@@ -1,11 +1,13 @@
 use arkanalyzer_core::graph::depends_graph::DependsGraph;
 
 #[derive(Clone, Debug)]
+#[expect(dead_code, reason = "the payload mirrors the TypeScript fixture")]
 struct Package {
     name: String,
 }
 
 #[derive(Clone, Debug)]
+#[expect(dead_code, reason = "the edge attribute mirrors the TypeScript fixture")]
 struct EdgeAttr {
     kind: u32,
 }
