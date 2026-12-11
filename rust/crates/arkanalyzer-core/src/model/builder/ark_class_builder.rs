@@ -266,6 +266,7 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     };
     let mut static_block_id = 0usize;
     let mut deferred_methods: Vec<(NodeId, ArkMethod)> = Vec::new();
+    let mut pending_field_initializers: indexmap::IndexMap<i32, Vec<u32>> = indexmap::IndexMap::new();
     for &member in &members {
         if is_class_method(ast.get(member).kind) {
             if ast.get(member).kind == 176 {
@@ -310,18 +311,27 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             if let Some(init_node) = ast.get(member).node_field("initializer") {
                 let field_sig = field.get_signature(reg).clone();
                 let field_origin_position = Some(field.get_origin_full_position());
+                let mut field_initializer_stmts: Vec<u32> = Vec::new();
                 if field.is_static() {
                     if let Some(vt) = static_vt.as_mut() {
                         vt.set_model_context(cls.clone(), Some(STATIC_INIT_METHOD_NAME.to_string()));
+                        let before = static_init_stmts.len();
                         vt.field_initializer_to_stmts(ir_arena, reg, ast, &field_sig, init_node, text, &mut static_init_stmts, field_origin_position);
+                        field_initializer_stmts.extend(static_init_stmts[before..].iter().copied());
                         deferred_field_bodies.extend(collect_field_nested(reg, cfgs, vt, cls));
                     }
                 } else if is_class_like {
                     if let Some(vt) = instance_vt.as_mut() {
                         vt.set_model_context(cls.clone(), Some(INSTANCE_INIT_METHOD_NAME.to_string()));
+                        let before = instance_init_stmts.len();
                         vt.field_initializer_to_stmts(ir_arena, reg, ast, &field_sig, init_node, text, &mut instance_init_stmts, field_origin_position);
+                        field_initializer_stmts.extend(instance_init_stmts[before..].iter().copied());
                         deferred_field_bodies.extend(collect_field_nested(reg, cfgs, vt, cls));
                     }
+                }
+                field_initializer_stmts.retain(|&stmt| !matches!(ir_arena.stmt(stmt).kind, StmtKind::Dummy { .. }));
+                if !field_initializer_stmts.is_empty() {
+                    pending_field_initializers.insert(field.get_field_sig_id(), field_initializer_stmts);
                 }
             }
         } else if kind == 181 {
@@ -348,6 +358,15 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
                 }
             }
             static_block_id += 1;
+        }
+    }
+    for (field_sig_id, initializer) in std::mem::take(&mut pending_field_initializers) {
+        if field_sig_id >= 0 {
+            if let Some(mut field) = reg.field_sig_canonicalizer.get_model(field_sig_id as usize).cloned() {
+                field.set_initializer(initializer);
+                cls.add_field(&field);
+                reg.field_sig_canonicalizer.set_model(field_sig_id as usize, field);
+            }
         }
     }
     reg.register_class(cls.get_class_sig_id(), cls.clone());
