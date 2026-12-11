@@ -135,6 +135,14 @@ impl ArkField {
     pub fn set_origin_full_position(&mut self, position: FullPosition) {
         self.origin_full_position = position;
     }
+    pub fn get_code(&self) -> Option<&str> {
+        self.source_code.as_deref()
+    }
+
+    pub fn set_source_code(&mut self, source_code: Option<String>) {
+        self.source_code = source_code;
+    }
+
     pub fn get_origin_full_position(&self) -> FullPosition {
         self.origin_full_position
     }

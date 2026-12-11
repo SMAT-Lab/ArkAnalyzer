@@ -50,6 +50,23 @@ impl ImportInfo {
             _ => "",
         }
     }
+    pub fn get_origin_full_position(&self) -> &FullPosition {
+        &self.origin_full_position
+    }
+
+    pub fn get_item_origin_full_position(&self) -> Option<&FullPosition> {
+        self.item_origin_full_position.as_ref()
+    }
+
+    pub fn get_origin_ts_position(&self) -> Option<(u32, u32)> {
+        let position = self.item_origin_full_position.as_ref().unwrap_or(&self.origin_full_position);
+        Some((position.get_first_line() as u32, position.get_first_col() as u32))
+    }
+
+    pub fn get_source_code(&self) -> Option<&str> {
+        self.source_code.as_deref()
+    }
+
     pub fn get_from(&self) -> Option<&str> {
         self.import_from.as_deref()
     }

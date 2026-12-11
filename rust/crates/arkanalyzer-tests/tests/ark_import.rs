@@ -76,3 +76,33 @@ fn every_import_has_a_clause_name_and_source() {
         assert!(info.get_from().is_some_and(|from| !from.is_empty()));
     }
 }
+
+#[test]
+fn import_positions_match_the_typescript_expectations() {
+    let scene = exports_scene();
+    let infos = export_sample_imports(&scene);
+    let cc = import_of(&infos, "cc");
+    let origin = cc.get_origin_full_position();
+    assert_eq!(origin.get_first_line(), 16);
+    assert_eq!(origin.get_first_col(), 1);
+    assert_eq!(origin.get_last_line(), 16);
+    assert_eq!(origin.get_last_col(), 29);
+    let item = cc.get_item_origin_full_position().expect("item position");
+    assert_eq!(item.get_first_line(), 16);
+    assert_eq!(item.get_first_col(), 10);
+    assert_eq!(item.get_last_line(), 16);
+    assert_eq!(item.get_last_col(), 12);
+    assert_eq!(cc.get_origin_ts_position(), Some((16, 10)));
+}
+
+#[test]
+fn position_getters_are_populated_for_every_import() {
+    let scene = exports_scene();
+    for file in scene.get_files() {
+        for info in file.get_import_infos() {
+            assert!(info.get_origin_full_position().get_last_line() > 0);
+            let ts_position = info.get_origin_ts_position().expect("ts position");
+            assert!(ts_position.0 > 0, "the ts position falls back to the origin span");
+        }
+    }
+}

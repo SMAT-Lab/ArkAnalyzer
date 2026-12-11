@@ -58,10 +58,17 @@
 
 | TS 测试 | Rust 测试 | 用例数 | 说明 |
 |---|---|---|---|
-| `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 3 | 装饰器/修饰符增删（经 `base`）、`is_static`、签名与类别设置；TS 的 `getCode`/位置断言待 Rust 暴露源码 getter 后再补 |
-| `core/model/ArkImport.test.ts` | `tests/ark_import.rs` | 4 | 结构断言（clause/from/import 类型/default/重命名）；TS 的三种位置断言 Rust 侧尚无对应 getter |
+| `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 3 | 装饰器/修饰符增删（经 `base`）、`is_static`、签名与类别设置；`get_code`/`set_source_code` 已补，源码填充待构建器 |
+| `core/model/ArkImport.test.ts` | `tests/ark_import.rs` | 6 | 结构断言 + 位置断言：`get_origin_full_position`、`get_item_origin_full_position`、`get_origin_ts_position`（`cc` 的 16:1-16:29 / 16:10-16:12 与 TS 期望一致） |
 
-### 4.2 明确不迁移的单元与理由
+### 4.2 本轮补齐的产品 getter（A6 缺口）
+
+| 类型 | 新增 |
+|---|---|
+| `ArkField` | `get_code()`、`set_source_code()`（`origin_full_position` 原已存在） |
+| `ImportInfo` | `get_origin_full_position()`、`get_item_origin_full_position()`、`get_origin_ts_position()`（无 item 位置时回退到整体位置）、`get_source_code()` |
+
+### 4.3 明确不迁移的单元与理由
 
 | TS 测试 | 不迁移理由 |
 |---|---|
