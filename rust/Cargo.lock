@@ -102,6 +102,7 @@ name = "arkanalyzer-tests"
 version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer",
+ "arkanalyzer-core",
  "serde_json",
 ]
 
