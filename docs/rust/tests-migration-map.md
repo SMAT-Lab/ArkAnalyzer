@@ -1,0 +1,78 @@
+# tests/unit 迁移映射（Rust 侧现状）
+
+> 目标：把 `tests/unit`（142 个 `*.test.ts`，约 33.5k 行）逐步迁到 `rust/crates/arkanalyzer-tests`。
+> 约束（已确认）：Rust 测试只测 Rust 代码、TS 测试原样保留、共享数据留在原位置不复制。
+> 日期：2026-12-11
+
+## 1. 规模与分组
+
+| 分组 | 文件数 | 备注 |
+|---|---|---|
+| 顶层（模型 / IR / 工具） | 69 | 主体 |
+| `core/` | 33 | 模型、canonicalizer、类型 |
+| `save/` | 16 | 期望 IR / 源码文本比对 |
+| `pta/` | 7 | 指针分析 |
+| `cppCore/` | 7 | **不迁移**（需本机 C++ 构建，TS 侧亦跳过） |
+| `cg/` | 4 | 调用图 |
+| `concurrent/` | 3 | 并发构建 |
+| `cli/` + `script/` | 3 | CLI 入口 |
+| 合计（不含 cppCore） | 135 | |
+
+## 2. 判定方法
+
+脚本扫描每个测试文件的 `import { … } from '<相对路径>'`，取符号名，在 `rust/crates/**/*.rs` 中查找同名标识符：
+
+- 全部命中 → **候选可迁移**
+- 部分命中 → **部分可迁移**（需按 API 形态改写）
+- 全部未命中 → **需先补产品代码**
+- 无 API 导入（只测本地 helper） → 单独归类
+
+**方法学缺陷（必须知悉）**：标识符存在性只是代理指标，会出现假阳性，例如 `SparseBitVector.test.ts` 唯一导入是本地 `tests/samples/SBVTest`，被误判为可迁移，实际 Rust 无 `SparseBitVector` 实现。因此下文"可迁移"列表逐条人工复核过。
+
+## 3. 分层结论
+
+| 层 | 文件数 | 说明 |
+|---|---|---|
+| 已复核可迁移 | 12 | Rust 侧有等价 API（见第 4 节） |
+| 部分可迁移 | 122 | Rust 有部分 API，需按形态改写断言 |
+| 待产品实现 | 若干 | 见第 5 节缺失清单 |
+
+## 4. 已复核可迁移（按建议顺序）
+
+| TS 测试 | Rust 目标 | 状态 |
+|---|---|---|
+| `GetAllFiles.test.ts` | `utils::get_all_files::get_all_files` | ✅ 已迁移（`tests/get_all_files.rs`） |
+| `TempSignatureCanonicalizer.test.ts` | `common::temp_signature_canonicalizer` | 可迁移（API 同名） |
+| `Canonicalizer.test.ts` | `common::signature_canonicalizer::SignatureModelCanonicalizer` | 可迁移（字段/方法需对照） |
+| `core/base/Decorator.test.ts` | `base::decorator::Decorator` | 可迁移 |
+| `Json5Parser.test.ts` | `core::json5::parse_json5` | 部分可迁移（`fetchDependenciesFromFile` 无对应，用 `parse_json5` + 文件读取） |
+| `core/common/StringUtils.test.ts` | `line_starts` / position 工具 | 部分可迁移（`buildLineStarts` 属内部函数，需用 `scene` 侧 API 断言） |
+| `IntMap.test.ts` / `PackedSparseMap.test.ts` | Rust 有同名结构（`utils` 内） | 需先确认公开性，再决定是否迁移 |
+| `Anonymous.test.ts` / `BuildScene.test.ts` / `BuildSceneByFiles.test.ts` | `arkanalyzer::build_scene_from_project_dir` 等 | 可迁移（断言需改写为 Rust facade API） |
+| `ImportCircularDependency.test.ts` | `Scene` + 循环导入 | 可迁移 |
+| `Promise.test.ts` / `ViewTreeRecursion.test.ts` / `logger.test.ts` | 无直接对应（Promise/日志为 JS 语义） | **不迁移**，改由 Rust 侧等价能力单独覆盖 |
+
+## 5. 缺失 API 清单（产品侧 backlog，按出现次数）
+
+```text
+beforeAll/afterEach 等为测试框架符号，已排除
+SignatureCanonicalizerRegistry   21
+buildScene（tests/unit/common 的辅助函数，非产品 API）17
+ArkAssignStmt / ArkReturnVoidStmt / ArkIfStmt / ArkInvokeStmt  15/8/5/5
+CallGraphBuilder   14
+Language   9        Pag（PTA 的 pag）9        SourceFilePrinter 9
+PointerAnalysis / PointerAnalysisConfig   8/8
+ModuleDepthLevel   6        ClassCategory   6        ModelUtils 5
+ModuleBuilder   5          ArkInstanceFieldRef 5      NumberConstant 5
+SourceClassPrinter 5       ArkIRFilePrinter 4         ArkStaticFieldRef 4
+PrinterBuilder 4           ContextType 4
+```
+
+解读：缺失集中在 **TS 侧具体类名**（`ArkXxxStmt` 家族、`SourceXxxPrinter`、`PrinterBuilder`）与 **尚未移植的子系统**（PTA 的 `Pag`/`PointerAnalysis`、`CallGraphBuilder`、`ModuleDepthLevel`）。Rust 侧对应实现是不同形态（`StmtKind` 枚举、`save::*` 函数、`graph::call_graph`），因此这些测试**不能逐字迁移**，只能按 Rust API 重写断言。
+
+## 6. 推进策略
+
+1. 先迁第 4 节中"可迁移"的 8–10 个单元，每个单元一个 `tests/<name>.rs`，断言条数不少于 TS 侧
+2. 对"部分可迁移"，先看 Rust API 形态，再决定改写或标注暂缓
+3. PTA / ModuleDepth / SourcePrinter 家族等需要产品实现后再补测，记入 M4/M5 待办
+4. 共享数据：Rust 测试通过 `CARGO_MANIFEST_DIR` 上溯到仓库根，直接读 `tests/resources`、`tests/samples`、`.vscode.sample`，不复制

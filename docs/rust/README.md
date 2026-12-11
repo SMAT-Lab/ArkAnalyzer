@@ -18,6 +18,7 @@
 - [m1-status.md](m1-status.md) — M1 当前完成度、验证结果与已知差异
 - [m1-parity-gaps.md](m1-parity-gaps.md) — M1 剩余差距分类与优先顺序
 - [m2-status.md](m2-status.md) — M2 napi 桥与 TS 门面的交付内容、验证结果与环境受限项
+- [tests-migration-map.md](tests-migration-map.md) — tests/unit 迁移到 Rust 的三分类清单与推进策略
 - [m4-plan.md](m4-plan.md) — M4 执行顺序、验收口径与本轮已落地项
 - [m2-final-report.md](m2-final-report.md) — M2 最终报告：交付证据、exit gate 逐项状态与后续执行步骤
 - [homegraph-integration-gaps.md](homegraph-integration-gaps.md) — HomeGraph 的 ArkTS 抽取接入 Rust 所缺能力（逐 API 对照 + 优先级）
