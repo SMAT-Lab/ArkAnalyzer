@@ -1,7 +1,9 @@
 pub mod base;
 pub mod common;
 pub mod config;
+pub mod error;
 pub mod graph;
+pub mod inference;
 pub mod json5;
 pub mod model;
 pub mod save;

@@ -10,7 +10,7 @@
 当前 Rust 路径不支持：
 
 - 类型推导（`inferTypes`）
-- JSON/DOT/source 输出
+- source 输出（text/DOT/JSON 已支持，JSON 待 golden 对齐）
 - C++ frontend
 - callgraph、pointer analysis、VFG、dataflow、SSA、statistics
 

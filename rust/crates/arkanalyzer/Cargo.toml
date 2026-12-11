@@ -13,3 +13,6 @@ categories = ["development-tools", "parsing"]
 
 [dependencies]
 arkanalyzer-core = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

@@ -1,10 +1,12 @@
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
+
 use crate::base::ir::{InvokeExprData, IrArena, LocalData, StmtKind, ValueData};
-use crate::base::position::{build_line_starts, FullPosition};
+use crate::base::position::{FullPosition, build_line_starts};
 use crate::common::registry::Registry;
 use crate::common::ts_const::CONSTRUCTOR_NAME;
 use crate::graph::cfg::{BasicBlock, Cfg};
 use crate::model::ark_body::ArkBody;
-use crate::model::ark_class::{class_category, ArkClass};
+use crate::model::ark_class::{ArkClass, class_category};
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_signature::{MethodSignature, MethodSubSignature};
 use crate::model::builder::body_builder::build_method_body;
@@ -45,7 +47,16 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&instance_init_sig);
     let invoke_expr = ir_arena.add_value(ValueData::InstanceInvokeExpr {
         base: this_local,
-        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+        invoke: InvokeExprData {
+            signature: None,
+            method_name: None,
+            method_sig_id,
+            temp_method_sig_id,
+            args: Vec::new(),
+            real_generic_type_ids: None,
+            instantiated_type_id: None,
+            spread_flags: None,
+        },
     });
     let init_stmt = ir_arena.add_stmt(StmtKind::Invoke { invoke_expr });
     let cfg = &mut cfgs[cfg_id];
@@ -60,7 +71,11 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             StmtKind::Invoke { invoke_expr } => match ir_arena.value(*invoke_expr) {
                 ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } => {
                     invoke.method_sig_id >= 0
-                        && reg.method_sig_canonicalizer.get(invoke.method_sig_id as usize).map(|sig| sig.method_sub_signature.method_name == CONSTRUCTOR_NAME).unwrap_or(false)
+                        && reg
+                            .method_sig_canonicalizer
+                            .get(invoke.method_sig_id as usize)
+                            .map(|sig| sig.method_sub_signature.method_name == CONSTRUCTOR_NAME)
+                            .unwrap_or(false)
                 }
                 _ => false,
             },
@@ -75,6 +90,32 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     }
     cfg.blocks[starting_block as usize].stmts.insert(index, init_stmt);
     cfg.stmt_to_block.insert(init_stmt, starting_block);
+    let mut offset = 1usize;
+    for field in cls.get_fields(reg) {
+        if field.get_category() != crate::model::ark_field::field_category::PARAMETER_PROPERTY {
+            continue;
+        }
+        let name = field.get_name(reg);
+        let Some(&parameter) = body.get_locals().get(&name) else {
+            continue;
+        };
+        let field_sig_id = field.get_field_sig_id();
+        let field_type = field.get_type_id(reg);
+        let field_ref = ir_arena.add_value(ValueData::InstanceFieldRef {
+            base: this_local,
+            field: crate::base::ir::FieldRefData {
+                field_sig_id,
+                temp_field_sig_id: None,
+                real_generic_type_ids: None,
+                instantiated_type_id: Some(field_type),
+            },
+            dynamic: false,
+        });
+        let assign = ir_arena.add_stmt(StmtKind::Assign { left: field_ref, right: parameter });
+        cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
+        cfg.stmt_to_block.insert(assign, starting_block);
+        offset += 1;
+    }
 }
 
 fn invoke_method_name(reg: &Registry, invoke: &InvokeExprData) -> Option<String> {
@@ -154,7 +195,16 @@ pub fn replace_super_2_constructor(reg: &mut Registry, ir_arena: &mut IrArena, c
     };
     let new_invoke = ir_arena.add_value(ValueData::InstanceInvokeExpr {
         base: this_local,
-        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args, real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+        invoke: InvokeExprData {
+            signature: None,
+            method_name: None,
+            method_sig_id,
+            temp_method_sig_id,
+            args,
+            real_generic_type_ids: None,
+            instantiated_type_id: None,
+            spread_flags: None,
+        },
     });
     ir_arena.stmt_mut(super_stmt_id).kind = StmtKind::Invoke { invoke_expr: new_invoke };
 }
@@ -175,11 +225,24 @@ pub fn build_ark_method_from_class(
     let cid = cls.get_class_sig_id();
     let line_starts = build_line_starts(text);
     let mut anonymous_counter = cls.anonymous_method_number;
-    let build = build_method_signature(reg, ast, method_node, text, &class_generics, cid, None, &class_sig, &mut anonymous_counter, declaring_method_name, &line_starts);
+    let build = build_method_signature(
+        reg,
+        ast,
+        method_node,
+        text,
+        &class_generics,
+        cid,
+        None,
+        &class_sig,
+        &mut anonymous_counter,
+        declaring_method_name,
+        &line_starts,
+    );
     cls.anonymous_method_number = anonymous_counter;
     let mut mtd = ArkMethod::new(cid);
     mtd.set_modifiers(build.modifiers);
-    mtd.set_decorators(build_decorators(ast, method_node, text));
+    let decorators = build_decorators(ast, method_node, text);
+    mtd.set_decorators(decorators);
     if !build.generic_type_ids.is_empty() {
         mtd.set_generic_type_ids(Some(build.generic_type_ids.clone()));
     }
@@ -195,7 +258,9 @@ pub fn build_ark_method_from_class(
         if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
             let cfg_id = cfgs.len() as u32;
             cfgs.push(cfg);
-            mtd.set_body(ArkBody::new(locals, cfg_id));
+            let mut body = ArkBody::new(locals, cfg_id);
+            body.apply_globals(&globals);
+            mtd.set_body(body);
             mtd.captured_globals = globals;
             wire_nested_into_class(reg, cfgs, cls, nested, nested_classes);
         }
@@ -215,14 +280,7 @@ pub fn build_ark_method_from_class(
     mtd
 }
 
-pub fn build_ark_method_signature_from_class(
-    reg: &mut Registry,
-    ast: &Arena,
-    method_node: NodeId,
-    text: &[u16],
-    cls: &mut ArkClass,
-    declaring_method_name: Option<&str>,
-) -> ArkMethod {
+pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, method_node: NodeId, text: &[u16], cls: &mut ArkClass, declaring_method_name: Option<&str>) -> ArkMethod {
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
     let class_sig = cls.get_signature(reg).clone();
     let cid = cls.get_class_sig_id();
@@ -233,12 +291,26 @@ pub fn build_ark_method_signature_from_class(
         }
     }
     let mut anonymous_counter = cls.anonymous_method_number;
-    let build = build_method_signature(reg, ast, method_node, text, &class_generics, cid, None, &class_sig, &mut anonymous_counter, declaring_method_name, &line_starts);
+    let build = build_method_signature(
+        reg,
+        ast,
+        method_node,
+        text,
+        &class_generics,
+        cid,
+        None,
+        &class_sig,
+        &mut anonymous_counter,
+        declaring_method_name,
+        &line_starts,
+    );
     cls.anonymous_method_number = anonymous_counter;
     crate::model::builder::ark_class_builder::sync_class_methods_from_registry(reg, cls);
     let mut mtd = ArkMethod::new(cid);
     mtd.set_modifiers(build.modifiers);
-    mtd.set_decorators(build_decorators(ast, method_node, text));
+    let decorators = build_decorators(ast, method_node, text);
+    let is_extend = decorators.iter().any(|decorator| matches!(decorator.get_kind(), "Extend" | "AnimatableExtend"));
+    mtd.set_decorators(decorators);
     if !build.generic_type_ids.is_empty() {
         mtd.set_generic_type_ids(Some(build.generic_type_ids.clone()));
     }
@@ -247,11 +319,15 @@ pub fn build_ark_method_signature_from_class(
         mtd.set_asterisk_token(ast.get(method_node).node_field("asteriskToken").is_some());
     }
     let position = full_position_from_node(ast, method_node, text, &line_starts);
+    let mut signature = build.signature.clone();
+    if is_extend {
+        signature.method_sub_signature.return_type_id = reg.void_type_id();
+    }
     if build.is_implementation {
-        mtd.set_implementation_signature(reg, build.signature);
+        mtd.set_implementation_signature(reg, signature);
         mtd.set_impl_origin_full_position(position);
     } else {
-        mtd.set_declare_signatures(reg, vec![build.signature]);
+        mtd.set_declare_signatures(reg, vec![signature]);
         mtd.set_declare_origin_full_positions(vec![position]);
     }
     check_and_update_method(reg, &mut mtd, cls);
@@ -278,7 +354,9 @@ pub fn build_deferred_method_body(
     if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
         let cfg_id = cfgs.len() as u32;
         cfgs.push(cfg);
-        mtd.set_body(ArkBody::new(locals, cfg_id));
+        let mut body = ArkBody::new(locals, cfg_id);
+        body.apply_globals(&globals);
+        mtd.set_body(body);
         mtd.captured_globals = globals;
         wire_nested_into_class(reg, cfgs, cls, nested, nested_classes);
         crate::model::builder::ark_class_builder::sync_class_methods_from_registry(reg, cls);
@@ -434,10 +512,8 @@ pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model:
     } else {
         let mut best: Option<(usize, &String)> = None;
         for (name, path) in reg.module_name2path_map.iter() {
-            if from == name.as_str() || from.starts_with(&format!("{}/", name)) {
-                if best.map(|(len, _)| name.len() > len).unwrap_or(true) {
-                    best = Some((name.len(), path));
-                }
+            if (from == name.as_str() || from.starts_with(&format!("{}/", name))) && best.map(|(len, _)| name.len() > len).unwrap_or(true) {
+                best = Some((name.len(), path));
             }
         }
         let (len, dir) = best?;
@@ -490,7 +566,10 @@ fn resolve_sdk_module_file(reg: &Registry, from: &str) -> Option<crate::model::a
             if f.is_project_file() {
                 continue;
             }
-            let basename = std::path::Path::new(f.get_absolute_file_path()).file_name().map(|b| b.to_string_lossy().to_string()).unwrap_or_default();
+            let basename = std::path::Path::new(f.get_absolute_file_path())
+                .file_name()
+                .map(|b| b.to_string_lossy().to_string())
+                .unwrap_or_default();
             if basename == dts || basename == ts || basename == ets {
                 return Some(f.clone());
             }
@@ -512,7 +591,7 @@ fn find_class_in_file_namespaces(reg: &Registry, file: &crate::model::ark_file::
     None
 }
 
-fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
+pub(crate) fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
     let super_name = cls.get_super_class_name();
     if super_name.is_empty() {
         return None;
@@ -613,7 +692,14 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
     let cid = cls.get_class_sig_id();
     let super_ctor = resolve_super_class(reg, cls).and_then(|sc| sc.get_method_with_name(reg, CONSTRUCTOR_NAME));
     let parameters = super_ctor.as_ref().map(|sc| sc.get_parameters(reg)).unwrap_or_default();
-    let this_local = ir_arena.add_value(ValueData::Local(LocalData { name: "this".to_string(), type_id: class_type_id, original_value: None, declaring_stmt: None, used_stmts: Vec::new(), const_flag: false }));
+    let this_local = ir_arena.add_value(ValueData::Local(LocalData {
+        name: "this".to_string(),
+        type_id: class_type_id,
+        original_value: None,
+        declaring_stmt: None,
+        used_stmts: Vec::new(),
+        const_flag: false,
+    }));
     let this_ref = ir_arena.add_value(ValueData::ThisRef { type_id: class_type_id });
     let this_def = ir_arena.add_stmt(StmtKind::Assign { left: this_local, right: this_ref });
     let ret = ir_arena.add_stmt(StmtKind::Return { op: this_local });
@@ -623,8 +709,18 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
     let mut parameter_args = Vec::new();
     let mut first_stmt = this_def;
     for (index, p) in parameters.iter().enumerate() {
-        let param_ref = ir_arena.add_value(ValueData::ParameterRef { index: index as u32, param_type_id: p.type_id });
-        let param_local = ir_arena.add_value(ValueData::Local(LocalData { name: p.name.clone(), type_id: p.type_id, original_value: None, declaring_stmt: None, used_stmts: Vec::new(), const_flag: false }));
+        let param_ref = ir_arena.add_value(ValueData::ParameterRef {
+            index: index as u32,
+            param_type_id: p.type_id,
+        });
+        let param_local = ir_arena.add_value(ValueData::Local(LocalData {
+            name: p.name.clone(),
+            type_id: p.type_id,
+            original_value: None,
+            declaring_stmt: None,
+            used_stmts: Vec::new(),
+            const_flag: false,
+        }));
         let assign = ir_arena.add_stmt(StmtKind::Assign { left: param_local, right: param_ref });
         if index == 0 {
             first_stmt = assign;
@@ -639,7 +735,16 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&super_sig);
             let super_invoke = ir_arena.add_value(ValueData::InstanceInvokeExpr {
                 base: this_local,
-                invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: parameter_args, real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+                invoke: InvokeExprData {
+                    signature: None,
+                    method_name: None,
+                    method_sig_id,
+                    temp_method_sig_id,
+                    args: parameter_args,
+                    real_generic_type_ids: None,
+                    instantiated_type_id: None,
+                    spread_flags: None,
+                },
             });
             block.add_stmt(ir_arena.add_stmt(StmtKind::Invoke { invoke_expr: super_invoke }));
         }
@@ -666,11 +771,7 @@ fn build_default_constructor_body(reg: &mut Registry, ir_arena: &mut IrArena, cf
 
 pub fn ensure_default_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec<Cfg>, cls: &mut ArkClass) -> bool {
     let category = cls.get_category();
-    if cls.get_method_with_name(reg, CONSTRUCTOR_NAME).is_some()
-        || (category != class_category::CLASS && category != class_category::OBJECT)
-        || cls.is_default_ark_class(reg)
-        || cls.is_declare()
-    {
+    if cls.get_method_with_name(reg, CONSTRUCTOR_NAME).is_some() || (category != class_category::CLASS && category != class_category::OBJECT) || cls.is_default_ark_class(reg) || cls.is_declare() {
         return false;
     }
     build_default_constructor(reg, ir_arena, cfgs, cls)

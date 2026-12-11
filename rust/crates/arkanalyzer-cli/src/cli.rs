@@ -1,4 +1,4 @@
-use clap::{value_parser, Arg, ArgGroup, Command};
+use clap::{Arg, ArgGroup, Command, value_parser};
 
 pub struct Opts {
     pub project: Option<String>,

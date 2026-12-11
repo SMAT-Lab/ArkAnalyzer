@@ -23,20 +23,12 @@ pub fn set_line_col(line_no: u32, col_no: u32) -> LineCol {
 
 pub fn get_line_no(line_col: LineCol) -> i32 {
     let line = (line_col as u32) >> LOW_BITS_SIZE;
-    if line == 0 {
-        INVALID_LINE
-    } else {
-        line as i32
-    }
+    if line == 0 { INVALID_LINE } else { line as i32 }
 }
 
 pub fn get_col_no(line_col: LineCol) -> i32 {
     let col = (line_col as u32) & LOW_BITS_MASK;
-    if col == 0 {
-        INVALID_LINE
-    } else {
-        col as i32
-    }
+    if col == 0 { INVALID_LINE } else { col as i32 }
 }
 
 pub fn line_index_of_position(line_starts: &[u32], position: u32) -> usize {
@@ -54,7 +46,7 @@ pub fn line_index_of_position(line_starts: &[u32], position: u32) -> usize {
 }
 
 thread_local! {
-    static LINE_STARTS_CACHE: std::cell::RefCell<Option<(usize, usize, Vec<u32>)>> = std::cell::RefCell::new(None);
+    static LINE_STARTS_CACHE: std::cell::RefCell<Option<(usize, usize, Vec<u32>)>> = const { std::cell::RefCell::new(None) };
 }
 
 pub fn clear_line_starts_cache() {
@@ -91,7 +83,9 @@ impl LineColPosition {
     pub const DEFAULT: LineColPosition = LineColPosition { line_col: 0 };
 
     pub fn new(line_no: u32, col_no: u32) -> Self {
-        Self { line_col: set_line_col(line_no, col_no) }
+        Self {
+            line_col: set_line_col(line_no, col_no),
+        }
     }
 
     pub fn get_line_no(&self) -> i32 {
@@ -124,7 +118,10 @@ impl FullPosition {
     pub const DEFAULT: FullPosition = FullPosition { first: 0, last: 0 };
 
     pub fn new(first_line: u32, first_col: u32, last_line: u32, last_col: u32) -> Self {
-        Self { first: set_line_col(first_line, first_col), last: set_line_col(last_line, last_col) }
+        Self {
+            first: set_line_col(first_line, first_col),
+            last: set_line_col(last_line, last_col),
+        }
     }
 
     pub fn get_first_line(&self) -> i32 {

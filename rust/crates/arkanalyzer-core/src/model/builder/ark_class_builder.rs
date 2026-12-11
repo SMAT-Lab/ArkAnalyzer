@@ -1,5 +1,7 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::ir::{InvokeExprData, IrArena, StmtId, StmtKind, ValueData};
-use crate::base::position::{build_line_starts, FullPosition};
+use crate::base::position::{FullPosition, build_line_starts};
 use crate::common::consts::{ANONYMOUS_CLASS_PREFIX, INSTANCE_INIT_METHOD_NAME, STATIC_INIT_METHOD_NAME};
 use crate::common::registry::Registry;
 use crate::common::value_transformer::{EnumFieldInfo, ValueTransformer};
@@ -7,20 +9,56 @@ use crate::graph::cfg::{BasicBlock, Cfg};
 use crate::graph::cfg_builder::CfgBuilder;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_body::ArkBody;
-use crate::model::ark_class::{class_category, ArkClass};
+use crate::model::ark_class::{ArkClass, class_category};
+use crate::model::ark_field::{ArkField, field_category};
 use crate::model::ark_method::ArkMethod;
-use crate::model::ark_signature::{ClassSignature, MethodSignature, MethodSubSignature};
+use crate::model::ark_signature::{ClassSignature, FieldSignature, MethodSignature, MethodSubSignature};
 use crate::model::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
 use crate::model::builder::ark_method_builder::{build_ark_method_from_class, build_ark_method_signature_from_class, build_deferred_method_body, wire_nested_into_class};
 use crate::model::builder::builder_utils::{build_decorators, build_modifiers, handle_property_access_expression};
 use crate::model::builder::method_builder::{check_and_update_method, full_position_from_node};
-use crate::model::builder::ts_node2_type::{build_type_parameters, TypeBuildContext};
+use crate::model::builder::ts_node2_type::{TypeBuildContext, build_type_parameters, ts_node2_type};
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::{get_text, is_identifier_kind, is_property_access_expression_kind};
 use indexmap::IndexMap;
 
 fn is_class_method(kind: u16) -> bool {
     matches!(kind, 173 | 174 | 176 | 177 | 178 | 179 | 180)
+}
+
+fn build_parameter_property_fields(reg: &mut Registry, ast: &Arena, constructor: NodeId, text: &[u16], cls: &mut ArkClass) {
+    for parameter in ast.get(constructor).nodes_field("parameters") {
+        let modifiers = build_modifiers(ast, parameter);
+        if modifiers == 0 {
+            continue;
+        }
+        let Some(name_node) = ast.get(parameter).node_field("name") else {
+            continue;
+        };
+        let name = ast.get(name_node).str_field("escapedText").unwrap_or("").to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let type_id = if let Some(type_node) = ast.get(parameter).node_field("type") {
+            let generics = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
+            let ctx = TypeBuildContext::field(&generics)
+                .with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id())
+                .with_class_sig_id(cls.get_class_sig_id())
+                .with_declaring_key(cls.get_signature(reg).hash_code);
+            ts_node2_type(reg, ast, type_node, text, &ctx, None)
+        } else {
+            reg.unknown_type_id()
+        };
+        let mut field = ArkField::new(cls.get_class_sig_id());
+        field.set_category(field_category::PARAMETER_PROPERTY);
+        field.set_origin_full_position(full_position_from_node(ast, parameter, text, &build_line_starts(text)));
+        field.add_modifier(modifiers);
+        if ast.get(parameter).node_field("questionToken").is_some() {
+            field.set_question_token(true);
+        }
+        field.set_signature(reg, &FieldSignature::new_class(&name, cls.get_class_sig_id(), type_id, false, None));
+        cls.add_field(&field);
+    }
 }
 
 fn init_heritage(ast: &Arena, cls_node: NodeId, text: &[u16], cls: &mut ArkClass) {
@@ -79,16 +117,7 @@ fn init_static_init_method(reg: &mut Registry, cls: &mut ArkClass) {
     cls.static_init_method_sig_id = m.get_method_sig_id();
 }
 
-pub fn build_normal_ark_class(
-    reg: &mut Registry,
-    ir_arena: &mut IrArena,
-    cfgs: &mut Vec<Cfg>,
-    ast: &Arena,
-    cls_node: NodeId,
-    text: &[u16],
-    cls: &mut ArkClass,
-    this_type_id: u32,
-) {
+pub fn build_normal_ark_class(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec<Cfg>, ast: &Arena, cls_node: NodeId, text: &[u16], cls: &mut ArkClass, this_type_id: u32) {
     let kind = ast.get(cls_node).kind;
     let category = match kind {
         264 | 232 => class_category::CLASS,
@@ -98,9 +127,19 @@ pub fn build_normal_ark_class(
         _ => return,
     };
     if cls.get_class_sig_id() < 0 {
-        let class_name = ast.get(cls_node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+        let class_name = ast
+            .get(cls_node)
+            .node_field("name")
+            .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+            .unwrap_or_default();
         let class_sig = ClassSignature::new(&class_name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
         cls.set_signature(reg, &class_sig);
+    }
+    if category == class_category::STRUCT {
+        if let Some(props) = ast.get(cls_node).node_field("structPropsTypeLiteral") {
+            let ctx = TypeBuildContext::class(&[]).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
+            let _ = crate::model::builder::ts_node2_type::ts_node2_type(reg, ast, props, text, &ctx, None);
+        }
     }
     let type_params = ast.get(cls_node).nodes_field("typeParameters");
     if !type_params.is_empty() {
@@ -112,12 +151,19 @@ pub fn build_normal_ark_class(
     cls.set_modifiers(build_modifiers(ast, cls_node));
     cls.set_decorators(build_decorators(ast, cls_node, text));
     cls.set_category(category);
+    if category == class_category::STRUCT && cls.get_super_class_name().is_empty() {
+        cls.heritage_classes.insert("CustomComponent".to_string(), None);
+    }
     if category == class_category::CLASS || category == class_category::STRUCT {
         reg.register_custom_component(cls);
     }
     let line_starts = crate::base::position::build_line_starts(text);
     let mods = ast.get(cls_node).nodes_field("modifiers");
-    let raw_start = if let Some(last) = mods.last() { ast.get(*last).end as usize } else { ast.get(cls_node).pos as usize };
+    let raw_start = if let Some(last) = mods.last() {
+        ast.get(*last).end as usize
+    } else {
+        ast.get(cls_node).pos as usize
+    };
     let start = arkanalyzer_parser::text::skip_trivia(text, raw_start, false, false, false) as u32;
     cls.set_origin_full_position(FullPosition::build_from_offsets(&line_starts, start, ast.get(cls_node).end));
     if category == class_category::CLASS || category == class_category::STRUCT {
@@ -192,16 +238,7 @@ fn collect_field_nested(reg: &mut Registry, cfgs: &mut Vec<Cfg>, vt: &mut ValueT
     deferred
 }
 
-pub fn build_ark_class_members(
-    reg: &mut Registry,
-    ir_arena: &mut IrArena,
-    cfgs: &mut Vec<Cfg>,
-    ast: &Arena,
-    cls_node: NodeId,
-    text: &[u16],
-    cls: &mut ArkClass,
-    this_type_id: u32,
-) {
+pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec<Cfg>, ast: &Arena, cls_node: NodeId, text: &[u16], cls: &mut ArkClass, this_type_id: u32) {
     let members = ast.get(cls_node).nodes_field("members");
     let node_kind = ast.get(cls_node).kind;
     let is_class_like = matches!(node_kind, 264 | 232 | 265);
@@ -231,6 +268,9 @@ pub fn build_ark_class_members(
     let mut deferred_methods: Vec<(NodeId, ArkMethod)> = Vec::new();
     for &member in &members {
         if is_class_method(ast.get(member).kind) {
+            if ast.get(member).kind == 176 {
+                build_parameter_property_fields(reg, ast, member, text, cls);
+            }
             let mtd = build_ark_method_signature_from_class(reg, ast, member, text, cls, None);
             deferred_methods.push((member, mtd));
         }
@@ -250,7 +290,18 @@ pub fn build_ark_class_members(
             let field_origin_position = Some(field.get_origin_full_position());
             let init_node = ast.get(member).node_field("initializer");
             if let Some(vt) = static_vt.as_mut() {
-                vt.enum_member_to_stmts(ir_arena, reg, ast, &field_sig, &field_name, init_node, text, &mut static_init_stmts, field_origin_position, &mut enum_field_info);
+                vt.enum_member_to_stmts(
+                    ir_arena,
+                    reg,
+                    ast,
+                    &field_sig,
+                    &field_name,
+                    init_node,
+                    text,
+                    &mut static_init_stmts,
+                    field_origin_position,
+                    &mut enum_field_info,
+                );
             }
         } else if kind == 171 || kind == 170 {
             reg.register_class(cls.get_class_sig_id(), cls.clone());
@@ -282,7 +333,16 @@ pub fn build_ark_class_members(
                 if let Some(sig) = reg.method_sig_canonicalizer.get(sig_id as usize) {
                     let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&sig);
                     let invoke = ir_arena.add_value(ValueData::StaticInvokeExpr {
-                        invoke: InvokeExprData { method_sig_id, temp_method_sig_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+                        invoke: InvokeExprData {
+                            signature: None,
+                            method_name: None,
+                            method_sig_id,
+                            temp_method_sig_id,
+                            args: Vec::new(),
+                            real_generic_type_ids: None,
+                            instantiated_type_id: None,
+                            spread_flags: None,
+                        },
                     });
                     static_init_stmts.push(ir_arena.add_stmt(StmtKind::Invoke { invoke_expr: invoke }));
                 }
@@ -412,15 +472,7 @@ pub fn build_init_method(
     }
 }
 
-pub fn build_type_literal_to_ark_class(
-    reg: &mut Registry,
-    ast: &Arena,
-    cls_node: NodeId,
-    text: &[u16],
-    cls: &mut ArkClass,
-    name: &str,
-    generics: &[u32],
-) {
+pub fn build_type_literal_to_ark_class(reg: &mut Registry, ast: &Arena, cls_node: NodeId, text: &[u16], cls: &mut ArkClass, name: &str, generics: &[u32]) {
     let class_sig = ClassSignature::new(name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     cls.set_signature(reg, &class_sig);
     cls.set_category(class_category::TYPE_LITERAL);
@@ -430,6 +482,57 @@ pub fn build_type_literal_to_ark_class(
     let mut ir_arena = IrArena::new();
     let mut cfgs: Vec<Cfg> = Vec::new();
     build_ark_class_members(reg, &mut ir_arena, &mut cfgs, ast, cls_node, text, cls, 0);
+}
+
+pub fn build_class_expression_to_ark_class(
+    reg: &mut Registry,
+    ir_arena: &mut IrArena,
+    cfgs: &mut Vec<Cfg>,
+    ast: &Arena,
+    cls_node: NodeId,
+    text: &[u16],
+    cls: &mut ArkClass,
+    this_type_id: u32,
+    declaring_method_class_name: Option<&str>,
+    declaring_method_name: Option<&str>,
+) {
+    let declared_name = ast
+        .get(cls_node)
+        .node_field("name")
+        .map(|node| ast.get(node).str_field("escapedText").unwrap_or("").to_string())
+        .unwrap_or_default();
+    let num = reg.next_anonymous_class_number(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
+    let mut class_name = if declared_name.is_empty() {
+        format!("{}{}", ANONYMOUS_CLASS_PREFIX, num)
+    } else {
+        declared_name.clone()
+    };
+    if declared_name.is_empty() {
+        if let (Some(mc), Some(mn)) = (declaring_method_class_name, declaring_method_name) {
+            class_name = format!(
+                "{}{}{}{}{}",
+                class_name,
+                crate::common::consts::ANONYMOUS_CLASS_DELIMITER,
+                mc,
+                crate::common::consts::NESTED_CLASS_METHOD_DELIMITER,
+                mn
+            );
+        }
+    }
+    let class_sig = ClassSignature::new(&class_name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
+    cls.set_signature(reg, &class_sig);
+    cls.set_category(class_category::CLASS);
+    cls.set_origin_full_position(full_position_from_node(ast, cls_node, text, &build_line_starts(text)));
+    let type_params = ast.get(cls_node).nodes_field("typeParameters");
+    if !type_params.is_empty() {
+        let ctx = TypeBuildContext::class(&[]).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
+        let generics = build_type_parameters(reg, ast, &type_params, text, &ctx);
+        cls.set_generic_type_ids(Some(generics));
+    }
+    init_instance_init_method(reg, cls);
+    init_static_init_method(reg, cls);
+    reg.register_class(cls.get_class_sig_id(), cls.clone());
+    build_ark_class_members(reg, ir_arena, cfgs, ast, cls_node, text, cls, this_type_id);
 }
 
 pub fn build_object_literal_to_ark_class(
@@ -447,7 +550,14 @@ pub fn build_object_literal_to_ark_class(
     let num = reg.next_anonymous_class_number(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     let mut class_name = format!("{}{}", ANONYMOUS_CLASS_PREFIX, num);
     if let (Some(mc), Some(mn)) = (declaring_method_class_name, declaring_method_name) {
-        class_name = format!("{}{}{}{}{}", class_name, crate::common::consts::ANONYMOUS_CLASS_DELIMITER, mc, crate::common::consts::NESTED_CLASS_METHOD_DELIMITER, mn);
+        class_name = format!(
+            "{}{}{}{}{}",
+            class_name,
+            crate::common::consts::ANONYMOUS_CLASS_DELIMITER,
+            mc,
+            crate::common::consts::NESTED_CLASS_METHOD_DELIMITER,
+            mn
+        );
     }
     let class_sig = ClassSignature::new(&class_name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     cls.set_signature(reg, &class_sig);
@@ -459,7 +569,7 @@ pub fn build_object_literal_to_ark_class(
     let properties = ast.get(cls_node).nodes_field("properties");
     for &prop in &properties {
         let kind = ast.get(prop).kind;
-        if matches!(kind, 305 | 306 | 307) {
+        if matches!(kind, 305..=307) {
             build_property_to_ark_field(reg, ast, prop, text, cls);
         } else {
             build_ark_method_from_class(reg, ir_arena, cfgs, ast, prop, text, cls, anon_this_type_id, None);

@@ -25,10 +25,21 @@ scene.build_scene_from_project_dir(&config);
 ## 常用命令
 
 ```bash
-cargo test
+cargo xtask check
+cargo xtask check-all
+cargo xtask fix
+cargo xtask doc
+cargo run -p arkanalyzer --example build_scene -- path/to/project
+cargo run -p arkanalyzer --example infer_types -- path/to/project
+cargo run -p arkanalyzer --example dump_ir -- path/to/project
+cargo run -p arkanalyzer --example dump_dot -- path/to/project
+cargo run -p arkanalyzer --example dump_json -- path/to/project
+cargo run -p arkanalyzer-cli -- --project path/to/project --infer 1 --format json --output out/json
+cargo run -p arkanalyzer-cli -- --project path/to/project --infer 1 --format dot --output out/dot
 cargo build -p arkanalyzer-napi --release
-cargo xtask version
 ```
+
+本地检查说明见 `docs/rust/local-checks.md`；启用 Git hooks 后，`pre-commit` 检查 fmt，`pre-push` 执行 `cargo xtask check-all`。
 
 ## 目录
 

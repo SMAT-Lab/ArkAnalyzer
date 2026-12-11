@@ -49,7 +49,17 @@ impl Default for SceneOptions {
 fn default_config_options() -> SceneOptions {
     SceneOptions {
         support_file_exts: strs(&[".ets", ".ts", ".js", ".d.ets", ".d.ts"]),
-        ignore_file_names: strs(&["node_modules", "build-tools", "hvigorfile.ts", "hvigorfile.js", "hvigor-wrapper.js", "build", ".cxx", ".test", ".preview"]),
+        ignore_file_names: strs(&[
+            "node_modules",
+            "build-tools",
+            "hvigorfile.ts",
+            "hvigorfile.js",
+            "hvigor-wrapper.js",
+            "build",
+            ".cxx",
+            ".test",
+            ".preview",
+        ]),
         save_source_code_by_default: false,
         enable_leading_comments: false,
         enable_trailing_comments: false,
@@ -173,18 +183,24 @@ impl SceneConfig {
         self.project_files = get_all_files(target_project_directory, &self.options.support_file_exts, &self.options.ignore_file_names);
     }
 
-    pub fn build_from_json(&mut self, config_json_path: &str) {
+    pub fn try_build_from_json(&mut self, config_json_path: &str) -> crate::error::Result<()> {
         if !Path::new(config_json_path).exists() {
-            return;
+            return Err(crate::error::ArkError::Io(format!("config not found: {config_json_path}")));
         }
-        let text = match std::fs::read_to_string(config_json_path) {
-            Ok(t) => t,
-            Err(_) => return,
-        };
-        let configurations: Value = match serde_json::from_str(&text) {
-            Ok(v) => v,
-            Err(_) => return,
-        };
+        let text = std::fs::read_to_string(config_json_path).map_err(|error| crate::error::ArkError::Io(format!("cannot read config {config_json_path}: {error}")))?;
+        let configurations: Value = serde_json::from_str(&text).map_err(|error| crate::error::ArkError::Config(format!("invalid config {config_json_path}: {error}")))?;
+        self.apply_config(configurations);
+        if self.target_project_directory.is_empty() {
+            return Err(crate::error::ArkError::Config(format!("missing targetProjectDirectory in {config_json_path}")));
+        }
+        Ok(())
+    }
+
+    pub fn build_from_json(&mut self, config_json_path: &str) {
+        let _ = self.try_build_from_json(config_json_path);
+    }
+
+    fn apply_config(&mut self, configurations: Value) {
         let target_project_name = configurations["targetProjectName"].as_str().unwrap_or("").to_string();
         let target_project_directory = configurations["targetProjectDirectory"].as_str().unwrap_or("").to_string();
         let sdks: Vec<Sdk> = configurations["sdks"]
@@ -237,7 +253,11 @@ fn collect_sdks_from_ohos_sdk_home(explicit_home: Option<&str>) -> Vec<Sdk> {
     let mut sdks = Vec::new();
     for (name, path) in candidates {
         if Path::new(&path).exists() {
-            sdks.push(Sdk { module_name: String::new(), name: name.to_string(), path });
+            sdks.push(Sdk {
+                module_name: String::new(),
+                name: name.to_string(),
+                path,
+            });
         }
     }
     sdks

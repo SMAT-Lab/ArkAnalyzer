@@ -10,3 +10,4 @@ publish = false
 
 [dev-dependencies]
 arkanalyzer = { workspace = true }
+serde_json = { workspace = true }

@@ -54,14 +54,15 @@ dependencies = [
 
 [[package]]
 name = "arkanalyzer"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer-core",
+ "serde_json",
 ]
 
 [[package]]
 name = "arkanalyzer-cli"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer",
  "clap",
@@ -71,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "arkanalyzer-core"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer-parser",
  "indexmap",
@@ -80,9 +81,10 @@ dependencies = [
 
 [[package]]
 name = "arkanalyzer-napi"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer",
+ "arkanalyzer-core",
  "napi",
  "napi-build",
  "napi-derive",
@@ -90,21 +92,22 @@ dependencies = [
 
 [[package]]
 name = "arkanalyzer-parser"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "arkanalyzer-tests"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 dependencies = [
  "arkanalyzer",
+ "serde_json",
 ]
 
 [[package]]
 name = "arkanalyzer-xtask"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 
 [[package]]
 name = "bitflags"
@@ -212,6 +215,12 @@ name = "find-msvc-tools"
 version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
+
+[[package]]
+name = "foldhash"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "hashbrown"
@@ -408,6 +417,8 @@ version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",

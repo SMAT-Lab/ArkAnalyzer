@@ -1,7 +1,10 @@
 use crate::base::decorator::Decorator;
 use crate::model::ark_base_model::modifier_kind2_enum;
 use arkanalyzer_parser::ast::{Arena, NodeId};
-use arkanalyzer_parser::utilities::{can_have_modifiers, get_all_decorators, get_modifiers, get_text, is_arrow_function_kind, is_call_expression_kind, is_identifier_kind, is_property_access_expression_kind, is_qualified_name_kind, is_string_literal_kind};
+use arkanalyzer_parser::utilities::{
+    can_have_modifiers, get_all_decorators, get_modifiers, get_text, is_arrow_function_kind, is_call_expression_kind, is_identifier_kind, is_property_access_expression_kind, is_qualified_name_kind,
+    is_string_literal_kind,
+};
 use indexmap::IndexMap;
 
 pub fn handle_qualified_name(arena: &Arena, node: NodeId) -> String {

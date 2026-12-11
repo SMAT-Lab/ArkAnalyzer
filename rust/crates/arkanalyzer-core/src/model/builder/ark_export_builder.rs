@@ -1,18 +1,16 @@
+#![allow(clippy::field_reassign_with_default)]
+
 use crate::base::position::FullPosition;
 use crate::common::ts_const::{ALL, DEFAULT, TEMP_EXPORT_ALL_PREFIX};
 use crate::model::ark_base_model::modifier_type;
-use crate::model::ark_export::{export_type, ExportInfo, ExportRef};
+use crate::model::ark_export::{ExportInfo, ExportRef, export_type};
 use crate::model::builder::builder_utils::build_modifiers;
 use crate::model::builder::method_builder::full_position_from_node;
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::get_text;
 
 fn opt_from(s: &str) -> Option<String> {
-    if s.is_empty() {
-        None
-    } else {
-        Some(s.to_string())
-    }
+    if s.is_empty() { None } else { Some(s.to_string()) }
 }
 
 pub fn build_export_info(name: &str, is_default: bool, export_clause_type: u32, modifiers: u32, ark_export: Option<ExportRef>, origin: FullPosition, declaring_file_id: i32) -> ExportInfo {
@@ -28,7 +26,11 @@ pub fn build_export_info(name: &str, is_default: bool, export_clause_type: u32, 
 
 pub fn build_export_declaration(ast: &Arena, node: NodeId, text: &[u16], line_starts: &[u32], declaring_file_id: i32, temp_index: &mut u32) -> Vec<ExportInfo> {
     let origin = full_position_from_node(ast, node, text, line_starts);
-    let export_from = ast.get(node).node_field("moduleSpecifier").map(|m| ast.get(m).str_field("text").unwrap_or("").to_string()).unwrap_or_default();
+    let export_from = ast
+        .get(node)
+        .node_field("moduleSpecifier")
+        .map(|m| ast.get(m).str_field("text").unwrap_or("").to_string())
+        .unwrap_or_default();
     let mut modifiers = 0u32;
     if ast.get(node).bool_field("isTypeOnly") {
         modifiers |= modifier_type::TYPE;
@@ -47,7 +49,8 @@ pub fn build_export_declaration(ast: &Arena, node: NodeId, text: &[u16], line_st
                     None => continue,
                 };
                 let mut info = ExportInfo::default();
-                info.set_export_clause_type(export_type::UNKNOWN);
+                let is_type_only = ast.get(el).bool_field("isTypeOnly");
+                info.set_export_clause_type(if is_type_only && export_from.is_empty() { export_type::TYPE } else { export_type::UNKNOWN });
                 info.export_clause_name = ast.get(name_node).str_field("escapedText").unwrap_or("").to_string();
                 info.export_from = opt_from(&export_from);
                 info.origin_full_position = origin;
@@ -94,8 +97,21 @@ pub fn build_export_assignment(ast: &Arena, node: NodeId, text: &[u16], line_sta
         Some(e) => e,
         None => return Vec::new(),
     };
+    if ast.get(expr).kind == 210 {
+        return Vec::new();
+    }
+    let mut cursor = expr;
+    for _ in 0..4 {
+        let Some(inner) = ast.get(cursor).node_field("expression") else {
+            break;
+        };
+        if ast.get(inner).kind == 232 {
+            return Vec::new();
+        }
+        cursor = inner;
+    }
     let origin = full_position_from_node(ast, node, text, line_starts);
-    let mut modifiers = build_modifiers(ast, node);
+    let mut modifiers = build_modifiers(ast, node) & !modifier_type::EXPORT;
     modifiers |= modifier_type::DEFAULT;
     let mut info = ExportInfo::default();
     info.set_export_clause_type(export_type::UNKNOWN);
@@ -142,7 +158,11 @@ pub fn build_export_type_alias_declaration(ast: &Arena, node: NodeId, text: &[u1
     let origin = full_position_from_node(ast, node, text, line_starts);
     let mut modifiers = build_modifiers(ast, node);
     modifiers |= modifier_type::TYPE;
-    let name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+    let name = ast
+        .get(node)
+        .node_field("name")
+        .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+        .unwrap_or_default();
     let mut info = ExportInfo::default();
     info.export_clause_name = name;
     info.set_export_clause_type(export_type::TYPE);

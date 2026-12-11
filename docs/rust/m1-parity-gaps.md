@@ -1,0 +1,96 @@
+# M1 剩余差距清单
+
+> 对照命令：`rust/scripts/compare-ts-ir.sh <project> 1`
+
+## 当前结果
+
+`tests/resources` 可对比资源：**27/36 通过，9 个仍有 diff**。
+
+工具链：OpenHarmony 6.0 Release `ohos-typescript-4.9.5-r4`（仓库 `script/npmInstall.js` 安装的 tarball 版本）。
+
+> 历史：曾因 `build_parameters` 跳过 `##storage` 形参，导致 4 个 ArkUI 资源（`scene`、`moduleMainEntry`、`dummyMain`、`typeInference`）出现 `constructor()` 与 `constructor(##storage?: LocalStorage)` 的差异，基线一度为 21/36。parser 早已按 `ohos-typescript` 规则合成 struct 虚拟构造函数，去掉该跳过逻辑后恢复 25/36。
+
+## 已对齐
+
+- 文件级 `export *` re-export 不再输出，`circularImport` IR 已一致
+- 导入 class 字段类型（`Class2` / `Z`）可从全局 class 表解析
+- `@Extend` / `@AnimatableExtend` 方法返回类型对齐为 `void`
+- union 类型（如 `number | bigint`）的 SDK 方法解析
+- `new` 表达式 declaring file / SDK constructor
+- `constructor(public x: ...)` 参数属性字段
+- struct 合成构造函数的 `##storage` 参数过滤
+- static invoke 的项目内方法回退
+
+## 待对齐
+
+| 类别 | 典型资源 | 现象 |
+|---|---|---|
+| 类表达式解析 | `anonymous`、`validator` | 已生成 `%AC*` 类、保留字段初始化并对齐类值赋值；`new myClass()` 构造/方法签名仍为 `%unk` |
+| 类型字面量 | `genericTypeLiteral`、`typeInference` | `typeliteral %AC*` 缺失或顺序不同 |
+| struct 合成构造 | `inferType`、`typeInference` | 合成构造参数类型/typeliteral 与 TS 不同 |
+| SDK 方法/字段 | `type`、`model`、`Promise`、`Sdk` | 静态字段/数组下标已对齐；`console.log` 等无签名调用仍输出 `<>` |
+| 函数类型字段 | `save`、`cfg` | `growOld` 已降为 `ptrinvoke`；静态方法/类表达式构造仍可能 `%unk` |
+| 静态方法 | `save` | `Person.wooooof()` 已变为 `staticinvoke`，但签名仍可能为 `%unk` |
+| 回调参数推导 | `exports` | `Array.map(x => ...)` 的 `x` 未从元素类型推导 |
+| 组件/表达式 | `scene`、`moduleMainEntry`、`condExprTempBranch` | 组件字段/调用解析与 TS 不同 |
+| import/导出顺序 | `dependency`、`reverseTopo` | `circularImport` 已对齐；导入类 `new` 已能解析，构造调用签名仍有 `%unk` |
+| JSON 输出 | 全部 | 字段、顺序、SDK 引用尚未与 TS golden 对齐 |
+
+## 优先顺序
+
+1. 解析器：类表达式、类型字面量节点
+2. 构建器：函数值字段、静态方法、struct 合成构造
+3. 推理器：SDK 方法/字段、回调参数、union/交叉类型
+4. 输出：JSON golden、type literal 顺序
+5. 错误模型：parser diagnostics 聚合到 `Scene` 构建错误（已完成）
+
+## 当前验证
+
+```bash
+cargo xtask check-all
+```
+
+Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
+
+## 剩余差异规模（2026-12-10，OpenHarmony ohos-typescript 工具链）
+
+```text
+983   cfg
+606   Sdk
+253   model
+210   inferType
+188   type
+131   arkIRTransformer
+77    save
+37    exports
+20    classTransformer
+```
+
+> 2026-12-10 更新：赋值目标参与推理（静态字段提升）+ 命名空间作用域类型解析后，`Sdk` 从 2664 行降到 882 行。`Sdk` 剩余差异主要是四类：`constructor(): unknown` 多余构造器、函数类型别名打印（`%dflt.[static]%dflt()#PropertyDecorator`）、泛型实参缺失（`AsyncCallback<void,void>` / `TransitionEffect<...>`）、元组数组类型（`[ResourceColor, number][]`）。
+
+`sdkGlobalProbe` 剩余一处（2 行）：
+
+```text
+- pr = @built-in/lib.es5.d.ts: Intl.[static]PluralRules
++ pr = @built-in/lib.es2018.intl.d.ts: Intl.[static]PluralRules
+```
+
+`Intl` 在 `lib.es5` / `lib.es2018.intl` / `lib.es2020.intl` 等多文件重复声明，TS 合并为以首个声明为锚的单一命名空间，而 Rust 目前按文件各自建命名空间，导致成员字段的声明文件不同。尝试过按名字合并 SDK 命名空间，但会让 `formatToParts`、`ResolvedNumberFormatOptions` 的声明文件反而从 es2018/es2020 塌缩到 es5（TS 对合并接口的成员仍按声明文件归属），净差异未减少，已回退。
+
+## 剩余差异的性质归类（2026-12-11）
+
+| 资源 | 行数 | 性质 |
+|---|---|---|
+| `cfg` | 983 | **897 行集中在单个文件** `tryCatchFinally/TryFinallySample.ts.ir`：try/finally 的 return 值处理不同——TS 在 finally 之后直接 `return r`，Rust 先快照到临时量 `%1 = r` 再返回，导致块划分与 label 编号整体偏移；其余 cfg 文件差异仅 0–43 行 |
+| `Sdk` | 606 | SDK 声明建模粒度（接口合并、重载、可选参数、命名空间成员） |
+| `model` | 253 | 接口/类合并、继承成员索引、访问器 |
+| `inferType` | 210 | 类型推理链（别名对齐、泛型实参演进） |
+| `type` | 188 | 交叉/联合成员顺序（依赖 typeID 分配顺序）、模板字符串 `toString` 的解析差异 |
+| `arkIRTransformer` | 131 | 闭包/箭头函数、CFG 边界语句 |
+| `save` | 77 | `IteratorResult` 变体选择、`RegExpMatchArray` 索引、异步返回类型 |
+| `exports` | 37 | 动态 import 的函数导出成员、`Set` 泛型限定 |
+| `classTransformer` | 20 | **TS 自身缺陷**：构造调用被标成 `create()`、`create(): void` 丢失返回类型；按约定不复刻 |
+
+### 工具提示
+
+本机 `PATH` 中的 `diff` 来自 OpenHarmony toolchain，对差异文件会**静默返回 0**；对比请使用 `/usr/bin/diff` 或 `git diff --no-index`。

@@ -1,0 +1,32 @@
+mod common;
+
+use arkanalyzer::{Scene, SceneConfig};
+use common::{any_method, fixture_dir};
+
+fn build_with(configure: impl FnOnce(&mut SceneConfig)) -> Scene {
+    let mut config = SceneConfig::new(None);
+    configure(&mut config);
+    config.build_from_project_dir(fixture_dir(), &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    scene
+}
+
+#[test]
+fn disabling_method_body_build_skips_default_class_bodies() {
+    let scene = build_with(|config| config.options.enable_method_body_build = false);
+    let default_methods: Vec<_> = scene.get_methods().into_iter().filter(|method| method.get_name(&scene.registry) == "%dflt").collect();
+    assert!(!default_methods.is_empty());
+    assert!(default_methods.iter().all(|method| method.get_body().is_none()));
+    assert!(any_method(&scene, "compute").get_body().is_some());
+
+    let enabled = build_with(|_| {});
+    assert!(enabled.cfgs.len() > scene.cfgs.len());
+}
+
+#[test]
+fn disabling_built_in_skips_sdk_files() {
+    let scene = build_with(|config| config.options.enable_built_in = false);
+    assert!(scene.get_sdk_files().is_empty());
+    assert_eq!(scene.get_files().len(), 2);
+}

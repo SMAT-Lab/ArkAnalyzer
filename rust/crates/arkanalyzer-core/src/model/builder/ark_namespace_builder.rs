@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::ir::IrArena;
 use crate::common::consts::{DEFAULT_ARK_CLASS_NAME, DEFAULT_ARK_METHOD_NAME};
 use crate::common::registry::Registry;
@@ -5,17 +7,20 @@ use crate::graph::cfg::Cfg;
 use crate::graph::cfg_builder::CfgBuilder;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_body::ArkBody;
-use crate::model::ark_class::{class_category, ArkClass};
-use crate::model::ark_export::{export_type, ExportInfo, ExportRef};
+use crate::model::ark_class::{ArkClass, class_category};
+use crate::model::ark_export::{ExportInfo, ExportRef, export_type};
+use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_namespace::ArkNamespace;
+use crate::model::ark_signature::FieldSignature;
 use crate::model::ark_signature::{ClassSignature, MethodSignature, MethodSubSignature, NamespaceSignature};
 use crate::model::builder::ark_class_builder::build_normal_ark_class;
 use crate::model::builder::ark_export_builder::{build_export_assignment, build_export_declaration, build_export_info, build_export_variable_statement, is_exported};
 use crate::model::builder::ark_method_builder::{build_ark_method_signature_from_class, build_deferred_method_body};
 use crate::model::builder::builder_utils::build_modifiers;
 use crate::model::builder::method_builder::full_position_from_node;
+use crate::model::builder::ts_node2_type::{TypeBuildContext, ts_node2_type};
 use arkanalyzer_parser::ast::{Arena, NodeId};
 
 pub enum NsParent<'a> {
@@ -51,7 +56,11 @@ impl<'a> NsParent<'a> {
 }
 
 pub fn build_namespace_signature(ast: &Arena, node: NodeId, declaring_file_id: i32, declaring_ns_sig_id: Option<i32>) -> NamespaceSignature {
-    let name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+    let name = ast
+        .get(node)
+        .node_field("name")
+        .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+        .unwrap_or_default();
     NamespaceSignature::new(&name, declaring_file_id, declaring_ns_sig_id)
 }
 
@@ -108,22 +117,20 @@ pub fn build_and_collect_namespace(
     if ns.is_exported() {
         let origin = full_position_from_node(ast, node, text, line_starts);
         let name = ns.get_name(reg);
-        let info = build_export_info(&name, false, export_type::NAME_SPACE, ns.get_modifiers(), Some(ExportRef::Namespace(ns.namespace_sig_id as u32)), origin, declaring_file_id);
+        let info = build_export_info(
+            &name,
+            false,
+            export_type::NAME_SPACE,
+            ns.get_modifiers(),
+            Some(ExportRef::Namespace(ns.namespace_sig_id as u32)),
+            origin,
+            declaring_file_id,
+        );
         parent.add_export_info(info);
     }
 }
 
-pub fn build_ark_namespace(
-    reg: &mut Registry,
-    ir_arena: &mut IrArena,
-    cfgs: &mut Vec<Cfg>,
-    ast: &Arena,
-    node: NodeId,
-    text: &[u16],
-    line_starts: &[u32],
-    ns: &mut ArkNamespace,
-    _this_type_id: u32,
-) {
+pub fn build_ark_namespace(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec<Cfg>, ast: &Arena, node: NodeId, text: &[u16], line_starts: &[u32], ns: &mut ArkNamespace, _this_type_id: u32) {
     ns.set_modifiers(build_modifiers(ast, node));
     let origin = full_position_from_node(ast, node, text, line_starts);
     ns.origin_full_positions.push(origin);
@@ -138,7 +145,46 @@ pub fn build_ark_namespace(
     }
 }
 
+fn shared_namespace_default_class(reg: &Registry, ns: &ArkNamespace) -> Option<i32> {
+    let current = reg.namespace_sig_canonicalizer.get(ns.namespace_sig_id as usize)?;
+    if reg
+        .file_sig_canonicalizer
+        .get_model(current.declaring_file_sig_id.max(0) as usize)
+        .map(|file| file.is_project_file())
+        .unwrap_or(true)
+    {
+        return None;
+    }
+    for id in 0..reg.namespace_sig_canonicalizer.size() {
+        if id as i32 == ns.namespace_sig_id {
+            continue;
+        }
+        let Some(candidate) = reg.namespace_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if candidate.namespace_name != current.namespace_name || candidate.declaring_namespace_sig_id.is_some() {
+            continue;
+        }
+        if candidate.declaring_file_sig_id >= current.declaring_file_sig_id {
+            continue;
+        }
+        if let Some(class) = reg.namespace_sig_canonicalizer.get_model(id) {
+            if class.default_class_sig_id > 0 {
+                return Some(class.default_class_sig_id);
+            }
+        }
+    }
+    None
+}
+
 fn gen_ns_default_class(reg: &mut Registry, ns: &mut ArkNamespace) {
+    if let Some(existing) = shared_namespace_default_class(reg, ns) {
+        ns.default_class_sig_id = existing;
+        if let Some(class) = reg.class_sig_canonicalizer.get_model(existing as usize).cloned() {
+            ns.add_ark_class(&class);
+        }
+        return;
+    }
     let mut cls = ArkClass::new(ns.declaring_file_id, Some(ns.namespace_sig_id));
     cls.set_signature(reg, &ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ns.declaring_file_id, Some(ns.namespace_sig_id)));
     cls.set_category(class_category::CLASS);
@@ -146,7 +192,6 @@ fn gen_ns_default_class(reg: &mut Registry, ns: &mut ArkNamespace) {
     let sig = MethodSignature::new(cls.get_class_sig_id(), sub, None);
     let mut default_method = ArkMethod::new(cls.get_class_sig_id());
     default_method.set_implementation_signature(reg, sig);
-    default_method.set_generated(true);
     cls.default_method_sig_id = default_method.get_method_sig_id();
     cls.add_method(reg, &default_method);
     ns.default_class_sig_id = cls.get_class_sig_id();
@@ -182,7 +227,15 @@ fn build_namespace_members(
                 let origin = full_position_from_node(ast, child, text, line_starts);
                 let name = cls.get_name(reg);
                 let is_default = mods & modifier_type::DEFAULT != 0;
-                ns.add_export_info(build_export_info(&name, is_default, export_type::CLASS, mods, Some(ExportRef::Class(cls.get_class_sig_id() as u32)), origin, ns.declaring_file_id));
+                ns.add_export_info(build_export_info(
+                    &name,
+                    is_default,
+                    export_type::CLASS,
+                    mods,
+                    Some(ExportRef::Class(cls.get_class_sig_id() as u32)),
+                    origin,
+                    ns.declaring_file_id,
+                ));
             }
         } else if matches!(kind, 174 | 263) {
             let mut default_cls = match ns.get_default_class(reg) {
@@ -200,9 +253,12 @@ fn build_namespace_members(
             for info in build_export_assignment(ast, child, text, line_starts, ns.declaring_file_id) {
                 ns.add_export_info(info);
             }
-        } else if kind == 244 && is_exported(ast, child) {
-            for info in build_export_variable_statement(ast, child, text, line_starts, ns.declaring_file_id, Some(ns.namespace_sig_id as u32)) {
-                ns.add_export_info(info);
+        } else if kind == 244 {
+            build_namespace_variable_fields(reg, ast, child, text, ns);
+            if is_exported(ast, child) {
+                for info in build_export_variable_statement(ast, child, text, line_starts, ns.declaring_file_id, Some(ns.namespace_sig_id as u32)) {
+                    ns.add_export_info(info);
+                }
             }
         }
     }
@@ -247,4 +303,41 @@ fn build_ns_default_method_body(reg: &mut Registry, ir_arena: &mut IrArena, cfgs
     method.set_body(body);
     method.captured_globals = globals;
     reg.register_method(default_method_sig_id, method);
+}
+
+fn build_namespace_variable_fields(reg: &mut Registry, ast: &Arena, statement: NodeId, text: &[u16], ns: &mut ArkNamespace) {
+    if reg.building_project_file {
+        return;
+    }
+    let Some(mut default_cls) = ns.get_default_class(reg) else {
+        return;
+    };
+    let Some(list) = ast.get(statement).node_field("declarationList") else {
+        return;
+    };
+    let class_sig_id = default_cls.get_class_sig_id();
+    for declaration in ast.get(list).nodes_field("declarations") {
+        let Some(name_node) = ast.get(declaration).node_field("name") else {
+            continue;
+        };
+        if ast.get(name_node).kind != 79 {
+            continue;
+        }
+        let name = ast.get(name_node).str_field("escapedText").unwrap_or("").to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let type_id = match ast.get(declaration).node_field("type") {
+            Some(type_node) => {
+                let ctx = TypeBuildContext::class(&[]).with_declaring(ns.declaring_file_id, Some(ns.namespace_sig_id));
+                ts_node2_type(reg, ast, type_node, text, &ctx, None)
+            }
+            None => reg.unknown_type_id(),
+        };
+        let field_sig = FieldSignature::new_class(&name, class_sig_id, type_id, true, None);
+        let mut field = ArkField::new(class_sig_id);
+        field.set_signature(reg, &field_sig);
+        default_cls.add_field(&field);
+    }
+    reg.register_class(class_sig_id, default_cls);
 }

@@ -36,9 +36,5 @@ fn normalize_posix(path: &str) -> String {
     if !result.is_empty() && trailing_sep {
         result.push('/');
     }
-    if is_absolute {
-        format!("/{result}")
-    } else {
-        result
-    }
+    if is_absolute { format!("/{result}") } else { result }
 }

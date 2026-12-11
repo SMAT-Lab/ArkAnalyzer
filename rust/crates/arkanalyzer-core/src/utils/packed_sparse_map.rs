@@ -55,11 +55,7 @@ impl PackedSparseMap {
         let offset = self.offsets[owner] as usize;
         let length = self.lengths[owner] as usize;
         let (found, index) = self.binary_search(offset, length, key);
-        if found {
-            Some(self.values[offset + index])
-        } else {
-            None
-        }
+        if found { Some(self.values[offset + index]) } else { None }
     }
 
     fn binary_search(&self, offset: usize, length: usize, key: i32) -> (bool, usize) {

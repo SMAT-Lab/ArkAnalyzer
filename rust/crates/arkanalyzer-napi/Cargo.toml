@@ -13,6 +13,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 arkanalyzer = { workspace = true }
+arkanalyzer-core = { workspace = true }
 napi = "3"
 napi-derive = "3"
 

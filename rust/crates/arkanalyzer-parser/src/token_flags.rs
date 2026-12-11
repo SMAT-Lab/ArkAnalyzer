@@ -20,7 +20,25 @@ impl TokenFlags {
     pub const TEMPLATE_LITERAL_LIKE_FLAGS: TokenFlags = TokenFlags(2048);
 }
 
-impl std::ops::BitOr for TokenFlags { type Output = TokenFlags; fn bitor(self, rhs: TokenFlags) -> TokenFlags { TokenFlags(self.0 | rhs.0) } }
-impl std::ops::BitAnd for TokenFlags { type Output = TokenFlags; fn bitand(self, rhs: TokenFlags) -> TokenFlags { TokenFlags(self.0 & rhs.0) } }
-impl std::ops::BitOrAssign for TokenFlags { fn bitor_assign(&mut self, rhs: TokenFlags) { self.0 |= rhs.0; } }
-impl std::ops::BitAndAssign for TokenFlags { fn bitand_assign(&mut self, rhs: TokenFlags) { self.0 &= rhs.0; } }
+impl std::ops::BitOr for TokenFlags {
+    type Output = TokenFlags;
+    fn bitor(self, rhs: TokenFlags) -> TokenFlags {
+        TokenFlags(self.0 | rhs.0)
+    }
+}
+impl std::ops::BitAnd for TokenFlags {
+    type Output = TokenFlags;
+    fn bitand(self, rhs: TokenFlags) -> TokenFlags {
+        TokenFlags(self.0 & rhs.0)
+    }
+}
+impl std::ops::BitOrAssign for TokenFlags {
+    fn bitor_assign(&mut self, rhs: TokenFlags) {
+        self.0 |= rhs.0;
+    }
+}
+impl std::ops::BitAndAssign for TokenFlags {
+    fn bitand_assign(&mut self, rhs: TokenFlags) {
+        self.0 &= rhs.0;
+    }
+}

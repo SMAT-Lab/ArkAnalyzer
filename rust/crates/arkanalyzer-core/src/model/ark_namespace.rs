@@ -43,7 +43,11 @@ impl Default for ArkNamespace {
 
 impl ArkNamespace {
     pub fn new(declaring_file_id: i32, declaring_namespace_sig_id: Option<i32>) -> Self {
-        Self { declaring_file_id, declaring_namespace_sig_id, ..Self::default() }
+        Self {
+            declaring_file_id,
+            declaring_namespace_sig_id,
+            ..Self::default()
+        }
     }
 
     pub fn get_namespace_sig_id(&self) -> i32 {
@@ -105,7 +109,10 @@ impl ArkNamespace {
         }
     }
     pub fn get_namespaces(&self, reg: &Registry) -> Vec<ArkNamespace> {
-        self.top_namespace_sig_ids.iter().filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned()).collect()
+        self.top_namespace_sig_ids
+            .iter()
+            .filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned())
+            .collect()
     }
 
     pub fn add_export_info(&mut self, info: ExportInfo) {

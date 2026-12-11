@@ -1,19 +1,23 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::ir::IrArena;
 use crate::base::position::build_line_starts;
 use crate::common::consts::{DEFAULT_ARK_CLASS_NAME, DEFAULT_ARK_METHOD_NAME};
 use crate::common::registry::Registry;
 use crate::graph::cfg::Cfg;
 use crate::model::ark_base_model::modifier_type;
-use crate::model::ark_class::{class_category, ArkClass};
-use crate::model::ark_export::{export_type, ExportRef};
-use crate::model::ark_file::{language, ArkFile};
+use crate::model::ark_class::{ArkClass, class_category};
+use crate::model::ark_export::{ExportRef, export_type};
+use crate::model::ark_file::{ArkFile, language};
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_signature::{ClassSignature, MethodSignature, MethodSubSignature};
 use crate::model::builder::ark_class_builder::build_normal_ark_class;
-use crate::model::builder::ark_export_builder::{build_export_assignment, build_export_declaration, build_export_info, build_export_type_alias_declaration, build_export_variable_statement, is_exported};
+use crate::model::builder::ark_export_builder::{
+    build_export_assignment, build_export_declaration, build_export_info, build_export_type_alias_declaration, build_export_variable_statement, is_exported,
+};
 use crate::model::builder::ark_import_builder::build_import_info;
 use crate::model::builder::ark_method_builder::{build_ark_method_signature_from_class, build_deferred_method_body};
-use crate::model::builder::ark_namespace_builder::{build_and_collect_namespace, NsParent};
+use crate::model::builder::ark_namespace_builder::{NsParent, build_and_collect_namespace};
 use crate::model::builder::method_builder::full_position_from_node;
 use arkanalyzer_parser::ast::{Arena, NodeId};
 
@@ -25,7 +29,6 @@ fn gen_default_ark_class(reg: &mut Registry, ark_file: &mut ArkFile) {
     let sig = MethodSignature::new(cls.get_class_sig_id(), sub, None);
     let mut default_method = ArkMethod::new(cls.get_class_sig_id());
     default_method.set_implementation_signature(reg, sig);
-    default_method.set_generated(true);
     cls.default_method_sig_id = default_method.get_method_sig_id();
     cls.add_method(reg, &default_method);
     ark_file.set_default_class_id(cls.get_class_sig_id());
@@ -33,16 +36,7 @@ fn gen_default_ark_class(reg: &mut Registry, ark_file: &mut ArkFile) {
     ark_file.add_ark_class(&cls);
 }
 
-pub fn build_ark_file(
-    reg: &mut Registry,
-    ir_arena: &mut IrArena,
-    cfgs: &mut Vec<Cfg>,
-    ast: &Arena,
-    root: NodeId,
-    text: &[u16],
-    ark_file: &mut ArkFile,
-    this_type_id: u32,
-) {
+pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec<Cfg>, ast: &Arena, root: NodeId, text: &[u16], ark_file: &mut ArkFile, this_type_id: u32) {
     gen_default_ark_class(reg, ark_file);
     let line_starts = build_line_starts(text);
     let mut import_temp = 0u32;
@@ -61,7 +55,15 @@ pub fn build_ark_file(
                 let origin = full_position_from_node(ast, child, text, &line_starts);
                 let name = cls.get_name(reg);
                 let is_default = mods & modifier_type::DEFAULT != 0;
-                ark_file.add_export_info(build_export_info(&name, is_default, export_type::CLASS, mods, Some(ExportRef::Class(cls.get_class_sig_id() as u32)), origin, ark_file.get_file_sig_id()));
+                ark_file.add_export_info(build_export_info(
+                    &name,
+                    is_default,
+                    export_type::CLASS,
+                    mods,
+                    Some(ExportRef::Class(cls.get_class_sig_id() as u32)),
+                    origin,
+                    ark_file.get_file_sig_id(),
+                ));
             }
         } else if matches!(kind, 174 | 263) {
             let mut default_cls = match ark_file.get_default_class(reg) {
@@ -89,6 +91,15 @@ pub fn build_ark_file(
             }
         } else if kind == 280 {
             for info in build_export_assignment(ast, child, text, &line_starts, ark_file.get_file_sig_id()) {
+                let is_export_equals = ast.get(child).bool_field("isExportEquals");
+                let plain_identifier = !is_export_equals && ast.get(child).node_field("expression").map(|expr| ast.get(expr).kind == 79).unwrap_or(false);
+                if plain_identifier {
+                    if let Some(origin) = info.name_before_as.as_deref() {
+                        if !namespace_name_exists(reg, origin) {
+                            continue;
+                        }
+                    }
+                }
                 ark_file.add_export_info(info);
             }
         } else if kind == 244 && is_exported(ast, child) {
@@ -114,7 +125,52 @@ pub fn build_ark_file(
             for (node, mut mtd) in deferred_functions {
                 build_deferred_method_body(reg, ir_arena, cfgs, ast, node, text, &mut default_cls, this_type_id, &mut mtd);
             }
-            reg.register_class(default_cls.get_class_sig_id(), default_cls.clone());
+            reg.register_class(default_class_sig_id(&default_cls), default_cls.clone());
         }
     }
+    resolve_export_declaration_types(reg, ark_file);
+}
+
+fn default_class_sig_id(cls: &crate::model::ark_class::ArkClass) -> i32 {
+    cls.get_class_sig_id()
+}
+
+fn resolve_export_declaration_types(reg: &mut Registry, ark_file: &mut crate::model::ark_file::ArkFile) {
+    let infos = ark_file.get_export_infos();
+    for mut info in infos {
+        if info.get_export_clause_type() != crate::model::ark_export::export_type::UNKNOWN {
+            continue;
+        }
+        let Some(from) = info.get_from().map(|value| value.to_string()) else {
+            let origin = info.get_origin_name();
+            if let Some(target) = crate::model::builder::ark_method_builder::find_class_in_file(reg, ark_file, &origin) {
+                let category = target.get_category();
+                if category == crate::model::ark_class::class_category::INTERFACE || category == crate::model::ark_class::class_category::TYPE_LITERAL {
+                    info.set_export_clause_type(crate::model::ark_export::export_type::TYPE);
+                } else {
+                    info.ark_export = Some(crate::model::ark_export::ExportRef::Class(target.get_class_sig_id() as u32));
+                    info.set_export_clause_type(crate::model::ark_export::export_type::CLASS);
+                }
+                ark_file.add_export_info(info);
+            } else if info.base.get_modifiers() & crate::model::ark_base_model::modifier_type::TYPE != 0 {
+                info.set_export_clause_type(crate::model::ark_export::export_type::TYPE);
+                ark_file.add_export_info(info);
+            }
+            continue;
+        };
+        let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(reg, ark_file, &from) else {
+            continue;
+        };
+        let origin = info.get_origin_name();
+        if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(reg, &target, &origin) {
+            info.ark_export = Some(crate::model::ark_export::ExportRef::Class(class.get_class_sig_id() as u32));
+            info.set_export_clause_type(crate::model::ark_export::export_type::CLASS);
+            ark_file.add_export_info(info);
+        }
+    }
+}
+
+fn namespace_name_exists(reg: &Registry, name: &str) -> bool {
+    let count = reg.namespace_sig_canonicalizer.size();
+    (0..count).any(|id| reg.namespace_sig_canonicalizer.get_model(id).map(|ns| ns.get_name(reg) == name).unwrap_or(false))
 }

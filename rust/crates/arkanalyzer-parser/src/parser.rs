@@ -1,7 +1,29 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::ast::{Arena, FieldValue, NodeId};
 use crate::scanner::Scanner;
 use crate::syntax_kind::SyntaxKind as K;
 use crate::text::{skip_trivia, substring};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParseDiagnostic {
+    pub start: u32,
+    pub end: u32,
+    pub code: &'static str,
+    pub message: &'static str,
+}
+
+pub struct ParseResult {
+    pub arena: Arena,
+    pub root: NodeId,
+    pub diagnostics: Vec<ParseDiagnostic>,
+}
+
+impl ParseResult {
+    pub fn into_parts(self) -> (Arena, NodeId) {
+        (self.arena, self.root)
+    }
+}
 
 pub struct Parser {
     pub arena: Arena,
@@ -21,6 +43,7 @@ pub struct Parser {
     pub extend_components: Vec<(String, String)>,
     pub state_styles_root: Option<String>,
     pub extend_instance: Option<String>,
+    pub struct_props_type_literal: Option<NodeId>,
 }
 
 const ETS_CONTEXT: u32 = 1073741824;
@@ -68,6 +91,7 @@ impl Parser {
             extend_components: Vec::new(),
             state_styles_root: None,
             extend_instance: None,
+            struct_props_type_literal: None,
         }
     }
 
@@ -178,11 +202,7 @@ impl Parser {
     }
 
     fn parse_optional_token(&mut self, kind: u16) -> Option<NodeId> {
-        if self.token() == kind {
-            Some(self.parse_token_node())
-        } else {
-            None
-        }
+        if self.token() == kind { Some(self.parse_token_node()) } else { None }
     }
 
     fn parse_expected(&mut self, kind: u16) -> bool {
@@ -248,11 +268,7 @@ impl Parser {
     }
 
     fn parse_identifier_name(&mut self) -> NodeId {
-        if self.token() >= 79 {
-            self.create_identifier()
-        } else {
-            self.parse_identifier()
-        }
+        if self.token() >= 79 { self.create_identifier() } else { self.parse_identifier() }
     }
 
     fn look_ahead<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
@@ -273,6 +289,18 @@ impl Parser {
             self.parse_diagnostics.truncate(diag_len);
         }
         result
+    }
+
+    pub fn diagnostics(&self) -> Vec<ParseDiagnostic> {
+        self.parse_diagnostics
+            .iter()
+            .map(|&(start, end)| ParseDiagnostic {
+                start,
+                end,
+                code: "E_SYNTAX",
+                message: "syntax error",
+            })
+            .collect()
     }
 
     pub fn parse_source_file(&mut self) -> NodeId {
@@ -343,9 +371,27 @@ impl Parser {
             117 => self.parse_with_statement(),
             108 => self.parse_switch_statement(),
             112 | 83 | 97 => self.parse_try_statement(),
-            101 if !self.look_ahead(|p| { p.next_token(); p.token() == 20 }) => self.parse_import_declaration(),
-            161 if self.look_ahead(|p| { p.next_token(); p.token() == 18 }) => self.parse_declaration(),
-            155 if self.look_ahead(|p| { p.next_token(); p.token() == 79 }) => self.parse_declaration(),
+            101 if !self.look_ahead(|p| {
+                p.next_token();
+                p.token() == 20
+            }) =>
+            {
+                self.parse_import_declaration()
+            }
+            161 if self.look_ahead(|p| {
+                p.next_token();
+                p.token() == 18
+            }) =>
+            {
+                self.parse_declaration()
+            }
+            155 if self.look_ahead(|p| {
+                p.next_token();
+                p.token() == 79
+            }) =>
+            {
+                self.parse_declaration()
+            }
             84 | 85 | 119 | 93 | 143 | 144 | 59 | 133 | 137 | 127 | 122 | 123 | 124 | 125 | 147 | 128 | 163 | 86 | 94 => self.parse_declaration(),
             _ => self.parse_expression_or_labeled_statement(),
         }
@@ -390,14 +436,44 @@ impl Parser {
                 }
             }
             119 => self.parse_interface_declaration(pos, decorators, modifiers),
-            155 => self.parse_type_alias_declaration(pos, modifiers),
+            155 => {
+                if self.look_ahead(|p| {
+                    p.next_token();
+                    p.token() == 18 || p.token() == 41
+                }) {
+                    self.next_token();
+                    let id = self.parse_export_declaration_after_export(pos);
+                    self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
+                    if !combined.is_empty() {
+                        self.set_nodes(id, "modifiers", combined);
+                    }
+                    id
+                } else {
+                    self.parse_type_alias_declaration(pos, modifiers)
+                }
+            }
             93 => self.parse_enum_declaration(pos, modifiers),
             143 | 144 | 161 => self.parse_module_declaration(pos, modifiers),
             94 => {
                 self.next_token();
                 match self.token() {
                     89 | 63 => self.parse_export_assignment(pos),
-                    _ => self.parse_export_declaration_after_export(pos),
+                    _ => {
+                        let type_only = self.token() == 155 || (self.token() == 79 && self.scanner.get_token_text() == "type");
+                        if type_only {
+                            let followed_by_clause = self.look_ahead(|p| {
+                                p.next_token();
+                                p.token() == 18 || p.token() == 41
+                            });
+                            if followed_by_clause {
+                                self.next_token();
+                                let id = self.parse_export_declaration_after_export(pos);
+                                self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
+                                return id;
+                            }
+                        }
+                        self.parse_export_declaration_after_export(pos)
+                    }
                 }
             }
             _ => {
@@ -887,6 +963,8 @@ impl Parser {
             self.parse_array_binding_pattern()
         } else if self.token() == 18 {
             self.parse_object_binding_pattern()
+        } else if self.token() == 109 {
+            self.create_identifier()
         } else {
             self.parse_identifier()
         };
@@ -924,8 +1002,10 @@ impl Parser {
             is_lazy = true;
             identifier = if self.token() == 79 || self.token() > 117 { Some(self.parse_identifier()) } else { None };
         }
-        if identifier.is_some() && self.token() == 63 {
-            return self.parse_import_equals_declaration(pos, identifier.unwrap(), is_type_only);
+        if let Some(identifier) = identifier {
+            if self.token() == 63 {
+                return self.parse_import_equals_declaration(pos, identifier, is_type_only);
+            }
         }
         if identifier.is_some() || self.token() == 41 || self.token() == 18 {
             let clause = self.parse_import_clause(identifier, after_import_pos, is_type_only, is_lazy);
@@ -1056,6 +1136,9 @@ impl Parser {
             self.parse_expected(89);
         }
         let id = self.arena.alloc(K::EXPORT_ASSIGNMENT.0, pos, pos);
+        if is_eq {
+            self.arena.get_mut(id).set_field("isExportEquals", FieldValue::Bool(true));
+        }
         let saved = self.context_flags;
         self.context_flags |= AWAIT;
         let expr = self.parse_assignment_expression_or_higher();
@@ -1117,6 +1200,15 @@ impl Parser {
     fn parse_export_specifier(&mut self) -> NodeId {
         let pos = self.get_node_pos();
         let id = self.alloc(K::EXPORT_SPECIFIER.0);
+        let is_type_only = (self.token() == 155 || (self.token() == 79 && self.scanner.get_token_text() == "type"))
+            && self.look_ahead(|p| {
+                p.next_token();
+                p.token() == 79 || p.token() == 10 || p.token() == 8 || p.token() == 80 || p.token() == 79
+            });
+        if is_type_only {
+            self.next_token();
+            self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
+        }
         let name = self.parse_identifier_name();
         if self.parse_optional(129) {
             let local = self.parse_identifier_name();
@@ -1175,7 +1267,10 @@ impl Parser {
             self.set_node(id, "expression", name);
             self.set_nodes(id, "arguments", arguments);
             self.set_node(id, "body", Some(body));
-            let (bpos, bend) = { let b = self.arena.get(body); (b.pos, b.end) };
+            let (bpos, bend) = {
+                let b = self.arena.get(body);
+                (b.pos, b.end)
+            };
             let arrow = self.arena.alloc(219, bpos, bend);
             self.set_node(arrow, "body", Some(body));
             self.set_node(id, "builder", Some(arrow));
@@ -1434,11 +1529,7 @@ impl Parser {
 
     fn parse_left_hand_side_expression_or_higher(&mut self) -> NodeId {
         let pos = self.get_node_pos();
-        let expression = if self.token() == 107 {
-            self.parse_token_node()
-        } else {
-            self.parse_member_expression_or_higher()
-        };
+        let expression = if self.token() == 107 { self.parse_token_node() } else { self.parse_member_expression_or_higher() };
         self.parse_call_expression_rest(pos, expression)
     }
 
@@ -1554,11 +1645,7 @@ impl Parser {
             return None;
         }
         self.next_token();
-        if self.can_follow_type_arguments_in_expression() {
-            Some(type_args)
-        } else {
-            None
-        }
+        if self.can_follow_type_arguments_in_expression() { Some(type_args) } else { None }
     }
 
     fn can_follow_type_arguments_in_expression(&self) -> bool {
@@ -1594,19 +1681,34 @@ impl Parser {
                 if type_args.is_none() && self.is_valid_virtual_type_args_context() && self.arena.get(expression).kind == K::PROPERTY_ACCESS_EXPRESSION.0 {
                     if let Some((root, typ)) = self.get_root_component(expression) {
                         if typ == "etsComponentType" {
-                            let root_name = self.arena.get(root).node_field("expression").and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string())).unwrap_or_default();
+                            let root_name = self
+                                .arena
+                                .get(root)
+                                .node_field("expression")
+                                .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
+                                .unwrap_or_default();
                             type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root_name)));
                         }
                     }
                 }
                 let mut is_state_styles_call = false;
                 if self.arena.get(expression).kind == K::PROPERTY_ACCESS_EXPRESSION.0 {
-                    let pa_name = self.arena.get(expression).node_field("name").and_then(|nm| self.arena.get(nm).str_field("escapedText").map(|s| s.to_string())).unwrap_or_default();
+                    let pa_name = self
+                        .arena
+                        .get(expression)
+                        .node_field("name")
+                        .and_then(|nm| self.arena.get(nm).str_field("escapedText").map(|s| s.to_string()))
+                        .unwrap_or_default();
                     let state_root = self.state_styles_root.clone();
                     if state_root.is_none() && self.is_valid_virtual_type_args_context() && pa_name == "stateStyles" {
                         let root_name = match self.get_root_component(expression) {
                             Some((_, "otherType")) => "Common".to_string(),
-                            Some((root, _)) => self.arena.get(root).node_field("expression").and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string())).unwrap_or_else(|| "Common".to_string()),
+                            Some((root, _)) => self
+                                .arena
+                                .get(root)
+                                .node_field("expression")
+                                .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
+                                .unwrap_or_else(|| "Common".to_string()),
                             None => match &self.extend_instance {
                                 Some(inst) => inst.strip_suffix("Instance").unwrap_or(inst).to_string(),
                                 None => "Common".to_string(),
@@ -1671,9 +1773,9 @@ impl Parser {
                     }
                 }
             }
-            match n.node_field("expression") {
-                Some(e) => node = e,
-                None => return None,
+            {
+                let e = n.node_field("expression")?;
+                node = e
             }
         }
     }
@@ -1768,7 +1870,7 @@ impl Parser {
         let value = self.scanner.token_value.clone();
         let id = self.arena.alloc(kind, pos, pos);
         self.arena.get_mut(id).set_field("text", FieldValue::Str(value));
-        if matches!(kind, 14 | 15 | 16 | 17) {
+        if matches!(kind, 14..=17) {
             let raw = self.scanner.raw_token_value.clone();
             self.arena.get_mut(id).set_field("rawText", FieldValue::Str(raw));
         }
@@ -1781,7 +1883,11 @@ impl Parser {
         if negative {
             self.next_token();
         }
-        let mut expression = if matches!(self.token(), 111 | 96 | 105) { self.parse_token_node() } else { self.parse_literal_node() };
+        let mut expression = if matches!(self.token(), 111 | 96 | 105) {
+            self.parse_token_node()
+        } else {
+            self.parse_literal_node()
+        };
         if negative {
             let id = self.arena.alloc(225, pos, pos);
             self.arena.get_mut(id).set_field("operator", FieldValue::Int(40));
@@ -1841,6 +1947,12 @@ impl Parser {
             self.set_node(id, "name", Some(name));
             self.set_node(id, "initializer", Some(init));
             return self.finish(id, pos);
+        }
+        if self.parse_contextual_modifier(138) {
+            return self.parse_accessor_declaration(pos, Vec::new(), K::GET_ACCESSOR.0);
+        }
+        if self.parse_contextual_modifier(152) {
+            return self.parse_accessor_declaration(pos, Vec::new(), K::SET_ACCESSOR.0);
         }
         let name = self.parse_property_name();
         if self.token() == 20 || self.token() == 29 || self.token() == 41 {
@@ -1995,6 +2107,9 @@ impl Parser {
 
     fn parse_union_type_or_higher(&mut self) -> NodeId {
         let pos = self.get_node_pos();
+        if self.token() == 51 {
+            self.next_token();
+        }
         let mut ty = self.parse_intersection_type_or_higher();
         if self.token() == 51 {
             let mut types = vec![ty];
@@ -2010,6 +2125,9 @@ impl Parser {
 
     fn parse_intersection_type_or_higher(&mut self) -> NodeId {
         let pos = self.get_node_pos();
+        if self.token() == 50 {
+            self.next_token();
+        }
         let mut ty = self.parse_type_operator_or_higher();
         if self.token() == 50 {
             let mut types = vec![ty];
@@ -2029,8 +2147,18 @@ impl Parser {
                 let op = self.token();
                 self.parse_type_operator(op)
             }
+            139 => self.parse_infer_type(),
             _ => self.parse_postfix_type_or_higher(),
         }
+    }
+
+    fn parse_infer_type(&mut self) -> NodeId {
+        let pos = self.get_node_pos();
+        self.parse_expected(139);
+        let type_parameter = self.parse_type_parameter();
+        let id = self.arena.alloc(K::INFER_TYPE.0, pos, pos);
+        self.set_node(id, "typeParameter", Some(type_parameter));
+        self.finish(id, pos)
     }
 
     fn parse_type_operator(&mut self, operator: u16) -> NodeId {
@@ -2402,7 +2530,12 @@ impl Parser {
         if self.token() == 20 || self.token() == 29 {
             return self.parse_signature_member(K::CALL_SIGNATURE.0);
         }
-        if self.token() == 104 && self.look_ahead(|p| { let t = p.next_token(); t == 20 || t == 29 }) {
+        if self.token() == 104
+            && self.look_ahead(|p| {
+                let t = p.next_token();
+                t == 20 || t == 29
+            })
+        {
             return self.parse_signature_member(K::CONSTRUCT_SIGNATURE.0);
         }
         let pos = self.get_node_pos();
@@ -2603,7 +2736,10 @@ impl Parser {
                     return self.look_ahead(|p| p.next_token_can_follow_default_keyword());
                 }
                 if self.token() == 155 {
-                    return self.look_ahead(|p| { p.next_token(); p.can_follow_export_modifier() });
+                    return self.look_ahead(|p| {
+                        p.next_token();
+                        p.can_follow_export_modifier()
+                    });
                 }
                 self.can_follow_export_modifier()
             }
@@ -2614,11 +2750,7 @@ impl Parser {
             }
             _ => {
                 self.next_token();
-                if self.scanner.has_preceding_line_break() {
-                    false
-                } else {
-                    self.can_follow_modifier()
-                }
+                if self.scanner.has_preceding_line_break() { false } else { self.can_follow_modifier() }
             }
         }
     }
@@ -2697,27 +2829,15 @@ impl Parser {
     }
 
     fn parse_type_annotation(&mut self) -> Option<NodeId> {
-        if self.parse_optional(58) {
-            Some(self.parse_type())
-        } else {
-            None
-        }
+        if self.parse_optional(58) { Some(self.parse_type()) } else { None }
     }
 
     fn parse_initializer(&mut self) -> Option<NodeId> {
-        if self.parse_optional(63) {
-            Some(self.parse_assignment_expression_or_higher())
-        } else {
-            None
-        }
+        if self.parse_optional(63) { Some(self.parse_assignment_expression_or_higher()) } else { None }
     }
 
     fn parse_return_type(&mut self) -> Option<NodeId> {
-        if self.parse_optional(58) {
-            Some(self.parse_type_or_type_predicate())
-        } else {
-            None
-        }
+        if self.parse_optional(58) { Some(self.parse_type_or_type_predicate()) } else { None }
     }
 
     fn parse_type_or_type_predicate(&mut self) -> NodeId {
@@ -2892,6 +3012,9 @@ impl Parser {
         self.parse_expected(18);
         let members = self.parse_struct_members(pos);
         self.set_nodes(id, "members", members);
+        if let Some(props) = self.struct_props_type_literal.take() {
+            self.set_node(id, "structPropsTypeLiteral", Some(props));
+        }
         self.parse_expected(19);
         self.set_context(AWAIT, saved_await);
         self.set_ets_flag(ETS_STRUCT, false);
@@ -2944,11 +3067,21 @@ impl Parser {
                 virtual_param_props.push(ps);
             }
         }
-        let mut parameters = Vec::new();
+        let mut props_type_literal: Option<NodeId> = None;
         if !virtual_param_props.is_empty() {
             let tl = self.arena.alloc(K::TYPE_LITERAL.0, 0, 0);
-            self.set_nodes(tl, "members", virtual_param_props);
+            self.set_nodes(tl, "members", virtual_param_props.clone());
             self.finish_virtual(tl, 0, 0);
+            props_type_literal = Some(tl);
+        }
+        let has_explicit_ctor = members.iter().any(|&member| self.arena.get(member).kind == K::CONSTRUCTOR.0);
+        if has_explicit_ctor {
+            self.struct_props_type_literal = props_type_literal;
+            return virtual_members;
+        }
+        self.struct_props_type_literal = None;
+        let mut parameters = Vec::new();
+        if let Some(tl) = props_type_literal {
             let value_id = self.arena.alloc(79, 0, 0);
             self.arena.get_mut(value_id).set_field("escapedText", FieldValue::Str("value".to_string()));
             self.finish_virtual(value_id, 0, 0);
@@ -3043,7 +3176,10 @@ impl Parser {
         if self.token() != 136 {
             return None;
         }
-        if !self.look_ahead(|p| { let t = p.next_token(); t == 20 || t == 29 }) {
+        if !self.look_ahead(|p| {
+            let t = p.next_token();
+            t == 20 || t == 29
+        }) {
             return None;
         }
         self.next_token();
@@ -3099,7 +3235,11 @@ impl Parser {
     }
 
     fn parse_property_declaration(&mut self, pos: u32, modifiers: Vec<NodeId>, name: NodeId, question: Option<NodeId>) -> NodeId {
-        let exclamation = if question.is_none() && !self.scanner.has_preceding_line_break() { self.parse_optional_token(53) } else { None };
+        let exclamation = if question.is_none() && !self.scanner.has_preceding_line_break() {
+            self.parse_optional_token(53)
+        } else {
+            None
+        };
         let ty = self.parse_type_annotation();
         let saved = self.context_flags;
         self.context_flags &= !(YIELD | AWAIT | DISALLOW_IN);
@@ -3241,7 +3381,7 @@ impl Parser {
             return false;
         }
         let text = self.scanner.get_token_text();
-        self.components.iter().any(|c| *c == text)
+        self.components.contains(&text)
     }
 
     fn parse_ets_component_expression(&mut self) -> NodeId {
@@ -3254,7 +3394,10 @@ impl Parser {
         self.set_nodes(id, "arguments", arguments);
         self.set_node(id, "body", body);
         if let Some(body_id) = body {
-            let (bpos, bend) = { let b = self.arena.get(body_id); (b.pos, b.end) };
+            let (bpos, bend) = {
+                let b = self.arena.get(body_id);
+                (b.pos, b.end)
+            };
             let arrow = self.arena.alloc(219, bpos, bend);
             self.set_node(arrow, "body", Some(body_id));
             self.set_node(id, "builder", Some(arrow));
@@ -3379,19 +3522,62 @@ fn is_literal_property_name(t: u16) -> bool {
 }
 
 fn is_start_of_expression(t: u16) -> bool {
-    matches!(t, 8 | 9 | 10 | 14 | 15 | 20 | 22 | 18 | 99 | 84 | 104 | 43 | 68 | 133 | 126 | 134 | 90 | 113 | 115 | 39 | 40 | 54 | 53 | 45 | 46 | 29 | 109 | 107 | 105 | 111 | 96 | 80) || t >= 79
+    matches!(
+        t,
+        8 | 9 | 10 | 14 | 15 | 20 | 22 | 18 | 99 | 84 | 104 | 43 | 68 | 133 | 126 | 134 | 90 | 113 | 115 | 39 | 40 | 54 | 53 | 45 | 46 | 29 | 109 | 107 | 105 | 111 | 96 | 80
+    ) || t >= 79
 }
 
 fn is_start_of_type_token(t: u16) -> bool {
-    matches!(t, 8 | 9 | 10 | 14 | 15 | 20 | 22 | 18 | 101 | 113 | 109 | 105 | 111 | 96 | 132 | 135 | 149 | 153 | 154 | 162 | 159 | 145 | 115 | 157 | 110 | 142 | 158 | 147 | 139 | 29 | 40 | 130) || t >= 79
+    matches!(
+        t,
+        8 | 9 | 10 | 14 | 15 | 20 | 22 | 18 | 101 | 113 | 109 | 105 | 111 | 96 | 132 | 135 | 149 | 153 | 154 | 162 | 159 | 145 | 115 | 157 | 110 | 142 | 158 | 147 | 139 | 29 | 40 | 130
+    ) || t >= 79
 }
 
 fn is_assignment_operator(t: u16) -> bool {
-    t >= 63 && t <= 78
+    (63..=78).contains(&t)
 }
 
 fn is_left_hand_side(kind: u16) -> bool {
-    matches!(kind, 211 | 212 | 213 | 214 | 215 | 234 | 79 | 80 | 107 | 109 | 217 | 209 | 210 | 236 | 235 | 239 | 229 | 218 | 219 | 232 | 220 | 8 | 9 | 10 | 14 | 13 | 105 | 111 | 96 | 225 | 226 | 221 | 222 | 223 | 224 | 230)
+    matches!(
+        kind,
+        211 | 212
+            | 213
+            | 214
+            | 215
+            | 234
+            | 79
+            | 80
+            | 107
+            | 109
+            | 217
+            | 209
+            | 210
+            | 236
+            | 235
+            | 239
+            | 229
+            | 218
+            | 219
+            | 232
+            | 220
+            | 8
+            | 9
+            | 10
+            | 14
+            | 13
+            | 105
+            | 111
+            | 96
+            | 225
+            | 226
+            | 221
+            | 222
+            | 223
+            | 224
+            | 230
+    )
 }
 
 fn is_update_expression(t: u16, language_variant: u32) -> bool {
@@ -3410,9 +3596,9 @@ fn binary_precedence(t: u16) -> u8 {
         51 => 7,
         52 => 8,
         50 => 9,
-        34 | 35 | 36 | 37 => 10,
+        34..=37 => 10,
         29 | 31 | 32 | 33 | 103 | 102 | 129 | 151 => 11,
-        47 | 48 | 49 => 12,
+        47..=49 => 12,
         39 | 40 => 13,
         41 | 43 | 44 => 14,
         42 => 15,
@@ -3421,30 +3607,52 @@ fn binary_precedence(t: u16) -> u8 {
 }
 
 pub fn parse(file_name: &str, text: &str, language_version: u32, script_kind: u32) -> (Arena, NodeId) {
-    let utf16: Vec<u16> = text.encode_utf16().collect();
-    let mut parser = Parser::new(file_name, utf16, language_version, script_kind);
-    let root = parser.parse_source_file();
-    parser.arena.fixup_parent_references(root);
-    (parser.arena, root)
+    parse_with_full_options_result(file_name, text, language_version, script_kind, Vec::new(), String::new(), String::new(), Vec::new()).into_parts()
 }
 
 pub fn parse_with_options(file_name: &str, text: &str, language_version: u32, script_kind: u32, components: Vec<String>, custom_component: String) -> (Arena, NodeId) {
-    let utf16: Vec<u16> = text.encode_utf16().collect();
-    let mut parser = Parser::new(file_name, utf16, language_version, script_kind);
-    parser.set_ets_options(components, custom_component);
-    let root = parser.parse_source_file();
-    parser.arena.fixup_parent_references(root);
-    (parser.arena, root)
+    parse_with_options_result(file_name, text, language_version, script_kind, components, custom_component).into_parts()
 }
 
-pub fn parse_with_full_options(file_name: &str, text: &str, language_version: u32, script_kind: u32, components: Vec<String>, custom_component: String, styles_type: String, extend_components: Vec<(String, String)>) -> (Arena, NodeId) {
+pub fn parse_with_options_result(file_name: &str, text: &str, language_version: u32, script_kind: u32, components: Vec<String>, custom_component: String) -> ParseResult {
+    parse_with_full_options_result(file_name, text, language_version, script_kind, components, custom_component, String::new(), Vec::new())
+}
+
+pub fn parse_with_full_options_result(
+    file_name: &str,
+    text: &str,
+    language_version: u32,
+    script_kind: u32,
+    components: Vec<String>,
+    custom_component: String,
+    styles_type: String,
+    extend_components: Vec<(String, String)>,
+) -> ParseResult {
     let utf16: Vec<u16> = text.encode_utf16().collect();
     let mut parser = Parser::new(file_name, utf16, language_version, script_kind);
     parser.set_ets_options(components, custom_component);
     parser.set_ets_styles_extend(styles_type, extend_components);
     let root = parser.parse_source_file();
     parser.arena.fixup_parent_references(root);
-    (parser.arena, root)
+    let diagnostics = parser.diagnostics();
+    ParseResult {
+        arena: parser.arena,
+        root,
+        diagnostics,
+    }
+}
+
+pub fn parse_with_full_options(
+    file_name: &str,
+    text: &str,
+    language_version: u32,
+    script_kind: u32,
+    components: Vec<String>,
+    custom_component: String,
+    styles_type: String,
+    extend_components: Vec<(String, String)>,
+) -> (Arena, NodeId) {
+    parse_with_full_options_result(file_name, text, language_version, script_kind, components, custom_component, styles_type, extend_components).into_parts()
 }
 
 pub fn serialize_node_text(arena: &Arena, id: NodeId, text: &[u16]) -> String {

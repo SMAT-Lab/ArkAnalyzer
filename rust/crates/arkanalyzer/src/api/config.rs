@@ -1,1 +1,3 @@
-pub use arkanalyzer_core::config::{build_scene_config_from_project, SceneConfig, SceneOptions, Sdk};
+//! Scene configuration and project discovery helpers.
+
+pub use arkanalyzer_core::config::{SceneConfig, SceneOptions, Sdk, build_scene_config_from_project};

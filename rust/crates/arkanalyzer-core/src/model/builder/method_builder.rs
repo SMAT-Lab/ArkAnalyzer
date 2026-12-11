@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments)]
+
 use crate::base::position::FullPosition;
 use crate::common::consts::{ANONYMOUS_METHOD_PREFIX, CALL_SIGNATURE_NAME, CONSTRUCT_SIGNATURE_NAME, GETTER_PREFIX, NAME_DELIMITER, NAME_PREFIX, SETTER_PREFIX};
 use crate::common::registry::Registry;
@@ -7,7 +9,7 @@ use crate::model::ark_class::ArkClass;
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_signature::{BindingPatternParameter, ClassSignature, MethodParameter, MethodSignature, MethodSubSignature};
 use crate::model::builder::builder_utils::{build_modifiers, handle_property_access_expression};
-use crate::model::builder::ts_node2_type::{build_generic_type, build_type_parameters, ts_node2_type, TypeBuildContext};
+use crate::model::builder::ts_node2_type::{TypeBuildContext, build_generic_type, build_type_parameters, ts_node2_type};
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::{get_start, get_text, is_identifier_kind, is_property_access_expression_kind};
 use indexmap::IndexMap;
@@ -44,8 +46,7 @@ pub fn build_method_signature(
     let n = arena.get(node);
     let modifiers = build_modifiers(arena, node);
     let is_static = modifiers & modifier_type::STATIC != 0;
-    let initial_method_ctx = TypeBuildContext::method(&[], class_generics)
-        .with_declaring(declaring_class_sig.declaring_file_sig_id, declaring_class_sig.declaring_namespace_sig_id);
+    let initial_method_ctx = TypeBuildContext::method(&[], class_generics).with_declaring(declaring_class_sig.declaring_file_sig_id, declaring_class_sig.declaring_namespace_sig_id);
     let generic_type_ids = build_type_parameters(reg, arena, &n.nodes_field("typeParameters"), text, &initial_method_ctx);
     let method_name = build_method_name(arena, node, text, anonymous_counter, declaring_method_name);
     if declaring_class_sig_id > 0 {
@@ -62,7 +63,10 @@ pub fn build_method_signature(
         .with_class_sig_id(declaring_class_sig_id);
     let mut params_position = IndexMap::new();
     let parameters = build_parameters(reg, arena, &n.nodes_field("parameters"), text, &method_ctx, line_starts, &mut params_position);
-    let return_type_id = build_return_type(reg, arena, n.node_field("type"), text, &method_ctx, Some(declaring_class_sig), Some(class_generics.to_vec()));
+    let mut return_type_id = build_return_type(reg, arena, n.node_field("type"), text, &method_ctx, Some(declaring_class_sig), Some(class_generics.to_vec()));
+    if method_name == CONSTRUCTOR_NAME && n.node_field("type").is_none() {
+        return_type_id = reg.class_type_id(declaring_class_sig, None);
+    }
     let return_type_id = build_generic_type(reg, return_type_id, &method_ctx);
     let sub_signature = MethodSubSignature::new(&method_name, parameters, return_type_id, is_static);
     let signature = MethodSignature::new(declaring_class_sig_id, sub_signature, declaring_class_temp_sig_id);
@@ -276,7 +280,11 @@ pub fn build_parameters(
 
 pub fn check_and_update_method(reg: &mut Registry, method: &mut ArkMethod, cls: &ArkClass) {
     let name = method.get_name(reg);
-    let present_method = if method.is_static() { cls.get_static_method_with_name(reg, &name) } else { cls.get_method_with_name(reg, &name) };
+    let present_method = if method.is_static() {
+        cls.get_static_method_with_name(reg, &name)
+    } else {
+        cls.get_method_with_name(reg, &name)
+    };
     let present_method = match present_method {
         Some(m) => m,
         None => return,
@@ -284,6 +292,7 @@ pub fn check_and_update_method(reg: &mut Registry, method: &mut ArkMethod, cls: 
     update_method_signatures_and_line_cols(reg, method, &present_method);
 }
 
+#[allow(clippy::unnecessary_unwrap)]
 pub fn update_method_signatures_and_line_cols(reg: &mut Registry, method: &mut ArkMethod, present_method: &ArkMethod) {
     if !method.validate(reg) || !present_method.validate(reg) {
         return;
@@ -318,12 +327,10 @@ pub fn update_method_signatures_and_line_cols(reg: &mut Registry, method: &mut A
         }
         return;
     }
-    if present_declare.is_none() && present_impl.is_some() {
-        if new_impl.is_none() {
-            method.set_implementation_signature(reg, present_impl.unwrap());
-            if let Some(pos) = present_method.get_impl_origin_full_position() {
-                method.set_impl_origin_full_position(pos);
-            }
+    if present_declare.is_none() && present_impl.is_some() && new_impl.is_none() {
+        method.set_implementation_signature(reg, present_impl.unwrap());
+        if let Some(pos) = present_method.get_impl_origin_full_position() {
+            method.set_impl_origin_full_position(pos);
         }
     }
 }

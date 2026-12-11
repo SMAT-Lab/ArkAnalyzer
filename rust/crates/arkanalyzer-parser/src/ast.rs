@@ -24,7 +24,14 @@ pub struct Node {
 
 impl Node {
     pub fn new(kind: u16, pos: u32, end: u32) -> Node {
-        Node { kind, pos, end, flags: 0, parent: None, fields: Vec::new() }
+        Node {
+            kind,
+            pos,
+            end,
+            flags: 0,
+            parent: None,
+            fields: Vec::new(),
+        }
     }
 
     pub fn field(&self, name: &str) -> Option<&FieldValue> {

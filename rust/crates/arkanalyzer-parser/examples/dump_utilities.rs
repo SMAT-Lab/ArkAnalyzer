@@ -1,6 +1,6 @@
 use arkanalyzer_parser::ast::{Arena, NodeId};
 use arkanalyzer_parser::utilities::{can_have_modifiers, get_all_decorators, get_modifiers, get_text};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 fn walk(arena: &Arena, node: NodeId, utf16: &[u16], out: &mut Vec<Value>) {
     if can_have_modifiers(arena.get(node).kind) {

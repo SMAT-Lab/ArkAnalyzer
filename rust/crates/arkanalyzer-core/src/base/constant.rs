@@ -38,10 +38,6 @@ impl Constant {
     }
 
     pub fn to_string_with(&self, string_type_id: u32) -> String {
-        if self.type_id == string_type_id {
-            format!("'{}'", self.value)
-        } else {
-            self.value.clone()
-        }
+        if self.type_id == string_type_id { format!("'{}'", self.value) } else { self.value.clone() }
     }
 }

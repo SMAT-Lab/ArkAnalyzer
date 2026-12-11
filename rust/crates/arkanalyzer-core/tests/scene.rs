@@ -62,7 +62,11 @@ fn module_main_entry_resolves_export_alias_component() {
             ir.push_str(&arkanalyzer_core::save::dump_file_to_ir(&mut scene, &f));
         }
     }
-    assert!(ir.contains("new @%unk/%unk: Alias"), "export-alias component via package main entry not expanded:\n{}", ir);
+    assert!(
+        ir.contains("new @moduleMainEntry/alib/Comp.ets: Comp"),
+        "export-alias component must resolve to the aliased class (TS parity):\n{}",
+        ir
+    );
     assert!(!ir.contains("%unk.Alias()"), "export-alias component fell back to staticinvoke:\n{}", ir);
 }
 
@@ -94,7 +98,11 @@ fn conditional_expr_object_branches_drop_merge_goto() {
     let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
     let ir = arkanalyzer_core::save::dump_file_to_ir(&mut scene, &file);
     assert!(ir.contains("return o"), "fixture method not built:\n{}", ir);
-    assert!(!ir.lines().any(|l| l.trim_start().starts_with("goto label")), "conditional-expression object-literal branches should drop merge edge (no standalone goto) when temp replacement fails:\n{}", ir);
+    assert!(
+        !ir.lines().any(|l| l.trim_start().starts_with("goto label")),
+        "conditional-expression object-literal branches should drop merge edge (no standalone goto) when temp replacement fails:\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -109,5 +117,9 @@ fn empty_body_for_loop_keeps_incrementor_block() {
     let file = scene.registry.file_sig_canonicalizer.get_model(fid as usize).expect("project file model").clone();
     let ir = arkanalyzer_core::save::dump_file_to_ir(&mut scene, &file);
     assert!(ir.contains("i = i + 1"), "empty-body for loop dropped its incrementor:\n{}", ir);
-    assert!(ir.lines().any(|l| l.contains("if i <") && l.contains("goto label")), "empty-body for condition lost its branch targets:\n{}", ir);
+    assert!(
+        ir.lines().any(|l| l.contains("if i <") && l.contains("goto label")),
+        "empty-body for condition lost its branch targets:\n{}",
+        ir
+    );
 }

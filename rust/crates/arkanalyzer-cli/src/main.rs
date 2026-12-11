@@ -3,7 +3,7 @@ mod cli;
 use std::path::Path;
 use std::process::ExitCode;
 
-use arkanalyzer::{build_scene_config_from_project, dump_file_to_ir, Scene, SceneConfig};
+use arkanalyzer::{DumpFormat, Scene, SceneConfig, build_scene_config_from_project, dump_file};
 
 #[global_allocator]
 static GLOBAL_ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -19,14 +19,20 @@ fn main() -> ExitCode {
 }
 
 fn run(opts: cli::Opts) -> ExitCode {
-    if opts.format != "text" {
-        eprintln!("unsupported format: {}", opts.format);
-        return ExitCode::from(2);
-    }
-    if opts.infer != 0 {
-        eprintln!("type inference is not implemented in the Rust CLI yet; pass --infer 0");
-        return ExitCode::from(2);
-    }
+    let format = match opts.format.as_str() {
+        "text" => DumpFormat::Text,
+        "json" => DumpFormat::Json,
+        "dot" => DumpFormat::Dot,
+        other => {
+            eprintln!("unsupported format: {other}");
+            return ExitCode::from(2);
+        }
+    };
+    let extension = match format {
+        DumpFormat::Text => "ir",
+        DumpFormat::Json => "json",
+        DumpFormat::Dot => "dot",
+    };
     let (config, input) = match &opts.config {
         Some(config_path) => {
             if !Path::new(config_path).exists() {
@@ -48,6 +54,9 @@ fn run(opts: cli::Opts) -> ExitCode {
     };
     let mut scene = Scene::new();
     scene.build_scene_from_project_dir(&config);
+    if opts.infer > 0 {
+        scene.infer_types(opts.infer);
+    }
     if std::fs::create_dir_all(&opts.output).is_err() {
         eprintln!("cannot create output directory: {}", opts.output);
         return ExitCode::from(1);
@@ -59,11 +68,18 @@ fn run(opts: cli::Opts) -> ExitCode {
             continue;
         };
         let name = file.get_name(&scene.registry);
-        let path = format!("{}/{}.ir", opts.output, name);
+        let path = format!("{}/{}.{}", opts.output, name, extension);
         if let Some(parent) = Path::new(&path).parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if std::fs::write(&path, dump_file_to_ir(&mut scene, &file)).is_err() {
+        let output = match dump_file(&mut scene, &file, format) {
+            Ok(output) => output,
+            Err(error) => {
+                eprintln!("cannot dump {name}: {error}");
+                return ExitCode::from(1);
+            }
+        };
+        if std::fs::write(&path, output).is_err() {
             eprintln!("cannot write {path}");
             return ExitCode::from(1);
         }

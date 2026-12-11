@@ -2,7 +2,7 @@ use crate::base::constant::Constant;
 use crate::base::ir::{BinopExprData, FieldRefData, InvokeExprData, IrArena, StmtId, StmtKind, ValueData};
 use crate::common::registry::Registry;
 use crate::common::type_inference::builtin_class_signature;
-use crate::common::value_transformer::{is_compound_assignment_operator, more_than_one_address, ValueAndStmts, ValueTransformer};
+use crate::common::value_transformer::{ValueAndStmts, ValueTransformer, is_compound_assignment_operator, more_than_one_address};
 use crate::model::ark_signature::{FieldSignature, MethodSignature, MethodSubSignature};
 use arkanalyzer_parser::ast::{Arena, NodeId};
 
@@ -21,7 +21,9 @@ pub struct IrTransformer {
 
 impl IrTransformer {
     pub fn new(arena: &mut IrArena, this_type_id: u32) -> Self {
-        Self { vt: ValueTransformer::new(arena, this_type_id) }
+        Self {
+            vt: ValueTransformer::new(arena, this_type_id),
+        }
     }
 
     pub fn ts_node_to_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> Vec<StmtId> {
@@ -81,7 +83,8 @@ impl IrTransformer {
         };
         let outer_method_sig_id = self.vt.declaring_method_sig_id;
         let builder_flag = self.vt.builder_context_flag;
-        let (method, body_cfg, _globals, nested, nested_classes) = crate::model::builder::ark_method_builder::build_callable_method(reg, arena, ast, node, text, &mut cls, this_type_id, decl_method_name.as_deref(), outer_method_sig_id, builder_flag);
+        let (method, body_cfg, _globals, nested, nested_classes) =
+            crate::model::builder::ark_method_builder::build_callable_method(reg, arena, ast, node, text, &mut cls, this_type_id, decl_method_name.as_deref(), outer_method_sig_id, builder_flag);
         self.vt.declaring_class = Some(cls);
         let body_cfg = body_cfg.unwrap_or_else(crate::graph::cfg::Cfg::new);
         self.vt.pending_nested.extend(nested);
@@ -90,6 +93,25 @@ impl IrTransformer {
     }
 
     fn class_declaration_to_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) {
+        self.register_local_class(arena, reg, ast, node, text);
+    }
+
+    pub fn pre_register_local_classes(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, root: NodeId, text: &[u16]) {
+        let mut stack: Vec<NodeId> = ast.children(root);
+        while let Some(node) = stack.pop() {
+            let kind = ast.get(node).kind;
+            if kind == 264 {
+                self.register_local_class(arena, reg, ast, node, text);
+                continue;
+            }
+            if matches!(kind, 174 | 219 | 218) {
+                continue;
+            }
+            stack.extend(ast.children(node));
+        }
+    }
+
+    fn register_local_class(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) {
         let decl_method_name = self.vt.declaring_method_name.clone();
         if decl_method_name.as_deref() == Some(crate::common::consts::DEFAULT_ARK_METHOD_NAME) {
             return;
@@ -98,17 +120,33 @@ impl IrTransformer {
             Some(c) => (c.get_declaring_file_id(), c.get_declaring_namespace_sig_id(), c.get_name(reg)),
             None => return,
         };
-        let bare_name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+        let bare_name = ast
+            .get(node)
+            .node_field("name")
+            .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+            .unwrap_or_default();
         if bare_name.is_empty() {
             return;
         }
-        let class_name = format!("{}{}{}{}{}", bare_name, crate::common::consts::ANONYMOUS_CLASS_DELIMITER, decl_class_name, crate::common::consts::NESTED_CLASS_METHOD_DELIMITER, decl_method_name.unwrap_or_default());
+        let class_name = format!(
+            "{}{}{}{}{}",
+            bare_name,
+            crate::common::consts::ANONYMOUS_CLASS_DELIMITER,
+            decl_class_name,
+            crate::common::consts::NESTED_CLASS_METHOD_DELIMITER,
+            decl_method_name.unwrap_or_default()
+        );
+        if self.vt.pending_nested_classes.iter().any(|(existing, _)| existing.get_name(reg) == class_name) {
+            return;
+        }
         let mut cls = crate::model::ark_class::ArkClass::new(file_id, ns_id);
         let class_sig = crate::model::ark_signature::ClassSignature::new(&class_name, file_id, ns_id);
         cls.set_signature(reg, &class_sig);
         let this_type_id = reg.class_type_id(&class_sig, None);
+        reg.register_class(cls.get_class_sig_id(), cls.clone());
         let mut local_cfgs: Vec<crate::graph::cfg::Cfg> = Vec::new();
         crate::model::builder::ark_class_builder::build_normal_ark_class(reg, arena, &mut local_cfgs, ast, node, text, &mut cls, this_type_id);
+        reg.register_class(cls.get_class_sig_id(), cls.clone());
         self.vt.pending_nested_classes.push((cls, local_cfgs));
     }
 
@@ -175,15 +213,29 @@ impl IrTransformer {
         let idx = self.vt.conditional_operator_no;
         self.vt.conditional_operator_no += 1;
         let undefined = self.vt.undefined_const(arena, reg);
-        let binop = BinopExprData { op1: param_local, op2: undefined, operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(), type_id: reg.unknown_type_id() };
+        let binop = BinopExprData {
+            op1: param_local,
+            op2: undefined,
+            operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(),
+            type_id: reg.unknown_type_id(),
+        };
         let cond = arena.add_value(ValueData::ConditionExpr { binop });
         let mut stmts = Vec::new();
         stmts.push(arena.add_stmt(StmtKind::If { condition_expr: cond }));
-        stmts.push(arena.add_stmt(StmtKind::Dummy { marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT, idx) }));
+        stmts.push(arena.add_stmt(StmtKind::Dummy {
+            marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT, idx),
+        }));
         stmts.extend(init_result.stmts);
-        stmts.push(arena.add_stmt(StmtKind::Assign { left: param_local, right: init_result.value }));
-        stmts.push(arena.add_stmt(StmtKind::Dummy { marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT, idx) }));
-        stmts.push(arena.add_stmt(StmtKind::Dummy { marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_END_STMT, idx) }));
+        stmts.push(arena.add_stmt(StmtKind::Assign {
+            left: param_local,
+            right: init_result.value,
+        }));
+        stmts.push(arena.add_stmt(StmtKind::Dummy {
+            marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT, idx),
+        }));
+        stmts.push(arena.add_stmt(StmtKind::Dummy {
+            marker: format!("{}{}", DUMMY_CONDITIONAL_OPERATOR_END_STMT, idx),
+        }));
         stmts
     }
 
@@ -199,12 +251,19 @@ impl IrTransformer {
             let r = self.vt.ts_node_to_value_and_stmts(arena, reg, ast, initializer, text);
             stmts.extend(r.stmts);
         }
-        stmts.push(arena.add_stmt(StmtKind::Dummy { marker: DUMMY_LOOP_INITIALIZER_STMT.to_string() }));
+        stmts.push(arena.add_stmt(StmtKind::Dummy {
+            marker: DUMMY_LOOP_INITIALIZER_STMT.to_string(),
+        }));
         if let Some(condition) = n.node_field("condition") {
             stmts.extend(self.process_logical_binary_expr_to_stmts(arena, reg, ast, condition, text));
         } else {
             let true_const = arena.add_value(ValueData::Constant(Constant::boolean(true, reg.boolean_type_id())));
-            let binop = BinopExprData { op1: true_const, op2: true_const, operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(), type_id: reg.unknown_type_id() };
+            let binop = BinopExprData {
+                op1: true_const,
+                op2: true_const,
+                operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(),
+                type_id: reg.unknown_type_id(),
+            };
             let cond = arena.add_value(ValueData::ConditionExpr { binop });
             stmts.push(arena.add_stmt(StmtKind::If { condition_expr: cond }));
         }
@@ -236,7 +295,16 @@ impl IrTransformer {
         let (iterator_sig_id, iterator_temp_id) = reg.route_method_signature(&iterator_msig);
         let iterator_invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: iterable_value,
-            invoke: InvokeExprData { method_sig_id: iterator_sig_id, temp_method_sig_id: iterator_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData {
+                signature: None,
+                method_name: None,
+                method_sig_id: iterator_sig_id,
+                temp_method_sig_id: iterator_temp_id,
+                args: Vec::new(),
+                real_generic_type_ids: None,
+                instantiated_type_id: None,
+                spread_flags: None,
+            },
         });
         let mut iterator_invoke_positions = vec![iterable_positions[0]];
         iterator_invoke_positions.extend(iterable_positions.iter().copied());
@@ -245,14 +313,42 @@ impl IrTransformer {
             l.type_id = iterator_class_type_id;
         }
 
-        let iterator_result_sig = builtin_class_signature("IteratorResult");
-        let iterator_result_class_type_id = reg.class_type_id(&iterator_result_sig, Some(vec![generic_t]));
+        let mut iterator_result_sig = builtin_class_signature("IteratorResult");
+        if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, "IteratorReturnResult") {
+            if let Some(signature) = reg.class_sig_canonicalizer.get(class_id as usize) {
+                iterator_result_sig.declaring_file_sig_id = signature.declaring_file_sig_id;
+                iterator_result_sig.declaring_namespace_sig_id = signature.declaring_namespace_sig_id;
+            }
+        }
+        let mut iterator_result_class_type_id = reg.class_type_id(&iterator_result_sig, Some(vec![generic_t]));
+        let iterator_class_sig = match crate::sdk::get_sdk_global(reg, "Iterator") {
+            Some(crate::common::registry::SdkGlobal::Class(class_id)) => reg.class_sig_canonicalizer.get(class_id as usize).unwrap_or_else(|| builtin_class_signature("Iterator")),
+            _ => builtin_class_signature("Iterator"),
+        };
+        let (iterator_class_id, iterator_class_temp_id) = reg.route_class_signature(&iterator_class_sig);
         let next_sub = MethodSubSignature::new("next", Vec::new(), iterator_result_class_type_id, false);
-        let next_msig = MethodSignature::new(0, next_sub, None);
+        let mut next_msig = MethodSignature::new(iterator_class_id, next_sub, iterator_class_temp_id);
+        if let Some(class) = reg.class_sig_canonicalizer.get_model(iterator_class_id as usize) {
+            if let Some(method) = class.get_method_with_name(reg, "next") {
+                if let Some(signature) = method.get_signature(reg).cloned() {
+                    iterator_result_class_type_id = signature.method_sub_signature.return_type_id;
+                    next_msig = signature;
+                }
+            }
+        }
         let (next_sig_id, next_temp_id) = reg.route_method_signature(&next_msig);
         let next_invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: iterator_local,
-            invoke: InvokeExprData { method_sig_id: next_sig_id, temp_method_sig_id: next_temp_id, args: Vec::new(), real_generic_type_ids: None, instantiated_type_id: None, spread_flags: None },
+            invoke: InvokeExprData {
+                signature: Some(next_msig.clone()),
+                method_name: Some("next".to_string()),
+                method_sig_id: next_sig_id,
+                temp_method_sig_id: next_temp_id,
+                args: Vec::new(),
+                real_generic_type_ids: None,
+                instantiated_type_id: None,
+                spread_flags: None,
+            },
         });
         let mut next_invoke_positions = vec![iterator_positions[0]];
         next_invoke_positions.extend(iterator_positions.iter().copied());
@@ -262,12 +358,33 @@ impl IrTransformer {
         }
 
         let (ir_class_sig_id, ir_temp_sig_id) = reg.route_class_signature(&iterator_result_sig);
+        let (done_class_sig_id, done_temp_sig_id) = match crate::sdk::get_sdk_global(reg, "IteratorReturnResult") {
+            Some(crate::common::registry::SdkGlobal::Class(class_id)) => reg.route_class_signature(&reg.class_sig_canonicalizer.get(class_id as usize).unwrap_or_else(|| iterator_result_sig.clone())),
+            _ => (ir_class_sig_id, ir_temp_sig_id),
+        };
+        let (value_class_sig_id, value_temp_sig_id) = match crate::sdk::get_sdk_global(reg, "IteratorYieldResult") {
+            Some(crate::common::registry::SdkGlobal::Class(class_id)) => reg.route_class_signature(&reg.class_sig_canonicalizer.get(class_id as usize).unwrap_or_else(|| iterator_result_sig.clone())),
+            _ => (ir_class_sig_id, ir_temp_sig_id),
+        };
+        let iterable_type_id = match arena.value(iterable_value) {
+            ValueData::Local(local) => local.type_id,
+            _ => generic_t,
+        };
+        let value_type_id = match reg.type_canonicalizer.get(iterable_type_id) {
+            Some(crate::base::r#type::TypeData::Array { base_type_id, .. }) => base_type_id,
+            _ => generic_t,
+        };
         let boolean_type_id = reg.boolean_type_id();
-        let done_field_sig = FieldSignature::new_class("done", ir_class_sig_id, boolean_type_id, false, ir_temp_sig_id);
+        let done_field_sig = FieldSignature::new_class("done", done_class_sig_id, boolean_type_id, false, done_temp_sig_id);
         let (done_sig_id, done_temp_id) = reg.route_field_signature(&done_field_sig);
         let done_ref = arena.add_value(ValueData::InstanceFieldRef {
             base: iterator_result_local,
-            field: FieldRefData { field_sig_id: done_sig_id, temp_field_sig_id: done_temp_id, real_generic_type_ids: None, instantiated_type_id: None },
+            field: FieldRefData {
+                field_sig_id: done_sig_id,
+                temp_field_sig_id: done_temp_id,
+                real_generic_type_ids: None,
+                instantiated_type_id: None,
+            },
             dynamic: false,
         });
         let mut done_ref_positions = vec![iterator_result_positions[0]];
@@ -278,22 +395,39 @@ impl IrTransformer {
         }
 
         let true_const = arena.add_value(ValueData::Constant(Constant::boolean(true, boolean_type_id)));
-        let binop = BinopExprData { op1: done_local, op2: true_const, operator: crate::base::operators::relational_binary_operator::INEQUALITY.to_string(), type_id: reg.unknown_type_id() };
+        let binop = BinopExprData {
+            op1: done_local,
+            op2: true_const,
+            operator: crate::base::operators::relational_binary_operator::INEQUALITY.to_string(),
+            type_id: reg.unknown_type_id(),
+        };
         let condition_expr = arena.add_value(ValueData::ConditionExpr { binop });
         stmts.push(arena.add_stmt(StmtKind::If { condition_expr }));
 
-        let value_field_sig = FieldSignature::new_class("value", ir_class_sig_id, reg.unknown_type_id(), false, ir_temp_sig_id);
+        let value_field_sig = FieldSignature::new_class("value", value_class_sig_id, value_type_id, false, value_temp_sig_id);
         let (value_sig_id, value_temp_id) = reg.route_field_signature(&value_field_sig);
         let value_ref = arena.add_value(ValueData::InstanceFieldRef {
             base: iterator_result_local,
-            field: FieldRefData { field_sig_id: value_sig_id, temp_field_sig_id: value_temp_id, real_generic_type_ids: None, instantiated_type_id: None },
+            field: FieldRefData {
+                field_sig_id: value_sig_id,
+                temp_field_sig_id: value_temp_id,
+                real_generic_type_ids: None,
+                instantiated_type_id: None,
+            },
             dynamic: false,
         });
         let mut value_ref_positions = vec![iterator_result_positions[0]];
         value_ref_positions.extend(iterator_result_positions.iter().copied());
         let (yield_local, _yield_positions) = self.vt.generate_assign_stmt_for_value_into(arena, value_ref, &value_ref_positions, &mut stmts);
 
-        let cast_expr = arena.add_value(ValueData::CastExpr { op: yield_local, type_id: reg.unknown_type_id() });
+        let cast_type_id = match reg.type_canonicalizer.get(value_type_id) {
+            Some(crate::base::r#type::TypeData::Number | crate::base::r#type::TypeData::String | crate::base::r#type::TypeData::Boolean | crate::base::r#type::TypeData::BigInt) => value_type_id,
+            _ => reg.unknown_type_id(),
+        };
+        let cast_expr = arena.add_value(ValueData::CastExpr {
+            op: yield_local,
+            type_id: cast_type_id,
+        });
 
         let initializer = ast.get(node).node_field("initializer").unwrap();
         if ast.get(initializer).kind == 262 {
@@ -315,19 +449,28 @@ impl IrTransformer {
                     l.const_flag = is_const;
                     l.type_id = declaration_type_id;
                 }
-                let assign = arena.add_stmt(StmtKind::Assign { left: init_result.value, right: cast_expr });
+                let assign = arena.add_stmt(StmtKind::Assign {
+                    left: init_result.value,
+                    right: cast_expr,
+                });
                 stmts.push(assign);
                 stmts.extend(init_result.stmts);
             } else {
                 let init_result = self.vt.identifier_to_value_and_stmts(arena, reg, ast, name_node, text, true);
-                let assign = arena.add_stmt(StmtKind::Assign { left: init_result.value, right: cast_expr });
+                let assign = arena.add_stmt(StmtKind::Assign {
+                    left: init_result.value,
+                    right: cast_expr,
+                });
                 stmts.push(assign);
                 stmts.extend(init_result.stmts);
             }
         } else {
             let init_result = self.vt.ts_node_to_value_and_stmts(arena, reg, ast, initializer, text);
             stmts.extend(init_result.stmts);
-            let assign = arena.add_stmt(StmtKind::Assign { left: init_result.value, right: cast_expr });
+            let assign = arena.add_stmt(StmtKind::Assign {
+                left: init_result.value,
+                right: cast_expr,
+            });
             stmts.push(assign);
         }
         stmts
@@ -338,7 +481,9 @@ impl IrTransformer {
         let expr = ast.get(node).node_field("expression").unwrap();
         let mut switch_result = self.vt.ts_node_to_value_and_stmts(arena, reg, ast, expr, text);
         if more_than_one_address(arena.value(switch_result.value)) {
-            let (v, p) = self.vt.generate_assign_stmt_for_value_into(arena, switch_result.value, &switch_result.positions, &mut switch_result.stmts);
+            let (v, p) = self
+                .vt
+                .generate_assign_stmt_for_value_into(arena, switch_result.value, &switch_result.positions, &mut switch_result.stmts);
             switch_result.value = v;
             switch_result.positions = p;
         }
@@ -372,7 +517,12 @@ impl IrTransformer {
             let (v, _) = self.vt.generate_assign_stmt_for_value_into(arena, right, &[], &mut stmts);
             right = v;
         }
-        let binop = BinopExprData { op1: left, op2: right, operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(), type_id: reg.unknown_type_id() };
+        let binop = BinopExprData {
+            op1: left,
+            op2: right,
+            operator: crate::base::operators::relational_binary_operator::EQUALITY.to_string(),
+            type_id: reg.unknown_type_id(),
+        };
         let cond = arena.add_value(ValueData::ConditionExpr { binop });
         stmts.push(arena.add_stmt(StmtKind::If { condition_expr: cond }));
         stmts
@@ -380,7 +530,9 @@ impl IrTransformer {
 
     fn while_statement_to_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> Vec<StmtId> {
         let mut stmts = Vec::new();
-        stmts.push(arena.add_stmt(StmtKind::Dummy { marker: DUMMY_LOOP_INITIALIZER_STMT.to_string() }));
+        stmts.push(arena.add_stmt(StmtKind::Dummy {
+            marker: DUMMY_LOOP_INITIALIZER_STMT.to_string(),
+        }));
         let condition = ast.get(node).node_field("expression").unwrap();
         stmts.extend(self.process_logical_binary_expr_to_stmts(arena, reg, ast, condition, text));
         stmts
@@ -411,9 +563,13 @@ impl IrTransformer {
                 let right = ast.get(expr).node_field("right").unwrap();
                 let mut stmts = self.process_logical_binary_expr_depth(arena, reg, ast, left, text, depth + 1);
                 let signal = if op_kind == 55 { DUMMY_IF_OPERATOR_AND_SIGNAL } else { DUMMY_IF_OPERATOR_OR_SIGNAL };
-                stmts.push(arena.add_stmt(StmtKind::Dummy { marker: format!("{}{}", signal, depth) }));
+                stmts.push(arena.add_stmt(StmtKind::Dummy {
+                    marker: format!("{}{}", signal, depth),
+                }));
                 stmts.extend(self.process_logical_binary_expr_depth(arena, reg, ast, right, text, depth + 1));
-                stmts.push(arena.add_stmt(StmtKind::Dummy { marker: format!("{}{}", DUMMY_IF_OPERATOR_END, depth) }));
+                stmts.push(arena.add_stmt(StmtKind::Dummy {
+                    marker: format!("{}{}", DUMMY_IF_OPERATOR_END, depth),
+                }));
                 return stmts;
             }
         }
@@ -428,7 +584,11 @@ impl IrTransformer {
     }
 
     fn type_alias_declaration_to_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> Vec<StmtId> {
-        let alias_name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+        let alias_name = ast
+            .get(node)
+            .node_field("name")
+            .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+            .unwrap_or_default();
         let right_node = match ast.get(node).node_field("type") {
             Some(t) => t,
             None => return Vec::new(),
@@ -454,12 +614,17 @@ impl IrTransformer {
         let alias_type_id = reg.alias_type_id(method_sig_id, &alias_name, right_type_id, generic_opt, None);
         self.vt.alias_map.insert(alias_name.clone(), alias_type_id);
         let import_rhs = if ast.get(right_node).kind == 205 {
-            let from = ast.get(right_node).node_field("argument")
+            let from = ast
+                .get(right_node)
+                .node_field("argument")
                 .map(|a| {
                     let lit = ast.get(a).node_field("literal").unwrap_or(a);
                     ast.get(lit).str_field("text").unwrap_or("").to_string()
-                }).unwrap_or_default();
-            let qualifier = ast.get(right_node).node_field("qualifier")
+                })
+                .unwrap_or_default();
+            let qualifier = ast
+                .get(right_node)
+                .node_field("qualifier")
                 .map(|q| arkanalyzer_parser::utilities::get_text(ast, q, text))
                 .unwrap_or_default();
             let mut s = format!("import('{}')", from);
@@ -474,7 +639,12 @@ impl IrTransformer {
         } else {
             None
         };
-        let stmt = arena.add_stmt(StmtKind::AliasTypeDefine { alias_type_id, right_type_id, modifiers, import_rhs });
+        let stmt = arena.add_stmt(StmtKind::AliasTypeDefine {
+            alias_type_id,
+            right_type_id,
+            modifiers,
+            import_rhs,
+        });
         arena.stmt_mut(stmt).common.origin_full_position = Some(crate::model::builder::method_builder::full_position_from_node(ast, node, text, &self.vt.line_starts));
         vec![stmt]
     }
@@ -519,15 +689,17 @@ impl IrTransformer {
         if current != Some(reg.unknown_type_id()) {
             return;
         }
-        let is_async = reg.method_sig_canonicalizer.get_model(sig_id as usize).map(|m| m.base.contains_modifier(crate::model::ark_base_model::modifier_type::ASYNC)).unwrap_or(false);
+        let is_async = reg
+            .method_sig_canonicalizer
+            .get_model(sig_id as usize)
+            .map(|m| m.base.contains_modifier(crate::model::ark_base_model::modifier_type::ASYNC))
+            .unwrap_or(false);
         let new_ret = if is_async {
             match crate::sdk::get_sdk_global(reg, crate::common::ts_const::PROMISE) {
-                Some(crate::common::registry::SdkGlobal::Class(class_sig_id)) => {
-                    match reg.class_sig_canonicalizer.get(class_sig_id as usize) {
-                        Some(sig) => reg.class_type_id(&sig, Some(vec![return_type_id])),
-                        None => reg.unclear_reference_type_id(crate::common::ts_const::PROMISE, Some(vec![return_type_id])),
-                    }
-                }
+                Some(crate::common::registry::SdkGlobal::Class(class_sig_id)) => match reg.class_sig_canonicalizer.get(class_sig_id as usize) {
+                    Some(sig) => reg.class_type_id(&sig, Some(vec![return_type_id])),
+                    None => reg.unclear_reference_type_id(crate::common::ts_const::PROMISE, Some(vec![return_type_id])),
+                },
                 _ => reg.unclear_reference_type_id(crate::common::ts_const::PROMISE, Some(vec![return_type_id])),
             }
         } else {
@@ -551,7 +723,10 @@ impl IrTransformer {
         let expr_node = ast.get(node).node_field("expression").unwrap();
         let result = self.vt.ts_node_to_value_and_stmts(arena, reg, ast, expr_node, text);
         let mut stmts = result.stmts;
-        if matches!(arena.value(result.value), ValueData::InstanceInvokeExpr { .. } | ValueData::StaticInvokeExpr { .. } | ValueData::PtrInvokeExpr { .. }) {
+        if matches!(
+            arena.value(result.value),
+            ValueData::InstanceInvokeExpr { .. } | ValueData::StaticInvokeExpr { .. } | ValueData::PtrInvokeExpr { .. }
+        ) {
             stmts.push(arena.add_stmt(StmtKind::Invoke { invoke_expr: result.value }));
         } else if should_generate_extra_assign_stmt(ast, expr_node) {
             self.vt.generate_assign_stmt_for_value_into(arena, result.value, &result.positions, &mut stmts);
@@ -559,7 +734,6 @@ impl IrTransformer {
         self.vt.rewrite_repeat_in_stmts(arena, reg, &mut stmts);
         stmts
     }
-
 }
 
 pub fn should_generate_extra_assign_stmt(ast: &Arena, node: NodeId) -> bool {

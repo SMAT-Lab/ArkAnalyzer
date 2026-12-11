@@ -220,7 +220,7 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
     }
 
     fn ensure_bucket_capacity_for_insert(&mut self) {
-        if self.bucket_count + 1 <= self.threshold {
+        if self.bucket_count < self.threshold {
             return;
         }
         let new_capacity = self.number_keys.len() * 2;

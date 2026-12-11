@@ -47,7 +47,10 @@ pub struct SignatureModelCanonicalizer<S: CanonKey + Clone, M> {
 
 impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
     pub fn new() -> Self {
-        Self { sig: SignatureCanonicalizer::new(), models: Vec::new() }
+        Self {
+            sig: SignatureCanonicalizer::new(),
+            models: Vec::new(),
+        }
     }
     pub fn get_or_create_id(&mut self, sig: &S) -> usize {
         self.sig.get_or_create_id(sig)

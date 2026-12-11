@@ -11,18 +11,18 @@ default-members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.3"
 edition = "2024"
 rust-version = "1.85"
 license = "Apache-2.0"
 repository = "https://github.com/SMAT-Lab/ArkAnalyzer"
 
 [workspace.dependencies]
-arkanalyzer = { version = "0.1.0-beta.1", path = "crates/arkanalyzer" }
-arkanalyzer-core = { version = "0.1.0-beta.1", path = "crates/arkanalyzer-core" }
-arkanalyzer-parser = { version = "0.1.0-beta.1", path = "crates/arkanalyzer-parser" }
+arkanalyzer = { version = "0.1.0-beta.3", path = "crates/arkanalyzer" }
+arkanalyzer-core = { version = "0.1.0-beta.3", path = "crates/arkanalyzer-core" }
+arkanalyzer-parser = { version = "0.1.0-beta.3", path = "crates/arkanalyzer-parser" }
 indexmap = "2"
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]
 lto = "thin"

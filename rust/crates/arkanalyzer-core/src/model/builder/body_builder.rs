@@ -1,3 +1,5 @@
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
+
 use crate::base::ir::{IrArena, StmtId, StmtKind};
 use crate::base::position::build_line_starts;
 use crate::common::ir_transformer::IrTransformer;
@@ -16,11 +18,7 @@ pub fn extract_body_stmts(ast: &Arena, method_node: NodeId) -> Option<Vec<NodeId
         263 | 174 | 176 | 177 | 178 | 218 => ast.get(method_node).node_field("body").map(|body| ast.get(body).nodes_field("statements")),
         219 => {
             let body = ast.get(method_node).node_field("body")?;
-            if ast.get(body).kind == 242 {
-                Some(ast.get(body).nodes_field("statements"))
-            } else {
-                None
-            }
+            if ast.get(body).kind == 242 { Some(ast.get(body).nodes_field("statements")) } else { None }
         }
         173 | 180 | 179 | 184 => None,
         _ => Some(ast.get(method_node).nodes_field("statements")),
@@ -85,6 +83,7 @@ fn build_simple_arrow_body(
             }
         }
     }
+    it.pre_register_local_classes(arena, reg, ast, body_node, text);
     let mut stmts: Vec<StmtId> = it.vt.prebuild_stmts(arena, parameters);
     let result = it.vt.ts_node_to_value_and_stmts(arena, reg, ast, body_node, text);
     stmts.extend(result.stmts);
@@ -110,7 +109,23 @@ fn build_simple_arrow_body(
     (cfg, it.vt.locals.clone(), globals, nested, nested_classes)
 }
 
-pub fn build_method_body(arena: &mut IrArena, reg: &mut Registry, ast: &Arena, method_node: NodeId, text: &[u16], parameters: &[(String, u32)], this_type_id: u32, declaring_method_sig_id: Option<u32>) -> Option<(Cfg, indexmap::IndexMap<String, u32>, indexmap::IndexMap<String, u32>, Vec<(crate::model::ark_method::ArkMethod, Cfg)>, Vec<(crate::model::ark_class::ArkClass, Vec<Cfg>)>)> {
+#[allow(clippy::type_complexity)]
+pub fn build_method_body(
+    arena: &mut IrArena,
+    reg: &mut Registry,
+    ast: &Arena,
+    method_node: NodeId,
+    text: &[u16],
+    parameters: &[(String, u32)],
+    this_type_id: u32,
+    declaring_method_sig_id: Option<u32>,
+) -> Option<(
+    Cfg,
+    indexmap::IndexMap<String, u32>,
+    indexmap::IndexMap<String, u32>,
+    Vec<(crate::model::ark_method::ArkMethod, Cfg)>,
+    Vec<(crate::model::ark_class::ArkClass, Vec<Cfg>)>,
+)> {
     if ast.get(method_node).kind == 219 {
         if let Some(body) = ast.get(method_node).node_field("body") {
             if ast.get(body).kind != 242 {

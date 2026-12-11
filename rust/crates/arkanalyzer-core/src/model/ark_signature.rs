@@ -18,7 +18,11 @@ impl FileSignature {
         let mut h = SEED;
         h = hash_combine_u32(h, hash_string32(project_name));
         h = hash_combine_u32(h, hash_string32(&file_name));
-        Self { project_name: project_name.to_string(), file_name, hash_code: h }
+        Self {
+            project_name: project_name.to_string(),
+            file_name,
+            hash_code: h,
+        }
     }
 
     pub fn is_unclear(&self) -> bool {
@@ -73,9 +77,7 @@ impl CanonKey for NamespaceSignature {
         self.hash_code
     }
     fn equals(&self, other: &Self) -> bool {
-        self.namespace_name == other.namespace_name
-            && self.declaring_file_sig_id == other.declaring_file_sig_id
-            && self.declaring_namespace_sig_id == other.declaring_namespace_sig_id
+        self.namespace_name == other.namespace_name && self.declaring_file_sig_id == other.declaring_file_sig_id && self.declaring_namespace_sig_id == other.declaring_namespace_sig_id
     }
 }
 
@@ -121,9 +123,7 @@ impl CanonKey for ClassSignature {
         self.hash_code
     }
     fn equals(&self, other: &Self) -> bool {
-        self.class_name == other.class_name
-            && self.declaring_file_sig_id == other.declaring_file_sig_id
-            && self.declaring_namespace_sig_id == other.declaring_namespace_sig_id
+        self.class_name == other.class_name && self.declaring_file_sig_id == other.declaring_file_sig_id && self.declaring_namespace_sig_id == other.declaring_namespace_sig_id
     }
 }
 
@@ -139,13 +139,21 @@ pub struct FieldSignature {
 }
 
 impl FieldSignature {
-    pub fn new_class(
-        field_name: &str,
-        declaring_class_sig_id: i32,
-        type_id: u32,
-        static_flag: bool,
-        declaring_class_temp_sig_id: Option<u32>,
-    ) -> Self {
+    pub fn new_namespace(field_name: &str, declaring_namespace_sig_id: i32, type_id: u32, static_flag: bool) -> Self {
+        let mut sig = Self {
+            field_name: field_name.to_string(),
+            type_id,
+            static_flag,
+            declaring_class_sig_id: None,
+            declaring_namespace_sig_id: Some(declaring_namespace_sig_id),
+            declaring_class_temp_sig_id: None,
+            hash_code: 0,
+        };
+        sig.recompute_hash_code();
+        sig
+    }
+
+    pub fn new_class(field_name: &str, declaring_class_sig_id: i32, type_id: u32, static_flag: bool, declaring_class_temp_sig_id: Option<u32>) -> Self {
         let mut sig = Self {
             field_name: field_name.to_string(),
             type_id,
@@ -170,9 +178,7 @@ impl FieldSignature {
     }
 
     pub fn is_unclear(&self) -> bool {
-        self.declaring_class_sig_id == Some(-1)
-            || self.declaring_class_sig_id == Some(0)
-            || self.declaring_namespace_sig_id == Some(-1)
+        self.declaring_class_sig_id == Some(-1) || self.declaring_class_sig_id == Some(0) || self.declaring_namespace_sig_id == Some(-1)
     }
 }
 
@@ -216,7 +222,12 @@ pub struct MethodSubSignature {
 
 impl MethodSubSignature {
     pub fn new(method_name: &str, parameters: Vec<MethodParameter>, return_type_id: u32, static_flag: bool) -> Self {
-        Self { method_name: method_name.to_string(), parameters, return_type_id, static_flag }
+        Self {
+            method_name: method_name.to_string(),
+            parameters,
+            return_type_id,
+            static_flag,
+        }
     }
 
     pub fn value_equals(&self, other: &Self) -> bool {
@@ -254,7 +265,12 @@ impl MethodSignature {
         h = hash_combine_u32(h, hash_string32(&method_sub_signature.method_name));
         h = hash_combine_u32(h, method_sub_signature.parameters.len() as u32);
         h = hash_combine_u32(h, if method_sub_signature.static_flag { 1 } else { 0 });
-        Self { method_sub_signature, declaring_class_sig_id, declaring_class_temp_sig_id, hash_code: h }
+        Self {
+            method_sub_signature,
+            declaring_class_sig_id,
+            declaring_class_temp_sig_id,
+            hash_code: h,
+        }
     }
 
     pub fn is_unclear(&self) -> bool {
@@ -337,6 +353,13 @@ impl FieldSignature {
         if let Some(class_id) = self.declaring_class_sig_id {
             if class_id >= 0 {
                 if let Some(sig) = reg.class_sig_canonicalizer.get(class_id as usize) {
+                    if sig.class_name == crate::common::consts::DEFAULT_ARK_CLASS_NAME {
+                        if let Some(namespace_id) = sig.declaring_namespace_sig_id {
+                            if let Some(namespace_sig) = reg.namespace_sig_canonicalizer.get(namespace_id as usize) {
+                                return namespace_sig.to_string_repr(reg);
+                            }
+                        }
+                    }
                     return sig.to_string_repr(reg);
                 }
             }
@@ -358,7 +381,14 @@ impl FieldSignature {
                 }
             }
         }
-        reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).unwrap_or_default()
+        reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).filter(|value| !value.is_empty()).unwrap_or_else(|| {
+            format!(
+                "@{}/{}: {}",
+                crate::common::consts::UNKNOWN_PROJECT_NAME,
+                crate::common::consts::UNKNOWN_FILE_NAME,
+                crate::common::consts::UNKNOWN_CLASS_NAME
+            )
+        })
     }
 }
 
@@ -368,11 +398,7 @@ impl MethodSubSignature {
         let para_str = para.join(", ");
         let name = ptr_name.unwrap_or(&self.method_name);
         let tmp = format!("{}({})", name, para_str);
-        if self.static_flag {
-            format!("[static]{tmp}")
-        } else {
-            tmp
-        }
+        if self.static_flag { format!("[static]{tmp}") } else { tmp }
     }
 }
 
@@ -385,7 +411,10 @@ impl MethodSignature {
     pub(crate) fn declaring_class_string(&self, reg: &Registry) -> String {
         if self.declaring_class_sig_id >= 0 {
             if let Some(sig) = reg.class_sig_canonicalizer.get(self.declaring_class_sig_id as usize) {
-                return sig.to_string_repr(reg);
+                let value = sig.to_string_repr(reg);
+                if !value.is_empty() {
+                    return value;
+                }
             }
         } else if let Some(temp_id) = self.declaring_class_temp_sig_id {
             if let Some(sig) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
@@ -398,6 +427,13 @@ impl MethodSignature {
                 }
             }
         }
-        reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).unwrap_or_default()
+        reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).filter(|value| !value.is_empty()).unwrap_or_else(|| {
+            format!(
+                "@{}/{}: {}",
+                crate::common::consts::UNKNOWN_PROJECT_NAME,
+                crate::common::consts::UNKNOWN_FILE_NAME,
+                crate::common::consts::UNKNOWN_CLASS_NAME
+            )
+        })
     }
 }

@@ -1,0 +1,35 @@
+//! Output format selection and project dumps.
+
+use arkanalyzer_core::model::ark_file::ArkFile;
+use arkanalyzer_core::scene::Scene;
+
+use crate::error::Result;
+
+/// IR dump format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DumpFormat {
+    /// Human-readable ArkIR text.
+    Text,
+    /// Graphviz DOT for CFG output.
+    Dot,
+    /// JSON model output.
+    Json,
+}
+
+/// Dumps one file in the requested format.
+pub fn dump_file(scene: &mut Scene, file: &ArkFile, format: DumpFormat) -> Result<String> {
+    match format {
+        DumpFormat::Text => Ok(arkanalyzer_core::save::dump_file_to_ir(scene, file)),
+        DumpFormat::Dot => Ok(arkanalyzer_core::save::dump_file_to_dot(scene, file)),
+        DumpFormat::Json => Ok(arkanalyzer_core::save::json::dump_file_to_json(scene, file)),
+    }
+}
+
+/// Dumps every project file in the requested format.
+pub fn dump_project(scene: &mut Scene, format: DumpFormat) -> Result<String> {
+    match format {
+        DumpFormat::Text => Ok(crate::api::scene::dump_project_text(scene)),
+        DumpFormat::Dot => Ok(crate::api::scene::dump_project_dot(scene)),
+        DumpFormat::Json => Ok(arkanalyzer_core::save::json::dump_scene_to_json(scene)),
+    }
+}

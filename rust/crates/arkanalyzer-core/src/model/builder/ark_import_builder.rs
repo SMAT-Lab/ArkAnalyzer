@@ -1,6 +1,8 @@
+#![allow(clippy::field_reassign_with_default)]
+
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_file::ArkFile;
-use crate::model::ark_import::{import_type, ImportInfo};
+use crate::model::ark_import::{ImportInfo, import_type};
 use crate::model::builder::method_builder::full_position_from_node;
 use arkanalyzer_parser::ast::{Arena, NodeId};
 
@@ -33,7 +35,11 @@ fn build_import_equals_declaration_node(ast: &Arena, node: NodeId, text: &[u16],
         return Vec::new();
     }
     let import_from = ast.get(expr).str_field("text").unwrap_or("").to_string();
-    let name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string()).unwrap_or_default();
+    let name = ast
+        .get(node)
+        .node_field("name")
+        .map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())
+        .unwrap_or_default();
     let mut info = ImportInfo::default();
     info.import_clause_name = name;
     info.set_import_type_tag(import_type::EQUALS_IMPORT);
@@ -53,7 +59,11 @@ fn empty_import_name(temp_index: &mut u32) -> String {
 fn build_import_declaration_node(ast: &Arena, node: NodeId, text: &[u16], line_starts: &[u32], ark_file: &ArkFile, temp_index: &mut u32) -> Vec<ImportInfo> {
     let origin = full_position_from_node(ast, node, text, line_starts);
     let declaring_file_id = ark_file.get_file_sig_id();
-    let import_from = ast.get(node).node_field("moduleSpecifier").map(|m| ast.get(m).str_field("text").unwrap_or("").to_string()).unwrap_or_default();
+    let import_from = ast
+        .get(node)
+        .node_field("moduleSpecifier")
+        .map(|m| ast.get(m).str_field("text").unwrap_or("").to_string())
+        .unwrap_or_default();
     let mut infos = Vec::new();
     let mut modifiers = 0u32;
     let clause = match ast.get(node).node_field("importClause") {

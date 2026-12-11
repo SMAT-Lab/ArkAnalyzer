@@ -29,7 +29,7 @@ fn collect_files(src_path: &str, exts: &[String], ignore_files: &HashSet<&str>, 
         Err(_) => return,
     };
     let mut entries: Vec<_> = entries.flatten().collect();
-    entries.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+    entries.sort_by_key(|a| a.file_name());
     for entry in entries {
         let filename = entry.file_name().to_string_lossy().to_string();
         if ignore_files.contains(filename.as_str()) {

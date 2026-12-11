@@ -132,6 +132,18 @@ impl ArkFile {
     pub fn set_project_file(&mut self, v: bool) {
         self.project_file = v;
     }
+    pub fn set_source_code(&mut self, code: &str) {
+        self.source_code = Some(code.to_string());
+    }
+    pub fn get_source_code(&self) -> Option<&str> {
+        self.source_code.as_deref()
+    }
+    pub fn set_line_starts(&mut self, starts: Vec<u32>) {
+        self.line_starts = Some(starts);
+    }
+    pub fn get_line_starts(&self) -> Option<&[u32]> {
+        self.line_starts.as_deref()
+    }
 
     pub fn get_classes(&self, reg: &Registry) -> Vec<crate::model::ark_class::ArkClass> {
         let mut result = Vec::new();
@@ -163,6 +175,9 @@ impl ArkFile {
         }
     }
     pub fn get_namespaces(&self, reg: &Registry) -> Vec<ArkNamespace> {
-        self.top_namespace_sig_ids.iter().filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned()).collect()
+        self.top_namespace_sig_ids
+            .iter()
+            .filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned())
+            .collect()
     }
 }

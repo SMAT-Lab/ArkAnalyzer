@@ -168,9 +168,23 @@ fn property_access_complex_base_generates_temp() {
 fn more_than_one_address_classification() {
     use arkanalyzer_core::base::ir::{LocalData, ValueData};
     use arkanalyzer_core::common::value_transformer::more_than_one_address;
-    let local = ValueData::Local(LocalData { name: "x".into(), type_id: 0, original_value: None, declaring_stmt: None, used_stmts: vec![], const_flag: false });
+    let local = ValueData::Local(LocalData {
+        name: "x".into(),
+        type_id: 0,
+        original_value: None,
+        declaring_stmt: None,
+        used_stmts: vec![],
+        const_flag: false,
+    });
     assert!(!more_than_one_address(&local));
-    assert!(more_than_one_address(&ValueData::NormalBinopExpr { binop: arkanalyzer_core::base::ir::BinopExprData { op1: 0, op2: 0, operator: "+".into(), type_id: 0 } }));
+    assert!(more_than_one_address(&ValueData::NormalBinopExpr {
+        binop: arkanalyzer_core::base::ir::BinopExprData {
+            op1: 0,
+            op2: 0,
+            operator: "+".into(),
+            type_id: 0
+        }
+    }));
 }
 
 #[test]
@@ -442,7 +456,13 @@ fn array_literal_complex_element_temp() {
     }
 }
 
-fn transform_stmt_expr(src: &str) -> (arkanalyzer_core::common::registry::Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::common::value_transformer::ValueAndStmts) {
+fn transform_stmt_expr(
+    src: &str,
+) -> (
+    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::base::ir::IrArena,
+    arkanalyzer_core::common::value_transformer::ValueAndStmts,
+) {
     let mut reg = arkanalyzer_core::common::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
@@ -546,10 +566,8 @@ fn conditional_linear_ir() {
                     end += 1;
                 }
             }
-            arkanalyzer_core::base::ir::StmtKind::Assign { left, .. } => {
-                if *left == r.value {
-                    result_assigns += 1;
-                }
+            arkanalyzer_core::base::ir::StmtKind::Assign { left, .. } if *left == r.value => {
+                result_assigns += 1;
             }
             _ => {}
         }
@@ -560,7 +578,14 @@ fn conditional_linear_ir() {
     assert_eq!(result_assigns, 2);
 }
 
-fn transform_with_class(src: &str) -> (arkanalyzer_core::common::registry::Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::common::value_transformer::ValueAndStmts, arkanalyzer_core::common::value_transformer::ValueTransformer) {
+fn transform_with_class(
+    src: &str,
+) -> (
+    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::base::ir::IrArena,
+    arkanalyzer_core::common::value_transformer::ValueAndStmts,
+    arkanalyzer_core::common::value_transformer::ValueTransformer,
+) {
     let mut reg = arkanalyzer_core::common::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
@@ -589,7 +614,7 @@ fn arrow_function_type() {
     };
     assert!(matches!(reg.type_canonicalizer.get(type_id), Some(arkanalyzer_core::base::r#type::TypeData::Function { .. })));
     assert_eq!(vt.pending_nested.len(), 1);
-    assert!(vt.pending_nested[0].1.blocks.len() > 0);
+    assert!(!vt.pending_nested[0].1.blocks.is_empty());
     assert!(r.stmts.is_empty());
 }
 
@@ -604,7 +629,7 @@ fn function_expression_type() {
     };
     assert!(matches!(reg.type_canonicalizer.get(type_id), Some(arkanalyzer_core::base::r#type::TypeData::Function { .. })));
     assert_eq!(vt.pending_nested.len(), 1);
-    assert!(vt.pending_nested[0].1.blocks.len() > 0);
+    assert!(!vt.pending_nested[0].1.blocks.is_empty());
 }
 
 #[test]
@@ -640,8 +665,8 @@ fn object_literal_properties() {
     assert!(anon.get_field_with_name(&mut reg, "x").is_some());
     assert!(anon.get_field_with_name(&mut reg, "y").is_some());
     assert!(anon.get_method_with_name(&reg, "constructor").is_some());
-    assert!(vt.pending_nested_classes[0].1.len() >= 1);
-    assert!(vt.pending_nested_classes[0].1[0].blocks.len() > 0);
+    assert!(!vt.pending_nested_classes[0].1.is_empty());
+    assert!(!vt.pending_nested_classes[0].1[0].blocks.is_empty());
 }
 
 #[test]
@@ -706,7 +731,13 @@ fn template_no_substitution() {
     assert!(r.stmts.is_empty());
 }
 
-fn transform_decl_list(src: &str) -> (arkanalyzer_core::common::registry::Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::common::value_transformer::ValueAndStmts) {
+fn transform_decl_list(
+    src: &str,
+) -> (
+    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::base::ir::IrArena,
+    arkanalyzer_core::common::value_transformer::ValueAndStmts,
+) {
     let mut reg = arkanalyzer_core::common::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
@@ -764,8 +795,7 @@ fn array_rest() {
                 arkanalyzer_core::base::ir::ValueData::ArrayRef { .. } => array_ref_count += 1,
                 arkanalyzer_core::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } => {
                     slice_count += 1;
-                    slice_args_ok = invoke.args.len() == 1
-                        && matches!(arena.value(invoke.args[0]), arkanalyzer_core::base::ir::ValueData::Constant(c) if c.get_value() == "1");
+                    slice_args_ok = invoke.args.len() == 1 && matches!(arena.value(invoke.args[0]), arkanalyzer_core::base::ir::ValueData::Constant(c) if c.get_value() == "1");
                 }
                 _ => {}
             }
