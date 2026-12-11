@@ -94,7 +94,7 @@
 | 单元 | 暂缓原因（已实测） |
 |---|---|
 | `core/base/EmptyArrays.test.ts` | 断言 JS 冻结共享数组的**对象同一性**与 `TypeError`（`Object.isFrozen`、`toBe(EMPTY_VALUES)`）。Rust 用 `Vec`，无冻结/共享实例概念，该语义无法表达，归入“JS 运行时语义”类不迁移。 |
-| `core/model/DummyStmtInitializer.test.ts` | 实测两处不满足：① `ArkField::get_initializer()` 恒为空——`set_initializer` 在整个 crate 内**没有任何调用点**（字段初始化表达式目前被展开进 `%instInit` 方法体，未回挂到字段）；② 部分含 `If` 的块 `successor_blocks` 为空（CFG 后继未回填）。**已补字段初始化器建模**（`tests/field_initializer.rs` 通过）：成员构建期按“语句数差集”收集，过滤 `Dummy` 语句后存入 `field_sig_id → stmt_ids`，在**类最终 `register_class` 之前**统一回填（同时更新 field 注册表模型），避免被旧克隆覆盖。剩余缺口：`If` 块后继链接。 |
+| `core/model/DummyStmtInitializer.test.ts` | 实测两处不满足：① `ArkField::get_initializer()` 恒为空——`set_initializer` 在整个 crate 内**没有任何调用点**（字段初始化表达式目前被展开进 `%instInit` 方法体，未回挂到字段）；② 部分含 `If` 的块 `successor_blocks` 为空（CFG 后继未回填）。**已补字段初始化器建模**（`tests/field_initializer.rs` 通过）：成员构建期按“语句数差集”收集，过滤 `Dummy` 语句后存入 `field_sig_id → stmt_ids`，在**类最终 `register_class` 之前**统一回填（同时更新 field 注册表模型），避免被旧克隆覆盖。剩余缺口：`If` 块后继链接——实测定位为**字段初始化器的 CFG 只有单个块**：`%instInit`/`%statInit` 把 `if true != false`、then 分支 `%0 = 1`、else 分支 `%0 = 2`、字段赋值、`return` 全部塞进 block0，且 `successor_blocks` 为空（该 fixture 的 7 个 If 中有 2 个如此，正对应 `x = true ? 1 : 2` 与 `static y = false ? 3 : 4`）。根因在字段初始化器的语句平坦化——`field_initializer_to_stmts` 顺序追加两个分支语句，已丢失分支结构，需在该处产出带分支的 CFG 才能修复。 |
 | `core/graph/DependsGraph.test.ts` | TS 的 `DependsGraph` 是通用依赖图（节点/边 API），Rust 只有 `ModuleDepGraph`（模块专用）。直接迁移会把通用图语义写成模块图断言，需先抽出通用 `DependsGraph`。 |
 | `save/` 波次（16 个） | 这些测试把 Rust/TS 输出与 `tests/resources/**` 的期望 IR 逐字比对；当前文本 IR 基线为 27/36，直接迁移会让 9 个资源必然失败。需先收敛 IR 差异（`cfg` 983 行、`Sdk` 606 行等，见 `m1-parity-gaps.md`），或把期望改为“与 TS 当前输出一致”的运行时对照。 |
 
