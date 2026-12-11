@@ -81,7 +81,9 @@ bool refHasSuffix(llvm::StringRef S, llvm::StringRef Suffix)
 bool ManifestUsesOhLibcxx(const std::vector<std::string> &manifestIncludeDirs)
 {
     for (const std::string &inc : manifestIncludeDirs) {
-        if (llvm::StringRef(inc).find("c++/v1") != llvm::StringRef::npos) {
+        llvm::StringRef ref(inc);
+        // Manifest paths carry host separators; on Windows the SDK libc++ dir arrives as c++\v1.
+        if (ref.find("c++/v1") != llvm::StringRef::npos || ref.find("c++\\v1") != llvm::StringRef::npos) {
             return true;
         }
     }
@@ -394,11 +396,11 @@ void prependResourceDirFromManifestIncludes(std::vector<std::string> &compileArg
                                             const std::vector<std::string> &manifestIncludeDirs)
 {
     for (const std::string &inc : manifestIncludeDirs) {
-        llvm::StringRef P(inc);
-        if (!P.contains("include/c++/v1")) {
+        std::string s = inc;
+        std::replace(s.begin(), s.end(), '\\', '/');
+        if (!llvm::StringRef(s).contains("include/c++/v1")) {
             continue;
         }
-        std::string s = inc;
         const std::string kSuffix = "include/c++/v1";
         const size_t pos = s.rfind(kSuffix);
         if (pos == std::string::npos) {
