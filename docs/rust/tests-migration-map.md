@@ -94,7 +94,7 @@
 | 单元 | 暂缓原因（已实测） |
 |---|---|
 | `core/base/EmptyArrays.test.ts` | 断言 JS 冻结共享数组的**对象同一性**与 `TypeError`（`Object.isFrozen`、`toBe(EMPTY_VALUES)`）。Rust 用 `Vec`，无冻结/共享实例概念，该语义无法表达，归入“JS 运行时语义”类不迁移。 |
-| `core/model/DummyStmtInitializer.test.ts` | 实测两处不满足：① `ArkField::get_initializer()` 在该 fixture 上恒为空（Rust 未把 object literal 字段初始化语句挂到 ArkField）；② 部分含 `If` 的块 `successor_blocks` 为空（CFG 后继未回填）。需先补“字段初始化器建模”与“If 块后继链接”两项产品能力。 |
+| `core/model/DummyStmtInitializer.test.ts` | 实测两处不满足：① `ArkField::get_initializer()` 恒为空——`set_initializer` 在整个 crate 内**没有任何调用点**（字段初始化表达式目前被展开进 `%instInit` 方法体，未回挂到字段）；② 部分含 `If` 的块 `successor_blocks` 为空（CFG 后继未回填）。需先补“字段初始化器建模”与“If 块后继链接”两项产品能力。 |
 | `core/graph/DependsGraph.test.ts` | TS 的 `DependsGraph` 是通用依赖图（节点/边 API），Rust 只有 `ModuleDepGraph`（模块专用）。直接迁移会把通用图语义写成模块图断言，需先抽出通用 `DependsGraph`。 |
 | `save/` 波次（16 个） | 这些测试把 Rust/TS 输出与 `tests/resources/**` 的期望 IR 逐字比对；当前文本 IR 基线为 27/36，直接迁移会让 9 个资源必然失败。需先收敛 IR 差异（`cfg` 983 行、`Sdk` 606 行等，见 `m1-parity-gaps.md`），或把期望改为“与 TS 当前输出一致”的运行时对照。 |
 
