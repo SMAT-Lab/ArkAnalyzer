@@ -58,7 +58,7 @@
 
 | TS 测试 | Rust 测试 | 用例数 | 说明 |
 |---|---|---|---|
-| `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 3 | 装饰器/修饰符增删（经 `base`）、`is_static`、签名与类别设置；`get_code`/`set_source_code` 已补，源码填充待构建器 |
+| `core/model/ArkField.test.ts` | `tests/ark_field.rs` | 4 | 装饰器/修饰符增删、`is_static`、签名与类别，**位置与源码断言与 TS 期望一致**（`f` 字段 213:5-215:7，源码按位置切片） |
 | `core/model/ArkImport.test.ts` | `tests/ark_import.rs` | 6 | 结构断言 + 位置断言：`get_origin_full_position`、`get_item_origin_full_position`、`get_origin_ts_position`（`cc` 的 16:1-16:29 / 16:10-16:12 与 TS 期望一致） |
 
 ### 4.2 本轮补齐的产品 getter（A6 缺口）

@@ -45,3 +45,30 @@ fn field_signature_and_category_are_settable() {
     assert_eq!(field.get_declaring_class_id(), 7);
     assert_eq!(field.get_name(&registry), "f");
 }
+
+#[test]
+fn field_position_and_code_match_the_typescript_expectations() {
+    use arkanalyzer::Scene;
+    use arkanalyzer_core::config::SceneConfig;
+    use std::path::Path;
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").join("tests/resources/model/method");
+    let mut config = SceneConfig::new(None);
+    config.build_from_project_dir(&project.to_string_lossy(), &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "method.ts").expect("method.ts");
+    let class = file
+        .get_classes(&scene.registry)
+        .into_iter()
+        .find(|class| class.get_name(&scene.registry) == "GlobalTest")
+        .expect("GlobalTest");
+    let field = class.get_fields(&scene.registry).into_iter().find(|field| field.get_name(&scene.registry) == "f").expect("field f");
+    let position = field.get_origin_full_position();
+    assert_eq!(position.get_first_line(), 213);
+    assert_eq!(position.get_first_col(), 5);
+    assert_eq!(position.get_last_line(), 215);
+    assert_eq!(position.get_last_col(), 7);
+    let code = field.get_code().expect("field source code").replace("\r\n", "\n");
+    assert_eq!(code.trim_end(), "f = (): void => {\n        console.log(GLOBAL_NUM);\n    };", "unexpected field source: {code:?}");
+    assert!(class.get_static_field_with_name(&mut scene.registry, "a").is_none());
+}

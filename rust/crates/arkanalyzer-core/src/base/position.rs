@@ -162,3 +162,19 @@ impl FullPosition {
         Self { first: left.first, last: right.last }
     }
 }
+
+pub fn slice_source_by_full_position(text: &[u16], line_starts: &[u32], position: &FullPosition) -> Option<String> {
+    let first_line = position.get_first_line();
+    let last_line = position.get_last_line();
+    if first_line <= 0 || last_line < first_line {
+        return None;
+    }
+    let first_index = *line_starts.get((first_line - 1) as usize)? as usize + (position.get_first_col().max(1) - 1) as usize;
+    let last_start = *line_starts.get((last_line - 1) as usize)? as usize;
+    let last_index = last_start + position.get_last_col().max(0) as usize;
+    if first_index > last_index || last_index > text.len() {
+        return None;
+    }
+    let slice: Vec<u16> = text[first_index..last_index].to_vec();
+    Some(String::from_utf16_lossy(&slice))
+}

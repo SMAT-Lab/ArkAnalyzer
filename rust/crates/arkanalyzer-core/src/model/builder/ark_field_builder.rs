@@ -32,7 +32,9 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
         field.set_category(cat);
     }
     let line_starts = build_line_starts(text);
-    field.set_origin_full_position(full_position_from_node(ast, member, text, &line_starts));
+    let origin = full_position_from_node(ast, member, text, &line_starts);
+    field.set_origin_full_position(origin);
+    field.set_source_code(crate::base::position::slice_source_by_full_position(text, &line_starts, &origin));
 
     let mut field_name = get_text(ast, member, text);
     if let Some(name_node) = ast.get(member).node_field("name") {
