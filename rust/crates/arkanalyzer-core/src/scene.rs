@@ -31,6 +31,9 @@ pub struct Scene {
     pub es_version: String,
     pub tolerant_parse: bool,
     pub parse_diagnostics: Vec<ParseDiagnosticRecord>,
+    pub modules: Vec<crate::model::ark_module::ArkModule>,
+    pub module_path_to_id: std::collections::HashMap<String, i32>,
+    pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +67,9 @@ impl Scene {
             es_version: "ES2021".to_string(),
             tolerant_parse: false,
             parse_diagnostics: Vec::new(),
+            modules: Vec::new(),
+            module_path_to_id: std::collections::HashMap::new(),
+            module_dep_graph: None,
         }
     }
 
@@ -1065,8 +1071,255 @@ impl Scene {
         crate::inference::infer_types(self, times);
     }
 
+    pub fn build_def_use_chains(&mut self) {
+        for cfg in self.cfgs.iter_mut() {
+            cfg.build_def_use_chains(&self.ir_arena, &mut self.registry);
+        }
+    }
+
+    pub fn register_module(&mut self, module: crate::model::ark_module::ArkModule) -> i32 {
+        let module_path = module.get_module_path().to_string();
+        if let Some(&existing) = self.module_path_to_id.get(&module_path) {
+            if let Some(slot) = self.modules.iter_mut().find(|candidate| candidate.get_module_path() == module_path) {
+                *slot = module;
+            }
+            return existing;
+        }
+        let module_id = self.modules.len() as i32;
+        self.module_path_to_id.insert(module_path, module_id);
+        self.modules.push(module);
+        module_id
+    }
+
+    pub fn get_module(&self, module_id: i32) -> Option<&crate::model::ark_module::ArkModule> {
+        if module_id < 0 {
+            return None;
+        }
+        self.modules.get(module_id as usize)
+    }
+
+    pub fn get_module_mut(&mut self, module_id: i32) -> Option<&mut crate::model::ark_module::ArkModule> {
+        if module_id < 0 {
+            return None;
+        }
+        self.modules.get_mut(module_id as usize)
+    }
+
+    pub fn get_module_count(&self) -> usize {
+        self.modules.len()
+    }
+
+    pub fn get_module_id_by_path(&self, module_path: &str) -> Option<i32> {
+        self.module_path_to_id.get(module_path).copied()
+    }
+
+    pub fn get_module_by_path(&self, module_path: &str) -> Option<&crate::model::ark_module::ArkModule> {
+        self.get_module_id_by_path(module_path).and_then(|module_id| self.get_module(module_id))
+    }
+
+    pub fn build_module_dep_graph(&mut self) -> &crate::graph::module_dep_graph::ModuleDepGraph {
+        let mut graph = crate::graph::module_dep_graph::ModuleDepGraph::new();
+        for (index, module) in self.modules.iter().enumerate() {
+            graph.add_module(index as i32, module.clone());
+        }
+        crate::module_builder::link_module_dependencies(&mut graph);
+        self.module_dep_graph = Some(graph);
+        self.module_dep_graph.as_ref().expect("module dependency graph")
+    }
+
+    pub fn get_module_dep_graph(&self) -> Option<&crate::graph::module_dep_graph::ModuleDepGraph> {
+        self.module_dep_graph.as_ref()
+    }
+
+    pub fn module_topo_order(&self) -> Option<Vec<i32>> {
+        self.module_dep_graph.as_ref().and_then(|graph| graph.get_topo_order())
+    }
+
+    pub fn module_build_order(&self) -> Vec<i32> {
+        match self.module_topo_order() {
+            Some(mut order) => {
+                order.reverse();
+                order
+            }
+            None => (0..self.modules.len() as i32).collect(),
+        }
+    }
+
+    pub fn assign_files_to_modules(&mut self) -> usize {
+        let files = self.get_files();
+        let mut assigned = 0;
+        for file in files {
+            let file_path = file.get_absolute_file_path().to_string();
+            let mut owner: Option<i32> = None;
+            let mut owner_len = 0;
+            for (index, module) in self.modules.iter().enumerate() {
+                let module_path = module.get_module_path();
+                let is_prefix = file_path == module_path || file_path.starts_with(&format!("{module_path}/"));
+                if is_prefix && module_path.len() >= owner_len {
+                    owner = Some(index as i32);
+                    owner_len = module_path.len();
+                }
+            }
+            if let Some(module_id) = owner {
+                if let Some(module) = self.modules.get_mut(module_id as usize) {
+                    module.add_file(file.get_file_sig_id());
+                    module.set_load_state(crate::model::ark_module::LOAD_STATE_BODIES);
+                    assigned += 1;
+                }
+            }
+        }
+        assigned
+    }
+
+    pub fn dispose_module(&mut self, module_id: i32) -> usize {
+        let Some(module) = self.modules.get(module_id as usize).cloned() else {
+            return 0;
+        };
+        let mut released = 0;
+        for &file_id in module.get_file_sig_ids() {
+            let Some(file) = self.get_file(file_id) else {
+                continue;
+            };
+            for &class_id in file.get_top_class_sig_ids() {
+                if let Some(class) = self.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    for method in class.get_methods(&self.registry, true) {
+                        if let Some(method_id) = method.get_method_sig_id() {
+                            self.registry.method_sig_canonicalizer.remove_model(method_id as usize);
+                        }
+                    }
+                }
+                self.registry.class_sig_canonicalizer.remove_model(class_id as usize);
+            }
+            self.registry.file_sig_canonicalizer.remove_model(file_id as usize);
+            released += 1;
+        }
+        if let Some(slot) = self.modules.get_mut(module_id as usize) {
+            slot.clear_files();
+            slot.set_load_state(crate::model::ark_module::LOAD_STATE_NOT_LOADED);
+        }
+        released
+    }
+
+    pub fn dispose_all_modules(&mut self) -> usize {
+        let module_ids: Vec<i32> = (0..self.modules.len() as i32).collect();
+        module_ids.into_iter().map(|module_id| self.dispose_module(module_id)).sum()
+    }
+
     pub fn clear(&mut self) {
         *self = Scene::new();
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ModuleBuildOptions {
+    pub dispose_modules: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ModuleBuildStats {
+    pub module_id: i32,
+    pub module_name: String,
+    pub files_built: usize,
+    pub files_disposed: usize,
+}
+
+impl Scene {
+    pub fn build_scene_by_module(&mut self, config: &SceneConfig, options: &ModuleBuildOptions) -> Vec<ModuleBuildStats> {
+        self.build_scene_sdk_only(config);
+        self.tolerant_parse = true;
+        self.pre_register_components(config);
+        self.prepare_modules(&config.target_project_directory);
+        let project_files: Vec<String> = config.get_project_files().to_vec();
+        let module_of_file: std::collections::HashMap<String, i32> = project_files.iter().map(|file| (file.clone(), self.module_id_for_path(file).unwrap_or(-1))).collect();
+        let build_order: Vec<i32> = self.module_build_order();
+        let mut stats: Vec<ModuleBuildStats> = build_order
+            .iter()
+            .map(|&module_id| ModuleBuildStats {
+                module_id,
+                module_name: self.get_module(module_id).map(|module| module.get_module_name().to_string()).unwrap_or_default(),
+                files_built: 0,
+                files_disposed: 0,
+            })
+            .collect();
+        for project_file in project_files.iter() {
+            let module_id = module_of_file.get(project_file).copied().unwrap_or(-1);
+            if module_id >= 0 {
+                continue;
+            }
+            let _ = self.try_build_project_file(project_file);
+        }
+        for module_id in build_order {
+            let mut module_files: Vec<String> = project_files.iter().filter(|file| module_of_file.get(*file).copied() == Some(module_id)).cloned().collect();
+            module_files.sort();
+            for project_file in &module_files {
+                if let Err(_error) = self.try_build_project_file(project_file) {
+                    continue;
+                }
+                if let Some(entry) = stats.iter_mut().find(|entry| entry.module_id == module_id) {
+                    entry.files_built += 1;
+                }
+                let file_id = self
+                    .get_files()
+                    .iter()
+                    .find(|file| file.get_absolute_file_path() == project_file.as_str())
+                    .map(|file| file.get_file_sig_id());
+                if let Some(file_id) = file_id {
+                    if let Some(module) = self.modules.get_mut(module_id as usize) {
+                        module.add_file(file_id);
+                        module.set_load_state(crate::model::ark_module::LOAD_STATE_BODIES);
+                    }
+                }
+            }
+        }
+        self.lower_closures();
+        self.update_or_add_default_constructors();
+        for cfg in &mut self.cfgs {
+            cfg.stmt_to_block.clear();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_remap.clear();
+            cfg.block_remap.shrink_to_fit();
+            cfg.for_of_spliced.clear();
+            cfg.for_of_spliced.shrink_to_fit();
+            cfg.blocks.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
+        }
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.cfgs.shrink_to_fit();
+        crate::inference::resolve_export_aliases(self);
+        crate::inference::expand_export_all(self);
+        crate::inference::resolve_unclear_constructors(self);
+        crate::inference::resolve_alias_new_exprs(self);
+        crate::inference::hydrate_invoke_signatures(self);
+        if options.dispose_modules {
+            for entry in stats.iter_mut() {
+                entry.files_disposed = self.dispose_module(entry.module_id);
+            }
+        }
+        stats
+    }
+
+    pub fn prepare_modules(&mut self, project_dir: &str) {
+        if self.modules.is_empty() {
+            for module in crate::module_builder::discover_project_modules(std::path::Path::new(project_dir)) {
+                self.register_module(module);
+            }
+        }
+        self.build_module_dep_graph();
+    }
+
+    pub fn module_id_for_path(&self, file_path: &str) -> Option<i32> {
+        let mut owner: Option<i32> = None;
+        let mut owner_len = 0;
+        for (index, module) in self.modules.iter().enumerate() {
+            let module_path = module.get_module_path();
+            let is_prefix = file_path == module_path || file_path.starts_with(&format!("{module_path}/"));
+            if is_prefix && module_path.len() >= owner_len {
+                owner = Some(index as i32);
+                owner_len = module_path.len();
+            }
+        }
+        owner
     }
 }
 

@@ -340,3 +340,91 @@ impl Cfg {
         }
     }
 }
+
+impl Cfg {
+    pub fn get_def_use_chains(&self) -> &[DefUseChain] {
+        &self.def_use_chains
+    }
+
+    pub fn build_def_use_chains(&mut self, arena: &crate::base::ir::IrArena, reg: &mut crate::common::registry::Registry) {
+        self.def_use_chains.clear();
+        let string_type_id = reg.string_type_id();
+        let mut uses: Vec<crate::base::ir::ValueId> = Vec::new();
+        let mut scratch: Vec<crate::base::ir::ValueId> = Vec::new();
+        for block_id in 0..self.blocks.len() as u32 {
+            if self.removed_blocks.contains(&block_id) {
+                continue;
+            }
+            let stmt_count = self.blocks[block_id as usize].stmts.len();
+            for stmt_index in 0..stmt_count {
+                let stmt = self.blocks[block_id as usize].stmts[stmt_index];
+                uses.clear();
+                arena.stmt_uses(stmt, &mut uses);
+                if uses.len() <= 1 {
+                    continue;
+                }
+                for &value in uses.iter().skip(1) {
+                    self.handle_def_use_for_value(arena, reg, string_type_id, (value, block_id, stmt, stmt_index), &mut scratch);
+                }
+            }
+        }
+    }
+
+    fn handle_def_use_for_value(
+        &mut self,
+        arena: &crate::base::ir::IrArena,
+        reg: &mut crate::common::registry::Registry,
+        string_type_id: u32,
+        target: (crate::base::ir::ValueId, u32, crate::base::ir::StmtId, usize),
+        scratch: &mut Vec<crate::base::ir::StmtId>,
+    ) {
+        let (value, block, stmt, stmt_index) = target;
+        let name = arena.value_to_string(reg, value, string_type_id);
+        scratch.clear();
+        let block_stmts = self.blocks[block as usize].stmts.clone();
+        for index in (0..stmt_index).rev() {
+            let before = block_stmts[index];
+            if let Some(def) = arena.stmt_def(before) {
+                if arena.value_to_string(reg, def, string_type_id) == name {
+                    scratch.push(before);
+                    break;
+                }
+            }
+        }
+        if let Some(&def) = scratch.first() {
+            self.def_use_chains.push(DefUseChain::new(value, def, stmt));
+            return;
+        }
+        let mut pending: Vec<u32> = self.blocks[block as usize].predecessor_blocks.to_vec();
+        let mut walked: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        while let Some(predecessor) = pending.pop() {
+            if self.removed_blocks.contains(&predecessor) {
+                continue;
+            }
+            let predecessor_stmts = self.blocks[predecessor as usize].stmts.clone();
+            let mut found = false;
+            for &before in predecessor_stmts.iter().rev() {
+                if let Some(def) = arena.stmt_def(before) {
+                    if arena.value_to_string(reg, def, string_type_id) == name {
+                        scratch.push(before);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            walked.insert(predecessor);
+            if found {
+                continue;
+            }
+            for &more in &self.blocks[predecessor as usize].predecessor_blocks {
+                if !walked.contains(&more) && !pending.contains(&more) {
+                    pending.insert(0, more);
+                }
+            }
+        }
+        let definitions: Vec<crate::base::ir::StmtId> = scratch.clone();
+        for def in definitions {
+            self.def_use_chains.push(DefUseChain::new(value, def, stmt));
+        }
+    }
+}

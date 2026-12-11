@@ -1144,7 +1144,6 @@ fn alias_original_is_tuple(scene: &Scene, alias_id: u32) -> bool {
     let Some(TypeData::AliasType { original_type_id, .. }) = scene.registry.type_canonicalizer.get(alias_id) else {
         return false;
     };
-    let original_type_id = original_type_id;
     matches!(scene.registry.type_canonicalizer.get(original_type_id), Some(TypeData::Tuple { .. }))
 }
 
@@ -1177,8 +1176,6 @@ fn alias_replacement(scene: &mut Scene, aliases: &std::collections::HashMap<Stri
     }) = scene.registry.type_canonicalizer.get(type_id)
     {
         let base = base_type_id;
-        let dimension = dimension;
-        let readonly_flag = readonly_flag;
         let new_base = alias_replacement(scene, aliases, base)?;
         return Some(scene.registry.array_type_id(new_base, dimension, readonly_flag));
     }
@@ -1410,9 +1407,7 @@ fn infer_method_parameters(scene: &mut Scene, method: &ArkMethod) {
 }
 
 fn pad_real_generic_type_ids(scene: &mut Scene, class: &ArkClass, real_generic_type_ids: Option<Vec<u32>>) -> Option<Vec<u32>> {
-    let Some(mut reals) = real_generic_type_ids else {
-        return None;
-    };
+    let mut reals = real_generic_type_ids?;
     let Some(generic_ids) = class.get_generic_type_ids().map(|ids| ids.to_vec()) else {
         return Some(reals);
     };

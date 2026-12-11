@@ -1,4 +1,7 @@
+pub mod graph_printer;
 pub mod json;
+pub mod source_printer;
+pub mod view_tree_printer;
 
 use crate::base::ir::{IrArena, StmtKind};
 use crate::base::position::FullPosition;

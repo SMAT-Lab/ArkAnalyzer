@@ -603,9 +603,7 @@ fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name
 }
 
 fn pad_class_type_arguments(reg: &mut Registry, signature: &crate::model::ark_signature::ClassSignature, real_generic_type_ids: Option<Vec<u32>>) -> Option<Vec<u32>> {
-    let Some(mut reals) = real_generic_type_ids else {
-        return None;
-    };
+    let mut reals = real_generic_type_ids?;
     let class_id = reg.class_sig_canonicalizer.get_existing_id(signature);
     let class = if class_id >= 0 { reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() } else { None };
     let Some(generic_ids) = class.and_then(|class| class.get_generic_type_ids().map(|ids| ids.to_vec())) else {
