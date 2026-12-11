@@ -33,7 +33,8 @@
 
 | 层 | 文件数 | 说明 |
 |---|---|---|
-| 已复核可迁移 | 12 | Rust 侧有等价 API（见第 4 节） |
+| 已迁移 | 7 | Rust 侧有等价 API，断言已落库（见第 4 节） |
+| 明确不迁移 | 5 | 见 §4.1，逐条给出理由 |
 | 部分可迁移 | 122 | Rust 有部分 API，需按形态改写断言 |
 | 待产品实现 | 若干 | 见第 5 节缺失清单 |
 
@@ -46,12 +47,21 @@
 | `Canonicalizer.test.ts` | `utils::canonicalizer::Canonicalizer` | ✅ 已迁移（`tests/canonicalizer.rs`，7 例） |
 | `core/base/Decorator.test.ts` | `base::decorator::Decorator` | ✅ 已迁移（`tests/decorator.rs`，7 例） |
 | `Json5Parser.test.ts` | `core::json5::parse_json5` | ✅ 已迁移（`tests/json5_parser.rs`，4 例；`fetchDependenciesFromFile` 用「读文件 + parse_json5」替代） |
-| `core/common/StringUtils.test.ts` | `line_starts` / position 工具 | 部分可迁移（`buildLineStarts` 属内部函数，需用 `scene` 侧 API 断言） |
-| `IntMap.test.ts` / `PackedSparseMap.test.ts` | Rust 有同名结构（`utils` 内） | 需先确认公开性，再决定是否迁移 |
+| `core/common/StringUtils.test.ts` | `base::position::build_line_starts` | **不迁移**（见 §4.1） |
+| `IntMap.test.ts` / `PackedSparseMap.test.ts` | Rust `utils` 内同名结构 | **不迁移**（见 §4.1） |
 | `Anonymous.test.ts` / `BuildScene.test.ts` | `SceneConfig::build_scene_from_project_dir` | ✅ 已迁移（`tests/build_scene.rs`，2 例；单文件场景需显式给 `project_dir`） |
-| `BuildSceneByFiles.test.ts` | Rust 无 `buildFromProjectFiles` | ⏸ 暂缓（Rust 侧缺该入口，需产品补齐后再迁） |
+| `BuildSceneByFiles.test.ts` | 无直接对应入口 | **不迁移**（见 §4.1，API 差异已记录） |
 | `ImportCircularDependency.test.ts` | `Scene` + 循环导入 | ✅ 已迁移（`tests/circular_import.rs`，4 例；整目录构建替代按文件集构建） |
 | `Promise.test.ts` / `ViewTreeRecursion.test.ts` / `logger.test.ts` | 无直接对应（Promise/日志为 JS 语义） | **不迁移**，改由 Rust 侧等价能力单独覆盖 |
+
+### 4.1 明确不迁移的单元与理由
+
+| TS 测试 | 不迁移理由 |
+|---|---|
+| `core/common/StringUtils.test.ts` | 断言的是 TS 内部缓存的两种调用路径一致（`extractSourceTextByFullPosition(text, pos, buildLineStarts(text))` 等于不传行表的版本）。Rust 的行表在构建期一次生成并存在文件模型上（`ArkFile::get_line_starts`），**不存在该缓存分歧**；`build_line_starts` 已被 `method_builder.rs`、`method_signature.rs` 覆盖，文件行表也已由 `m1_regressions.rs`、`modules.rs` 断言。迁移只会重复已有断言。 |
+| `BuildSceneByFiles.test.ts` | 测的是 TS 的 `buildFromProjectFiles` / `buildSceneFromFiles` 入口形态。Rust 用 `build_config(name, project_dir, sdks, Some(&files))` + `build_scene_from_project_dir` 覆盖同一语义（见 `tests/build_scene.rs`）。**Rust 缺“按相对文件清单构建”的入口是产品缺口**，等真实消费方（如 IDE 增量）出现再补，不应为迁测试而加 API。 |
+| `IntMap.test.ts` / `PackedSparseMap.test.ts` | 两者都是 TS 侧 `utils` 的内部数据结构；Rust 对应结构未作为公共 API 暴露，断言其内部行为没有迁移价值。若将来 Rust 暴露等价容器，再补针对性测试。 |
+| `Promise.test.ts` / `ViewTreeRecursion.test.ts` / `logger.test.ts` | JS 运行时语义（Promise 调度、日志器）；Rust 无对应运行时概念，改由 Rust 侧等价能力单独覆盖。 |
 
 ## 5. 缺失 API 清单（产品侧 backlog，按出现次数）
 
