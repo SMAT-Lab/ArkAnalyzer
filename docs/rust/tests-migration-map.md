@@ -43,13 +43,14 @@
 |---|---|---|
 | `GetAllFiles.test.ts` | `utils::get_all_files::get_all_files` | ✅ 已迁移（`tests/get_all_files.rs`） |
 | `TempSignatureCanonicalizer.test.ts` | `common::temp_signature_canonicalizer` | ✅ 已迁移（`tests/temp_signature_canonicalizer.rs`，7 例） |
-| `Canonicalizer.test.ts` | `common::signature_canonicalizer::SignatureModelCanonicalizer` | 下一个单元（字段/方法需对照） |
-| `core/base/Decorator.test.ts` | `base::decorator::Decorator` | 可迁移 |
-| `Json5Parser.test.ts` | `core::json5::parse_json5` | 部分可迁移（`fetchDependenciesFromFile` 无对应，用 `parse_json5` + 文件读取） |
+| `Canonicalizer.test.ts` | `utils::canonicalizer::Canonicalizer` | ✅ 已迁移（`tests/canonicalizer.rs`，7 例） |
+| `core/base/Decorator.test.ts` | `base::decorator::Decorator` | ✅ 已迁移（`tests/decorator.rs`，7 例） |
+| `Json5Parser.test.ts` | `core::json5::parse_json5` | ✅ 已迁移（`tests/json5_parser.rs`，4 例；`fetchDependenciesFromFile` 用「读文件 + parse_json5」替代） |
 | `core/common/StringUtils.test.ts` | `line_starts` / position 工具 | 部分可迁移（`buildLineStarts` 属内部函数，需用 `scene` 侧 API 断言） |
 | `IntMap.test.ts` / `PackedSparseMap.test.ts` | Rust 有同名结构（`utils` 内） | 需先确认公开性，再决定是否迁移 |
-| `Anonymous.test.ts` / `BuildScene.test.ts` / `BuildSceneByFiles.test.ts` | `arkanalyzer::build_scene_from_project_dir` 等 | 可迁移（断言需改写为 Rust facade API） |
-| `ImportCircularDependency.test.ts` | `Scene` + 循环导入 | 可迁移 |
+| `Anonymous.test.ts` / `BuildScene.test.ts` | `SceneConfig::build_scene_from_project_dir` | ✅ 已迁移（`tests/build_scene.rs`，2 例；单文件场景需显式给 `project_dir`） |
+| `BuildSceneByFiles.test.ts` | Rust 无 `buildFromProjectFiles` | ⏸ 暂缓（Rust 侧缺该入口，需产品补齐后再迁） |
+| `ImportCircularDependency.test.ts` | `Scene` + 循环导入 | ✅ 已迁移（`tests/circular_import.rs`，4 例；整目录构建替代按文件集构建） |
 | `Promise.test.ts` / `ViewTreeRecursion.test.ts` / `logger.test.ts` | 无直接对应（Promise/日志为 JS 语义） | **不迁移**，改由 Rust 侧等价能力单独覆盖 |
 
 ## 5. 缺失 API 清单（产品侧 backlog，按出现次数）
