@@ -63,6 +63,17 @@
 
 | `core/model/ArkFileTest.test.ts` | `tests/ark_file.rs` | 5 | 未处理文件、工程文件顺序、模型语言继承、ArkTS1.1/1.2/TS 三种语言标签、文件源码首尾；差异见 §4.4 |
 
+| `core/model/ModelGetId.test.ts` | `tests/model_get_id.rs` | 3 | 文件/类/字段/方法 id 即 canonicalizer 签名 id，且能反查回同一模型 |
+| `core/base/DefUseChain.test.ts` | `tests/def_use_chain.rs` | 5 | 构造存储、def 与 use 可同一、链独立、字段可写、Clone |
+| `core/base/Trap.test.ts` | `tests/trap.rs` | 4 | 尝试/捕获块列表按序返回、空列表、实例独立（TS 的对象同一性断言改为 id 值断言） |
+| `core/dataflow/ReachingDefiniton.test.ts` | — | ⏸ | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
+
+### 4.5 暂缓单元
+
+| 单元 | 暂缓原因 |
+|---|---|
+| `core/dataflow/ReachingDefiniton.test.ts` | TS 用 `*_EXPECT_CASE` 结构化期望（条件运算/循环/switch/try-catch 四组）逐语句比对；Rust `dataflow::reaching_def` 已能算 IN/OUT，但缺少同一套期望数据与比对器。需先把 TS 的期望结构翻译成 Rust fixture 才能对照，否则写出来的断言与 TS 无对应关系。 |
+
 ### 4.2 本轮补齐的产品 getter（A6 缺口）
 
 | 类型 | 新增 |
