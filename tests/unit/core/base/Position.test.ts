@@ -14,15 +14,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-    FullPosition,
-    LineColPosition,
-    getColNo,
-    getLineNo,
-    setCol,
-    setLine,
-    setLineCol,
-} from '../../../../src/core/base/Position';
+import ts from 'ohos-typescript';
+import { FullPosition, LineColPosition, getColNo, getLineNo, setCol, setLine, setLineCol } from '../../../../src/core/base/Position';
 
 const INVALID_LINE = -1;
 const MAX_NUMBER = 0xffff;
@@ -134,5 +127,18 @@ describe('FullPosition', () => {
         const merged = FullPosition.merge(left, right);
         expect(merged.getFirstLine()).toBe(10);
         expect(merged.getLastLine()).toBe(1);
+    });
+});
+
+describe('FullPosition packed node helpers', () => {
+    const sourceText = 'const a = 1;\nconst b = 2;\n';
+    const sourceFile = ts.createSourceFile('sample.ts', sourceText, ts.ScriptTarget.Latest, true);
+
+    it('getStartPackedFromNode/getEndPackedFromNode match buildFromNode', () => {
+        for (const statement of sourceFile.statements) {
+            const full = FullPosition.buildFromNode(statement, sourceFile);
+            expect(FullPosition.buildStartPackedFromNode(statement, sourceFile)).toBe(full.getFirstPacked());
+            expect(FullPosition.buildEndPackedFromNode(statement, sourceFile)).toBe(full.getLastPacked());
+        }
     });
 });

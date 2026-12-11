@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+import { LineCol } from '../../base/Position';
 import { BasicBlock } from '../BasicBlock';
 import type { Cfg } from '../Cfg';
 import { ArkIRTransformer, DummyStmt } from '../../common/ArkIRTransformer';
@@ -20,7 +21,6 @@ import { ArkAssignStmt, Stmt } from '../../base/Stmt';
 import { Local } from '../../base/Local';
 import { IRUtils } from '../../common/IRUtils';
 import { BlockBuilder, CfgBuilder } from './CfgBuilder';
-import { FullPosition } from '../../base/Position';
 
 /**
  * Builder for condition in CFG
@@ -224,7 +224,7 @@ export class ConditionBuilder {
         }
 
         const targetValue = firstStmtInBottom.getLeftOp();
-        const targetValuePosition = firstStmtInBottom.getOperandOriginalPosition(targetValue) ?? undefined;
+        const targetValuePosition = firstStmtInBottom.getOperandOriginalPositionPacked(targetValue);
         const tempResultValue = firstStmtInBottom.getRightOp();
         if (!(targetValue instanceof Local && IRUtils.isTempLocal(tempResultValue))) {
             return [bottomBlock];
@@ -250,7 +250,7 @@ export class ConditionBuilder {
     private resolveBottomBlocksForTempReassign(tempResultReassignStmt: Stmt | null,
         currBottomBlock: BasicBlock,
         targetLocal: Local, allBlocks: Set<BasicBlock>,
-        targetValuePosition?: FullPosition): BasicBlock[] {
+        targetValuePosition?: LineCol[]): BasicBlock[] {
         let newBottomBlocks: BasicBlock[] = [];
         if (!tempResultReassignStmt) {
             return [currBottomBlock];
@@ -279,9 +279,9 @@ export class ConditionBuilder {
             let stmt = tempResultReassignStmt as ArkAssignStmt;
             stmt.setLeftOp(targetLocal);
             if (targetValuePosition) {
-                const restPositions = stmt.getOperandOriginalPositions()?.slice(1);
+                const restPositions = stmt.copyOperandPositionsPacked()?.slice(2);
                 if (restPositions) {
-                    stmt.setOperandOriginalPositions([targetValuePosition, ...restPositions]);
+                    stmt.setOperandOriginalPositionsPacked([...targetValuePosition, ...restPositions]);
                 }
             }
         }
@@ -301,7 +301,7 @@ export class ConditionBuilder {
         targetLocal: Local,
         tempResultLocal: Local,
         allBlocks: Set<BasicBlock>,
-        targetValuePosition?: FullPosition,
+        targetValuePosition?: LineCol[],
         replaceSuccess: { value: boolean } = { value: false }
     ): BasicBlock[] {
         const stmts = currBottomBlock.getStmts();
@@ -319,9 +319,9 @@ export class ConditionBuilder {
             replaceSuccess.value = true;
             stmt.setLeftOp(targetLocal);
             if (targetValuePosition) {
-                const restPositions = stmt.getOperandOriginalPositions()?.slice(1);
+                const restPositions = stmt.copyOperandPositionsPacked()?.slice(2);
                 if (restPositions) {
-                    stmt.setOperandOriginalPositions([targetValuePosition, ...restPositions]);
+                    stmt.setOperandOriginalPositionsPacked([...targetValuePosition, ...restPositions]);
                 }
             }
         }
