@@ -133,7 +133,13 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 1. 直接把条件/增量顺序对调 → `increment` 归零，但 `anonymous`、`emptyForLoop`、`validator` 回归，`cfg` 940→1002
 2. 只对「条件无副作用」时前移增量 → 仍回归同样三个资源
 
-结论：合并规则不是「纯条件即合并」，TS 的判定还牵涉循环体形态与循环变量的使用方式，需要先读 TS 的 for 归一化实现（`ArkIRTransformer` 中 for 相关分支）再动手，不能靠猜测试错。三个已通过资源（`anonymous`、`emptyForLoop`、`validator`）应作为该改动的回归门禁。
+结论：合并规则不是「纯条件即合并」。已读实现，真正差异在 CFG 构建层：
+
+- `ArkIRTransformer.forStatementToStmts` 与 Rust 的 `for_statement_to_stmts` **语句顺序完全相同**：initializer → DummyLoopInitializer → 条件 If → incrementor
+- 但 `CfgBuilder.ASTNodeForStatement` **只 walk 循环体**（`c.statement.statements`），条件与增量语句是 lowering 已生成、由 `judgeLastType` 串在循环语句前后的；于是增量语句天然落在**条件判断所在的块**里
+- Rust 的 `ast_node_loop_statement` 把 `for` 的三个部分一视同仁地串进块序列，导致增量单独成块
+
+因此修法不是调整 lowering 顺序（已试两次均回归），而是让 `ast_node_loop_statement` 对 `for` 采用与 TS 相同的「只 walk 循环体 + 条件/增量随循环语句落块」接线。`anonymous`、`emptyForLoop`、`validator` 依旧是该改动的回归门禁。
 
 `increment` 的定位（本轮排查）：`cfg_builder::ast_node_loop_statement` 只负责循环语句块与 `next_t`/`next_f`，并不生成条件判断与增量语句——两者是 lowering 阶段产出的 IR 语句，循环体的「增量语句块」与「条件判断块」在 lowering 时被拆成两个 block，因此合并点在 lowering（`ir_transformer` 的 for 重建）而不是 loop 构建器。下一轮从 `ir_transformer` 里 for 语句的块重建逻辑入手。
 
