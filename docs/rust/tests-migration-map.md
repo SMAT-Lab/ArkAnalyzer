@@ -176,3 +176,25 @@ PrinterBuilder 4           ContextType 4
 2. 对"部分可迁移"，先看 Rust API 形态，再决定改写或标注暂缓
 3. PTA / ModuleDepth / SourcePrinter 家族等需要产品实现后再补测，记入 M4/M5 待办
 4. 共享数据：Rust 测试通过 `CARGO_MANIFEST_DIR` 上溯到仓库根，直接读 `tests/resources`、`tests/samples`、`.vscode.sample`，不复制
+
+## 7. 目标 1–4 的推进台账（2026-12-12）
+
+| 轮次 | 产出 | 验证 |
+|---|---|---|
+| 1–2 | 盘点 `tests/unit` 135 文件并三分类；迁 `GetAllFiles` | cargo test 全绿 |
+| 3–6 | 迁 `TempSignatureCanonicalizer`、`Canonicalizer`、`Decorator`、`Json5Parser`、`BuildScene`+`Anonymous`、`ImportCircularDependency`；记录 TS/Rust 行为差异 | 同上 |
+| 7–9 | 迁 `ArkField`、`ArkImport`、`ArkFile`；补 `get_code`/位置 getter、`Scene::get_unhandled_file_paths`、模型语言 getter | 同上 |
+| 10–13 | 迁 `ModelGetId`、`DefUseChain`、`Trap`；建 27 资源 TS IR 基线 + 覆盖度校验 | 同上 |
+| 14–16 | 抽 `DependsGraph`（DOT 逐字一致）；语句级到达定义（编号对齐 TS） | 同上 |
+| 17–20 | `cfg` 逐文件分诊；修复标签语句降级与 `labelExit` 登记 → labeledStatement 差异归零，`cfg` 983→940 | 同上 |
+| 21–24 | `cfg` 小项分诊：`increment`（for 增量/条件同块，11 行，落点在循环体语句生成）、`mixOfStatements`（try/catch 10 行）、`closure`（推理 4 行） | 同上 |
+
+### 仍未完成（四项的剩余部分）
+
+| 目标 | 剩余 | 性质 |
+|---|---|---|
+| 3 ReachingDefinition | 数值逐字对照 | 依赖 `cfg` 结构（条件表达式/循环块划分） |
+| 4 save/ 波次 | 14 个依赖 `tests/resources/save` 的单元 + 2 个 printer API 单元 | 前者依赖 IR 收敛，后者需 `PrinterBuilder`/`PrinterUtils` 等价 API |
+| cfg | 940 行（话 897 try/finally） | 结构性：try/finally 块划分与 return 快照 |
+| 其他 | `increment` 11 行、`closure` 4 行、`mixOfStatements` 10 行 | 分别为块合并、闭包参数推理、try/catch |
+
