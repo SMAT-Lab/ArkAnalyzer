@@ -68,6 +68,17 @@
 | `core/base/Trap.test.ts` | `tests/trap.rs` | 4 | 尝试/捕获块列表按序返回、空列表、实例独立（TS 的对象同一性断言改为 id 值断言） |
 | `core/dataflow/ReachingDefiniton.test.ts` | `tests/reaching_def.rs` | 1 | 等价语义断言（见 §4.6）；TS 的数值表未对齐 | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
 
+### 4.7 save/ 波次分诊（目标 4）
+
+16 个单元中：
+
+| 类别 | 数量 | 例子 | 迁移前提 |
+|---|---|---|---|
+| 与 `tests/resources/save` 期望文本比对 | 14 | `SourceFor` / `SourceClasses` / `SourceTrap` / `SourceViewTree` / `ArkIRPrinter` / `JsonPrinter` | 需 IR 收敛到 27/36 之外的那 9 个资源（`cfg` 983、`Sdk` 606 …），或改为“与 TS 当前输出对照”的运行时比对 |
+| 依赖 TS printer API | 2 | `PrinterBuilder.test.ts`、`PrinterUtils.test.ts` | Rust 无 `PrinterBuilder`/`PrinterUtils` 类，需先把打印入口抽成等价 API，或按 `save::*` 函数重写断言 |
+
+结论：目标 4 不能整波推进，必须先选定策略——**收敛 IR** 或 **改对照基准**。
+
 ### 4.6 ReachingDefinition 的数值对照阻塞点
 
 TS 的期望是 `{ in: {节点id: "定义id, ..."}, out: {...} }`，其中节点是 `ReachingDefProblem` 的**块序号**、定义是**方法内语句序号**，且其入口块的 `in` **包含自身定义**（表里 `'0': '0'`）。
