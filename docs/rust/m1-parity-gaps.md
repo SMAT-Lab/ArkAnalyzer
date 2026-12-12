@@ -612,3 +612,13 @@ Rust : label4(r = 2) → goto label5(return %1)        ← 跳过了外层 final
 
 修复方向：该分支的 fall-through 目标应优先用 `after_finally_block`，仅当其为空时才退回 `original_successors`。
 
+**第 93 轮：定位到候选代码位置（未改动）**
+
+- `cfg_builder.rs:1521-1525` 计算 `after_finally_block`（内层为外层 finally，正确）
+- `cfg_builder.rs:1784` `self.link_fall_through(cfg, &fall_through, &original_successors)` —— 用的是**中止尾的原始后继**（此时已被 hoist 成 return 块），而非 `after_finally_block`
+- `cfg_builder.rs:1566` `bfs_region(cfg, finally_cfg, after_finally_block)` 已把 after 作为边界
+
+据此，`/tmp/tr` 现象（`label4 → label5(return)` 而非 `→ label6(外层 finally)`）应来自 1784 这一行：`original_successors` 在此场景不含外层 finally。修复候选：把该行目标改为 `after_finally_block`（存在时）与 `original_successors` 的并集。
+
+本轮未实施：改动会让 return 路径的接线变化，需连续验证（`/tmp/tr`、`/tmp/tf`、`/tmp/tc3`、全量 parity、521 测试），当前上下文不足以完成一轮完整闭环。
+
