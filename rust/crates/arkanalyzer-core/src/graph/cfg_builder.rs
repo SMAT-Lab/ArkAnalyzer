@@ -196,6 +196,13 @@ impl CfgBuilder {
                 last = self.ast_node_while_statement(c, last, scope, ast, text);
             } else if kind == 249 {
                 last = self.ast_node_for_statement(c, last, scope, ast, text);
+            } else if kind == 257 {
+                let body = ast.get(c).node_field("statement");
+                if let Some(inner) = body {
+                    let label_exit = self.add_sb("labelExit", String::new(), Some(c), scope);
+                    self.walk_ast(last, label_exit, &[inner], ast, text);
+                    last = label_exit;
+                }
             } else if kind == 247 {
                 last = self.ast_node_do_statement(c, last, scope, ast, text);
             } else if kind == 256 {
