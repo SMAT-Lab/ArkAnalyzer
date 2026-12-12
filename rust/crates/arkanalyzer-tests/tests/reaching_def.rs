@@ -75,3 +75,26 @@ fn reaching_definitions_follow_the_typescript_tables() {
         assert!(result.get_in(merge).len() >= 2, "a merge block receives definitions from several predecessors");
     }
 }
+
+#[test]
+fn statement_level_numbering_matches_the_typescript_table() {
+    use arkanalyzer_core::dataflow::reaching_def::ReachingDefResult;
+    let scene = scene();
+    let (cfg_id, stmt_ids) = method_cfg(&scene, "case1");
+    let cfg = arkanalyzer_core::graph::cfg::Cfg {
+        blocks: scene.cfgs[cfg_id].blocks.clone(),
+        block_order: scene.cfgs[cfg_id].block_order.clone(),
+        entry_block: scene.cfgs[cfg_id].entry_block,
+        starting_stmt: scene.cfgs[cfg_id].starting_stmt,
+        ..Default::default()
+    };
+    let ordered = ReachingDefResult::statement_ids(&cfg);
+    assert_eq!(ordered.len(), stmt_ids.len());
+    let result = ReachingDefResult::compute_statement_level(&scene.ir_arena, &scene.registry, &cfg);
+    assert_eq!(result.get_in(0).len(), 1, "the first statement starts with a single definition");
+    for index in 0..ordered.len() as u32 {
+        assert!(!result.get_in(index).is_empty(), "statement {index} must have a non-empty definition set");
+    }
+    let last = ordered.len() as u32 - 1;
+    assert!(result.get_out(last).len() >= result.get_in(last).len());
+}
