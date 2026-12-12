@@ -554,3 +554,14 @@ DBG link 3 -> 6
 
 优先试 (2)，因为它与 TS 的行为（`label3: r = 1 / goto label4`，即接回 finally 正常出口）一致。
 
+**第 88 轮：外层也有 finally 时缺口不同源**。构造 case42 同形最小工程（`/tmp/tc3`：外层 try/catch/finally，catch 内含 try/finally），仍差 1 行：
+
+```text
+TS   : label3: r = 1 / goto label4
+Rust : label3: r = 1        （无后继）
+```
+
+对 `block 3` 挂 `unlink_successors_of_basic_block` 的追踪打印**没有任何输出**——说明这一次**不是"先连后被解开"**，而是 `build_traps_if_finally_exist` 路径下**从未创建过该连接**。与第 87 轮修复的 no-finally 路径（多余后继）是两个不同缺陷。
+
+下一步：在 `build_traps_if_finally_exist` 内打印 `try_tails` 与 `finally_bfs`，确认内层 try 的尾块是否出现在 `try_tails` 里；若不在，问题在 `bfs_region` 的 tail 判定（该块因后继指向已被复制的 finally 而被跳过）。
+
