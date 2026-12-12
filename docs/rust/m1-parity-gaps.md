@@ -397,3 +397,14 @@ exports 39 → 37、inferType 214 → 210、save 79 未变（正向）
 
 下一步应先打印「target 文件 export_infos + 展开候选」两处清单，确认标记是否真的落在目标条目上，再决定过滤条件；本轮不再盲改。
 
+**第 68 轮：探测确认条目在合并时被丢弃**。打印 `tests/fixtures/m1regressions/project` 全部文件的 export_infos 可见：
+
+```text
+mod.ts: clause="ZipCodeValidator" before=None from=None type=1
+        clause="mainValidator"    before=Some("ZipCodeValidator") from=None type=1
+```
+
+`ZipCodeValidator` 只有一条、且 `before=None`——说明 `export { ZipCodeValidator, ZipCodeValidator as mainValidator }` 中**不带 `as` 的那条与类声明条目合并后只保留一条**，显式信息在合并时丢失。据此又试了两种补救（声明处打标记 + 合并后回写标记 / 展开时按同名兄弟推断），m1_regressions 仍 2 例失败，已全部回退（506 测试恢复全绿）。
+
+**结论**：exports 这条线的瓶颈在「export 条目合并策略」而非展开过滤条件。要修必须先改 `add_export_info` 的合并规则（保留显式条目、或以显式条目覆盖声明条目），这会影响所有依赖 export_infos 的下游逻辑，属于需要连续上下文的改动。建议与 `cfg`/`try-finally` 一并列为「需完整预算」的事项。
+
