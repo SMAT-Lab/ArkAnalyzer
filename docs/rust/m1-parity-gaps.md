@@ -151,3 +151,5 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 2. 目标行为：`for` 只把循环体交给 `walk_ast`，条件与增量语句沿用 lowering 产出的 `[init, Dummy, If, incrementor]` 序列，让增量随条件块落位（对齐 TS `CfgBuilder.ASTNodeForStatement` 只 walk `c.statement` 的做法）
 3. 验证：`increment` fixture 差异应 11 → 0；`cfg` 940 → 929；同时 27/36 不得下降
 
+**补充（第 30 轮排查）**：块结构在 **SB 层**决定，语句在 IR 层生成。`walk_ast` 按 AST 建 SB 并连边；`for` 节点整体经 `ts_node_to_stmts` 产出 `[init, Dummy, If, incrementor]` 挂在该 SB 上，循环体由 `walk_ast` 单独成块。因此增量语句与循环体天然分离——这解释了第 25、26 轮在**语句层**调顺序为何无效。修复必须在 SB 层做（把 incrementor 挂到循环体末块，或把循环体末块与条件块合并），并对照 TS `ConditionStatementBuilder` 的 block 归属。
+
