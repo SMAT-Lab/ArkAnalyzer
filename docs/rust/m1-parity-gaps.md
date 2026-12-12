@@ -235,3 +235,7 @@ Rust: label6: r = 4; throw   （内层在前）
 
 下一步应查 `cfg_builder` 里 try 相关的**块重建**（`rebuild_try_blocks`）与 `block_order` 的赋值，确认 catch 块的排列规则。
 
+**第 51 轮更正**：块打印顺序来自 `cfg.block_order`，而它在 `topological_sort_block_order()` 里由**从入口块出发的 DFS**（按每个块 `successor_blocks` 的**逆序**入栈）生成。因此 catch 块先后的真正决定因素是**后继链表的注册顺序**，与 SB 编号无关——这解释了第 50 轮"预留编号零变化"。
+
+下一步：检查 `ast_node_try_statement` 里 `link_basic_block` / `successor_blocks` 的注册顺序，使其与 TS 的 DFS 访问顺序一致（TS 外层 catch 先被访问）。这是可验证的局部改动：改完用 `bash script/diag/parity-one.sh cfg` 对比 `tryCatchFinally` 的行数（基线 897）。
+
