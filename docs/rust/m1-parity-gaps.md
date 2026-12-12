@@ -138,7 +138,9 @@ id=4801 implement=4801 params=["[n1]", "unknown"]   ← 闭包方法
 
 （第 38 轮尝试该修复时遇到借用冲突；第 39 轮用两阶段方式实现，`closure` 仍为 4，说明方向不对。）
 
-**第 40–41 轮修正结论**：在 `resolve_callback_parameters` 的写回循环后做「写回后立即读回」打印，**没有任何输出**——说明该 pass 在这个 fixture 上 `updates` 为空，之前观察到的 `target_id/callback_id` 打印其实来自 `resolve_array_callback_parameters`（数组回调 pass）。也就是说：`callClosure((n) => {...})` 这条调用**根本没被回调 pass 匹配**，`closure` 的 4 行应从这个方向查（形参类型在该 pass 运行时是否为 `Function`、实参是否为可识别的方法引用），而不是改签名写回位置。说明该同步会让另一族闭包（`inferType` 里的）形参被过度特化——需要给同步加条件（只同步那些目标形参为函数类型且回调方法未在别处被特化的情形），或先定位 `inferType` 里被反向影响的 4 行。 |
+**第 40–41 轮修正结论**：在 `resolve_callback_parameters` 的写回循环后做「写回后立即读回」打印，**没有任何输出**——说明该 pass 在这个 fixture 上 `updates` 为空，之前观察到的 `target_id/callback_id` 打印其实来自 `resolve_array_callback_parameters`（数组回调 pass）。（第 42 轮再诊断：`ARK_DBG_CB4` 打印显示 `callClosure` 的形参类型确实是 `TypeData::Function { method_sig_id: 4798 }`，`function_method_sig_id` 也返回 `Some(4798)`——即普通回调 pass **确实匹配到了**这条调用，与第 41 轮"无 updates"的读数矛盾。两种可能：①第 41 轮的回读打印被放进了数组回调 pass；②updates 生成后未落到被打印的行。下一步先确认回读打印所在函数。）
+
+原第 41 轮判断（可能需修正）：`callClosure((n) => {...})` 这条调用**根本没被回调 pass 匹配**，`closure` 的 4 行应从这个方向查（形参类型在该 pass 运行时是否为 `Function`、实参是否为可识别的方法引用），而不是改签名写回位置。说明该同步会让另一族闭包（`inferType` 里的）形参被过度特化——需要给同步加条件（只同步那些目标形参为函数类型且回调方法未在别处被特化的情形），或先定位 `inferType` 里被反向影响的 4 行。 |
 
 结论：`increment` 是可独立修复的块合并问题（11 行）；`mixOfStatements` 属 try/catch 大项；`closure` 属推理大项。
 
