@@ -576,3 +576,12 @@ Rust : label3: r = 1        （无后继）
 
 **结论**：后续追踪必须**按 block.id 而非 Vec 下标**定位（或打印 id+index 对照），否则会跟错块。第 84–88 轮部分结论需要按此复核。
 
+**第 90 轮修复**：`connect_exits` 里把「catch 尾」登记为共享 finally 的前驱时，未排除**已有后继**的尾；内层 try 尾因此被额外连到外层 finally（`succ=[4,5]`），dumper 按条件渲染又不打印 → 缺 goto。
+
+修复：该过滤增加 `cfg.block(t).successor_blocks.is_empty()`。
+
+```text
+/tmp/tc3（case42 同形）  与 TS 逐字节一致
+cfg   756 → 754      model 246 → 245      tests 521 全绿      text_pass 27/36 不变
+```
+

@@ -1719,7 +1719,7 @@ impl CfgBuilder {
             let fall_through_catch_tails: Vec<u32> = catch_tails
                 .iter()
                 .copied()
-                .filter(|&t| !pruned.contains(&t) && !abort_tails.contains(&t) && !self.ends_with_throw(cfg, arena, t))
+                .filter(|&t| !pruned.contains(&t) && !abort_tails.contains(&t) && !self.ends_with_throw(cfg, arena, t) && cfg.block(t).successor_blocks.is_empty())
                 .collect();
             cfg.link_predecessors_of_basic_block(shared_finally, &fall_through_catch_tails);
         }
