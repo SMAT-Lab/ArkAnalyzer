@@ -322,3 +322,18 @@ export * from '../else';
 
 先怀疑是 `export * as newName` 被 `expand_export_all` 当成普通 `export *` 展开，遂在其循环里跳过 `name_before_as == "*"` 的条目——实测 `exports` 仍 39 行（无变化），已回退。说明多出的条目来自 `export * from '../else'`（或 `./exportAllFromThisFile`）的展开。下一步：直接打印该文件的 `export_infos`（clause / name_before_as / from）定位来源，再决定过滤条件。
 
+### exports 多余导出的确切来源（第 63 轮，探测确认）
+
+打印 `from/exportAllFromOtherFile.ts` 的 export_infos：
+
+```text
+clause="%*0"     from=Some("./exportAllFromThisFile")  before=Some("%*0")  type=9
+clause="newName" from=Some("./exportAllFromThisFile")  before=Some("*")    type=9
+clause="%*1"     from=Some("../else")                  before=Some("%*1")  type=9
+clause="MathUtils" from=None before=None type=1        ← 展开产物（CLASS）
+```
+
+即 `MathUtils` 是 `expand_export_all` 从 `./exportAllFromThisFile`（该文件 `export class MathUtils`）复制出来的 CLASS 条目；TS 对同样的 `export *` **不生成**该条目（TS 输出只有 `export * as newName ...`）。
+
+矛盾点：`save/modules.ts` 的同类 `export * from "./classes"` 在 TS 侧**确有**展开（`export {ZipCodeValidator}`）。两者差异尚未查明——候选：目标文件的类是否为 `export class` 声明、是否有 `export * as` 并存、是否跨目录。下一步应针对这两个 fixture 做最小对照（各自只保留一条 `export *`）来定位判据。
+
