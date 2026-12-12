@@ -636,3 +636,11 @@ cfg 754 → 780（变差 26）    /tmp/tr 仍差 10 行    tf/tc2/tc3 保持 0
 
 本轮未实施：改动跨两个函数（`link_finally_copy_after` 需把 `finally_end` 传入，`place_return_after_finally` 需改造），且第 94 轮已证明"直接换目标"会让 cfg 从 754 升到 780，必须配套处理才能避免回归。
 
+**第 96 轮负结果**：把 try 处理顺序从「内层优先（`iter().rev()`）」改回「外层优先」：
+
+```text
+cfg 754 → 1075（大幅变差）    tr 18 / tf 9 / tc2 5 / tc3 16（四个 fixture 全部变差）
+```
+
+已回退。说明第 81 轮引入的「内层优先」是必要条件，`/tmp/tr` 的 return 提前返回问题不能靠调整整体顺序解决，必须按第 95 轮记录的方式改造 `place_return_after_finally`（考虑 `finally_end` 指向的外层 finally）。
+
