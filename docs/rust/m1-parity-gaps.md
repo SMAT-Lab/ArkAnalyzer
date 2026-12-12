@@ -136,7 +136,9 @@ id=4801 implement=4801 params=["[n1]", "unknown"]   ← 闭包方法
 
 闭包方法的**第一个形参是捕获环境**（`[n1]`），目标函数类型的形参只有一个（`number`）。现有代码按 `index` 直接从 0 写入，于是把 `number` 写到了捕获环境槽，真正的 `n` 仍是 `unknown`。修复方式：写入前跳过前导的捕获环境形参（类型字符串以 `[` 开头），用 `offset + index` 定位。
 
-（第 38 轮尝试该修复时遇到借用冲突：`get_mut` 期间又借 `scene.registry` 做类型渲染；需先算出 offset 再 `get_mut`，本轮未完成。）说明该同步会让另一族闭包（`inferType` 里的）形参被过度特化——需要给同步加条件（只同步那些目标形参为函数类型且回调方法未在别处被特化的情形），或先定位 `inferType` 里被反向影响的 4 行。 |
+（第 38 轮尝试该修复时遇到借用冲突；第 39 轮用两阶段方式实现，`closure` 仍为 4，说明方向不对。）
+
+**第 40–41 轮修正结论**：在 `resolve_callback_parameters` 的写回循环后做「写回后立即读回」打印，**没有任何输出**——说明该 pass 在这个 fixture 上 `updates` 为空，之前观察到的 `target_id/callback_id` 打印其实来自 `resolve_array_callback_parameters`（数组回调 pass）。也就是说：`callClosure((n) => {...})` 这条调用**根本没被回调 pass 匹配**，`closure` 的 4 行应从这个方向查（形参类型在该 pass 运行时是否为 `Function`、实参是否为可识别的方法引用），而不是改签名写回位置。说明该同步会让另一族闭包（`inferType` 里的）形参被过度特化——需要给同步加条件（只同步那些目标形参为函数类型且回调方法未在别处被特化的情形），或先定位 `inferType` 里被反向影响的 4 行。 |
 
 结论：`increment` 是可独立修复的块合并问题（11 行）；`mixOfStatements` 属 try/catch 大项；`closure` 属推理大项。
 
