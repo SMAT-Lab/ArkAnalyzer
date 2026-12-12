@@ -310,3 +310,15 @@ label6: return %1
 
 结合第 50、53、55、57 四轮，try/finally 的改动尝试全部零变化或变差。判断：**当前对 `rebuild_try_blocks` 与中止路径的理解不足以支撑一次正确改动**，继续按猜测修改只是消耗轮次。建议该线暂停，转做能确定推进的工作（如 `increment` 的 SB 层接线已在文档中定位；或把 `save/` 波次中不依赖 IR 的 2 个 printer 单元用 Rust 等价 API 覆盖）。
 
+### exports 资源的一处多余导出（第 62 轮）
+
+`exports` 39 行里有两条是同一问题：`from/exportAllFromOtherFile.ts` 多出 `export {MathUtils};`（TS 无）。该 fixture 有三个语句：
+
+```ts
+export * from './exportAllFromThisFile';
+export * as newName from './exportAllFromThisFile';
+export * from '../else';
+```
+
+先怀疑是 `export * as newName` 被 `expand_export_all` 当成普通 `export *` 展开，遂在其循环里跳过 `name_before_as == "*"` 的条目——实测 `exports` 仍 39 行（无变化），已回退。说明多出的条目来自 `export * from '../else'`（或 `./exportAllFromThisFile`）的展开。下一步：直接打印该文件的 `export_infos`（clause / name_before_as / from）定位来源，再决定过滤条件。
+
