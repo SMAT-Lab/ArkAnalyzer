@@ -536,3 +536,21 @@ blk 4 = [...] succ=[]      ← finally 出口未接回（应为 5）
 
 结论：外层 try 的处理把一条**异常后继**当成了普通后继写入 `successor_blocks`（`[4, 6]` 中的 6 是 finally 副本入口，属异常路径）。修复点：该处应使用 `exceptional_successor_blocks` 而不是 `link_basic_block`。下一步在 `link_unprotected_tails` / `splice_finally_after_abort` / `connect_exits` 中定位这条错误的 link。
 
+**第 86 轮：用 backtrace 锁定错误的 link 来自 `build_traps_if_no_finally`**
+
+```text
+DBG link 3 -> 6
+  3: Cfg::link_basic_block
+  4: CfgBuilder::build_traps_if_no_finally
+  5: CfgBuilder::rebuild_try_blocks
+```
+
+即 gc2 里外层 try（**没有 finally**，走 `is_dummy_finally` 分支）的 `build_traps_if_no_finally` 把内层 try 体尾 `blk3` 直接 `link_basic_block` 到 `blk6`（异常副本入口），导致 `blk3` 变成 2 个后继、失去 goto。
+
+修复方向（二选一）：
+
+1. 该函数内对「catch 区域尾」的连接应写 `exceptional_successor_blocks`，而非普通后继
+2. 或连接目标应为 `after_final` 对应的正常出口块，而不是异常副本入口
+
+优先试 (2)，因为它与 TS 的行为（`label3: r = 1 / goto label4`，即接回 finally 正常出口）一致。
+
