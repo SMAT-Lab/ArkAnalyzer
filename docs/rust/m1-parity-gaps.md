@@ -596,3 +596,19 @@ cfg   756 → 754      model 246 → 245      tests 521 全绿      text_pass 27
 
 优先级建议：先做「副本块增删」（`case21` 类，形态更接近已修复的两处守卫问题），最后处理快照（其规则在第 53、54 轮已证明与"finally 是否改写该变量"相关，需要更完整的语义判断）。
 
+**第 92 轮：case21 类（return 穿透双层 finally）最小复现**（`/tmp/tr`）：
+
+```ts
+try { try { return 1; } finally { r = 2; } } finally { r = 3; }
+```
+
+```text
+TS   : label4(r = 2) → goto label6(r = 3) → label7(return %1)
+Rust : label4(r = 2) → goto label5(return %1)        ← 跳过了外层 finally 的正常路径
+其他块（异常副本 label3/label6、return %1 的快照）均一致
+```
+
+结论：**内层 finally 的正常出口应指向外层 finally，实际指向了 return 块**。这与 `after_final` 字段（内层 after_final 正是外层 finally）不符，说明在 `place_return_after_finally` / `link_fall_through` 里用了 `original_successors`（此时已被 hoist 成 return 块）而不是 `after_finally_block`。
+
+修复方向：该分支的 fall-through 目标应优先用 `after_finally_block`，仅当其为空时才退回 `original_successors`。
+
