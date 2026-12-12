@@ -193,3 +193,11 @@ DBG dump name=%AM1$case1 implement=Some(7002) params=["[n1]", "unknown"]
 
 结论：行 7002 是在上述所有 pass **之后**才创建的（或由另一条注册路径产生），因此任何在 `infer_types` 内写回的做法都覆盖不到它。下一步必须定位「7002 在哪里创建」，再决定是让 pass 运行在它之后，还是让创建处从 4801 行继承参数类型。
 
+### closure 行号错位的来源（第 47 轮，已定位）
+
+行 7002 来自 `scene.rs:415` 的 `nested.set_implementation_signature(&mut self.registry, new_sig)`——即 `lower_closures` 在把闭包上下文（`%closures0`）并入签名时**重新注册了一行**。而回调 pass 用 `value_method_sig_id` 按方法名扫描，命中的是最早的同名行（4801），所以写到了陈旧行。
+
+已尝试的修法（均无效）：在 `value_method_sig_id` 里优先返回「方法模型 implement 签名」的那一行（实测 `cfg` 仍 940）——说明闭包方法在 pass 运行时模型尚未注册，或 implement 行仍不是打印行。
+
+下一步应改为：在 `lower_closures` 完成之后、写入之前，用「模型 implement 行」为唯一写入目标，并确认此时模型已注册（在 `scene.rs:415` 之后打印一次模型 implement 行即可判定）。
+
