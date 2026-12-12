@@ -37,6 +37,20 @@ fn rust_text_ir_matches_every_typescript_baseline() {
         scene.build_scene_from_project_dir(&config);
         scene.infer_types(1);
         let baseline_dir = baseline_root().join(&fixture);
+        let has_nested = std::fs::read_dir(&baseline_dir)
+            .expect("baseline fixture directory")
+            .filter_map(|entry| entry.ok())
+            .any(|entry| entry.path().is_dir());
+        if has_nested {
+            continue;
+        }
+        let baseline_files: Vec<String> = std::fs::read_dir(&baseline_dir)
+            .expect("baseline fixture directory")
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
+            .filter(|name| name.ends_with(".ir"))
+            .collect();
+        assert!(!baseline_files.is_empty(), "baseline fixture {fixture} has no .ir files");
         let mut fixture_compared = 0;
         for file in scene.get_files() {
             let name = file.get_name(&scene.registry);
@@ -49,10 +63,14 @@ fn rust_text_ir_matches_every_typescript_baseline() {
             assert_eq!(actual, expected, "text IR drifted from the TypeScript baseline: {fixture}/{name}");
             fixture_compared += 1;
         }
-        if fixture_compared > 0 {
-            compared_fixtures += 1;
-            compared_files += fixture_compared;
-        }
+        assert_eq!(
+            fixture_compared,
+            baseline_files.len(),
+            "every pinned baseline of {fixture} must be exercised (compared {fixture_compared} of {})",
+            baseline_files.len()
+        );
+        compared_fixtures += 1;
+        compared_files += fixture_compared;
     }
     assert!(compared_fixtures > 5, "expected several fixtures to compare, got {compared_fixtures}");
     assert!(compared_files > 10, "expected several files to compare, got {compared_files}");

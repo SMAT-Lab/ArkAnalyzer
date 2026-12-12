@@ -23,3 +23,11 @@ difference comes from the temp type ids themselves: string literal types are
 interned in a different order, and the normalized order follows the ids.
 Closing this needs type-interning order parity with the TypeScript core, not a
 changes to the comparator (see docs/rust/m1-parity-gaps.md, union member order).
+
+## Nested fixtures
+
+Baselines whose fixture keeps files in subdirectories (for example `concurrent`
+and `pta`) are skipped for now: the comparison only walks the flat `.ir` files of
+a fixture directory and asserts that every one of them is exercised. Supporting
+nested layouts needs the baseline path to be derived from the source path, which
+is a follow-up.
