@@ -513,3 +513,15 @@ Rust : label3: r = 1        ← 少了 goto label4（try 体尾没有接回 fina
 
 试过「把被排除的后继当作区域边界（补 tail）」，`/tmp/tc2` 仍差 1 行、`cfg` 仍 756、`/tmp/tf` 仍完全一致，已回退。说明 try 体尾与 finally 的连接不是丢失在 bfs 的 tail 判定，而是在 trap/finally 接线阶段被 `unlink_successors_of_basic_block` 断开后未重新连回（`link_finally_copy_after` / `connect_exits` 路径）。下一步：在该路径上打印 label3 对应块的 successor 变化。
 
+**第 84 轮追踪（tc2，catch 内含 finally）**：在 `connect_exits` 末尾打印各块后继，得到：
+
+```text
+try_tails=[3] catch_tails=[] shared_finally=4 handler=7
+blk 3 = [...] succ=[4]     ← try 体尾此时已正确指向 finally
+blk 4 = [...] succ=[]      ← finally 出口未接回（应为 5）
+```
+
+而最终 IR 中 label3 的 goto 消失，说明 **`connect_exits` 之后还有一步把这些链接解开**（候选：`prune_original_finally_if_unreachable`，或外层 try 的下一轮迭代对该区域再次 `unlink_successors_of_basic_block`）。另外 `blk4.succ` 为空也提示 finally 出口本就未接回，两处可能同源。
+
+下一步：在 `rebuild_try_blocks` 每轮迭代**结束后**打印一次块后继，定位是哪一轮把 `3 → 4` 解开。
+
