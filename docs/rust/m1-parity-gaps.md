@@ -175,3 +175,21 @@ id=4801 implement=4801 params=["[n1]", "unknown"]   ← 闭包方法
 
 使用规则：**传入资源根目录**（`cfg`、`inferType`），或在比较前确保两侧用同一 project 根。第 44 轮的 `closure=0` 与 `closure=4` 两次读数矛盾即由此引起（一侧用了 `cfg` 根，另一侧用了 `closure` 根）。
 
+### closure 的确定性结论（第 46 轮，实测）
+
+dump 时打印方法模型的签名行与参数：
+
+```text
+DBG dump name=%AM1$case1 implement=Some(7002) params=["[n1]", "unknown"]
+```
+
+而回调 pass 写入的行是 **4801**（第 34 轮 debug：`callback_id=4801 name=%AM1$case1 types=[3]`）。两者**不是同一行**。
+
+已实测无效的三个修法：
+
+1. 同名校验后把类型写进所有同名签名行 → `cfg` 仍 940
+2. 把回调 pass 追加到 `infer_types` 末尾再跑一次 → 仍 940
+3. 偏移捕获环境形参（offset）→ 仍 940
+
+结论：行 7002 是在上述所有 pass **之后**才创建的（或由另一条注册路径产生），因此任何在 `infer_types` 内写回的做法都覆盖不到它。下一步必须定位「7002 在哪里创建」，再决定是让 pass 运行在它之后，还是让创建处从 4801 行继承参数类型。
+
