@@ -337,3 +337,18 @@ clause="MathUtils" from=None before=None type=1        ← 展开产物（CLASS�
 
 矛盾点：`save/modules.ts` 的同类 `export * from "./classes"` 在 TS 侧**确有**展开（`export {ZipCodeValidator}`）。两者差异尚未查明——候选：目标文件的类是否为 `export class` 声明、是否有 `export * as` 并存、是否跨目录。下一步应针对这两个 fixture 做最小对照（各自只保留一条 `export *`）来定位判据。
 
+### export * 展开的判据（第 64 轮，最小实验确定）
+
+最小工程验证（`a.ts: export class X` + `b.ts: export * from './a'`）：
+
+```text
+TS   : b.ts 无任何 export 行（不展开）
+Rust : export {X};   ← 多生成
+```
+
+对照另一组事实：`save/modules.ts` 的 `export * from './classes'` 在 TS 侧**确有**展开，而 `classes.ets` 里是**显式导出列表** `export { ZipCodeValidator, ZipCodeValidator as mainValidator }`。
+
+**结论（判据）**：TS 只把目标文件中**显式导出语句**（`export { … }` / `export { … } from`）产生的条目复制进来；**不复制**由 `export class` 声明本身产生的条目。Rust 的 `expand_export_all` 把两类都复制了，因此多出 `MathUtils`（`exports`）与 `X`（最小工程）。
+
+修复方向：区分「声明式导出信息」与「显式导出语句信息」（例如在建文件时给声明式条目打标记，或让 `expand_export_all` 只复制来自 ExportDeclaration 的条目），然后仅在后者上展开。
+
