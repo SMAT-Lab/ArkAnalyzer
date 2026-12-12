@@ -502,3 +502,14 @@ TryFinallySample 中仍有 41 个方法有差异，最大 45 行（case58 类）
 
 两者源码都是**组合形态**（catch 里套 try/finally；try/finally 后 throw），而纯 `try/catch` 最小工程与 TS 完全一致——说明剩余差异集中在「catch 与 finally 同时存在」的接线，以及派生的 `goto` 缺失/多余。下一步应针对「catch + finally 组合」再造一个最小 fixture（catch 内含 finally、以及 finally 之后 throw），把 41 个方法拆成这两类分别定位。
 
+**第 83 轮：新增「catch 内含 try/finally」最小复现**（`/tmp/tc2`，形态同 `case42`）：
+
+```text
+TS   : label3: r = 1 / goto label4
+Rust : label3: r = 1        ← 少了 goto label4（try 体尾没有接回 finally）
+```
+
+其余块（catch 入口 `e = caughtexception` → label3、finally label4 → return、副本 label6）都一致，差异仅 1 行。
+
+试过「把被排除的后继当作区域边界（补 tail）」，`/tmp/tc2` 仍差 1 行、`cfg` 仍 756、`/tmp/tf` 仍完全一致，已回退。说明 try 体尾与 finally 的连接不是丢失在 bfs 的 tail 判定，而是在 trap/finally 接线阶段被 `unlink_successors_of_basic_block` 断开后未重新连回（`link_finally_copy_after` / `connect_exits` 路径）。下一步：在该路径上打印 label3 对应块的 successor 变化。
+
