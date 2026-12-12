@@ -630,3 +630,9 @@ cfg 754 → 780（变差 26）    /tmp/tr 仍差 10 行    tf/tc2/tc3 保持 0
 
 已回退。说明 `/tmp/tr` 的问题不在 `link_finally_copy_after` 的 fall-through 目标，而在**更早**：内层 finally 块（label4）本身的后继在 CFG 建设时就被接到了 return，属于 `prune_basic_block` / 空 finally 消除阶段的接线问题。下一轮应从「label4 的 successor 是在哪一步被设为 return」入手。
 
+**第 95 轮分析（未改动）**：`place_return_after_finally`（cfg_builder.rs:1846）在复制完当前 finally 后**直接新建 return 块**并把副本尾接到它，完全没有参考 `finally_end`——而内层 try 的 `after_finally_block` 正是外层 finally。因此 `return 1` 在穿过内层 finally 后就立刻返回，跳过了外层 finally 的正常路径（`/tmp/tr` 的现象）。
+
+修复候选：该函数接收 `finally_end`，当其指向的块**仍是 finally**（而非 return/普通出口）时，应把副本尾接到它、并把 return 的创建工作交给外层 try 的处理，而不是就地新建 return。
+
+本轮未实施：改动跨两个函数（`link_finally_copy_after` 需把 `finally_end` 传入，`place_return_after_finally` 需改造），且第 94 轮已证明"直接换目标"会让 cfg 从 754 升到 780，必须配套处理才能避免回归。
+
