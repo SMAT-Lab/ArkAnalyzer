@@ -143,3 +143,11 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 
 `increment` 的定位（本轮排查）：`cfg_builder::ast_node_loop_statement` 只负责循环语句块与 `next_t`/`next_f`，并不生成条件判断与增量语句——两者是 lowering 阶段产出的 IR 语句，循环体的「增量语句块」与「条件判断块」在 lowering 时被拆成两个 block，因此合并点在 lowering（`ir_transformer` 的 for 重建）而不是 loop 构建器。下一轮从 `ir_transformer` 里 for 语句的块重建逻辑入手。
 
+### for 循环块接线的下一步（交接说明，2026-12-12）
+
+改法已定位但需要连续上下文完成，交接要点：
+
+1. `ast_node_loop_statement` 目前被 `for` / `for-of` / `for-in` / `while` 共用，改动必须保持 while/do 的既有对齐（`anonymous`、`emptyForLoop`、`validator` 是门禁资源）
+2. 目标行为：`for` 只把循环体交给 `walk_ast`，条件与增量语句沿用 lowering 产出的 `[init, Dummy, If, incrementor]` 序列，让增量随条件块落位（对齐 TS `CfgBuilder.ASTNodeForStatement` 只 walk `c.statement` 的做法）
+3. 验证：`increment` fixture 差异应 11 → 0；`cfg` 940 → 929；同时 27/36 不得下降
+
