@@ -231,3 +231,7 @@ Rust: label6: r = 4; throw   （内层在前）
 
 修复方向：`ast_node_try_statement` 在 walk 循环体**之前**先为 catch/finally 预留 SB 编号（外层先占），再填充内容；这属于局部改动但影响所有 try 结构，需要 `anonymous`/`emptyForLoop`/`validator` 作为回归门禁，且预期能把 44 个方法的差异一起收敛。
 
+**第 50 轮负结果**：按"在 walk 循环体前预留 catch/finally 块编号"改 `ast_node_try_statement`，实测 `tryCatchFinally` 仍是 **897 行（零变化）**、`cfg` 仍 940。说明 dump 的块顺序**不取决于 SB 创建顺序**，而由 CFG 构建后的块顺序（`block_order`/重建阶段）决定。已回退。
+
+下一步应查 `cfg_builder` 里 try 相关的**块重建**（`rebuild_try_blocks`）与 `block_order` 的赋值，确认 catch 块的排列规则。
+
