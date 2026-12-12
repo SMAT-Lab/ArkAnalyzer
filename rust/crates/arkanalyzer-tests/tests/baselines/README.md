@@ -13,8 +13,9 @@ corresponding `docs/rust/m1-parity-gaps.md` entry is gone.
 ## Exceptions
 
 `lottieModule/@ohos/lottie/index.d.ts` is deliberately not pinned: its
-`AnimationEventName` union is emitted in a different member order by the Rust
-core (`'enterFrame'|'loopComplete'|...`) than by the TypeScript core
-(`'complete'|'error'|...`). The order follows type-id allocation, which is not
-stable yet, so pinning it would make the suite flaky. Fix the ordering first
-(see docs/rust/m1-parity-gaps.md, union member order), then add the file back.
+`AnimationEventName` union keeps the declaration order in Rust
+(`'enterFrame'|'loopComplete'|'complete'|...`, matching the source) while the
+TypeScript core reorders the members (`'complete'|'error'|'enterFrame'|...`).
+The difference is stable, not flaky: TypeScript normalizes union members and the
+Rust core does not. Port the TypeScript normalization (see
+docs/rust/m1-parity-gaps.md, union member order), then add the file back.
