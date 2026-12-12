@@ -297,3 +297,12 @@ label6: return %1
 
 因此 `return_value_slot` 不是主因；主因是 `link_finally_copy_after` / `take_return_stmt` 对「中止路径块末尾的 return」归属判断错误——它应只处理**位于 try 内**的 return，而不是中止路径之后语句里的 return。
 
+**第 56 轮：中止路径的判定入口已确认**。`link_finally_copy_after` 由 `try_tails ∪ catch_tails` 里被 `is_abort_tail` 判为中止的块触发；`take_return_stmt` 只在该块 `is_return_terminator` 成立时剥离 return。
+
+因此 case5 的问题可精确表述为：`is_abort_tail` 把「break 之后经过循环出口、再进入函数末尾 return」的块当成了中止块，而这个块的 return 并不属于 try。修复点二选一：
+
+1. `is_abort_tail` 增加"该块必须仍在 try/catch 区域内"的判定（`try_catch_region` 已有该集合，检查 `tail ∈ try_catch_region` 是否成立即可）；
+2. `take_return_stmt` 增加"return 语句的原始位置在 try 块范围内"的判定。
+
+优先尝试 (1)：成本最低，且 `try_catch_region` 已是入参。
+
