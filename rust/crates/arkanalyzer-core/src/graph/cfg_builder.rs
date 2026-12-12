@@ -1496,7 +1496,8 @@ impl CfgBuilder {
 
     fn rebuild_try_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, try_cfg_blocks: &[(u32, SBId)], stable_to_cfg: &std::collections::HashMap<BBId, u32>) {
         let mut pruned: std::collections::HashSet<u32> = std::collections::HashSet::new();
-        for &(_try_block_idx, try_sb) in try_cfg_blocks {
+        let mut copies: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        for &(_try_block_idx, try_sb) in try_cfg_blocks.iter().rev() {
             let try_head = match self.stmts[try_sb as usize]
                 .try_first
                 .and_then(|tf| self.stmts[tf as usize].block)
@@ -1525,12 +1526,13 @@ impl CfgBuilder {
                 .after_final
                 .and_then(|a| self.stmts[a as usize].block)
                 .and_then(|b| stable_to_cfg.get(&b).copied());
-            let (try_bfs, try_tails) = self.bfs_region(cfg, try_head, finally_block);
+            let (try_bfs, try_tails) = self.bfs_region_excluding(cfg, try_head, finally_block, &copies);
             let (catch_bfs, catch_tails) = match catch_head {
-                Some(ch) => self.bfs_region(cfg, ch, finally_block),
+                Some(ch) => self.bfs_region_excluding(cfg, ch, finally_block, &copies),
                 None => (Vec::new(), Vec::new()),
             };
             let is_dummy_finally = finally_sb.map(|fs| self.stmts[fs as usize].code == "dummyFinally").unwrap_or(false);
+            let blocks_before = cfg.blocks.len() as u32;
             if is_dummy_finally {
                 if catch_bfs.is_empty() {
                     continue;
@@ -1540,6 +1542,9 @@ impl CfgBuilder {
                 }
             } else if let Some(finally_cfg) = finally_block {
                 self.build_traps_if_finally_exist(cfg, arena, reg, it, &try_bfs, &try_tails, &catch_bfs, &catch_tails, finally_cfg, after_finally_block, &mut pruned);
+            }
+            for block in blocks_before..cfg.blocks.len() as u32 {
+                copies.insert(block);
             }
         }
     }
@@ -1989,6 +1994,10 @@ impl CfgBuilder {
     }
 
     fn bfs_region(&self, cfg: &Cfg, start: u32, end: Option<u32>) -> (Vec<u32>, Vec<u32>) {
+        self.bfs_region_excluding(cfg, start, end, &std::collections::HashSet::new())
+    }
+
+    fn bfs_region_excluding(&self, cfg: &Cfg, start: u32, end: Option<u32>, excluded: &std::collections::HashSet<u32>) -> (Vec<u32>, Vec<u32>) {
         let mut bfs = Vec::new();
         let mut tails = Vec::new();
         let mut visited = std::collections::HashSet::new();
@@ -2006,6 +2015,9 @@ impl CfgBuilder {
                 tails.push(curr);
             }
             for succ in successors {
+                if excluded.contains(&succ) {
+                    continue;
+                }
                 if Some(succ) == end {
                     if !tails.contains(&curr) {
                         tails.push(curr);
@@ -2015,7 +2027,7 @@ impl CfgBuilder {
                 }
             }
             for succ in *exceptional {
-                if Some(succ) != end {
+                if Some(succ) != end && !excluded.contains(&succ) {
                     queue.push_back(succ);
                 } else if !tails.contains(&curr) {
                     tails.push(curr);

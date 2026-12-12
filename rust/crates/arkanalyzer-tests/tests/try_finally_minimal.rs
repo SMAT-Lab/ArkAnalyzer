@@ -17,7 +17,6 @@ fn dump(project: &Path) -> String {
 }
 
 #[test]
-#[ignore = "known gap: the outer finally is copied twice, so three throw copies are emitted instead of two"]
 fn nested_finally_copies_are_not_duplicated() {
     let ir = dump(&fixture());
     let throws = ir.matches("throw %").count();
@@ -25,7 +24,6 @@ fn nested_finally_copies_are_not_duplicated() {
 }
 
 #[test]
-#[ignore = "known gap: the inner finally copy is emitted before the outer one and the outer finally is copied twice"]
 fn nested_finally_copies_follow_the_typescript_order() {
     let ir = dump(&fixture());
     let inner = ir.find("r = 2").expect("inner finally copy");

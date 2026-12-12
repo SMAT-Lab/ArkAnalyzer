@@ -477,3 +477,18 @@ copy #2  bfs=[3, 6]  end=Some(4)   ← 内层 finally，区域里多出 block 6
 
 修复方向：`copy_blocks` 里对 `fall_through_target` / 后继重连的处理需避免把「已被复制的块」重新挂到仍在原区域的块上；或在 `rebuild_try_blocks` 里为每个 try 的 finally 区域显式传入其独占块集合（而非靠 BFS 从块出发）。
 
+### try/finally 修复落地（第 81 轮）
+
+两个改动：
+
+1. **区域遍历排除已生成的 finally 副本**：`rebuild_try_blocks` 维护 `copies` 集合（每轮记录新增块），`bfs_region_excluding` 跳过这些块，避免「外层 finally 副本」被内层区域再次纳入并复制
+2. **try 处理顺序反转**：`try_cfg_blocks.iter().rev()`，让内层 try 先复制，副本编号与 TS 一致
+
+效果：
+
+```text
+最小 fixture          与 TS 逐字节一致（此前 3 条 throw → 2 条，且顺序正确）
+tests/try_finally_minimal.rs  两个用例去掉 #[ignore]，转正为回归门禁
+cfg  940 → 756（−184）      model 265 → 246（−19）      text_pass 27/36 不变
+```
+
