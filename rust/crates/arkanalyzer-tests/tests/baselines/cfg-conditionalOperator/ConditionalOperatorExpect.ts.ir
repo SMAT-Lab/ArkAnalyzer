@@ -1,0 +1,2428 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %dflt
+      %0 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt
+      %0 = instanceinvoke %0.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt.constructor()>()
+      %1 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt
+      %1 = instanceinvoke %1.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.constructor()>()
+      %1.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.id> = 0
+      %2 = newarray (string)[3]
+      %2[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %2[1] = 'i = 0'
+      %2[2] = 'if i > 0'
+      %1.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.stmts> = %2
+      %3 = newarray (any)[0]
+      %1.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.preds> = %3
+      %4 = newarray (number)[2]
+      %4[0] = 1
+      %4[1] = 2
+      %1.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.succes> = %4
+      %5 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt
+      %5 = instanceinvoke %5.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.constructor()>()
+      %5.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.id> = 1
+      %6 = newarray (string)[1]
+      %6[0] = 'j = i'
+      %5.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.stmts> = %6
+      %7 = newarray (number)[1]
+      %7[0] = 0
+      %5.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.preds> = %7
+      %8 = newarray (number)[1]
+      %8[0] = 3
+      %5.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.succes> = %8
+      %9 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt
+      %9 = instanceinvoke %9.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.constructor()>()
+      %9.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.id> = 2
+      %10 = newarray (string)[1]
+      %10[0] = 'j = -i'
+      %9.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.stmts> = %10
+      %11 = newarray (number)[1]
+      %11[0] = 0
+      %9.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.preds> = %11
+      %12 = newarray (number)[1]
+      %12[0] = 3
+      %9.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.succes> = %12
+      %13 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt
+      %13 = instanceinvoke %13.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.constructor()>()
+      %13.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.id> = 3
+      %14 = newarray (string)[1]
+      %14[0] = 'return j'
+      %13.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.stmts> = %14
+      %15 = newarray (number)[2]
+      %15[0] = 1
+      %15[1] = 2
+      %13.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.preds> = %15
+      %16 = newarray (any)[0]
+      %13.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.succes> = %16
+      %17 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt)[4]
+      %17[0] = %1
+      %17[1] = %5
+      %17[2] = %9
+      %17[3] = %13
+      %0.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt.blocks> = %17
+      CONDITIONAL_OPERATOR_EXPECT_CASE1 = %0
+      %18 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt
+      %18 = instanceinvoke %18.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt.constructor()>()
+      %19 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt
+      %19 = instanceinvoke %19.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.constructor()>()
+      %19.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.id> = 0
+      %20 = newarray (string)[4]
+      %20[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %20[1] = 'i = 0'
+      %20[2] = 'k = 0'
+      %20[3] = 'if i > 0'
+      %19.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.stmts> = %20
+      %21 = newarray (any)[0]
+      %19.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.preds> = %21
+      %22 = newarray (number)[2]
+      %22[0] = 1
+      %22[1] = 2
+      %19.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.succes> = %22
+      %23 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt
+      %23 = instanceinvoke %23.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.constructor()>()
+      %23.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.id> = 1
+      %24 = newarray (string)[2]
+      %24[0] = 'k = i'
+      %24[1] = 'j = k'
+      %23.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.stmts> = %24
+      %25 = newarray (number)[1]
+      %25[0] = 0
+      %23.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.preds> = %25
+      %26 = newarray (number)[1]
+      %26[0] = 3
+      %23.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.succes> = %26
+      %27 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt
+      %27 = instanceinvoke %27.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.constructor()>()
+      %27.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.id> = 2
+      %28 = newarray (string)[1]
+      %28[0] = 'j = -i'
+      %27.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.stmts> = %28
+      %29 = newarray (number)[1]
+      %29[0] = 0
+      %27.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.preds> = %29
+      %30 = newarray (number)[1]
+      %30[0] = 3
+      %27.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.succes> = %30
+      %31 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt
+      %31 = instanceinvoke %31.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.constructor()>()
+      %31.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.id> = 3
+      %32 = newarray (string)[1]
+      %32[0] = 'return j'
+      %31.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.stmts> = %32
+      %33 = newarray (number)[2]
+      %33[0] = 1
+      %33[1] = 2
+      %31.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.preds> = %33
+      %34 = newarray (any)[0]
+      %31.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.succes> = %34
+      %35 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt)[4]
+      %35[0] = %19
+      %35[1] = %23
+      %35[2] = %27
+      %35[3] = %31
+      %18.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt.blocks> = %35
+      CONDITIONAL_OPERATOR_EXPECT_CASE2 = %18
+      %36 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt
+      %36 = instanceinvoke %36.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt.constructor()>()
+      %37 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt
+      %37 = instanceinvoke %37.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.constructor()>()
+      %37.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.id> = 0
+      %38 = newarray (string)[3]
+      %38[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %38[1] = 'i = 0'
+      %38[2] = 'if i < 0'
+      %37.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.stmts> = %38
+      %39 = newarray (any)[0]
+      %37.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.preds> = %39
+      %40 = newarray (number)[2]
+      %40[0] = 1
+      %40[1] = 4
+      %37.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.succes> = %40
+      %41 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt
+      %41 = instanceinvoke %41.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.constructor()>()
+      %41.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.id> = 1
+      %42 = newarray (string)[2]
+      %42[0] = '%0 = -1'
+      %42[1] = 'if i < %0'
+      %41.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.stmts> = %42
+      %43 = newarray (number)[1]
+      %43[0] = 0
+      %41.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.preds> = %43
+      %44 = newarray (number)[2]
+      %44[0] = 2
+      %44[1] = 3
+      %41.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.succes> = %44
+      %45 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt
+      %45 = instanceinvoke %45.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.constructor()>()
+      %45.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.id> = 2
+      %46 = newarray (string)[1]
+      %46[0] = 'j = 1'
+      %45.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.stmts> = %46
+      %47 = newarray (number)[1]
+      %47[0] = 1
+      %45.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.preds> = %47
+      %48 = newarray (number)[1]
+      %48[0] = 7
+      %45.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.succes> = %48
+      %49 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt
+      %49 = instanceinvoke %49.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.constructor()>()
+      %49.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.id> = 3
+      %50 = newarray (string)[1]
+      %50[0] = 'j = 2'
+      %49.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.stmts> = %50
+      %51 = newarray (number)[1]
+      %51[0] = 1
+      %49.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.preds> = %51
+      %52 = newarray (number)[1]
+      %52[0] = 7
+      %49.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.succes> = %52
+      %53 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt
+      %53 = instanceinvoke %53.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.constructor()>()
+      %53.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.id> = 4
+      %54 = newarray (string)[1]
+      %54[0] = 'if i > 1'
+      %53.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.stmts> = %54
+      %55 = newarray (number)[1]
+      %55[0] = 0
+      %53.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.preds> = %55
+      %56 = newarray (number)[2]
+      %56[0] = 5
+      %56[1] = 6
+      %53.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.succes> = %56
+      %57 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt
+      %57 = instanceinvoke %57.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.constructor()>()
+      %57.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.id> = 5
+      %58 = newarray (string)[1]
+      %58[0] = 'j = 3'
+      %57.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.stmts> = %58
+      %59 = newarray (number)[1]
+      %59[0] = 4
+      %57.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.preds> = %59
+      %60 = newarray (number)[1]
+      %60[0] = 7
+      %57.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.succes> = %60
+      %61 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt
+      %61 = instanceinvoke %61.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.constructor()>()
+      %61.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.id> = 6
+      %62 = newarray (string)[1]
+      %62[0] = 'j = 4'
+      %61.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.stmts> = %62
+      %63 = newarray (number)[1]
+      %63[0] = 4
+      %61.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.preds> = %63
+      %64 = newarray (number)[1]
+      %64[0] = 7
+      %61.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.succes> = %64
+      %65 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt
+      %65 = instanceinvoke %65.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.constructor()>()
+      %65.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.id> = 7
+      %66 = newarray (string)[1]
+      %66[0] = 'return j'
+      %65.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.stmts> = %66
+      %67 = newarray (number)[4]
+      %67[0] = 2
+      %67[1] = 3
+      %67[2] = 5
+      %67[3] = 6
+      %65.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.preds> = %67
+      %68 = newarray (any)[0]
+      %65.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.succes> = %68
+      %69 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt)[8]
+      %69[0] = %37
+      %69[1] = %41
+      %69[2] = %45
+      %69[3] = %49
+      %69[4] = %53
+      %69[5] = %57
+      %69[6] = %61
+      %69[7] = %65
+      %36.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt.blocks> = %69
+      CONDITIONAL_OPERATOR_EXPECT_CASE3 = %36
+      %70 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt
+      %70 = instanceinvoke %70.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt.constructor()>()
+      %71 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt
+      %71 = instanceinvoke %71.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.constructor()>()
+      %71.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.id> = 0
+      %72 = newarray (string)[3]
+      %72[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %72[1] = 'i = 0'
+      %72[2] = 'if i < 0'
+      %71.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.stmts> = %72
+      %73 = newarray (any)[0]
+      %71.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.preds> = %73
+      %74 = newarray (number)[2]
+      %74[0] = 1
+      %74[1] = 5
+      %71.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.succes> = %74
+      %75 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt
+      %75 = instanceinvoke %75.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.constructor()>()
+      %75.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.id> = 1
+      %76 = newarray (string)[2]
+      %76[0] = '%0 = -1'
+      %76[1] = 'if i < %0'
+      %75.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.stmts> = %76
+      %77 = newarray (number)[1]
+      %77[0] = 0
+      %75.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.preds> = %77
+      %78 = newarray (number)[2]
+      %78[0] = 2
+      %78[1] = 3
+      %75.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.succes> = %78
+      %79 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt
+      %79 = instanceinvoke %79.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.constructor()>()
+      %79.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.id> = 2
+      %80 = newarray (string)[1]
+      %80[0] = '%1 = 1'
+      %79.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.stmts> = %80
+      %81 = newarray (number)[1]
+      %81[0] = 1
+      %79.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.preds> = %81
+      %82 = newarray (number)[1]
+      %82[0] = 4
+      %79.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.succes> = %82
+      %83 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt
+      %83 = instanceinvoke %83.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.constructor()>()
+      %83.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.id> = 3
+      %84 = newarray (string)[1]
+      %84[0] = '%1 = 2'
+      %83.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.stmts> = %84
+      %85 = newarray (number)[1]
+      %85[0] = 1
+      %83.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.preds> = %85
+      %86 = newarray (number)[1]
+      %86[0] = 4
+      %83.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.succes> = %86
+      %87 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt
+      %87 = instanceinvoke %87.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.constructor()>()
+      %87.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.id> = 4
+      %88 = newarray (string)[1]
+      %88[0] = 'j = %1 + 3'
+      %87.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.stmts> = %88
+      %89 = newarray (number)[2]
+      %89[0] = 2
+      %89[1] = 3
+      %87.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.preds> = %89
+      %90 = newarray (number)[1]
+      %90[0] = 6
+      %87.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.succes> = %90
+      %91 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt
+      %91 = instanceinvoke %91.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.constructor()>()
+      %91.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.id> = 5
+      %92 = newarray (string)[1]
+      %92[0] = 'j = 4'
+      %91.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.stmts> = %92
+      %93 = newarray (number)[1]
+      %93[0] = 0
+      %91.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.preds> = %93
+      %94 = newarray (number)[1]
+      %94[0] = 6
+      %91.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.succes> = %94
+      %95 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt
+      %95 = instanceinvoke %95.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.constructor()>()
+      %95.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.id> = 6
+      %96 = newarray (string)[1]
+      %96[0] = 'return j'
+      %95.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.stmts> = %96
+      %97 = newarray (number)[2]
+      %97[0] = 4
+      %97[1] = 5
+      %95.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.preds> = %97
+      %98 = newarray (any)[0]
+      %95.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.succes> = %98
+      %99 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt)[7]
+      %99[0] = %71
+      %99[1] = %75
+      %99[2] = %79
+      %99[3] = %83
+      %99[4] = %87
+      %99[5] = %91
+      %99[6] = %95
+      %70.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt.blocks> = %99
+      CONDITIONAL_OPERATOR_EXPECT_CASE4 = %70
+      %100 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt
+      %100 = instanceinvoke %100.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt.constructor()>()
+      %101 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt
+      %101 = instanceinvoke %101.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.constructor()>()
+      %101.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.id> = 0
+      %102 = newarray (string)[3]
+      %102[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %102[1] = 'i = 0'
+      %102[2] = 'if i < 0'
+      %101.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.stmts> = %102
+      %103 = newarray (any)[0]
+      %101.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.preds> = %103
+      %104 = newarray (number)[2]
+      %104[0] = 1
+      %104[1] = 6
+      %101.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.succes> = %104
+      %105 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt
+      %105 = instanceinvoke %105.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.constructor()>()
+      %105.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.id> = 1
+      %106 = newarray (string)[2]
+      %106[0] = '%0 = -1'
+      %106[1] = 'if i < %0'
+      %105.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.stmts> = %106
+      %107 = newarray (number)[1]
+      %107[0] = 0
+      %105.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.preds> = %107
+      %108 = newarray (number)[2]
+      %108[0] = 2
+      %108[1] = 5
+      %105.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.succes> = %108
+      %109 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt
+      %109 = instanceinvoke %109.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.constructor()>()
+      %109.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.id> = 2
+      %110 = newarray (string)[2]
+      %110[0] = '%1 = -2'
+      %110[1] = 'if i < %1'
+      %109.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.stmts> = %110
+      %111 = newarray (number)[1]
+      %111[0] = 1
+      %109.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.preds> = %111
+      %112 = newarray (number)[2]
+      %112[0] = 3
+      %112[1] = 4
+      %109.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.succes> = %112
+      %113 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt
+      %113 = instanceinvoke %113.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.constructor()>()
+      %113.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.id> = 3
+      %114 = newarray (string)[1]
+      %114[0] = 'j = 1'
+      %113.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.stmts> = %114
+      %115 = newarray (number)[1]
+      %115[0] = 2
+      %113.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.preds> = %115
+      %116 = newarray (number)[1]
+      %116[0] = 7
+      %113.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.succes> = %116
+      %117 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt
+      %117 = instanceinvoke %117.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.constructor()>()
+      %117.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.id> = 4
+      %118 = newarray (string)[1]
+      %118[0] = 'j = 2'
+      %117.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.stmts> = %118
+      %119 = newarray (number)[1]
+      %119[0] = 2
+      %117.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.preds> = %119
+      %120 = newarray (number)[1]
+      %120[0] = 7
+      %117.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.succes> = %120
+      %121 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt
+      %121 = instanceinvoke %121.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.constructor()>()
+      %121.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.id> = 5
+      %122 = newarray (string)[1]
+      %122[0] = 'j = 3'
+      %121.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.stmts> = %122
+      %123 = newarray (number)[1]
+      %123[0] = 1
+      %121.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.preds> = %123
+      %124 = newarray (number)[1]
+      %124[0] = 7
+      %121.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.succes> = %124
+      %125 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt
+      %125 = instanceinvoke %125.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.constructor()>()
+      %125.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.id> = 6
+      %126 = newarray (string)[1]
+      %126[0] = 'j = 4'
+      %125.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.stmts> = %126
+      %127 = newarray (number)[1]
+      %127[0] = 0
+      %125.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.preds> = %127
+      %128 = newarray (number)[1]
+      %128[0] = 7
+      %125.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.succes> = %128
+      %129 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt
+      %129 = instanceinvoke %129.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.constructor()>()
+      %129.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.id> = 7
+      %130 = newarray (string)[1]
+      %130[0] = 'return j'
+      %129.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.stmts> = %130
+      %131 = newarray (number)[4]
+      %131[0] = 3
+      %131[1] = 4
+      %131[2] = 5
+      %131[3] = 6
+      %129.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.preds> = %131
+      %132 = newarray (any)[0]
+      %129.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.succes> = %132
+      %133 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt)[8]
+      %133[0] = %101
+      %133[1] = %105
+      %133[2] = %109
+      %133[3] = %113
+      %133[4] = %117
+      %133[5] = %121
+      %133[6] = %125
+      %133[7] = %129
+      %100.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt.blocks> = %133
+      CONDITIONAL_OPERATOR_EXPECT_CASE5 = %100
+      %134 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt
+      %134 = instanceinvoke %134.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt.constructor()>()
+      %135 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt
+      %135 = instanceinvoke %135.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.constructor()>()
+      %135.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.id> = 0
+      %136 = newarray (string)[3]
+      %136[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %136[1] = 'i = 0'
+      %136[2] = 'if i > 0'
+      %135.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.stmts> = %136
+      %137 = newarray (any)[0]
+      %135.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.preds> = %137
+      %138 = newarray (number)[2]
+      %138[0] = 1
+      %138[1] = 2
+      %135.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.succes> = %138
+      %139 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt
+      %139 = instanceinvoke %139.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.constructor()>()
+      %139.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.id> = 1
+      %140 = newarray (string)[1]
+      %140[0] = 'j = i'
+      %139.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.stmts> = %140
+      %141 = newarray (number)[1]
+      %141[0] = 0
+      %139.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.preds> = %141
+      %142 = newarray (number)[1]
+      %142[0] = 3
+      %139.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.succes> = %142
+      %143 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt
+      %143 = instanceinvoke %143.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.constructor()>()
+      %143.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.id> = 2
+      %144 = newarray (string)[1]
+      %144[0] = 'j = -i'
+      %143.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.stmts> = %144
+      %145 = newarray (number)[1]
+      %145[0] = 0
+      %143.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.preds> = %145
+      %146 = newarray (number)[1]
+      %146[0] = 3
+      %143.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.succes> = %146
+      %147 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt
+      %147 = instanceinvoke %147.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.constructor()>()
+      %147.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.id> = 3
+      %148 = newarray (string)[1]
+      %148[0] = 'if j > 0'
+      %147.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.stmts> = %148
+      %149 = newarray (number)[2]
+      %149[0] = 1
+      %149[1] = 2
+      %147.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.preds> = %149
+      %150 = newarray (number)[2]
+      %150[0] = 4
+      %150[1] = 5
+      %147.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.succes> = %150
+      %151 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt
+      %151 = instanceinvoke %151.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.constructor()>()
+      %151.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.id> = 4
+      %152 = newarray (string)[1]
+      %152[0] = 'k = j'
+      %151.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.stmts> = %152
+      %153 = newarray (number)[1]
+      %153[0] = 3
+      %151.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.preds> = %153
+      %154 = newarray (number)[1]
+      %154[0] = 6
+      %151.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.succes> = %154
+      %155 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt
+      %155 = instanceinvoke %155.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.constructor()>()
+      %155.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.id> = 5
+      %156 = newarray (string)[1]
+      %156[0] = 'k = -j'
+      %155.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.stmts> = %156
+      %157 = newarray (number)[1]
+      %157[0] = 3
+      %155.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.preds> = %157
+      %158 = newarray (number)[1]
+      %158[0] = 6
+      %155.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.succes> = %158
+      %159 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt
+      %159 = instanceinvoke %159.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.constructor()>()
+      %159.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.id> = 6
+      %160 = newarray (string)[1]
+      %160[0] = 'return k'
+      %159.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.stmts> = %160
+      %161 = newarray (number)[2]
+      %161[0] = 4
+      %161[1] = 5
+      %159.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.preds> = %161
+      %162 = newarray (any)[0]
+      %159.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.succes> = %162
+      %163 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt)[7]
+      %163[0] = %135
+      %163[1] = %139
+      %163[2] = %143
+      %163[3] = %147
+      %163[4] = %151
+      %163[5] = %155
+      %163[6] = %159
+      %134.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt.blocks> = %163
+      CONDITIONAL_OPERATOR_EXPECT_CASE6 = %134
+      %164 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt
+      %164 = instanceinvoke %164.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt.constructor()>()
+      %165 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt
+      %165 = instanceinvoke %165.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.constructor()>()
+      %165.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.id> = 0
+      %166 = newarray (string)[4]
+      %166[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %166[1] = 'i = 0'
+      %166[2] = '%0 = -1'
+      %166[3] = 'if i > %0'
+      %165.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.stmts> = %166
+      %167 = newarray (any)[0]
+      %165.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.preds> = %167
+      %168 = newarray (number)[2]
+      %168[0] = 2
+      %168[1] = 1
+      %165.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.succes> = %168
+      %169 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt
+      %169 = instanceinvoke %169.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.constructor()>()
+      %169.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.id> = 2
+      %170 = newarray (string)[1]
+      %170[0] = 'if i > 0'
+      %169.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.stmts> = %170
+      %171 = newarray (number)[1]
+      %171[0] = 0
+      %169.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.preds> = %171
+      %172 = newarray (number)[2]
+      %172[0] = 3
+      %172[1] = 4
+      %169.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.succes> = %172
+      %173 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt
+      %173 = instanceinvoke %173.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.constructor()>()
+      %173.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.id> = 3
+      %174 = newarray (string)[1]
+      %174[0] = 'j = i'
+      %173.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.stmts> = %174
+      %175 = newarray (number)[1]
+      %175[0] = 2
+      %173.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.preds> = %175
+      %176 = newarray (number)[1]
+      %176[0] = 1
+      %173.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.succes> = %176
+      %177 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt
+      %177 = instanceinvoke %177.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.constructor()>()
+      %177.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.id> = 4
+      %178 = newarray (string)[1]
+      %178[0] = 'j = -i'
+      %177.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.stmts> = %178
+      %179 = newarray (number)[1]
+      %179[0] = 2
+      %177.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.preds> = %179
+      %180 = newarray (number)[1]
+      %180[0] = 1
+      %177.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.succes> = %180
+      %181 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt
+      %181 = instanceinvoke %181.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.constructor()>()
+      %181.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.id> = 1
+      %182 = newarray (string)[1]
+      %182[0] = 'return'
+      %181.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.stmts> = %182
+      %183 = newarray (number)[3]
+      %183[0] = 0
+      %183[1] = 3
+      %183[2] = 4
+      %181.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.preds> = %183
+      %184 = newarray (any)[0]
+      %181.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.succes> = %184
+      %185 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt)[5]
+      %185[0] = %165
+      %185[1] = %169
+      %185[2] = %173
+      %185[3] = %177
+      %185[4] = %181
+      %164.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt.blocks> = %185
+      CONDITIONAL_OPERATOR_EXPECT_CASE7 = %164
+      %186 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt
+      %186 = instanceinvoke %186.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt.constructor()>()
+      %187 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt
+      %187 = instanceinvoke %187.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.constructor()>()
+      %187.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.id> = 0
+      %188 = newarray (string)[3]
+      %188[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %188[1] = 'i = 0'
+      %188[2] = 'if i > 0'
+      %187.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.stmts> = %188
+      %189 = newarray (any)[0]
+      %187.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.preds> = %189
+      %190 = newarray (number)[2]
+      %190[0] = 3
+      %190[1] = 1
+      %187.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.succes> = %190
+      %191 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt
+      %191 = instanceinvoke %191.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.constructor()>()
+      %191.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.id> = 3
+      %192 = newarray (string)[1]
+      %192[0] = 'if 1 != 0'
+      %191.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.stmts> = %192
+      %193 = newarray (number)[1]
+      %193[0] = 0
+      %191.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.preds> = %193
+      %194 = newarray (number)[2]
+      %194[0] = 4
+      %194[1] = 5
+      %191.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.succes> = %194
+      %195 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt
+      %195 = instanceinvoke %195.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.constructor()>()
+      %195.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.id> = 4
+      %196 = newarray (string)[1]
+      %196[0] = 'i = 2'
+      %195.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.stmts> = %196
+      %197 = newarray (number)[1]
+      %197[0] = 3
+      %195.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.preds> = %197
+      %198 = newarray (number)[1]
+      %198[0] = 6
+      %195.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.succes> = %198
+      %199 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt
+      %199 = instanceinvoke %199.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.constructor()>()
+      %199.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.id> = 5
+      %200 = newarray (string)[1]
+      %200[0] = 'i = 3'
+      %199.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.stmts> = %200
+      %201 = newarray (number)[1]
+      %201[0] = 3
+      %199.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.preds> = %201
+      %202 = newarray (number)[1]
+      %202[0] = 6
+      %199.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.succes> = %202
+      %203 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt
+      %203 = instanceinvoke %203.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.constructor()>()
+      %203.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.id> = 6
+      %204 = newarray (string)[1]
+      %204[0] = 'i = 4'
+      %203.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.stmts> = %204
+      %205 = newarray (number)[2]
+      %205[0] = 4
+      %205[1] = 5
+      %203.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.preds> = %205
+      %206 = newarray (number)[1]
+      %206[0] = 2
+      %203.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.succes> = %206
+      %207 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt
+      %207 = instanceinvoke %207.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.constructor()>()
+      %207.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.id> = 1
+      %208 = newarray (string)[1]
+      %208[0] = 'i = 5'
+      %207.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.stmts> = %208
+      %209 = newarray (number)[1]
+      %209[0] = 0
+      %207.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.preds> = %209
+      %210 = newarray (number)[1]
+      %210[0] = 2
+      %207.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.succes> = %210
+      %211 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt
+      %211 = instanceinvoke %211.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.constructor()>()
+      %211.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.id> = 2
+      %212 = newarray (string)[2]
+      %212[0] = 'i = 6'
+      %212[1] = 'return'
+      %211.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.stmts> = %212
+      %213 = newarray (number)[2]
+      %213[0] = 1
+      %213[1] = 6
+      %211.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.preds> = %213
+      %214 = newarray (any)[0]
+      %211.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.succes> = %214
+      %215 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt)[7]
+      %215[0] = %187
+      %215[1] = %191
+      %215[2] = %195
+      %215[3] = %199
+      %215[4] = %203
+      %215[5] = %207
+      %215[6] = %211
+      %186.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt.blocks> = %215
+      CONDITIONAL_OPERATOR_EXPECT_CASE8 = %186
+      %216 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt
+      %216 = instanceinvoke %216.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt.constructor()>()
+      %217 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt
+      %217 = instanceinvoke %217.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.constructor()>()
+      %217.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.id> = 0
+      %218 = newarray (string)[3]
+      %218[0] = 'this = this: @conditionalOperator/ConditionalOperatorSample.ts: %dflt'
+      %218[1] = 'i = 0'
+      %218[2] = 'if i > 0'
+      %217.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.stmts> = %218
+      %219 = newarray (any)[0]
+      %217.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.preds> = %219
+      %220 = newarray (number)[2]
+      %220[0] = 9
+      %220[1] = 8
+      %217.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.succes> = %220
+      %221 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt
+      %221 = instanceinvoke %221.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.constructor()>()
+      %221.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.id> = 9
+      %222 = newarray (string)[1]
+      %222[0] = 'if i < 1'
+      %221.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.stmts> = %222
+      %223 = newarray (number)[1]
+      %223[0] = 0
+      %221.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.preds> = %223
+      %224 = newarray (number)[2]
+      %224[0] = 1
+      %224[1] = 2
+      %221.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.succes> = %224
+      %225 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt
+      %225 = instanceinvoke %225.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.constructor()>()
+      %225.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.id> = 1
+      %226 = newarray (string)[1]
+      %226[0] = 'i = 1'
+      %225.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.stmts> = %226
+      %227 = newarray (number)[1]
+      %227[0] = 9
+      %225.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.preds> = %227
+      %228 = newarray (number)[1]
+      %228[0] = 5
+      %225.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.succes> = %228
+      %229 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt
+      %229 = instanceinvoke %229.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.constructor()>()
+      %229.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.id> = 5
+      %230 = newarray (string)[1]
+      %230[0] = 'if i < 5'
+      %229.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.stmts> = %230
+      %231 = newarray (number)[3]
+      %231[0] = 1
+      %231[1] = 3
+      %231[2] = 4
+      %229.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.preds> = %231
+      %232 = newarray (number)[2]
+      %232[0] = 15
+      %232[1] = 14
+      %229.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.succes> = %232
+      %233 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt
+      %233 = instanceinvoke %233.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.constructor()>()
+      %233.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.id> = 15
+      %234 = newarray (string)[1]
+      %234[0] = 'if i > 0'
+      %233.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.stmts> = %234
+      %235 = newarray (number)[1]
+      %235[0] = 5
+      %233.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.preds> = %235
+      %236 = newarray (number)[2]
+      %236[0] = 12
+      %236[1] = 13
+      %233.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.succes> = %236
+      %237 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt
+      %237 = instanceinvoke %237.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.constructor()>()
+      %237.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.id> = 12
+      %238 = newarray (string)[1]
+      %238[0] = 'i = 4'
+      %237.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.stmts> = %238
+      %239 = newarray (number)[1]
+      %239[0] = 15
+      %237.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.preds> = %239
+      %240 = newarray (number)[1]
+      %240[0] = 7
+      %237.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.succes> = %240
+      %241 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt
+      %241 = instanceinvoke %241.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.constructor()>()
+      %241.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.id> = 7
+      %242 = newarray (string)[2]
+      %242[0] = 'i = 5'
+      %242[1] = 'return'
+      %241.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.stmts> = %242
+      %243 = newarray (number)[2]
+      %243[0] = 6
+      %243[1] = 13
+      %241.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.preds> = %243
+      %244 = newarray (any)[0]
+      %241.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.succes> = %244
+      %245 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt
+      %245 = instanceinvoke %245.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.constructor()>()
+      %245.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.id> = 13
+      %246 = newarray (string)[1]
+      %246[0] = 'if i !== 1'
+      %245.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.stmts> = %246
+      %247 = newarray (number)[1]
+      %247[0] = 15
+      %245.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.preds> = %247
+      %248 = newarray (number)[2]
+      %248[0] = 6
+      %248[1] = 7
+      %245.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.succes> = %248
+      %249 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt
+      %249 = instanceinvoke %249.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.constructor()>()
+      %249.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.id> = 6
+      %250 = newarray (string)[1]
+      %250[0] = 'i = 4'
+      %249.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.stmts> = %250
+      %251 = newarray (number)[1]
+      %251[0] = 13
+      %249.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.preds> = %251
+      %252 = newarray (number)[1]
+      %252[0] = 7
+      %249.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.succes> = %252
+      %253 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt
+      %253 = instanceinvoke %253.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.constructor()>()
+      %253.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.id> = 14
+      %254 = newarray (string)[1]
+      %254[0] = 'if i !== 1'
+      %253.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.stmts> = %254
+      %255 = newarray (number)[1]
+      %255[0] = 5
+      %253.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.preds> = %255
+      %256 = newarray (number)[2]
+      %256[0] = 6
+      %256[1] = 7
+      %253.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.succes> = %256
+      %257 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt
+      %257 = instanceinvoke %257.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.constructor()>()
+      %257.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.id> = 2
+      %258 = newarray (string)[1]
+      %258[0] = 'if i < 3'
+      %257.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.stmts> = %258
+      %259 = newarray (number)[1]
+      %259[0] = 9
+      %257.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.preds> = %259
+      %260 = newarray (number)[2]
+      %260[0] = 10
+      %260[1] = 11
+      %257.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.succes> = %260
+      %261 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt
+      %261 = instanceinvoke %261.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.constructor()>()
+      %261.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.id> = 10
+      %262 = newarray (string)[1]
+      %262[0] = 'i = 2'
+      %261.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.stmts> = %262
+      %263 = newarray (number)[1]
+      %263[0] = 2
+      %261.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.preds> = %263
+      %264 = newarray (number)[1]
+      %264[0] = 5
+      %261.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.succes> = %264
+      %265 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt
+      %265 = instanceinvoke %265.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.constructor()>()
+      %265.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.id> = 11
+      %266 = newarray (string)[1]
+      %266[0] = 'if i > 10'
+      %265.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.stmts> = %266
+      %267 = newarray (number)[1]
+      %267[0] = 2
+      %265.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.preds> = %267
+      %268 = newarray (number)[2]
+      %268[0] = 3
+      %268[1] = 4
+      %265.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.succes> = %268
+      %269 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt
+      %269 = instanceinvoke %269.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.constructor()>()
+      %269.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.id> = 3
+      %270 = newarray (string)[1]
+      %270[0] = 'i = 2'
+      %269.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.stmts> = %270
+      %271 = newarray (number)[2]
+      %271[0] = 11
+      %271[1] = 17
+      %269.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.preds> = %271
+      %272 = newarray (number)[1]
+      %272[0] = 5
+      %269.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.succes> = %272
+      %273 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt
+      %273 = instanceinvoke %273.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.constructor()>()
+      %273.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.id> = 4
+      %274 = newarray (string)[1]
+      %274[0] = 'i = 3'
+      %273.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.stmts> = %274
+      %275 = newarray (number)[2]
+      %275[0] = 11
+      %275[1] = 17
+      %273.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.preds> = %275
+      %276 = newarray (number)[1]
+      %276[0] = 5
+      %273.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.succes> = %276
+      %277 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt
+      %277 = instanceinvoke %277.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.constructor()>()
+      %277.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.id> = 8
+      %278 = newarray (string)[1]
+      %278[0] = 'if i < 3'
+      %277.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.stmts> = %278
+      %279 = newarray (number)[1]
+      %279[0] = 0
+      %277.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.preds> = %279
+      %280 = newarray (number)[2]
+      %280[0] = 16
+      %280[1] = 17
+      %277.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.succes> = %280
+      %281 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt
+      %281 = instanceinvoke %281.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.constructor()>()
+      %281.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.id> = 16
+      %282 = newarray (string)[1]
+      %282[0] = 'i = 2'
+      %281.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.stmts> = %282
+      %283 = newarray (number)[1]
+      %283[0] = 8
+      %281.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.preds> = %283
+      %284 = newarray (number)[1]
+      %284[0] = 5
+      %281.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.succes> = %284
+      %285 = new @conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt
+      %285 = instanceinvoke %285.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.constructor()>()
+      %285.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.id> = 17
+      %286 = newarray (string)[1]
+      %286[0] = 'if i > 10'
+      %285.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.stmts> = %286
+      %287 = newarray (number)[1]
+      %287[0] = 8
+      %285.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.preds> = %287
+      %288 = newarray (number)[2]
+      %288[0] = 3
+      %288[1] = 4
+      %285.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.succes> = %288
+      %289 = newarray (@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt)[18]
+      %289[0] = %217
+      %289[1] = %221
+      %289[2] = %225
+      %289[3] = %229
+      %289[4] = %233
+      %289[5] = %237
+      %289[6] = %241
+      %289[7] = %245
+      %289[8] = %249
+      %289[9] = %253
+      %289[10] = %257
+      %289[11] = %261
+      %289[12] = %265
+      %289[13] = %269
+      %289[14] = %273
+      %289[15] = %277
+      %289[16] = %281
+      %289[17] = %285
+      %216.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt.blocks> = %289
+      CONDITIONAL_OPERATOR_EXPECT_CASE9 = %216
+      return
+  }
+}
+object %AC0$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC0$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC1$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC1$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC2$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC2$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC3$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC3$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC4$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC4$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC5$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC5$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC6$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC6$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC7$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC7$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC8$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC8$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC9$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC9$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC10$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC10$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC11$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC11$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC12$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC12$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC13$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC13$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC14$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC14$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC15$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC15$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC16$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC16$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC17$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC17$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC18$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC18$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC19$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC19$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC20$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC20$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC21$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC21$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC22$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC22$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC23$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC23$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC24$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC24$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC25$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC25$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC26$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC26$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC27$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC27$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC28$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC28$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC29$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC29$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC30$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC30$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC31$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC31$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC32$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC32$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC33$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC33$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC34$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC34$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC35$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC35$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC36$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC36$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC37$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC37$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC38$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC38$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC39$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC39$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC40$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC40$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC41$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC41$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC42$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC42$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC43$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC43$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC44$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC44$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC45$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC45$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC46$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC46$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC47$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC47$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC48$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC48$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC49$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC49$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC50$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC50$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC51$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC51$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC52$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC52$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC53$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC53$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC54$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC54$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC55$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC55$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC56$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC56$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC57$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC57$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC58$%dflt-%dflt {
+  blocks: (@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt|@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt)[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC58$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC59$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: any[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC59$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC60$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC60$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC61$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC61$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC62$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC62$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC63$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC63$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC64$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC64$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC65$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: any[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC65$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC66$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC66$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC67$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC67$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC68$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC68$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC69$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC69$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC70$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC70$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC71$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC71$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC72$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC72$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC73$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC73$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC74$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC74$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC75$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC75$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
+object %AC76$%dflt-%dflt {
+  id: number
+  stmts: string[]
+  preds: number[]
+  succes: number[]
+
+  %instInit(): void {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt
+      return
+  }
+
+  constructor(): @conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt {
+    label0:
+      this = this: @conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt
+      instanceinvoke this.<@conditionalOperator/ConditionalOperatorExpect.ts: %AC76$%dflt-%dflt.%instInit()>()
+      return this
+  }
+}
