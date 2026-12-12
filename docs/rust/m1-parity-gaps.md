@@ -266,3 +266,21 @@ Rust: label6: r = 4; throw   （内层在前）
 
 说明 TS 的规则不是"局部一律不快照"，而是**按情形选择**：`case5` 里是 `return r`（不快照），但其它方法里 TS 同样会插入 `%N = ...` 快照。因此下一步必须先归纳 TS 的判定条件——建议对比同一文件中「TS 有快照」的方法（如 case9 的 `%2 = i`）与「TS 无快照」的方法（case5 的 `return r`），找它们返回值来源的差别（是否在 finally 中被重新赋值、return 在 try 尾部还是中部、是否有嵌套 try）。
 
+### 快照规则的归纳结论（第 54 轮）
+
+对 TS 输出分类：27 个方法"返回临时量"（有快照）、23 个方法"直接返回局部"（无快照）。对照源码：
+
+```ts
+// case5：return 在 try 之外（函数尾部）→ TS 不快照
+let r = 0;
+while (i < 1) { try { r = 1; break; } finally { r = 2; } i++; }
+return r;
+
+// case9：return 位于内层 try 的 finally 中，且外层 finally 之后还会改写 i → TS 快照
+try { try { i = 1; } finally { return i; } } finally { i = 4; }
+```
+
+**判定条件**：仅当 `return` 位于「带 finally 的 try」内部（即返回时外层 finally 仍待执行、该值可能被改写）才需要快照；位于 try 之外或最外层的 `return` 直接返回局部。
+
+对应到 Rust：`return_value_slot` 应接收「该 return 是否处于待展开的 try/finally 中」这一上下文，据此决定是否 `assign_return_slot`。当前实现用的是"名字是否以 `%` 开头"这一无关判据。
+
