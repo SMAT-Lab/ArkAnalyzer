@@ -16,6 +16,10 @@ corresponding `docs/rust/m1-parity-gaps.md` entry is gone.
 `AnimationEventName` union keeps the declaration order in Rust
 (`'enterFrame'|'loopComplete'|'complete'|...`, matching the source) while the
 TypeScript core reorders the members (`'complete'|'error'|'enterFrame'|...`).
-The difference is stable, not flaky: TypeScript normalizes union members and the
-Rust core does not. Port the TypeScript normalization (see
-docs/rust/m1-parity-gaps.md, union member order), then add the file back.
+Both cores normalize union members with the same rule — ascending
+`containerSortKey(id) = id < TEMP_TYPE_BASE ? id : -(id - TEMP_TYPE_BASE)` (see
+Type.ts containerSortCompare and base/type.rs container_sort_key) — so the
+difference comes from the temp type ids themselves: string literal types are
+interned in a different order, and the normalized order follows the ids.
+Closing this needs type-interning order parity with the TypeScript core, not a
+changes to the comparator (see docs/rust/m1-parity-gaps.md, union member order).
