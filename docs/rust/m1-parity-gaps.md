@@ -525,3 +525,14 @@ blk 4 = [...] succ=[]      ← finally 出口未接回（应为 5）
 
 下一步：在 `rebuild_try_blocks` 每轮迭代**结束后**打印一次块后继，定位是哪一轮把 `3 → 4` 解开。
 
+**第 85 轮：找到「goto 消失」的直接原因**。按 try 迭代打印后继：
+
+```text
+第 1 轮 try_sb=8 : blk3.succ=[4]      blk4.succ=[]      ← 正确
+第 2 轮 try_sb=3 : blk3.succ=[4, 6]   blk4.succ=[6]      ← 被外层 try 改成 2 个后继
+```
+
+`blk3` 是一条**无条件的普通块**（只有 `r = 1`），却被挂上两个后继 `[4, 6]`；dumper 对「2 个后继」按条件分支渲染（打印 `if … goto`），而该块没有条件语句，于是什么也不打印——这就是 IR 里 `goto label4` 消失的原因。
+
+结论：外层 try 的处理把一条**异常后继**当成了普通后继写入 `successor_blocks`（`[4, 6]` 中的 6 是 finally 副本入口，属异常路径）。修复点：该处应使用 `exceptional_successor_blocks` 而不是 `link_basic_block`。下一步在 `link_unprotected_tails` / `splice_finally_after_abort` / `connect_exits` 中定位这条错误的 link。
+
