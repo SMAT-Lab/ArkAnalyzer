@@ -284,3 +284,16 @@ try { try { i = 1; } finally { return i; } } finally { i = 4; }
 
 对应到 Rust：`return_value_slot` 应接收「该 return 是否处于待展开的 try/finally 中」这一上下文，据此决定是否 `assign_return_slot`。当前实现用的是"名字是否以 `%` 开头"这一无关判据。
 
+**第 55 轮细化（case5 的真实成因）**：`case5` 里 try 中只有 `break`，函数尾部才是 `return r`。Rust 输出却是
+
+```text
+label2: r = 1
+label3: %1 = r        ← 快照
+label5: r = 2         ← finally
+label6: return %1
+```
+
+即「break 的异常/中止路径」被 `take_return_stmt` 判成了返回路径，于是把**循环之后**的 `return r` 拉到 finally 之后并加了快照。TS 的行为是 `break` 直接跳到循环出口、`return r` 留在原地。
+
+因此 `return_value_slot` 不是主因；主因是 `link_finally_copy_after` / `take_return_stmt` 对「中止路径块末尾的 return」归属判断错误——它应只处理**位于 try 内**的 return，而不是中止路径之后语句里的 return。
+
