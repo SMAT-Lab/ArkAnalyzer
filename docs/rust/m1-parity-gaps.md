@@ -459,3 +459,21 @@ copy finally_bfs=[3, 6]  tails=[3, 6]  end=Some(4)   ← 外层 try：区域里�
 
 结论：问题不在 `bfs_region` 的遍历逻辑，而在 `finally_statement` → `stable_to_cfg` 的映射取错了块（拿到了内层 finally 的块）。下一步：打印 `try_sb`、`finally_statement` 的 SB 编号与其 `code`，确认外层 try 指向的 finally SB 是否被内层覆盖（`stmts[try_sb].finally_statement` 可能被内层 try 的处理回写）。
 
+**第 80 轮：两个 try 的字段映射正确，问题在复制后的可达性**。打印结果：
+
+```text
+try_sb=3 (外层) finally_sb=13 code="r = 4;" after_final=14
+try_sb=5 (内层) finally_sb=10 code="r = 2;" after_final=13
+```
+
+映射本身没有错（内层 `after_final=13` 正好是外层 finally，语义正确）。但结合第 78 轮的两次复制：
+
+```text
+copy #1  bfs=[4]     end=Some(5)   ← 外层 finally（先处理 try_sb=3）
+copy #2  bfs=[3, 6]  end=Some(4)   ← 内层 finally，区域里多出 block 6
+```
+
+可推断：**#1 复制外层 finally 后，原内层 finally（block 3）的后继被改到新副本 block 6 上**，于是 #2 的 BFS 从 block 3 出发自然走到 block 6，把「外层 finally 的副本」当成内层 finally 区域的一部分再复制一次——这正是多出的第三条 throw。
+
+修复方向：`copy_blocks` 里对 `fall_through_target` / 后继重连的处理需避免把「已被复制的块」重新挂到仍在原区域的块上；或在 `rebuild_try_blocks` 里为每个 try 的 finally 区域显式传入其独占块集合（而非靠 BFS 从块出发）。
+
