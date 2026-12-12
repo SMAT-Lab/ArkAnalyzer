@@ -429,3 +429,18 @@ is_abort_tail                     判定哪些尾是中止尾（空后继分支�
 1. 在 `build_traps_if_finally_exist` 里打印每次处理时的 (try_tails, catch_tails, finally_cfg, after_finally_block)，对照 TS 的块的顺序，先确认「9 个顺序类」差异发生在 trap 边还是 copy 边
 2. 再针对 35 个内容类（快照）差异，确认 `take_return_stmt` 摘到的 return 是否真的位于 try 区域内
 
+### try/finally 的最小复现（第 77 轮）
+
+用 15 行 fixture 稳定复现两类问题（`rust/crates/arkanalyzer-tests/tests/fixtures/try_finally/t.ts`，测试 `tests/try_finally_minimal.rs`）：
+
+```ts
+try { try { r = 1; } finally { r = 2; } } finally { r = 4; }
+```
+
+```text
+TS   : label5: r = 2 throw   label6: r = 4 throw            （2 个异常副本）
+Rust : label5: r = 4 throw   label6: r = 2 throw   label7: r = 4 throw （3 个，且顺序相反）
+```
+
+即：①内外层 finally 副本顺序相反；②外层 finally 被复制两次。两个用例已作为 `#[ignore]` 的已知缺陷测试入库，修复后去掉 `#[ignore]` 即可作为回归门禁。
+
