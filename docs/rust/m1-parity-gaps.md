@@ -94,3 +94,17 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 ### 工具提示
 
 本机 `PATH` 中的 `diff` 来自 OpenHarmony toolchain，对差异文件会**静默返回 0**；对比请使用 `/usr/bin/diff` 或 `git diff --no-index`。
+
+## cfg 资源的逐文件分诊（2026-12-12）
+
+| 文件 | 行数 | 性质 |
+|---|---|---|
+| `tryCatchFinally/TryFinallySample.ts` | 897 | try/finally 的 CFG 块划分与 return 值快照（已知，单文件占绝对多数） |
+| `labeledStatement/LabeledStatementSample.ts` | 43 | **功能性缺陷**：带标签的循环（`outer: for (...) {}`）整段循环体被丢弃，IR 里 `r = 0` 直接接 `return`，标签未降级 |
+| `loop/LoopSample.ts` | 18 | **类型推理差异**：for-of 的 `IteratorYieldResult.value` 被强转成 `<unknown>`，TS 为 `<number[]>` / 匿名类联合，导致后续字段访问变 `%unk.a` |
+| `increment/IncrementSample.ts` | 11 | 待分诊 |
+| `mixOfStatements/MixOfStatementsSample.ts` | 10 | 待分诊 |
+| `closure/ClosureSample.ts` | 4 | 待分诊 |
+
+结论：`cfg` 的 86 行非 try/finally 差异里，**43 行是标签语句未降级的真 bug**（循环体丢失，属功能缺失而非格式差异），18 行是类型推理问题（与 `inferType` 资源同源）。
+
