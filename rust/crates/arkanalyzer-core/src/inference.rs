@@ -511,6 +511,7 @@ fn resolve_callback_parameters(scene: &mut Scene) {
 fn value_method_sig_id(scene: &Scene, value: ValueId) -> Option<i32> {
     let name = match scene.ir_arena.value(value) {
         ValueData::Local(local) => local.name.clone(),
+        ValueData::GlobalRef { name, .. } => name.clone(),
         _ => return None,
     };
     if name.is_empty() {
