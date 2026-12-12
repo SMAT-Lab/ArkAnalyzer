@@ -198,3 +198,36 @@ PrinterBuilder 4           ContextType 4
 | cfg | 940 行（话 897 try/finally） | 结构性：try/finally 块划分与 return 快照 |
 | 其他 | `increment` 11 行、`closure` 4 行、`mixOfStatements` 10 行 | 分别为块合并、闭包参数推理、try/catch |
 
+## 8. 交接状态（2026-12-12，本轮复核）
+
+```text
+cargo xtask check-all            ✅ 0 error
+cargo test --workspace --locked  ✅ 506 passed / 0 failed
+text IR parity                   ✅ 27/36
+工作区                           ✅ 干净
+```
+
+### 已完成（目标 1、2 及其连带）
+
+| 项 | 结果 |
+|---|---|
+| 目标 1 `DummyStmtInitializer` | ✅ 字段初始化器回挂 + 条件初始化器分支 CFG |
+| 目标 2 `DependsGraph` | ✅ 通用依赖图，DOT 与 TS 逐字一致 |
+| 迁移单元 | 15 个（含本轮 printer 两件） |
+| Rust 用例 | 368 → 506 |
+
+### 阻塞（目标 3、4 的共同前置 = IR 收敛）
+
+| 项 | 现状 | 前置 |
+|---|---|---|
+| 目标 3 数值对照 | 语句级实现与编号约定已就位，12 条期望中 3 条吻合 | `cfg` 结构收敛 |
+| 目标 4 的 14 个 save 单元 | 基线机制与覆盖度校验就位 | `tests/resources` 期望文本需与 Rust 输出一致 |
+| `cfg` 940 行 | try/finally 897（4 次改动尝试零变化/变差）、其余 43 | 需完整读 `rebuild_try_blocks` 再改 |
+| `closure` 4 行 | 写入行(4801) 与打印行(7002) 错位，4 种修法无效 | 需定位 7002 的注册时机 |
+
+### 下一步（按性价比）
+
+1. 用充足上下文读 `rebuild_try_blocks` + `is_abort_tail` 全链路，产出一次正确改动（预期 `cfg` −800 量级）
+2. 修 `script/diag/parity-one.sh` 之外的全量脚本（`/tmp/parity.sh` 未入库），把基线生成脚本纳入仓库，避免基线漂移再次误导
+3. 再回头处理 `closure`（依赖 1 完成后易定位）
+
