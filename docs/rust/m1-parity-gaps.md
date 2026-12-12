@@ -201,3 +201,16 @@ DBG dump name=%AM1$case1 implement=Some(7002) params=["[n1]", "unknown"]
 
 下一步应改为：在 `lower_closures` 完成之后、写入之前，用「模型 implement 行」为唯一写入目标，并确认此时模型已注册（在 `scene.rs:415` 之后打印一次模型 implement 行即可判定）。
 
+### closure：已投入 10 轮，建议后置（第 48 轮）
+
+再试「模型 implement 行优先 + pass 放到 infer_types 末尾」组合：`cfg` 仍 940、`inferType` 仍 214，仍无效果。
+
+已确认的事实链：
+1. dump 读的行是 7002，由 `lower_closures` 的 `inject_closure_param` 重新注册产生
+2. 回调 pass 写入的是 4801（同名旧行）
+3. 「同名校验写全部同名行」「offset」「末尾重跑」「模型行优先」四种修法均无效
+
+尚未验证的假设：`sync_parameter_refs` 在闭包体上把形参类型从 `parameter1` 局部回写为 `unknown`（该局部本身还是 unclear），因此任何更早的写入都会被覆盖；而「末尾重跑」无效说明覆盖发生在更晚（如 `infer_class` 二次遍历）。
+
+判断：这 4 行的排查成本已远超其收益。建议在完成 `try/finally`（897 行）与 `increment`（11 行）之后再回来，届时可借助已收敛的 IR 差异定位。
+
