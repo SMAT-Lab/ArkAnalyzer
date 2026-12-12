@@ -213,8 +213,8 @@ text IR parity                   ✅ 27/36
 |---|---|
 | 目标 1 `DummyStmtInitializer` | ✅ 字段初始化器回挂 + 条件初始化器分支 CFG |
 | 目标 2 `DependsGraph` | ✅ 通用依赖图，DOT 与 TS 逐字一致 |
-| 迁移单元 | 19 个（含本轮路径/哈希/容器等纯逻辑单元） |
-| Rust 用例 | 368 → 518 |
+| 迁移单元 | 19 个（含纯逻辑单元与 2 个 CLI 行为单元） |
+| Rust 用例 | 368 → 521 |
 
 ### 阻塞（目标 3、4 的共同前置 = IR 收敛）
 
@@ -230,4 +230,20 @@ text IR parity                   ✅ 27/36
 1. 用充足上下文读 `rebuild_try_blocks` + `is_abort_tail` 全链路，产出一次正确改动（预期 `cfg` −800 量级）
 2. 修 `script/diag/parity-one.sh` 之外的全量脚本（`/tmp/parity.sh` 未入库），把基线生成脚本纳入仓库，避免基线漂移再次误导
 3. 再回头处理 `closure`（依赖 1 完成后易定位）
+
+### 本轮会话的 IR 收敛（第 77–96 轮）
+
+| 修复 | 效果 |
+|---|---|
+| 嵌套 finally 副本重复复制 | cfg 940 → 756 |
+| no-finally 路径的多余后继 | cfg 756 → 754，tc2 归零 |
+| finally 路径的重复连边 | model 246 → 245，tc3 归零 |
+
+```text
+cfg 差异   983 → 754（累计 −229）      model 265 → 245
+最小 fixture  tf · tc2 · tc3 · tr（全部可与 TS 逐字节对照）
+证伪的假设    块编号预留 / 语句层调序 / 整体顺序反转
+待办          place_return_after_finally 需考虑外层 pending finally（两处配套改造）
+              返回值快照（case5 类，规则已归纳）
+```
 
