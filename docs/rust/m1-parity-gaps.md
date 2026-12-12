@@ -386,3 +386,14 @@ export { ZipCodeValidator, ZipCodeValidator as mainValidator };  ← 显式条�
 
 **正确实现**：给 `ExportInfo` 增加「来自显式导出语句」标记，在建文件时对 kind 281（`build_export_declaration`）产出的条目置位，`expand_export_all` 只复制置位条目。不能再用 `name_before_as` 作代理判据。
 
+**第 67 轮：显式标记实现后仍与回归测试冲突**。给 `ExportInfo` 加 `explicit_statement` 标记（`build_export_declaration` 置位）、`expand_export_all` 只复制置位条目后：
+
+```text
+exports 39 → 37、inferType 214 → 210、save 79 未变（正向）
+但 m1_regressions 的 export_star_expands_class_members 仍失败：找不到 export {ZipCodeValidator};
+```
+
+说明 `classes.ets` 的 `export { ZipCodeValidator, ZipCodeValidator as mainValidator }` 并没有按预期进入展开（或该条目在被复制前已被别处合并/过滤）。已回退，506 测试恢复全绿。
+
+下一步应先打印「target 文件 export_infos + 展开候选」两处清单，确认标记是否真的落在目标条目上，再决定过滤条件；本轮不再盲改。
+
