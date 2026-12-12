@@ -1,0 +1,72 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @anonymous/anonymous.ts: %dflt
+      myClass = %AC0$%dflt-%dflt
+      %0 = new @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      %0 = instanceinvoke %0.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.constructor(string)>('John')
+      obj = %0
+      instanceinvoke obj.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.sayHello()>()
+      return
+  }
+}
+class %AC0$%dflt-%dflt {
+  name: string
+  set: @built-in/lib.es2015.collection.d.ts: Set
+
+  static %statInit(): void {
+    label0:
+      this = this: @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      %0 = new @built-in/lib.es2015.collection.d.ts: Set
+      %0 = instanceinvoke %0.<@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)>()
+      this.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.set> = %0
+      return
+  }
+
+  constructor(name: string): @anonymous/anonymous.ts: %AC0$%dflt-%dflt {
+    label0:
+      name = parameter0: string
+      this = this: @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      instanceinvoke this.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.%instInit()>()
+      this.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.name> = name
+      return this
+  }
+
+  sayHello(): void {
+    label0:
+      this = this: @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      %0 = this.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.name>
+      %1 = instanceinvoke %0.<@built-in/lib.es5.d.ts: String.toString()>()
+      %2 = 'Hello, ' + %1
+      %3 = %2 + '!'
+      instanceinvoke console.<@%unk/%unk: %unk.log()>(%3)
+      %4 = this.<@anonymous/anonymous.ts: %AC0$%dflt-%dflt.set>
+      instanceinvoke %4.<@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)>(%AM0$sayHello)
+      return
+  }
+
+  %AM0$sayHello(e: T): void {
+    label0:
+      e = parameter0: unknown
+      this = this: @anonymous/anonymous.ts: %AC0$%dflt-%dflt
+      i = 0
+      goto label1
+
+    label1:
+      if i < 10 goto label2 label3
+
+    label2:
+      instanceinvoke console.<@%unk/%unk: %unk.log()>('number, i!')
+      i = i + 1
+      goto label1
+
+    label3:
+      return
+  }
+}

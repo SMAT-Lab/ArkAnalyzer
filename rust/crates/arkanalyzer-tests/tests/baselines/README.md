@@ -9,3 +9,12 @@ environment): dump the fixture to text and copy the `.ir` files here.
 
 Only fixtures whose IR already matches are pinned here; add a directory once the
 corresponding `docs/rust/m1-parity-gaps.md` entry is gone.
+
+## Exceptions
+
+`lottieModule/@ohos/lottie/index.d.ts` is deliberately not pinned: its
+`AnimationEventName` union is emitted in a different member order by the Rust
+core (`'enterFrame'|'loopComplete'|...`) than by the TypeScript core
+(`'complete'|'error'|...`). The order follows type-id allocation, which is not
+stable yet, so pinning it would make the suite flaky. Fix the ordering first
+(see docs/rust/m1-parity-gaps.md, union member order), then add the file back.

@@ -1,0 +1,22 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @concurrent/pta/worker/ets/index.ets: %dflt
+      return
+  }
+
+  main(): void {
+    label0:
+      this = this: @concurrent/pta/worker/ets/index.ets: %dflt
+      %0 = new @concurrent/pta/worker/ets/Vector.ets: Vector
+      %0 = instanceinvoke %0.<@concurrent/pta/worker/ets/Vector.ets: Vector.constructor()>()
+      v = %0
+      %1 = new @%unk/%unk: worker.ThreadWorker
+      %1 = instanceinvoke %1.<@%unk/%unk: worker.ThreadWorker.constructor()>('entry/ets/workers/Worker.ets')
+      myWorker = %1
+      instanceinvoke myWorker.<@%unk/%unk: %unk.postMessageWithSharedSendable()>(v)
+      return
+  }
+}
+import worker from '@ohos.worker';
+import {Vector} from './Vector';

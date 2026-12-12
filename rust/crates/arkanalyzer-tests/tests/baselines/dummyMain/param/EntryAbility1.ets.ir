@@ -1,0 +1,41 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility1.ets: %dflt
+      return
+  }
+}
+import {AbilityConstant, UIAbility, Want} from '@kit.AbilityKit';
+import {hilog} from '@kit.PerformanceAnalysisKit';
+import {window} from '@kit.ArkUI';
+import {A} from './EntryAbility2';
+export default class EntryAbility1 extends UIAbility {
+  %instInit(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility1.ets: EntryAbility1
+      return
+  }
+
+  constructor(): @dummyMain/param/EntryAbility1.ets: EntryAbility1 {
+    label0:
+      this = this: @dummyMain/param/EntryAbility1.ets: EntryAbility1
+      instanceinvoke this.<@dummyMain/param/EntryAbility1.ets: EntryAbility1.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility1.ets: EntryAbility1
+      return
+  }
+
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam, c: @dummyMain/param/EntryAbility2.ets: A.C): void {
+    label0:
+      want = parameter0: Want
+      launchParam = parameter1: AbilityConstant.LaunchParam
+      c = parameter2: @dummyMain/param/EntryAbility2.ets: A.C
+      this = this: @dummyMain/param/EntryAbility1.ets: EntryAbility1
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onCreate')
+      return
+  }
+}

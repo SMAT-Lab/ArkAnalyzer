@@ -1,0 +1,35 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @moduleMainEntry/alib/Comp.ets: %dflt
+      return
+  }
+}
+@Component
+export struct Comp {
+  %instInit(): void {
+    label0:
+      this = this: @moduleMainEntry/alib/Comp.ets: Comp
+      return
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @moduleMainEntry/alib/Comp.ets: Comp
+      return
+  }
+
+  constructor(##storage?: LocalStorage): @moduleMainEntry/alib/Comp.ets: Comp {
+    label0:
+      ##storage = parameter0: LocalStorage
+      this = this: @moduleMainEntry/alib/Comp.ets: Comp
+      instanceinvoke this.<@moduleMainEntry/alib/Comp.ets: Comp.%instInit()>()
+      return this
+  }
+
+  build(): void {
+    label0:
+      this = this: @moduleMainEntry/alib/Comp.ets: Comp
+      return
+  }
+}

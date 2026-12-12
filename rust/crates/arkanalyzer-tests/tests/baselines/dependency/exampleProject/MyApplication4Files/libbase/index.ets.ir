@@ -1,0 +1,8 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/libbase/index.ets: %dflt
+      return
+  }
+}
+export {Libbase} from './src/main/ets/libbase/Libbase';

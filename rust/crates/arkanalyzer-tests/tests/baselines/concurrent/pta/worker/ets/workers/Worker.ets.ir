@@ -1,0 +1,36 @@
+class %dflt {
+  %AM0(e: MessageEvents): void {
+    label0:
+      e = parameter0: MessageEvents
+      this = this: @concurrent/pta/worker/ets/workers/Worker.ets: %dflt
+      vTmp = e.<@%unk/%unk: %unk.data>
+      instanceinvoke vTmp.<@concurrent/pta/worker/ets/Vector.ets: Vector.add()>()
+      return
+  }
+
+  %AM1(e: MessageEvents): void {
+    label0:
+      e = parameter0: MessageEvents
+      this = this: @concurrent/pta/worker/ets/workers/Worker.ets: %dflt
+      return
+  }
+
+  %dflt(): void {
+    label0:
+      this = this: @concurrent/pta/worker/ets/workers/Worker.ets: %dflt
+      workerPort = worker.<@%unk/%unk: %unk.workerPort>
+      workerPort.<@%unk/%unk: %unk.onmessage> = %AM0
+      workerPort.<@%unk/%unk: %unk.onmessageerror> = %AM1
+      workerPort.<@%unk/%unk: %unk.onerror> = %AM2
+      return
+  }
+
+  %AM2(e: ErrorEvent): void {
+    label0:
+      e = parameter0: ErrorEvent
+      this = this: @concurrent/pta/worker/ets/workers/Worker.ets: %dflt
+      return
+  }
+}
+import {ErrorEvent, MessageEvents, ThreadWorkerGlobalScope, worker} from '@kit.ArkTS';
+import {Vector} from '../Vector';

@@ -1,0 +1,7 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @typeInference/project/Index.ts: %dflt
+      return
+  }
+}

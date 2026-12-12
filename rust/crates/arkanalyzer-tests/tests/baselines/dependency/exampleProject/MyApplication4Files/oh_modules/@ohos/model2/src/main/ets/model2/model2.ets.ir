@@ -1,0 +1,27 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: %dflt
+      return
+  }
+}
+export class Model2 {
+  %instInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: Model2
+      return
+  }
+
+  constructor(): @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: Model2 {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: Model2
+      instanceinvoke this.<@dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: Model2.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/model2/src/main/ets/model2/model2.ets: Model2
+      return
+  }
+}

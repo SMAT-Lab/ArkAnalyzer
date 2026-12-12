@@ -1,0 +1,31 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @circularImport/ExtendB.ts: %dflt
+      return
+  }
+}
+import {ExtendA} from './ExtendA';
+export class ExtendB extends ExtendA {
+  b: number
+
+  constructor(): @circularImport/ExtendB.ts: ExtendB {
+    label0:
+      this = this: @circularImport/ExtendB.ts: ExtendB
+      instanceinvoke this.<@circularImport/ExtendB.ts: ExtendB.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @circularImport/ExtendB.ts: ExtendB
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @circularImport/ExtendB.ts: ExtendB
+      this.<@circularImport/ExtendB.ts: ExtendB.b> = 2
+      return
+  }
+}

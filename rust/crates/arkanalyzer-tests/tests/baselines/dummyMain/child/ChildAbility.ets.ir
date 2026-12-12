@@ -1,0 +1,96 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: %dflt
+      return
+  }
+}
+import {AbilityConstant, UIAbility, Want} from '@kit.AbilityKit';
+import {hilog} from '@kit.PerformanceAnalysisKit';
+import {window} from '@kit.ArkUI';
+import EntryAbility from './EntryAbility';
+export default class ChildAbility extends EntryAbility {
+  %instInit(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      return
+  }
+
+  constructor(): @dummyMain/child/ChildAbility.ets: ChildAbility {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke this.<@dummyMain/child/EntryAbility.ets: EntryAbility.constructor()>()
+      instanceinvoke this.<@dummyMain/child/ChildAbility.ets: ChildAbility.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      return
+  }
+
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    label0:
+      want = parameter0: Want
+      launchParam = parameter1: AbilityConstant.LaunchParam
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onCreate')
+      return
+  }
+
+  onDestroy(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onDestroy')
+      return
+  }
+
+  onWindowStageCreate(windowStage: window.WindowStage): void {
+    label0:
+      windowStage = parameter0: window.WindowStage
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onWindowStageCreate')
+      instanceinvoke windowStage.<@%unk/%unk: %unk.loadContent()>('pages/Index', %AM0$onWindowStageCreate)
+      return
+  }
+
+  %AM0$onWindowStageCreate(err: unknown): void {
+    label0:
+      err = parameter0: unknown
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      %0 = err.<@%unk/%unk: %unk.code>
+      if %0 != undefined goto label1 label2
+
+    label1:
+      %1 = instanceinvoke JSON.<@built-in/lib.es5.d.ts: JSON.stringify(any, @built-in/lib.es5.d.ts: JSON.%AM1(any, string, any), number|string)>(err)
+      %2 = %1 ?? ''
+      instanceinvoke hilog.<@%unk/%unk: %unk.error()>(0x0000, 'testTag', 'Failed to load the content. Cause: %{public}s', %2)
+      return
+
+    label2:
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', 'Succeeded in loading the content.')
+      return
+  }
+
+  onWindowStageDestroy(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onWindowStageDestroy')
+      return
+  }
+
+  onForeground(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onForeground')
+      return
+  }
+
+  onBackground(): void {
+    label0:
+      this = this: @dummyMain/child/ChildAbility.ets: ChildAbility
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onBackground')
+      return
+  }
+}

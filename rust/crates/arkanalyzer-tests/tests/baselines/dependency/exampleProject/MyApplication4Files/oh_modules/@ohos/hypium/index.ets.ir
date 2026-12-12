@@ -1,0 +1,8 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/oh_modules/@ohos/hypium/index.ets: %dflt
+      return
+  }
+}
+export {Model2} from './src/main/ets/model2/model2';

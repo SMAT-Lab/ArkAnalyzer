@@ -1,0 +1,45 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @emptyForLoop/mainModule/main.ts: %dflt
+      return
+  }
+}
+export class C {
+  %instInit(): void {
+    label0:
+      this = this: @emptyForLoop/mainModule/main.ts: C
+      return
+  }
+
+  constructor(): @emptyForLoop/mainModule/main.ts: C {
+    label0:
+      this = this: @emptyForLoop/mainModule/main.ts: C
+      instanceinvoke this.<@emptyForLoop/mainModule/main.ts: C.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @emptyForLoop/mainModule/main.ts: C
+      return
+  }
+
+  m(n: number): boolean {
+    label0:
+      n = parameter0: number
+      this = this: @emptyForLoop/mainModule/main.ts: C
+      i = 0
+      goto label1
+
+    label1:
+      if i < n goto label3 label2
+
+    label3:
+      i = i + 1
+      goto label1
+
+    label2:
+      return false
+  }
+}

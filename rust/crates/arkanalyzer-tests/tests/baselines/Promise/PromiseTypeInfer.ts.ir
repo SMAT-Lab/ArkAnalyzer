@@ -1,0 +1,52 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @Promise/PromiseTypeInfer.ts: %dflt
+      return
+  }
+
+  async test2(): @built-in/lib.es5.d.ts: Promise<void> {
+    label0:
+      this = this: @Promise/PromiseTypeInfer.ts: %dflt
+      %0 = instanceinvoke media.<@%unk/%unk: %unk.createAVPlayer()>()
+      %1 = instanceinvoke %0.<@%unk/%unk: %unk.then()>(%AM1$test2)
+      %2 = instanceinvoke %1.<@%unk/%unk: %unk.catch()>(%AM0$test2)
+      %3 = await %2
+      return
+  }
+
+  %AM1$test2(player: unknown): void {
+    label0:
+      player = parameter0: unknown
+      this = this: @Promise/PromiseTypeInfer.ts: %dflt
+      if player !== null goto label1 label2
+
+    label1:
+      instanceinvoke player.<@%unk/%unk: %unk.on()>('audioInterrupt', %AM2$%AM1$test2)
+      goto label3
+
+    label3:
+      return
+
+    label2:
+      instanceinvoke console.<@%unk/%unk: %unk.log()>('createAVPlayer: error')
+      goto label3
+  }
+
+  %AM2$%AM1$test2(): void {
+    label0:
+      this = this: @Promise/PromiseTypeInfer.ts: %dflt
+      instanceinvoke console.<@%unk/%unk: %unk.error()>('createAVPlayer audioInterrupt2')
+      return
+  }
+
+  %AM0$test2(error: BusinessError): void {
+    label0:
+      error = parameter0: BusinessError
+      this = this: @Promise/PromiseTypeInfer.ts: %dflt
+      instanceinvoke console.<@%unk/%unk: %unk.log()>('createAVPlayer: error:${error}')
+      return
+  }
+}
+import {media} from '@kit.MediaKit';
+import {BusinessError} from '@kit.BasicServicesKit';

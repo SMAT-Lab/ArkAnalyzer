@@ -1,0 +1,24 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @sdkGlobalProbe/probe.ts: %dflt
+      return
+  }
+
+  probe(): [string, boolean] {
+    label0:
+      this = this: @sdkGlobalProbe/probe.ts: %dflt
+      s = 'abc'
+      r = instanceinvoke s.<@built-in/lib.es2021.string.d.ts: String.replaceAll(string|@built-in/lib.es5.d.ts: RegExp, string)>('a', 'b')
+      %0 = newarray (number)[3]
+      %0[0] = 1
+      %0[1] = 2
+      %0[2] = 3
+      arr = %0
+      inc = instanceinvoke arr.<@built-in/lib.es2016.array.include.d.ts: Array.includes(T, number)>(2)
+      %1 = newarray (unknown)[2]
+      %1[0] = r
+      %1[1] = inc
+      return %1
+  }
+}

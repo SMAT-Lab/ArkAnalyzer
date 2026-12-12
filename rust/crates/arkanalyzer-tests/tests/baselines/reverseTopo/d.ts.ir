@@ -1,0 +1,38 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @reverseTopo/d.ts: %dflt
+      return
+  }
+}
+import {B} from './b';
+import {C} from './c';
+export class D {
+  b: @reverseTopo/b.ts: B
+  c: @reverseTopo/c.ts: C
+
+  constructor(): @reverseTopo/d.ts: D {
+    label0:
+      this = this: @reverseTopo/d.ts: D
+      instanceinvoke this.<@reverseTopo/d.ts: D.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @reverseTopo/d.ts: D
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @reverseTopo/d.ts: D
+      %0 = new @reverseTopo/b.ts: B
+      %0 = instanceinvoke %0.<@reverseTopo/b.ts: B.constructor()>()
+      this.<@reverseTopo/d.ts: D.b> = %0
+      %1 = new @reverseTopo/c.ts: C
+      %1 = instanceinvoke %1.<@reverseTopo/c.ts: C.constructor()>()
+      this.<@reverseTopo/d.ts: D.c> = %1
+      return
+  }
+}
