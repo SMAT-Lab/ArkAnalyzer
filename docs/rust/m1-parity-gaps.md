@@ -444,3 +444,14 @@ Rust : label5: r = 4 throw   label6: r = 2 throw   label7: r = 4 throw （3 个�
 
 即：①内外层 finally 副本顺序相反；②外层 finally 被复制两次。两个用例已作为 `#[ignore]` 的已知缺陷测试入库，修复后去掉 `#[ignore]` 即可作为回归门禁。
 
+**第 78 轮追踪**：对最小 fixture 打开 `copy_finally_blocks` 的打印，得到两次复制：
+
+```text
+copy finally_bfs=[4]     tails=[4]     end=Some(5)   ← 内层 finally（r = 2）
+copy finally_bfs=[3, 6]  tails=[3, 6]  end=Some(4)   ← 外层 try：区域里多出 block 3
+```
+
+外层 try 的 `bfs_region` 把 **block 3** 也纳入了 finally 区域（本应只有外层 finally 块），因此外层复制了 2 个块，产生了多出的 `r = 4` 异常路径。定位方向：`bfs_region(cfg, finally_cfg, after_finally_block)` 的边界在嵌套 finally 下不收敛——`after_finally_block` 指向内层 finally 的出口，导致区域回溯过界。
+
+修复思路：`bfs_region` 应只按 finally 自身块集合遍历，不跨越内层 finally 的 `after_final` 边界；或在 `rebuild_try_blocks` 里为每个 try 预计算其 finally 独占块集合并传入。
+
