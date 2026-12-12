@@ -306,3 +306,7 @@ label6: return %1
 
 优先尝试 (1)：成本最低，且 `try_catch_region` 已是入参。
 
+**第 57 轮负结果**：给 `is_abort_tail` 的空后继分支加 `try_catch_region.contains(&block)` 条件，实测 `cfg` 仍 940、`tryCatchFinally` 仍 897（零变化），已回退。
+
+结合第 50、53、55、57 四轮，try/finally 的改动尝试全部零变化或变差。判断：**当前对 `rebuild_try_blocks` 与中止路径的理解不足以支撑一次正确改动**，继续按猜测修改只是消耗轮次。建议该线暂停，转做能确定推进的工作（如 `increment` 的 SB 层接线已在文档中定位；或把 `save/` 波次中不依赖 IR 的 2 个 printer 单元用 Rust 等价 API 覆盖）。
+
