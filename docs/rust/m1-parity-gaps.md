@@ -455,3 +455,7 @@ copy finally_bfs=[3, 6]  tails=[3, 6]  end=Some(4)   ← 外层 try：区域里�
 
 修复思路：`bfs_region` 应只按 finally 自身块集合遍历，不跨越内层 finally 的 `after_final` 边界；或在 `rebuild_try_blocks` 里为每个 try 预计算其 finally 独占块集合并传入。
 
+**第 79 轮：`bfs_region` 的边界不生效的直接原因**。函数签名 `bfs_region(cfg, start, end)` 从 `start` 出发、遇到 `end` 记 tail 并停止该分支。第 78 轮打印的第二次调用为 `finally_bfs=[3, 6]`，其中**首元素即 start=3**——说明该 try 的 `finally_statement` 解析到的是 block 3 而不是外层 finally 块；而 block 3 的后继包含 block 6（不等于 `end=4`），于是 6 被一并纳入区域，外层 finally 因此被复制成两个块。
+
+结论：问题不在 `bfs_region` 的遍历逻辑，而在 `finally_statement` → `stable_to_cfg` 的映射取错了块（拿到了内层 finally 的块）。下一步：打印 `try_sb`、`finally_statement` 的 SB 编号与其 `code`，确认外层 try 指向的 finally SB 是否被内层覆盖（`stmts[try_sb].finally_statement` 可能被内层 try 的处理回写）。
+
