@@ -66,7 +66,16 @@
 | `core/model/ModelGetId.test.ts` | `tests/model_get_id.rs` | 3 | 文件/类/字段/方法 id 即 canonicalizer 签名 id，且能反查回同一模型 |
 | `core/base/DefUseChain.test.ts` | `tests/def_use_chain.rs` | 5 | 构造存储、def 与 use 可同一、链独立、字段可写、Clone |
 | `core/base/Trap.test.ts` | `tests/trap.rs` | 4 | 尝试/捕获块列表按序返回、空列表、实例独立（TS 的对象同一性断言改为 id 值断言） |
-| `core/dataflow/ReachingDefiniton.test.ts` | — | ⏸ | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
+| `core/dataflow/ReachingDefiniton.test.ts` | `tests/reaching_def.rs` | 1 | 等价语义断言（见 §4.6）；TS 的数值表未对齐 | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
+
+### 4.6 ReachingDefinition 的数值对照阻塞点
+
+TS 的期望是 `{ in: {节点id: "定义id, ..."}, out: {...} }`，其中节点是 `ReachingDefProblem` 的**块序号**、定义是**方法内语句序号**，且其入口块的 `in` **包含自身定义**（表里 `'0': '0'`）。
+
+Rust 侧 `dataflow::reaching_def` 用的是语义标准定义：入口块无前驱 ⇒ `in = ∅`，集合元素是 arena 的 `StmtId`。实测入口块 `in` 为空、TS 为 `'0': '0'`，说明两边**编号与入口约定都不同**，逐字对照需要先复刻 TS 的
+「语句/块编号规则 + 入口 in 约定」。
+
+因此本轮交付的是等价语义断言（入口 `in` 为空、`out` 非空、合并块 `in` 至少两个定义、集合元素都在方法语句集内），并在本节记录数值对照的前提。
 
 ### 4.5 暂缓单元
 
