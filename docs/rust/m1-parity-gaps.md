@@ -118,3 +118,13 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 
 **已修复**：缺的是把 `labelExit` 登记为标签的跳转目标——`self.exits.push(label_exit)` 与 `self.break_stack.push(label_exit)`（出栈在语句体之后）。补上后 `labeledStatement` 差异 24 → **0**，`cfg` 资源 964 → **940**。
 
+### cfg 剩余小项分诊（2026-12-12）
+
+| 文件 | 行数 | 性质 |
+|---|---|---|
+| `increment/IncrementSample.ts` | 11 | **for 循环的增量块未与条件块合并**：TS 在 `label2` 里是 `i = i + 1` + `if i != 0 goto label2 label1`（增量与条件同块），Rust 把条件拆到下一块且 If 无目标（打印成 `if i != 0` 后接独立 `goto`） |
+| `mixOfStatements/MixOfStatementsSample.ts` | 10 | try/catch 结构（与 `try/finally` 同源）：块编号 `label9`/`label10` 差异，内层 catch 的语句缺失 |
+| `closure/ClosureSample.ts` | 4 | **类型推理**：闭包形参 `n` 在 Rust 侧是 `unknown`，TS 为 `number`（与 `inferType` 资源同源） |
+
+结论：`increment` 是可独立修复的块合并问题（11 行）；`mixOfStatements` 属 try/catch 大项；`closure` 属推理大项。
+
