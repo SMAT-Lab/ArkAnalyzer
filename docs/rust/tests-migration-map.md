@@ -68,6 +68,19 @@
 | `core/base/Trap.test.ts` | `tests/trap.rs` | 4 | 尝试/捕获块列表按序返回、空列表、实例独立（TS 的对象同一性断言改为 id 值断言） |
 | `core/dataflow/ReachingDefiniton.test.ts` | `tests/reaching_def.rs` | 1 | 等价语义断言（见 §4.6）；TS 的数值表未对齐 | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
 
+### 4.8 ReachingDefinition 数值对照的最终结论
+
+实测把 `ConditionalOperatorExpect.ts` 的 `in` 表 12 条内联进 Rust 比对，只有 **3/12** 命中，偏差形如：
+
+```text
+4: 实际 [0, 1, 3, 5, 6, 7, 8, 9, 10, 11]  期望 [0, 1, 2]
+7: 实际 [0, 2, 3, 5, 6]                   期望 [0, 1, 4, 6, 8, 10, 11]
+```
+
+原因不是编号规则（语句级编号已对齐），而是**CFG 结构与语句拆分不同**——该 fixture 属于 `tests/resources/cfg/*`，正是 `cfg` 资源 983 行的差异来源（含条件表达式/循环的块划分与语句拆分）。
+
+结论：ReachingDefinition 的数值对照与目标 4 的 `save/` 波次**卡在同一个根因**——`cfg` 的结构对齐。两者应作为同一项工作推进。
+
 ### 4.7 save/ 波次分诊（目标 4）
 
 16 个单元中：
