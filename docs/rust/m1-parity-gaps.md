@@ -214,3 +214,20 @@ DBG dump name=%AM1$case1 implement=Some(7002) params=["[n1]", "unknown"]
 
 判断：这 4 行的排查成本已远超其收益。建议在完成 `try/finally`（897 行）与 `increment`（11 行）之后再回来，届时可借助已收敛的 IR 差异定位。
 
+### try/finally 的逐函数归类（第 49 轮）
+
+`TryFinallySample.ts` 共 64 个方法，其中 **44 个有差异**，差异量分散（最大 57 行、多数 20 行上下），说明是**同一条系统性规则**在每个函数里重复，而不是个别 case 出错。
+
+最小差异样本（`case20`、`case60`，各 4 行）暴露了核心规则：
+
+```text
+TS : label6: r = 2; throw   （外层 try 的 catch 在前）
+     label7: r = 4; throw   （内层 try 的 catch 在后）
+Rust: label6: r = 4; throw   （内层在前）
+     label7: r = 2; throw   （外层在后）
+```
+
+即**嵌套 try 的 catch/finally 块编号顺序相反**：TS 让外层先占号，Rust 因"先 walk 内层再建外层块"导致内层先占号。
+
+修复方向：`ast_node_try_statement` 在 walk 循环体**之前**先为 catch/finally 预留 SB 编号（外层先占），再填充内容；这属于局部改动但影响所有 try 结构，需要 `anonymous`/`emptyForLoop`/`validator` 作为回归门禁，且预期能把 44 个方法的差异一起收敛。
+
