@@ -365,3 +365,24 @@ exports  39 → 37   inferType 214 → 210   save 79 → 78   （正向）
 
 **剩余可能性**：两个 fixture 的差别可能是文件扩展名（`.ets` vs `.ts`）或是否存在显式 `export {…}` 并存。下一步应复制 `save/modules` 的最小剪裁版本做对照（只保留 `export * from './classes'` 与一个 `.ets` 类），确认 TS 是否仅对 `.ets` 目标展开。
 
+**第 66 轮：三组最小工程对照（决定性）**
+
+```text
+e1: a.ets(export class X) + b.ts(export * from './a')      → TS 无 export 行
+e2: a.ts(export class X; export { X as Y }) + b.ts(export *) → TS 输出 export {X as Y}
+e3: a.ets + b.ets(export *)                                 → 无输出（.ets 不参与 scene 构建）
+```
+
+结论：**确为「只复制显式导出语句产生的条目」**（e2 证明），与文件扩展名无关（e1/e3 均不展开）。第 64 轮判据成立。
+
+第 65 轮失败原因也已明确：`classes.ets` 同时有
+
+```ts
+export default class ZipCodeValidator …            ← 声明条目（不该展开）
+export { ZipCodeValidator, ZipCodeValidator as mainValidator };  ← 显式条目（应展开）
+```
+
+而 `export { ZipCodeValidator }` 不带 `as`，`name_before_as` 为 None，被第 65 轮的过滤条件（`is_some()`）一并丢弃，于是既有测试失败。
+
+**正确实现**：给 `ExportInfo` 增加「来自显式导出语句」标记，在建文件时对 kind 281（`build_export_declaration`）产出的条目置位，`expand_export_all` 只复制置位条目。不能再用 `name_before_as` 作代理判据。
+
