@@ -128,3 +128,5 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 
 结论：`increment` 是可独立修复的块合并问题（11 行）；`mixOfStatements` 属 try/catch 大项；`closure` 属推理大项。
 
+`increment` 的定位（本轮排查）：`cfg_builder::ast_node_loop_statement` 只负责循环语句块与 `next_t`/`next_f`，并不生成条件判断与增量语句——两者是 lowering 阶段产出的 IR 语句，循环体的「增量语句块」与「条件判断块」在 lowering 时被拆成两个 block，因此合并点在 lowering（`ir_transformer` 的 for 重建）而不是 loop 构建器。下一轮从 `ir_transformer` 里 for 语句的块重建逻辑入手。
+
