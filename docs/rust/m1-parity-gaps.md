@@ -565,3 +565,14 @@ Rust : label3: r = 1        （无后继）
 
 下一步：在 `build_traps_if_finally_exist` 内打印 `try_tails` 与 `finally_bfs`，确认内层 try 的尾块是否出现在 `try_tails` 里；若不在，问题在 `bfs_region` 的 tail 判定（该块因后继指向已被复制的 finally 而被跳过）。
 
+**第 89 轮：`build_traps_if_finally_exist` 的输入看起来是对的**。对 `/tmp/tc3` 打印：
+
+```text
+内层 try : try_bfs=[3] try_tails=[3] finally_cfg=4 after=None   （此时 blk3.succ=[4]，正确）
+外层 try : try_bfs=[1] try_tails=[1] finally_cfg=5 after=Some(6)
+```
+
+即进入 finally 接线时内层 try 尾**已经**指向 finally（succ=[4]），而 `unlink_basic_block`/`unlink_successors_of_basic_block` 对 3 的追踪都**没有命中**——说明最终 IR 里缺 goto 的那个块并不是跟踪时的下标 3（dumper 打印的是 `block.id`，`prune_basic_block` 会造成空洞）。
+
+**结论**：后续追踪必须**按 block.id 而非 Vec 下标**定位（或打印 id+index 对照），否则会跟错块。第 84–88 轮部分结论需要按此复核。
+
