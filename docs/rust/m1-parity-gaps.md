@@ -352,3 +352,16 @@ Rust : export {X};   ← 多生成
 
 修复方向：区分「声明式导出信息」与「显式导出语句信息」（例如在建文件时给声明式条目打标记，或让 `expand_export_all` 只复制来自 ExportDeclaration 的条目），然后仅在后者上展开。
 
+**第 65 轮：判据与既有测试冲突**。按「只展开 `name_before_as.is_some()` 的条目」实施后：
+
+```text
+exports  39 → 37   inferType 214 → 210   save 79 → 78   （正向）
+但 arkanalyzer-core 的 m1_regressions 两个用例失败
+  · export_star_expands_class_members
+  · source_printer_emits_imports_and_exports
+```
+
+即 `save/modules.ts` 依赖「`export class` 声明条目也被展开」这一行为，与第 64 轮最小工程的 TS 观察（不展开）矛盾。已回退，基线恢复 27/36 与 506 测试全绿。
+
+**剩余可能性**：两个 fixture 的差别可能是文件扩展名（`.ets` vs `.ts`）或是否存在显式 `export {…}` 并存。下一步应复制 `save/modules` 的最小剪裁版本做对照（只保留 `export * from './classes'` 与一个 `.ets` 类），确认 TS 是否仅对 `.ets` 目标展开。
+
