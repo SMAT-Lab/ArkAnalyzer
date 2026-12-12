@@ -1936,7 +1936,7 @@ impl CfgBuilder {
                 cfg.link_basic_block(source, after);
             }
             for &catch_tail in catch_tails {
-                if !self.ends_with_throw(cfg, arena, catch_tail) && !cfg.block(catch_tail).successor_blocks.contains(&after) {
+                if !self.ends_with_throw(cfg, arena, catch_tail) && cfg.block(catch_tail).successor_blocks.is_empty() {
                     cfg.link_basic_block(catch_tail, after);
                 }
             }

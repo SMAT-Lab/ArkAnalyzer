@@ -30,3 +30,10 @@ fn nested_finally_copies_follow_the_typescript_order() {
     let outer = ir.find("r = 4").expect("outer finally copy");
     assert!(inner < outer, "the inner finally copy comes first in TypeScript:\n{ir}");
 }
+
+#[test]
+fn a_catch_block_keeps_a_single_successor() {
+    let ir = dump(&fixture());
+    let guarded = ir.lines().filter(|line| line.trim().starts_with("if ")).count();
+    assert_eq!(guarded, 0, "the fixture has no conditional, so nothing may branch:\n{ir}");
+}
