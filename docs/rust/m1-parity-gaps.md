@@ -239,3 +239,26 @@ Rust: label6: r = 4; throw   （内层在前）
 
 下一步：检查 `ast_node_try_statement` 里 `link_basic_block` / `successor_blocks` 的注册顺序，使其与 TS 的 DFS 访问顺序一致（TS 外层 catch 先被访问）。这是可验证的局部改动：改完用 `bash script/diag/parity-one.sh cfg` 对比 `tryCatchFinally` 的行数（基线 897）。
 
+### try/finally 差异的两类归因（第 52 轮，实测统计）
+
+对 44 个有差异的方法按「语句多重集是否相同」分类：
+
+| 类别 | 数量 | 样例 | 根因 |
+|---|---|---|---|
+| **仅块顺序不同** | 9 | case20、case21、case29、case30、case31 | catch 块的 DFS 访问顺序（后继注册顺序） |
+| **语句内容不同** | 35 | case5、case9、case10、case12、case22 | try 内 `return` 的**返回值快照**：Rust 先 `%1 = r` 再跨 finally 返回快照；TS 在 finally 之后直接 `return r` |
+
+`case5` 最小样本：
+
+```diff
++      goto label3        ← Rust：多一个快照块
++    label3:
++      %1 = r
+-    label3:
+-      return r           ← TS：直接返回变量
++    label6:
++      return %1
+```
+
+结论：897 行的主体（35 个方法）不是块顺序问题，而是 **`return_value_slot` 的快照策略**；只有 9 个方法属顺序问题。（此前第 50 轮改块编号、以及更早"移除局部快照"都未命中正确条件。）
+
