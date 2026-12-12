@@ -169,3 +169,9 @@ id=4801 implement=4801 params=["[n1]", "unknown"]   ← 闭包方法
 
 **补充（第 30 轮排查）**：块结构在 **SB 层**决定，语句在 IR 层生成。`walk_ast` 按 AST 建 SB 并连边；`for` 节点整体经 `ts_node_to_stmts` 产出 `[init, Dummy, If, incrementor]` 挂在该 SB 上，循环体由 `walk_ast` 单独成块。因此增量语句与循环体天然分离——这解释了第 25、26 轮在**语句层**调顺序为何无效。修复必须在 SB 层做（把 incrementor 挂到循环体末块，或把循环体末块与条件块合并），并对照 TS `ConditionStatementBuilder` 的 block 归属。
 
+### 诊断脚本的根目录陷阱（第 44 轮）
+
+`script/diag/parity-one.sh` 目前把 `--project` 指到 `tests/resources/<resource>`。若传入的是**子目录**（如 `cfg/closure`），TS 与 Rust 的路径都是 `@closure/...`，而全量 parity 生成的基线是 `@cfg/closure/...`——两套路径不同，行数差异会从 4 膨胀到 136，直接比较会得出错误结论。
+
+使用规则：**传入资源根目录**（`cfg`、`inferType`），或在比较前确保两侧用同一 project 根。第 44 轮的 `closure=0` 与 `closure=4` 两次读数矛盾即由此引起（一侧用了 `cfg` 根，另一侧用了 `closure` 根）。
+
