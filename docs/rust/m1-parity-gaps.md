@@ -622,3 +622,11 @@ Rust : label4(r = 2) → goto label5(return %1)        ← 跳过了外层 final
 
 本轮未实施：改动会让 return 路径的接线变化，需连续验证（`/tmp/tr`、`/tmp/tf`、`/tmp/tc3`、全量 parity、521 测试），当前上下文不足以完成一轮完整闭环。
 
+**第 94 轮负结果**：把该 fall-through 的目标改为「有 `finally_end` 时用它」：
+
+```text
+cfg 754 → 780（变差 26）    /tmp/tr 仍差 10 行    tf/tc2/tc3 保持 0
+```
+
+已回退。说明 `/tmp/tr` 的问题不在 `link_finally_copy_after` 的 fall-through 目标，而在**更早**：内层 finally 块（label4）本身的后继在 CFG 建设时就被接到了 return，属于 `prune_basic_block` / 空 finally 消除阶段的接线问题。下一轮应从「label4 的 successor 是在哪一步被设为 return」入手。
+
