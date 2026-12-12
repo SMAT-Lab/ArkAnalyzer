@@ -408,3 +408,24 @@ mod.ts: clause="ZipCodeValidator" before=None from=None type=1
 
 **结论**：exports 这条线的瓶颈在「export 条目合并策略」而非展开过滤条件。要修必须先改 `add_export_info` 的合并规则（保留显式条目、或以显式条目覆盖声明条目），这会影响所有依赖 export_infos 的下游逻辑，属于需要连续上下文的改动。建议与 `cfg`/`try-finally` 一并列为「需完整预算」的事项。
 
+### try/finally 的阅读地图（第 75 轮，为完整预算的准备）
+
+入口与职责：
+
+```text
+rebuild_try_blocks                遍历每个 try SB：算出 try_head / catch_head / finally_block /
+                                  after_finally_block，再用 bfs_region 划出 try / catch 区域
+  ├─ build_traps_if_no_finally   无 finally（或 dummyFinally）时的 trap 边
+  └─ build_traps_if_finally_exist 有 finally：把 try/catch 的中止尾接到 finally 副本
+       ├─ duplicate_finally      复制 finally 块（含 copy_blocks）
+       ├─ take_return_stmt       从「中止尾」摘出 return（case5 误判点）
+       ├─ return_value_slot      决定是否做返回值快照
+       └─ place_return_after_finally / link_fall_through 接线
+is_abort_tail                     判定哪些尾是中止尾（空后继分支见第 57 轮）
+```
+
+下一轮若要做实质改动，建议顺序：
+
+1. 在 `build_traps_if_finally_exist` 里打印每次处理时的 (try_tails, catch_tails, finally_cfg, after_finally_block)，对照 TS 的块的顺序，先确认「9 个顺序类」差异发生在 trap 边还是 copy 边
+2. 再针对 35 个内容类（快照）差异，确认 `take_return_stmt` 摘到的 return 是否真的位于 try 区域内
+
