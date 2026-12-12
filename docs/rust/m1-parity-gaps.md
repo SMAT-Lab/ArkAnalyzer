@@ -492,3 +492,13 @@ tests/try_finally_minimal.rs  两个用例去掉 #[ignore]，转正为回归门�
 cfg  940 → 756（−184）      model 265 → 246（−19）      text_pass 27/36 不变
 ```
 
+**第 82 轮重新分诊（修复后）**：
+
+```text
+cfg 756 行分布：try/finally 723 · loop 18 · increment 11 · closure 4
+TryFinallySample 中仍有 41 个方法有差异，最大 45 行（case58 类）
+最小样本：case42（1 行，缺 goto）、case60（9 行，catch 体后缺 goto）
+```
+
+两者源码都是**组合形态**（catch 里套 try/finally；try/finally 后 throw），而纯 `try/catch` 最小工程与 TS 完全一致——说明剩余差异集中在「catch 与 finally 同时存在」的接线，以及派生的 `goto` 缺失/多余。下一步应针对「catch + finally 组合」再造一个最小 fixture（catch 内含 finally、以及 finally 之后 throw），把 41 个方法拆成这两类分别定位。
+
