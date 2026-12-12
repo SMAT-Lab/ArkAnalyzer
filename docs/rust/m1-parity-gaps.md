@@ -116,5 +116,5 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 2. 循环之后的语句丢失：`labelFor` 的 `return r` 整个不见，说明 `labelExit` 没有接回后续语句
 3. `labelSwitch`/`labelWhile` 出现重复的 `return r` 区块
 
-根因方向：label 分支用 `walk_ast(last, label_exit, ...)` 包了一层后，外层语句序列的 `last` 变成了 `labelExit`，但 for/while 自身的 exit 链没有与 `labelExit` 合并，导致后续语句与循环出口脱钩。
+**已修复**：缺的是把 `labelExit` 登记为标签的跳转目标——`self.exits.push(label_exit)` 与 `self.break_stack.push(label_exit)`（出栈在语句体之后）。补上后 `labeledStatement` 差异 24 → **0**，`cfg` 资源 964 → **940**。
 

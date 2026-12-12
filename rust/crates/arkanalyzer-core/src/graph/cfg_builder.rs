@@ -200,7 +200,10 @@ impl CfgBuilder {
                 let body = ast.get(c).node_field("statement");
                 if let Some(inner) = body {
                     let label_exit = self.add_sb("labelExit", String::new(), Some(c), scope);
+                    self.exits.push(label_exit);
+                    self.break_stack.push(label_exit);
                     self.walk_ast(last, label_exit, &[inner], ast, text);
+                    self.break_stack.pop();
                     last = label_exit;
                 }
             } else if kind == 247 {
