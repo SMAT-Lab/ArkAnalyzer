@@ -108,3 +108,13 @@ Rust 测试通过；TS/Rust IR 仍有上表差异，M1 exit gate 尚未满足。
 
 结论：`cfg` 的 86 行非 try/finally 差异里，**43 行是标签语句未降级的真 bug**（循环体丢失，属功能缺失而非格式差异），18 行是类型推理问题（与 `inferType` 资源同源）。
 
+### 标签语句修复后的残余（2026-12-12）
+
+已补 `LabeledStatement` 分支（`labelExit` 块 + 内部语句),标签 fixture 从 43 行降到 24 行。剩余三处：
+
+1. If 块只打印 `if i < n`，缺 `goto label2 label3` 两个目标（`next_t`/`next_f` 未设）
+2. 循环之后的语句丢失：`labelFor` 的 `return r` 整个不见，说明 `labelExit` 没有接回后续语句
+3. `labelSwitch`/`labelWhile` 出现重复的 `return r` 区块
+
+根因方向：label 分支用 `walk_ast(last, label_exit, ...)` 包了一层后，外层语句序列的 `last` 变成了 `labelExit`，但 for/while 自身的 exit 链没有与 `labelExit` 合并，导致后续语句与循环出口脱钩。
+
