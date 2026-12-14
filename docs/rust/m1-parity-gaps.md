@@ -732,3 +732,17 @@ Rust 用例           新增 8（cfg_blocks 2 + basic_block 6）
 ```
 
 `--infer 1` 下这 4 处 for-of 差异与 TS 逐字节一致（Rust 在构建期完成了 TS 的推导期解析），因此不随测试归一而丢失门禁。
+
+## 闭包回调参数类型（已尝试，回退）
+
+`cfg/closure/ClosureSample.ts` 的 `callClosure((n) => ...)`：TS 把闭包参数推断为 `number`（来自
+`callClosure` 形参的 `(n: number) => void`），Rust 保持 `unknown`。
+
+尝试方案：在回调传递处把目标函数类型的形参类型写回 lambda 的方法签名、`ParameterRef` 与参数 local
+（含闭包 `LexicalEnv` 形参的索引偏移）。结果：
+- `cfg` 的闭包参数行修好（差异 5 → 3 行），
+- 但 `anonymous`、`validator` 出现回归（`Set.forEach` 的泛型回调参数被写成 `unknown`，TS 保留 `T`），
+  且 `save_baseline` 的 `%AM0$sayHello(e: T)` 基线不再匹配。
+
+结论：TS 的回调参数类型来自**泛型替换 + 多趟推断的顺序**（`T` 不会被具体化），简单的“按目标形参回写”
+会改变泛型回调的签名。回退该方案；后续需要与 `TypeInference` 的泛型替换一起实现，单独立项。
