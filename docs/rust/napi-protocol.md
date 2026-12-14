@@ -26,6 +26,8 @@
   用于镜像路线与序列化回归门禁。
 - 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局
   （等价于 `getSceneSnapshot` 传入模块的 file ids），未知模块返回 `null`。
+- 场景二进制快照：`getSceneSnapshotBinary(includeSdk?, fileIds?, classIds?)` 与文本版共用过滤语义，
+  返回 `ARKB` v1 编码（Rust 测试校验解码结果等于过滤后的 JSON）。
 - 单文件二进制快照：`NativeScene.getFileSnapshotBinary(fileId)` 返回同一文件快照的 `ARKB` v1 编码
   （解码结果与 `getFileSnapshot` 的 JSON 完全一致），用于零解析/低开销传输。
 - 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的

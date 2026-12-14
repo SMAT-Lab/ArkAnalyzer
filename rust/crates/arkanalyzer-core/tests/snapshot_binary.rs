@@ -1,7 +1,9 @@
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::model::ark_file::ArkFile;
 use arkanalyzer_core::save::binary;
-use arkanalyzer_core::save::snapshot::{dump_file_snapshot, dump_file_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary};
+use arkanalyzer_core::save::snapshot::{
+    dump_file_snapshot, dump_file_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary, dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary,
+};
 use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
@@ -51,4 +53,18 @@ fn file_binary_snapshot_round_trips_to_the_file_json() {
     let decoded = binary::decode(&bytes).expect("decodable file snapshot");
     assert_eq!(decoded, json);
     assert!(dump_file_snapshot_binary(&scene, i32::MAX).is_none());
+}
+
+#[test]
+fn filtered_binary_snapshot_decodes_to_the_filtered_scene() {
+    let scene = build_scene();
+    let json: Value = serde_json::from_str(&dump_scene_snapshot(&scene, false)).expect("scene json");
+    let file_ids: Vec<i64> = json["files"]["id"].as_array().expect("file ids").iter().filter_map(|id| id.as_i64()).collect();
+    assert!(!file_ids.is_empty());
+    let selected = vec![file_ids[0] as i32];
+    let encoded = dump_scene_snapshot_filtered_binary(&scene, false, &selected, &[]);
+    let decoded = binary::decode(&encoded).expect("decodable filtered snapshot");
+    let filtered: Value = serde_json::from_str(&dump_scene_snapshot_filtered(&scene, false, &selected, &[])).expect("filtered json");
+    assert_eq!(decoded, filtered);
+    assert_eq!(decoded["counts"]["files"].as_u64().unwrap(), 1);
 }

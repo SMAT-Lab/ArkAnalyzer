@@ -266,6 +266,12 @@ pub fn dump_scene_snapshot_binary(scene: &Scene, include_sdk: bool) -> Vec<u8> {
     crate::save::binary::encode(&scene_snapshot_value(scene, include_sdk))
 }
 
+pub fn dump_scene_snapshot_filtered_binary(scene: &Scene, include_sdk: bool, file_ids: &[i32], class_ids: &[i32]) -> Vec<u8> {
+    let files = if file_ids.is_empty() { None } else { Some(file_ids) };
+    let classes = if class_ids.is_empty() { None } else { Some(class_ids) };
+    crate::save::binary::encode(&scene_snapshot_value_filtered(scene, include_sdk, files, classes))
+}
+
 fn call_graph_node_details(scene: &Scene, sig_id: i32) -> (String, String, String, bool) {
     let reg = &scene.registry;
     let Some(method) = reg.method_sig_canonicalizer.get_model(sig_id.max(0) as usize) else {
