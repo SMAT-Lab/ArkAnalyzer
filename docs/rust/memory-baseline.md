@@ -36,13 +36,22 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 | `scene` | **82 ms** | ≈61× | 7 ms ×3 | 8 ms | 27.8 MB |
 | `viewtree` | **5649 ms** | ≈2.8× | 1591 / 1569 / 1560 ms | 9 ms | 33.7 MB |
 
-`viewtree` 端到端从 16.9 s 降到 6.7 s；IR 输出与优化前逐字节一致（`scene` 0 diff，`viewtree`/`Sdk` 的 diff 行数不变：
-214/170、320/320）。
+第二轮（方法名索引 + 静态调用索引）：
 
-剩余热点：`infer:class`（每次约 1.55 s）与 `infer:static-invokes`（约 850 ms）。按语句类型拆开后，
-三次 sweep 合计 Assign 1553 ms、Invoke 1686 ms，其余语句类型可忽略；两者都落在 `infer_value` 的
-`InstanceInvokeExpr` / `InstanceFieldRef` 分支上（`resolve_invoke` 与 `find_method_by_name` 仍会克隆签名、
-按名字扫描方法）。
+| 语料 | inferTypes | 其中 `infer:class` | `infer:static-invokes` | 端到端总耗时 |
+|---|---|---|---|---|
+| `scene` | **62 ms** | 1 ms ×3 | 1 ms | 987 ms |
+| `viewtree` | **616 ms** | 180 / 178 / 177 ms | 1.6 ms | 1758 ms |
+
+- `Scene::rebuild_method_name_index`：`find_method_signature` 从“全量 4.8k 方法签名 + 克隆”改为按名字取 id 再比对声明类；
+- `resolve_invoke` 在方法签名已是正式声明类时直接返回，跳过 `route_method_signature` 的克隆与哈希；
+- `resolve_static_invokes` 改为每趟构建一次「默认类方法名 + 嵌套 `%name$target`」索引，取代“每个静态调用遍历全部类”的做法。
+
+`viewtree` 端到端从 16.9 s 降到 1.76 s（约 9.6×），`inferTypes` 从 15.9 s 降到 0.62 s（约 26×）。
+IR 输出与优化前逐字节一致：`scene` 0 diff，`viewtree` 91 hunks / 192+150 行，`Sdk` 120 hunks / 303+303 行（与基线完全相同）。
+
+剩余热点已不明显：`infer:class` 每趟约 180 ms（三次 540 ms），其余 pass 均 < 50 ms；当前总耗时里
+SDK 构建（~900 ms）已经反超推断。
 
 ## 观察
 
@@ -70,6 +79,6 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 
 ## 下一步
 
-1. 继续拆 `infer:class`：`resolve_invoke` 去掉签名克隆、`find_method_by_name` 建索引，目标是把 Invoke 分支的 1.7 s 压下去。
+1. 继续拆 `infer:class`（每趟 180 ms）：剩余成本分散在 `infer_value` 的字段/数组分支，收益已小于构建阶段。
 2. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
 3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。

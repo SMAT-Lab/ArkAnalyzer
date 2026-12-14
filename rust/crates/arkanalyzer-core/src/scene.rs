@@ -39,6 +39,7 @@ pub struct Scene {
     pub unhandled_file_paths: Vec<String>,
     pub statistics: StageStatistics,
     pub class_name_index: std::collections::HashMap<String, Vec<i32>>,
+    pub method_name_index: std::collections::HashMap<String, Vec<u32>>,
 }
 
 #[derive(Clone, Debug)]
@@ -78,6 +79,7 @@ impl Scene {
             unhandled_file_paths: Vec::new(),
             statistics: StageStatistics::new(false),
             class_name_index: std::collections::HashMap::new(),
+            method_name_index: std::collections::HashMap::new(),
         }
     }
 
@@ -1228,6 +1230,22 @@ impl Scene {
         self.class_name_index.len()
     }
 
+    /// Rebuilds the method-name to signature-id index used by the inference passes.
+    pub fn rebuild_method_name_index(&mut self) -> usize {
+        self.method_name_index.clear();
+        for id in 0..self.registry.method_sig_canonicalizer.size() {
+            let Some(signature) = self.registry.method_sig_canonicalizer.get_ref(id) else {
+                continue;
+            };
+            self.method_name_index.entry(signature.method_sub_signature.method_name.clone()).or_default().push(id as u32);
+        }
+        self.method_name_index.len()
+    }
+
+    pub fn method_ids_by_name(&self, name: &str) -> Option<&Vec<u32>> {
+        self.method_name_index.get(name)
+    }
+
     pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<i32>> {
         self.class_name_index.get(name)
     }
@@ -1263,6 +1281,7 @@ impl Scene {
         let removed = class.remove_method(&mut self.registry, &method);
         if removed {
             self.registry.class_sig_canonicalizer.set_model(class_id as usize, class);
+            self.method_name_index.clear();
         }
         removed
     }

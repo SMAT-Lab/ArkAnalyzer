@@ -29,6 +29,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     }
 
     scene.rebuild_class_name_index();
+    scene.rebuild_method_name_index();
     timed(scene, "infer:hydrate", hydrate_invoke_signatures);
     let rounds = times.clamp(1, 5);
     for _ in 0..rounds {
@@ -716,54 +717,85 @@ fn propagate_local_types(scene: &mut Scene) {
 }
 
 fn resolve_static_invokes(scene: &mut Scene) {
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<(usize, String)> = Vec::new();
     for (index, value) in scene.ir_arena.values.iter().enumerate() {
-        if let ValueData::StaticInvokeExpr { invoke } = value {
-            let name = invoke
-                .method_name
-                .clone()
-                .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()))
-                .or_else(|| {
-                    scene
-                        .registry
-                        .method_sig_canonicalizer
-                        .get(invoke.method_sig_id.max(0) as usize)
-                        .map(|signature| signature.method_sub_signature.method_name.clone())
-                });
-            if let Some(name) = name.filter(|name| !name.is_empty()) {
-                candidates.push((index, name));
-            }
+        let ValueData::StaticInvokeExpr { invoke } = value else {
+            continue;
+        };
+        let name = invoke
+            .method_name
+            .clone()
+            .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()))
+            .or_else(|| {
+                scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_ref(invoke.method_sig_id.max(0) as usize)
+                    .map(|signature| signature.method_sub_signature.method_name.clone())
+            });
+        if let Some(name) = name.filter(|name| !name.is_empty()) {
+            candidates.push((index, name));
         }
     }
-    for (index, name) in candidates {
-        let found = scene.get_classes().into_iter().find_map(|class| {
-            if !class.is_default_ark_class(&scene.registry) {
-                return None;
-            }
-            let direct = class.get_method_with_name(&scene.registry, &name).or_else(|| class.get_static_method_with_name(&scene.registry, &name));
-            let nested_name = format!("%{name}$");
-            let nested = if direct.is_some() {
-                None
-            } else {
-                class.get_methods(&scene.registry, true).into_iter().find(|method| {
-                    let candidate = method.get_name(&scene.registry);
-                    let Some(rest) = candidate.strip_prefix(&nested_name) else {
-                        return false;
-                    };
-                    !rest.is_empty() && class.get_method_with_name(&scene.registry, rest).is_some()
-                })
+    if candidates.is_empty() {
+        return;
+    }
+
+    let mut combined: std::collections::HashMap<String, (i32, u32)> = std::collections::HashMap::new();
+    let default_classes: Vec<ArkClass> = scene.get_classes().into_iter().filter(|class| class.is_default_ark_class(&scene.registry)).collect();
+    for class in default_classes {
+        let class_id = class.get_class_sig_id();
+        let mut direct: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        let mut nested: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        for (name, ids) in class.method_name_index.iter().chain(class.static_method_name_index.iter()) {
+            let Some(&first) = ids.first() else {
+                continue;
             };
-            direct.or(nested).map(|method| (class, method))
-        });
-        let Some((class, method)) = found else {
+            direct.entry(name.clone()).or_insert(first);
+            if let Some(rest) = name.strip_prefix('%').and_then(|value| value.split_once('$')).map(|(_, rest)| rest) {
+                if rest.is_empty() {
+                    continue;
+                }
+                let target_name = &name[1..name.len() - rest.len() - 1];
+                let target_exists = class.method_name_index.contains_key(rest) || class.static_method_name_index.contains_key(rest);
+                if target_exists {
+                    nested.entry(target_name.to_string()).or_insert(first);
+                }
+            }
+        }
+        let mut class_map: std::collections::HashMap<String, u32> = nested;
+        for (name, method_id) in direct {
+            class_map.insert(name, method_id);
+        }
+        for (name, method_id) in class_map {
+            combined.entry(name).or_insert((class_id, method_id));
+        }
+    }
+
+    for (index, name) in candidates {
+        let Some((class_id, method_id)) = combined.get(&name).copied() else {
             continue;
         };
-        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
-            continue;
+        let direct_signature = scene
+            .registry
+            .method_sig_canonicalizer
+            .get(method_id as usize)
+            .filter(|signature| signature.declaring_class_sig_id == class_id && signature.declaring_class_temp_sig_id.is_none());
+        let (sig_id, temp_id, signature) = match direct_signature {
+            Some(signature) => (method_id as i32, None, signature),
+            None => {
+                let Some(method) = scene.registry.method_sig_canonicalizer.get_model(method_id as usize) else {
+                    continue;
+                };
+                let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+                    continue;
+                };
+                signature.declaring_class_sig_id = class_id;
+                signature.declaring_class_temp_sig_id = None;
+                let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
+                (sig_id, temp_id, signature)
+            }
         };
-        signature.declaring_class_sig_id = class.get_class_sig_id();
-        signature.declaring_class_temp_sig_id = None;
-        let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
         if let ValueData::StaticInvokeExpr { invoke } = &mut scene.ir_arena.values[index] {
             invoke.method_sig_id = sig_id;
             invoke.temp_method_sig_id = temp_id;
@@ -2136,6 +2168,11 @@ fn resolve_invoke(scene: &mut Scene, base_type: Option<u32>, invoke: &InvokeExpr
         }
         if let Some((class, _)) = resolve_class(scene, base_type) {
             if let Some(method) = class.get_method_with_name(&scene.registry, &name) {
+                if let (Some(method_sig_id), Some(signature)) = (method.get_method_sig_id(), method.get_signature(&scene.registry)) {
+                    if signature.declaring_class_sig_id == class.get_class_sig_id() && signature.declaring_class_temp_sig_id.is_none() {
+                        return Some((method_sig_id as i32, signature.method_sub_signature.return_type_id));
+                    }
+                }
                 if let Some(signature) = method.get_signature(&scene.registry).cloned() {
                     let method_return_type = signature.method_sub_signature.return_type_id;
                     let mut formal = signature;
@@ -2215,9 +2252,12 @@ fn invoke_name(scene: &Scene, invoke: &InvokeExprData) -> String {
 }
 
 fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> Option<(i32, u32)> {
-    let size = scene.registry.method_sig_canonicalizer.size();
-    for id in 0..size {
-        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+    let ids: Vec<u32> = match scene.method_ids_by_name(method_name) {
+        Some(ids) => ids.clone(),
+        None => (0..scene.registry.method_sig_canonicalizer.size() as u32).collect(),
+    };
+    for id in ids {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(id as usize) else {
             continue;
         };
         if signature.method_sub_signature.method_name != method_name {
@@ -2227,7 +2267,7 @@ fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> 
         if class_sig_id < 0 {
             continue;
         }
-        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get(class_sig_id as usize) else {
+        let Some(class_sig) = scene.registry.class_sig_canonicalizer.get_ref(class_sig_id as usize) else {
             continue;
         };
         if class_sig.class_name == class_name {
@@ -2238,14 +2278,26 @@ fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> 
 }
 
 fn find_method_by_name(scene: &Scene, name: &str) -> Option<ArkMethod> {
+    let ids: Vec<u32> = scene.method_ids_by_name(name).cloned().unwrap_or_default();
     let mut found = None;
-    for class in scene.get_classes() {
-        if let Some(method) = class.get_method_with_name(&scene.registry, name).or_else(|| class.get_static_method_with_name(&scene.registry, name)) {
-            if found.is_some() {
-                return None;
-            }
-            found = Some(method);
+    for id in ids {
+        let Some(method) = scene.registry.method_sig_canonicalizer.get_model(id as usize) else {
+            continue;
+        };
+        let declaring_file = scene
+            .registry
+            .class_sig_canonicalizer
+            .get_ref(method.get_declaring_class_id().max(0) as usize)
+            .map(|class| class.declaring_file_sig_id)
+            .unwrap_or(-1);
+        let is_project = declaring_file >= 0 && scene.registry.file_sig_canonicalizer.get_model(declaring_file as usize).map(|file| file.project_file).unwrap_or(false);
+        if !is_project {
+            continue;
         }
+        if found.is_some() {
+            return None;
+        }
+        found = Some(method.clone());
     }
     found
 }
