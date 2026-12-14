@@ -45,6 +45,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:callback", resolve_callback_parameters);
     timed(scene, "infer:array-callback", resolve_array_callback_parameters);
     timed(scene, "infer:param-sync", sync_parameter_refs);
+    timed(scene, "infer:import-instances", resolve_default_import_instances);
     timed(scene, "infer:propagate-locals", propagate_local_types);
     timed(scene, "infer:this-sync", sync_this_locals);
     timed(scene, "infer:array-refs", resolve_array_refs);
@@ -54,6 +55,8 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:param-sync", sync_parameter_refs);
     timed(scene, "infer:class", infer_classes);
     timed(scene, "infer:cast-expr", resolve_cast_exprs);
+    timed(scene, "infer:import-instances", resolve_default_import_instances);
+    timed(scene, "infer:propagate", propagate_assigned_types);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
     timed(scene, "infer:accessor-refs", resolve_accessor_refs);
@@ -1119,6 +1122,61 @@ fn propagate_assigned_source_types(scene: &mut Scene) {
             if is_unclear(local.type_id) || local.type_id == unknown {
                 local.type_id = source_type;
             }
+        }
+    }
+}
+
+fn resolve_default_import_instances(scene: &mut Scene) {
+    use crate::base::r#type::TypeData;
+    use crate::model::ark_export::ExportRef;
+    let files: Vec<crate::model::ark_file::ArkFile> = scene.get_files();
+    let mut assigned: Vec<(u32, u32)> = Vec::new();
+    for file in &files {
+        for info in file.get_import_infos() {
+            if !info.is_default() {
+                continue;
+            }
+            let Some(from) = info.get_from() else {
+                continue;
+            };
+            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
+                continue;
+            };
+            let Some(export) = target.get_export_infos().into_iter().find(|export| export.is_default()) else {
+                continue;
+            };
+            let Some(ExportRef::Local(local_name)) = export.ark_export else {
+                continue;
+            };
+            let class_type_id = scene.ir_arena.values.iter().find_map(|value| {
+                let crate::base::ir::ValueData::Local(local) = value else {
+                    return None;
+                };
+                if local.name != local_name {
+                    return None;
+                }
+                match scene.registry.type_canonicalizer.get(local.type_id) {
+                    Some(TypeData::Class { .. }) => Some(local.type_id),
+                    _ => None,
+                }
+            });
+            let Some(class_type_id) = class_type_id else {
+                continue;
+            };
+            let clause = info.get_import_clause_name().to_string();
+            for (index, value) in scene.ir_arena.values.iter().enumerate() {
+                let crate::base::ir::ValueData::Local(local) = value else {
+                    continue;
+                };
+                if local.name == clause && local.type_id != class_type_id {
+                    assigned.push((index as u32, class_type_id));
+                }
+            }
+        }
+    }
+    for (value_id, type_id) in assigned {
+        if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
+            local.type_id = type_id;
         }
     }
 }

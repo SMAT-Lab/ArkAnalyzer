@@ -120,7 +120,9 @@ pub fn build_export_assignment(ast: &Arena, node: NodeId, text: &[u16], line_sta
     info.declaring_file_id = declaring_file_id;
     info.export_clause_name = DEFAULT.to_string();
     if ast.get(expr).kind == 79 {
-        info.name_before_as = Some(ast.get(expr).str_field("escapedText").unwrap_or("").to_string());
+        let name = ast.get(expr).str_field("escapedText").unwrap_or("").to_string();
+        info.name_before_as = Some(name.clone());
+        info.ark_export = Some(ExportRef::Local(name));
     } else if ast.get(expr).kind == 235 {
         if let Some(inner) = ast.get(expr).node_field("expression") {
             info.name_before_as = Some(get_text(ast, inner, text));

@@ -147,3 +147,18 @@ npx vitest run --exclude tests/unit/cppCore
 
 下一步优先「默认导入实例类型」：在 Rust 侧为 `import et from './exp'` 解析目标文件的 `ExportRef::Local`，
 再取其 `new X()` 的类类型，写入导入 local 的类型；这应同时改善 pta/Export、taskpool、DummyMain。
+
+## 默认导入实例类型（已落地一部分）
+
+Rust 侧补了两处模型能力：
+
+1. `export default <identifier>` 现在会记录 `ExportRef::Local(name)` 的默认导出（此前被
+   `namespace_name_exists` 过滤掉，`exp.ts` 只有 Du/ExpTest 两个导出，默认导出缺失）；
+2. 新增 `infer:import-instances` 推断：默认导入的 local 会解析目标文件的默认导出，若导出指向某个
+   local 实例（`export default p`，`p = new ExpTest()`），就把该实例的类类型写入导入 local，并传播到
+   `let lo = et`，使 `lo.foo()` 能解析为 `ExpTest.foo`。
+
+效果：`imp.ts` 的 IR 从 `instanceinvoke lo.<@%unk/%unk: %unk.foo()>` 变为
+`@ExportNew/exp.ts: ExpTest.foo()`（`lo2` 同样解析）。强制 `on` 仍为 **31 失败 / 1653 通过**：
+`pta/Export` 的 4 个断言、`taskpool`、`DummyMain` 还依赖 PTA/PAG 层面的导出边，不是单纯的签名解析。
+`exports` fixture 的 parity 多出 2 行（默认导出的别名打印：`MU` vs `MathUtils`），记录待修。
