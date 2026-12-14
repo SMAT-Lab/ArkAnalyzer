@@ -347,3 +347,14 @@ hydrate 出的 `Local` 之前没有 `declaringStmt`（`getDeclaringStmt()` 为 n
 
 - `pta/Export` 的 4 个用例从「null 崩溃」变为真实的 PTA 断言差异；
 - 强制 `on` 维持 **36 失败 / 1648 通过**
+
+### 声明签名回填
+
+镜像方法此前只有实现签名，`getDeclareSignatures()` 为空（`MergeIdempotency` 期待 1 条声明却得到 0，
+`validate()` 返回 -7）。现在：
+
+- Rust `NativeMethod.getDeclareSignatures()` 在没有显式声明签名时回退到实现签名；
+- `buildMethod` 用这些 DTO 构造 `MethodSignature` 并传给 `ArkMethod` 构造函数，镜像方法因此有声明签名。
+
+镜像 `TopSource.foo` 的 `getDeclareSignatures().length` 已是 1；`MergeIdempotency` 仍因 `copyMembers`
+之后的合并语义失败（6 个），`on` 维持 **36 失败 / 1648 通过**。

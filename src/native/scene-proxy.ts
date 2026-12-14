@@ -148,7 +148,19 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
     const returnTypeId = typeIdFromDto(projectName, dto.returnType);
     const subSignature = new MethodSubSignature(dto.name, methodParametersOf(projectName, method), returnTypeId, dto.staticFlag);
     const signature = new MethodSignature(classSigId, subSignature);
-    const arkMethod = new ArkMethod(classSigId, signature);
+    const declareSignatures = callNative(() => method.getDeclareSignatures()).map(declare => {
+        const parameters: MethodParameter[] = declare.parameters.map(parameter => {
+            const methodParameter = new MethodParameter();
+            methodParameter.setName(parameter.name);
+            methodParameter.setTypeID(typeIdFromDto(projectName, parameter.type));
+            methodParameter.setOptional(parameter.optional);
+            methodParameter.setRestFlag(parameter.rest);
+            return methodParameter;
+        });
+        const declareSub = new MethodSubSignature(declare.name, parameters, typeIdFromDto(projectName, declare.returnType), declare.staticFlag);
+        return new MethodSignature(classSigId, declareSub);
+    });
+    const arkMethod = new ArkMethod(classSigId, signature, declareSignatures);
     arkMethod.setModifiers(callNative(() => method.getModifiers()));
     if (callNative(() => method.isGenerated())) {
         arkMethod.setIsGeneratedFlag(true);

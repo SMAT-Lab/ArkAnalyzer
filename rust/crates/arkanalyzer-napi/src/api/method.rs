@@ -202,6 +202,10 @@ impl NativeMethod {
                         }
                     }
                 }
+                if signatures.is_empty() {
+                    signatures.extend(method.get_signature(&scene.registry).map(|signature| method_signature_dto(scene, signature)));
+                }
+
                 Ok(signatures)
             })
         })
