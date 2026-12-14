@@ -21,7 +21,9 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-14 复查（回退清理 + SDK 透传之后）：**20 文件 / 54 用例失败**（通过 1628）。
+> 2026-12-14 复查（native 类型 DTO 增强之后）：**20 文件 / 53 用例失败**（通过 1629）。
+
+> 更早复查（回退清理 + SDK 透传之后）：20 文件 / 54 用例失败（通过 1628）。
 > 根因：native 构建失败后回退 TS 时，registry 里残留了失败尝试注册的 signature/model，导致回退后的
 > TS 场景查询到 null 类；现在回退前 `SignatureCanonicalizerRegistry.dispose()` 并清空 `builtFileOrder`，
 > 同时把 `SceneConfig.sdks_obj` 透传给 native（ViewTree 等依赖自定义 etsSdk 的用例不再缺失类）。

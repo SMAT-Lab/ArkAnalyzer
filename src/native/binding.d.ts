@@ -30,6 +30,8 @@ export interface TypeDto {
     dimensions?: number;
     declaringProject?: string;
     declaringFile?: string;
+    elementTypes?: TypeDto[] | null;
+    readonly?: boolean | null;
 }
 
 export interface ParameterDto {

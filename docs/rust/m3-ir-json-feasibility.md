@@ -183,3 +183,17 @@ native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceView
 
 剩余 54 个失败集中在 IR 差异与少量 DTO 覆盖（`field signature is not interned`、`PtrCallExpr`、
 `UnhandledStmt`、`TupleType`、`CaughtExceptionRef` 与 5 个 native panic）。
+
+## native 类型 DTO 增强（已落地）
+
+`TypeDto` 之前只带 `kind/name/declaringFile`，TS 侧 `typeIdFromDto` 只能还原 primitive 与 ClassType，
+数组、联合、元组、泛型、未解析引用全部退化成 Unknown（例如 `makeSound(animal: Animal)` 的参数变成
+`unknown`，RTA 找不到可实例化子类）。
+
+现在 Rust 侧 `type_dto` 追加递归的 `elementTypes`（数组元素、联合/交集/元组成员）、`readonly`，
+并对临时类（`class_sig_id < 0`）回退到 temp 签名取类名；TS 侧 `typeIdFromDto` 相应支持
+`ArrayType/UnionType/IntersectionType/TupleType/UnclearReferenceType/GenericType`，且 ClassType 缺失文件信息时
+退化为 `UnclearReferenceType(name)` 而不是 Unknown。
+
+强制 `on`：**53 失败 / 1629 通过**（此前 54/1628）；`rta.test.ts` 的参数类型已恢复为 `Animal`，
+剩余失败来自原生 IR 的顶层函数调用未解析（`%unk.makeSound()`）等 IR 差异。

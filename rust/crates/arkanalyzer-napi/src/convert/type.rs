@@ -12,6 +12,8 @@ pub struct TypeDto {
     pub dimensions: Option<u32>,
     pub declaring_project: Option<String>,
     pub declaring_file: Option<String>,
+    pub element_types: Option<Vec<TypeDto>>,
+    pub readonly: Option<bool>,
 }
 
 fn kind_name(data: &TypeData) -> &'static str {
@@ -67,20 +69,50 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
             dimensions: None,
             declaring_project: None,
             declaring_file: None,
+            element_types: None,
+            readonly: None,
         };
     };
+    let mut element_types: Option<Vec<TypeDto>> = None;
     let (name, class_sig_id, element_type_id, dimensions) = match &data {
-        TypeData::Class { class_sig_id, .. } => (class_name_of(scene, *class_sig_id), Some(*class_sig_id), None, None),
+        TypeData::Class { class_sig_id, temp_sig_id, .. } => {
+            if *class_sig_id > 0 {
+                (class_name_of(scene, *class_sig_id), Some(*class_sig_id), None, None)
+            } else if let Some(temp_id) = temp_sig_id {
+                match scene.registry.temp_class_sig_canonicalizer.get(*temp_id as usize) {
+                    Some(signature) => (signature.class_name.clone(), None, None, None),
+                    None => (String::new(), None, None, None),
+                }
+            } else {
+                (String::new(), None, None, None)
+            }
+        }
         TypeData::UnclearReference { name, .. } => (name.clone(), None, None, None),
         TypeData::Generic { name, .. } => (name.clone(), None, None, None),
         TypeData::AliasType { alias_name, .. } => (alias_name.clone(), None, None, None),
-        TypeData::Array { base_type_id, dimension, .. } => (String::new(), None, Some(*base_type_id), Some(*dimension)),
+        TypeData::Array { base_type_id, dimension, .. } => {
+            element_types = Some(vec![type_dto(scene, *base_type_id)]);
+            (String::new(), None, Some(*base_type_id), Some(*dimension))
+        }
+        TypeData::Union { type_ids, .. } | TypeData::Intersection { type_ids } => {
+            element_types = Some(type_ids.iter().map(|id| type_dto(scene, *id)).collect());
+            (String::new(), None, None, None)
+        }
+        TypeData::Tuple { type_ids, .. } => {
+            element_types = Some(type_ids.iter().map(|id| type_dto(scene, *id)).collect());
+            (String::new(), None, None, None)
+        }
         _ => (String::new(), None, None, None),
     };
     let (declaring_project, declaring_file) = class_location(scene, class_sig_id);
     TypeDto {
         declaring_project,
         declaring_file,
+        element_types,
+        readonly: match &data {
+            TypeData::Array { readonly_flag, .. } => *readonly_flag,
+            _ => None,
+        },
         id: type_id,
         kind: kind_name(&data).to_string(),
         text: type_to_string(&scene.registry, type_id),

@@ -21,7 +21,25 @@ import { ArkMethod } from '../core/model/ArkMethod';
 import { ClassSignature, FieldSignature, FileSignature, MethodSignature, MethodSubSignature } from '../core/model/ArkSignature';
 import { MethodParameter } from '../core/model/builder/ArkMethodBuilder';
 import { ClassCategory } from '../core/model/ArkClass';
-import { AnyType, BigIntType, BooleanType, ClassType, NeverType, NullType, NumberType, StringType, UndefinedType, UnknownType, VoidType } from '../core/base/Type';
+import {
+    AnyType,
+    ArrayType,
+    BigIntType,
+    BooleanType,
+    ClassType,
+    GenericType,
+    IntersectionType,
+    NeverType,
+    NullType,
+    NumberType,
+    StringType,
+    TupleType,
+    UnclearReferenceType,
+    UndefinedType,
+    UnionType,
+    UnknownType,
+    VoidType,
+} from '../core/base/Type';
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
@@ -55,7 +73,6 @@ function classCategoryOf(value: number): ClassCategory {
 }
 
 function typeIdFromDto(projectName: string, dto: TypeDto): number {
-    const registry = SignatureCanonicalizerRegistry.getInstance();
     switch (dto.kind) {
         case 'AnyType':
             return AnyType.getInstanceID();
@@ -77,12 +94,33 @@ function typeIdFromDto(projectName: string, dto: TypeDto): number {
             return NeverType.getInstanceID();
         case 'ClassType': {
             if (dto.declaringFile === undefined || dto.declaringFile === '') {
-                return UnknownType.getInstanceID();
+                return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
             }
             const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
             const classSig = new ClassSignature(dto.name, fileSig);
-            return registry.typeCanonicalizer.getOrCreateId(new ClassType(classSig));
+            return ClassType.getOrCreate(classSig);
         }
+        case 'ArrayType': {
+            const element = dto.elementTypes?.[0];
+            const baseId = element === undefined ? UnknownType.getInstanceID() : typeIdFromDto(projectName, element);
+            return ArrayType.getOrCreate(baseId, dto.dimensions ?? 1, dto.readonly ?? undefined);
+        }
+        case 'UnionType':
+        case 'IntersectionType': {
+            const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
+            if (ids.length === 0) {
+                return UnknownType.getInstanceID();
+            }
+            return dto.kind === 'UnionType' ? UnionType.getOrCreate(ids) : IntersectionType.getOrCreate(ids);
+        }
+        case 'TupleType': {
+            const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
+            return TupleType.getOrCreate(ids, dto.readonly ?? undefined);
+        }
+        case 'UnclearReferenceType':
+            return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
+        case 'GenericType':
+            return dto.name === '' ? UnknownType.getInstanceID() : GenericType.getOrCreate(dto.name);
         default:
             return UnknownType.getInstanceID();
     }
