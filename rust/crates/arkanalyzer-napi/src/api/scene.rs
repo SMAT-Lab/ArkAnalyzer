@@ -391,6 +391,21 @@ impl NativeScene {
         })
     }
 
+    #[napi(js_name = "getSceneSnapshotDeltaBinary")]
+    pub fn get_scene_snapshot_delta_binary(&self, include_sdk: Option<bool>, known_file_ids: Option<Vec<i32>>, known_class_ids: Option<Vec<i32>>) -> napi::Result<napi::bindgen_prelude::Buffer> {
+        let include_sdk = include_sdk.unwrap_or(false);
+        let known_file_ids = known_file_ids.unwrap_or_default();
+        let known_class_ids = known_class_ids.unwrap_or_default();
+        with_scene_ref(&self.inner, |scene| {
+            Ok(napi::bindgen_prelude::Buffer::from(arkanalyzer::scene_snapshot_delta_binary(
+                scene,
+                include_sdk,
+                &known_file_ids,
+                &known_class_ids,
+            )))
+        })
+    }
+
     #[napi(js_name = "getSceneSnapshotBinary")]
     pub fn get_scene_snapshot_binary(&self, include_sdk: Option<bool>, file_ids: Option<Vec<i32>>, class_ids: Option<Vec<i32>>) -> napi::Result<napi::bindgen_prelude::Buffer> {
         with_scene_ref(&self.inner, |scene| {

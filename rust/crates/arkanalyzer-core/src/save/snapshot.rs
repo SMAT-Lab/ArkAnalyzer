@@ -97,6 +97,10 @@ pub fn scene_snapshot_delta_value(scene: &Scene, include_sdk: bool, known_file_i
     scene_snapshot_value_filtered(scene, include_sdk, files, classes)
 }
 
+pub fn scene_snapshot_delta_binary(scene: &Scene, include_sdk: bool, known_file_ids: &[i32], known_class_ids: &[i32]) -> Vec<u8> {
+    crate::save::binary::encode(&scene_snapshot_delta_value(scene, include_sdk, known_file_ids, known_class_ids))
+}
+
 /// Serialises the files owned by one module with the scene snapshot layout.
 pub fn module_snapshot_value(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<Value> {
     let module = scene.get_module(module_id)?;

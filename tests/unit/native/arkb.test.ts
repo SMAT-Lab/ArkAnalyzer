@@ -45,6 +45,9 @@ describe('native facade: ARKB decoding', () => {
         const fileSnapshot = facade.fileSnapshot(fileId);
         expect(decodeArkb(facade.fileSnapshotBinary(fileId)!)).toEqual(fileSnapshot);
 
+        const delta = facade.sceneSnapshotDelta(false, [fileId]);
+        expect(decodeArkb(facade.sceneSnapshotDeltaBinary(false, [fileId]))).toEqual(delta);
+
         const classId = scene.classes.id[0] as number;
         const classSnapshot = facade.classSceneSnapshot(classId);
         expect(decodeArkb(facade.classSceneSnapshotBinary(classId)!)).toEqual(classSnapshot);

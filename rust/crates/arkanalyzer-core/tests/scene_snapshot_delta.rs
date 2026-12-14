@@ -1,5 +1,6 @@
 use arkanalyzer_core::config::SceneConfig;
-use arkanalyzer_core::save::snapshot::{dump_scene_snapshot, scene_snapshot_delta_value};
+use arkanalyzer_core::save::binary;
+use arkanalyzer_core::save::snapshot::{dump_scene_snapshot, scene_snapshot_delta_binary, scene_snapshot_delta_value};
 use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
@@ -42,4 +43,16 @@ fn delta_returns_only_the_unknown_files_and_classes() {
     );
     assert_eq!(empty["counts"]["files"].as_u64().unwrap(), 0);
     assert_eq!(empty["counts"]["classes"].as_u64().unwrap(), 0);
+}
+
+#[test]
+fn delta_binary_snapshot_decodes_to_the_delta_json() {
+    let scene = build_scene();
+    let full: Value = serde_json::from_str(&dump_scene_snapshot(&scene, false)).expect("scene snapshot");
+    let file_ids: Vec<i64> = full["files"]["id"].as_array().unwrap().iter().filter_map(|id| id.as_i64()).collect();
+    let known: Vec<i32> = file_ids.iter().take(1).map(|id| *id as i32).collect();
+    let json = scene_snapshot_delta_value(&scene, false, &known, &[]);
+    let bytes = scene_snapshot_delta_binary(&scene, false, &known, &[]);
+    assert_eq!(&bytes[..4], b"ARKB");
+    assert_eq!(binary::decode(&bytes).expect("decodable delta"), json);
 }

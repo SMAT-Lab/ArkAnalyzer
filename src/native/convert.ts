@@ -204,6 +204,10 @@ export class NativeSceneFacade {
         return JSON.parse(callNative(() => this.scene.getSceneSnapshotDelta(includeSdk, knownFileIds ?? null, knownClassIds ?? null))) as SceneSnapshot;
     }
 
+    public sceneSnapshotDeltaBinary(includeSdk: boolean = false, knownFileIds?: number[], knownClassIds?: number[]): Uint8Array {
+        return callNative(() => this.scene.getSceneSnapshotDeltaBinary(includeSdk, knownFileIds ?? null, knownClassIds ?? null));
+    }
+
     public sceneSnapshotBinary(includeSdk: boolean = false, fileIds?: number[], classIds?: number[]): Uint8Array {
         return callNative(() => this.scene.getSceneSnapshotBinary(includeSdk, fileIds ?? null, classIds ?? null));
     }
