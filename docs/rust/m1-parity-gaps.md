@@ -826,3 +826,17 @@ for _ in 0..3 {
 
 本轮未提交代码改动（三条路径均未达到净正向且无回归），仅记录结论与数据，供下一轮实现
 `FieldInference` 时对照。
+
+### 受控字段推断复核（init 方法 + 字面量/new）
+
+把字段推断限制到 `%instInit`/`%statInit` 中的「字面量/new 初始化」后仍有两处回退，逐行定位如下：
+
+| 回退行 | 原因 |
+|---|---|
+| `+ private songItem: null` | `constant null` 的类型是 `Null`，被写成字段类型；TS 不会把 null/undefined 字面量作为字段类型 → 追加跳过 `Null`/`Undefined` 后该行消失 |
+| `+ private field1: number` | TS 对**实例字段**的初始化赋值不做类型推断（仍打印无类型），而 Rust 从 `field1 = 1` 推出了 `number` → 实例字段必须整体排除 |
+
+追加两条过滤后：`viewtree` 回到 164/122、`save` 32/29、`exports` 22/17、`inferType` 仍 93/89（基线 92/88），
+即**没有任何净收益**。结论：当前唯一可能有收益的是「模块级 `%dflt` 静态字段 + 正则字面量」，
+但它依赖临时类名字解析与正式签名重写（此前单独引入会让 `lettersRegexp.test` 回退），需要与字段类型、签名重写一起收敛。
+本轮未保留代码，仅记录该结论。
