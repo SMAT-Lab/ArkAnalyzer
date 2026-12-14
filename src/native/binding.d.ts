@@ -1,0 +1,269 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+export interface PositionDto {
+    firstLine: number;
+    firstCol: number;
+    lastLine: number;
+    lastCol: number;
+}
+
+export interface TypeDto {
+    id: number;
+    kind: string;
+    text: string;
+    name: string;
+    classSigId?: number;
+    elementTypeId?: number;
+    dimensions?: number;
+    declaringProject?: string;
+    declaringFile?: string;
+}
+
+export interface ParameterDto {
+    name: string;
+    type: TypeDto;
+    optional: boolean;
+    rest: boolean;
+}
+
+export interface SignatureDto {
+    text: string;
+    name: string;
+    declaringClass: string;
+    declaringFile: string;
+    parameters: ParameterDto[];
+    returnType: TypeDto;
+    staticFlag: boolean;
+}
+
+export interface ImportDto {
+    name: string;
+    originName: string;
+    from?: string;
+    isDefault: boolean;
+    isNamespace: boolean;
+    kind: string;
+    position: PositionDto;
+}
+
+export interface ExportDto {
+    name: string;
+    originName: string;
+    from?: string;
+    exportType: number;
+    isDefault: boolean;
+    modifiers: number;
+    position: PositionDto;
+}
+
+export interface DiagnosticDto {
+    filePath: string;
+    start: number;
+    end: number;
+    code: string;
+    message: string;
+}
+
+export interface DecoratorDto {
+    kind: string;
+}
+
+export interface ValueDto {
+    id: number;
+    kind: string;
+    text: string;
+    type: TypeDto;
+}
+
+export interface BlockDto {
+    id: number;
+    stmts: number[];
+    predecessors: number[];
+    successors: number[];
+}
+
+export interface NativeFile {
+    readonly id: number;
+    readonly name: string;
+    readonly path: string;
+    readonly projectDir: string;
+    readonly language: number;
+    isProjectFile(): boolean;
+    getCode(): string;
+    getLineStarts(): number[];
+    getClasses(): NativeClass[];
+    getClassesDirectly(): NativeClass[];
+    getNamespaces(): NativeNamespace[];
+    getDefaultClass(): NativeClass | null;
+    getClassWithName(name: string): NativeClass | null;
+    getNamespaceWithName(name: string): NativeNamespace | null;
+    getMethodWithName(name: string): NativeMethod | null;
+    getImports(): ImportDto[];
+    getExports(): ExportDto[];
+    getImportInfoBy(name: string): ImportDto | null;
+    getExportInfoBy(name: string): ExportDto | null;
+}
+
+export interface NativeClass {
+    readonly id: number;
+    readonly name: string;
+    getCategory(): number;
+    getModifiers(): number;
+    getDecorators(): DecoratorDto[];
+    isDefaultArkClass(): boolean;
+    getSuperClassName(): string;
+    getImplementedInterfaceNames(): string[];
+    getSignatureText(): string;
+    getPosition(): PositionDto;
+    getFields(): NativeField[];
+    getMethods(): NativeMethod[];
+    getFieldWithName(name: string): NativeField | null;
+    getMethodWithName(name: string): NativeMethod | null;
+}
+
+export interface NativeMethod {
+    readonly id: number;
+    readonly name: string;
+    getSignature(): SignatureDto;
+    getSignatureText(): string;
+    getParameters(): ParameterDto[];
+    getReturnType(): TypeDto;
+    getModifiers(): number;
+    isStatic(): boolean;
+    isGenerated(): boolean;
+    hasBody(): boolean;
+    getPosition(): PositionDto;
+    getDeclareSignatures(): SignatureDto[];
+    getBody(): NativeBody | null;
+    getCfg(): NativeCfg | null;
+    getLocals(): NativeValue[];
+    getLocalDtos(): ValueDto[];
+}
+
+export interface NativeField {
+    readonly id: number;
+    readonly name: string;
+    getType(): TypeDto;
+    getCategory(): number;
+    isStatic(): boolean;
+    getModifiers(): number;
+    getSignatureText(): string;
+}
+
+export interface NativeNamespace {
+    readonly id: number;
+    readonly name: string;
+    getClasses(): NativeClass[];
+    getNamespaces(): NativeNamespace[];
+    getDefaultClass(): NativeClass | null;
+    getExports(): ExportDto[];
+    getModifiers(): number;
+    getSignatureText(): string;
+}
+
+export interface NativeBody {
+    getLocals(): NativeValue[];
+    getLocalNames(): string[];
+    getCfg(): NativeCfg | null;
+    getUsedGlobals(): string[];
+}
+
+export interface NativeCfg {
+    readonly id: number;
+    getBlocks(): NativeBlock[];
+    getBlockSummaries(): BlockDto[];
+    getStmts(): NativeStmt[];
+    getStartingBlock(): number | null;
+}
+
+export interface NativeBlock {
+    readonly id: number;
+    getStmts(): NativeStmt[];
+    getPredecessors(): number[];
+    getSuccessors(): number[];
+}
+
+export interface NativeStmt {
+    readonly id: number;
+    readonly kind: string;
+    getText(): string;
+    getPosition(): PositionDto;
+    getValues(): NativeValue[];
+}
+
+export interface NativeValue {
+    readonly id: number;
+    readonly kind: string;
+    getText(): string;
+    getName(): string;
+    getType(): TypeDto;
+    getTypeText(): string;
+    getClassName(): string;
+    isLocal(): boolean;
+    isConstant(): boolean;
+    getConstFlag(): boolean;
+    getDeclaringStmt(): NativeStmt | null;
+    getUsedStmts(): NativeStmt[];
+}
+
+export interface NativeType {
+    readonly id: number;
+    getText(): string;
+    toDto(): TypeDto;
+}
+
+export interface NativeScene {
+    buildSceneFromProjectDir(project: string, ohosSdkHome?: string | null): void;
+    buildSceneFromProjectDirAsync(project: string, ohosSdkHome?: string | null): Promise<void>;
+    buildSceneFromConfig(configPath: string): void;
+    inferTypes(times?: number): void;
+    readonly fileCount: number;
+    projectFileNames(): string[];
+    sdkFileNames(): string[];
+    getFiles(): NativeFile[];
+    getSdkFiles(): NativeFile[];
+    getFileById(id: number): NativeFile | null;
+    getFileByPath(path: string): NativeFile | null;
+    getFileByName(name: string): NativeFile | null;
+    getClasses(): NativeClass[];
+    getNamespaces(): NativeNamespace[];
+    getClassWithName(name: string): NativeClass | null;
+    getNamespaceWithName(name: string): NativeNamespace | null;
+    getMethodWithName(name: string): NativeMethod | null;
+    getType(typeId: number): TypeDto;
+    dumpFileToIr(id: number): string;
+    dumpProjectText(): string;
+    dumpProjectJson(): string;
+    takeDiagnostics(): DiagnosticDto[];
+    clear(): void;
+}
+
+export interface NativeAddon {
+    nativeApiVersion(): number;
+    assertNativeApiVersion(expected: number): void;
+    NativeScene: new () => NativeScene;
+    NativeFile: unknown;
+    NativeClass: unknown;
+    NativeMethod: unknown;
+    NativeField: unknown;
+    NativeNamespace: unknown;
+    NativeBody: unknown;
+    NativeCfg: unknown;
+    NativeBlock: unknown;
+    NativeStmt: unknown;
+    NativeValue: unknown;
+    NativeType: unknown;
+}

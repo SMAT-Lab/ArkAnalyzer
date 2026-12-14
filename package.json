@@ -1,6 +1,6 @@
 {
   "name": "arkanalyzer",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "files": [
     "lib",
     "config"
@@ -39,5 +39,8 @@
     "typedoc": "^0.28.0",
     "typedoc-plugin-markdown": "^4.6.3",
     "vitest": "^1.5.0"
+  },
+  "optionalDependencies": {
+    "arkanalyzer-native": "0.1.0-beta.3"
   }
 }

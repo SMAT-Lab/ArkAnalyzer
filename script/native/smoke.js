@@ -30,7 +30,17 @@ fs.copyFileSync(addonPath, staged);
 process.env.ARKANALYZER_NATIVE = '1';
 process.env.ARKANALYZER_NATIVE_PATH = staged;
 
-const native = require(path.join(repoRoot, 'lib', 'native-build', 'index.js'));
+function loadNativeFacade() {
+    const candidates = [path.join(repoRoot, 'lib', 'native', 'index.js'), path.join(repoRoot, 'lib', 'native-build', 'index.js')];
+    const found = candidates.find(candidate => fs.existsSync(candidate));
+    if (!found) {
+        console.error('native TypeScript layer not built; run: npx tsc -p tsconfig.prod.json');
+        process.exit(2);
+    }
+    return require(found);
+}
+
+const native = loadNativeFacade();
 const facade = native.createNativeScene();
 const project = path.join(repoRoot, 'tests', 'resources', 'scene');
 facade.build(project);

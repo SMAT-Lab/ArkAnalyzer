@@ -1,0 +1,213 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { ArkClass } from '../core/model/ArkClass';
+import { ArkField } from '../core/model/ArkField';
+import { ArkFile, Language } from '../core/model/ArkFile';
+import ts from 'ohos-typescript';
+import { ArkMethod } from '../core/model/ArkMethod';
+import { ClassSignature, FieldSignature, FileSignature, MethodSignature, MethodSubSignature } from '../core/model/ArkSignature';
+import { MethodParameter } from '../core/model/builder/ArkMethodBuilder';
+import { ClassCategory } from '../core/model/ArkClass';
+import { AnyType, BigIntType, BooleanType, ClassType, NeverType, NullType, NumberType, StringType, UndefinedType, UnknownType, VoidType } from '../core/base/Type';
+import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
+import { Scene } from '../Scene';
+import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
+import { callNative } from './errors';
+import { NATIVE_ENABLE_ENV } from './protocol';
+import { loadNativeAddon } from './loader';
+
+function languageOf(value: number): Language {
+    switch (value) {
+        case Language.TYPESCRIPT:
+            return Language.TYPESCRIPT;
+        case Language.ARKTS1_1:
+            return Language.ARKTS1_1;
+        case Language.ARKTS1_2:
+            return Language.ARKTS1_2;
+        case Language.JAVASCRIPT:
+            return Language.JAVASCRIPT;
+        case Language.CXX:
+            return Language.CXX;
+        case Language.ABC:
+            return Language.ABC;
+        default:
+            return Language.UNKNOWN;
+    }
+}
+
+function classCategoryOf(value: number): ClassCategory {
+    return value as ClassCategory;
+}
+
+function typeIdFromDto(projectName: string, dto: TypeDto): number {
+    const registry = SignatureCanonicalizerRegistry.getInstance();
+    switch (dto.kind) {
+        case 'AnyType':
+            return AnyType.getInstanceID();
+        case 'BooleanType':
+            return BooleanType.getInstanceID();
+        case 'NumberType':
+            return NumberType.getInstanceID();
+        case 'BigIntType':
+            return BigIntType.getInstanceID();
+        case 'StringType':
+            return StringType.getInstanceID();
+        case 'NullType':
+            return NullType.getInstanceID();
+        case 'UndefinedType':
+            return UndefinedType.getInstanceID();
+        case 'VoidType':
+            return VoidType.getInstanceID();
+        case 'NeverType':
+            return NeverType.getInstanceID();
+        case 'ClassType': {
+            if (dto.declaringFile === undefined || dto.declaringFile === '') {
+                return UnknownType.getInstanceID();
+            }
+            const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
+            const classSig = new ClassSignature(dto.name, fileSig);
+            return registry.typeCanonicalizer.getOrCreateId(new ClassType(classSig));
+        }
+        default:
+            return UnknownType.getInstanceID();
+    }
+}
+
+function methodParametersOf(projectName: string, method: NativeMethod): MethodParameter[] {
+    return callNative(() => method.getParameters()).map(parameter => {
+        const methodParameter = new MethodParameter();
+        methodParameter.setName(parameter.name);
+        methodParameter.setTypeID(typeIdFromDto(projectName, parameter.type));
+        methodParameter.setOptional(parameter.optional);
+        methodParameter.setRestFlag(parameter.rest);
+        return methodParameter;
+    });
+}
+
+function buildMethod(projectName: string, classSigId: number, method: NativeMethod): ArkMethod {
+    const dto = callNative(() => method.getSignature());
+    const returnTypeId = typeIdFromDto(projectName, dto.returnType);
+    const subSignature = new MethodSubSignature(dto.name, methodParametersOf(projectName, method), returnTypeId, dto.staticFlag);
+    const signature = new MethodSignature(classSigId, subSignature);
+    const arkMethod = new ArkMethod(classSigId, signature);
+    arkMethod.setModifiers(callNative(() => method.getModifiers()));
+    if (callNative(() => method.isGenerated())) {
+        arkMethod.setIsGeneratedFlag(true);
+    }
+    return arkMethod;
+}
+
+function buildField(projectName: string, classSigId: number, field: NativeField): ArkField {
+    const dto = callNative(() => field.getType());
+    const fieldSig = new FieldSignature(field.name, classSigId, typeIdFromDto(projectName, dto), callNative(() => field.isStatic()));
+    const arkField = new ArkField(classSigId, fieldSig);
+    arkField.setCategory(callNative(() => field.getCategory()) as never);
+    arkField.setModifiers(callNative(() => field.getModifiers()));
+    return arkField;
+}
+
+function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass): ArkClass {
+    const classSig = new ClassSignature(cls.name, arkFile.getFileSignature());
+    const arkClass = new ArkClass(arkFile.getFileSigID(), undefined, classSig);
+    arkClass.setCategory(classCategoryOf(callNative(() => cls.getCategory())));
+    arkClass.setModifiers(callNative(() => cls.getModifiers()));
+    const superName = callNative(() => cls.getSuperClassName());
+    if (superName !== '') {
+        arkClass.addHeritageClassName(superName);
+    }
+    for (const interfaceName of callNative(() => cls.getImplementedInterfaceNames())) {
+        arkClass.addHeritageClassName(interfaceName);
+    }
+    for (const field of callNative(() => cls.getFields())) {
+        arkClass.addField(buildField(projectName, arkClass.getClassSigID(), field));
+    }
+    for (const method of callNative(() => cls.getMethods())) {
+        arkClass.addMethod(buildMethod(projectName, arkClass.getClassSigID(), method));
+    }
+    arkFile.addArkClass(arkClass);
+    return arkClass;
+}
+
+function scriptKindOf(language: Language): ts.ScriptKind {
+    switch (language) {
+        case Language.ARKTS1_1:
+        case Language.ARKTS1_2:
+            return ts.ScriptKind.ETS;
+        case Language.JAVASCRIPT:
+            return ts.ScriptKind.JS;
+        case Language.CXX:
+            return ts.ScriptKind.TS;
+        default:
+            return ts.ScriptKind.TS;
+    }
+}
+
+class NativeArkFile extends ArkFile {
+    private sourceText?: string;
+    private parsedAst?: ts.SourceFile | null;
+
+    public primeSourceText(text: string): void {
+        this.sourceText = text;
+    }
+
+    public override getAST(): ts.SourceFile | null {
+        if (this.parsedAst !== undefined) {
+            return this.parsedAst;
+        }
+        const text = this.sourceText ?? this.getCode();
+        this.parsedAst = text === '' ? null : ts.createSourceFile(this.getName(), text, ts.ScriptTarget.ES2017, true, scriptKindOf(this.getLanguage()));
+        return this.parsedAst;
+    }
+}
+
+function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile {
+    const arkFile = new NativeArkFile(languageOf(file.language));
+    arkFile.primeSourceText(callNative(() => file.getCode()));
+    arkFile.setScene(scene);
+    arkFile.setFilePath(file.path);
+    arkFile.setProjectDir(file.projectDir);
+    arkFile.setProjectFile(file.isProjectFile());
+    arkFile.setFileSignature(new FileSignature(projectName, file.name));
+    for (const cls of callNative(() => file.getClassesDirectly())) {
+        buildClass(projectName, arkFile, cls);
+    }
+    for (const namespace of callNative(() => file.getNamespaces())) {
+        for (const cls of callNative(() => namespace.getClasses())) {
+            buildClass(projectName, arkFile, cls);
+        }
+    }
+    return arkFile;
+}
+
+export function nativeCoreEnabled(): boolean {
+    return process.env[NATIVE_ENABLE_ENV] === '1';
+}
+
+export function buildSceneFromNative(scene: Scene, projectName: string, projectDir: string, ohosSdkHome?: string): NativeScene {
+    const addon = loadNativeAddon();
+    const nativeScene = new addon.NativeScene();
+    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null));
+    for (const sdkFile of callNative(() => nativeScene.getSdkFiles())) {
+        const arkFile = buildFile(projectName, scene, sdkFile);
+        scene.addSdkArkFile(arkFile);
+    }
+    SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
+    for (const projectFile of callNative(() => nativeScene.getFiles())) {
+        const arkFile = buildFile(projectName, scene, projectFile);
+        scene.setFile(arkFile);
+    }
+    return nativeScene;
+}

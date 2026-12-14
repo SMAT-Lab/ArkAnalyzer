@@ -78,14 +78,14 @@ arkanalyzer-parser（ArkTS/TS parser）
 | 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 47 个目录中 32 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），15 个有 diff |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
 | napi 适配器 | 173 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图；`cargo xtask native-smoke` 全绿 |
-| TS 侧 `src/native/` | **仓库内不存在**：`git rev-list --all --objects` 查不到对象，只有 12-10 的 `lib/`、`out/` 编译产物（均被 gitignore） |
+| TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 27 passed |
 | 分析子系统 | callgraph + CHA/RTA 完成；PTA 11 个 fixture 中 9 个对拍通过；ViewTree 36 个 golden 用例通过；VFG / dataflow 首片；SSA 定义侧 + phi；statistics 模块未接入 Scene |
 | C++ / ABC | 无实现，仅有 [cpp-frontend-integration.md](cpp-frontend-integration.md) 方案稿 |
 | crates.io 流水线 | 已建立；三个 crate 尚未实际发布（缺 registry 凭证） |
 
 当前最大缺口：
 
-1. TS 门面缺失——M3 与 npm 默认切换无法开始，M2 exit gate 不可复现。
+1. TS 门面已恢复（M2.3–M2.5），但默认路径仍是纯 TS；M3（默认切 native + 回滚开关）未开始。
 2. napi 仍是逐 handle / 逐方法往返，没有批量或列式 ABI（3.5 的硬约束）。
 3. A7（注释）、A9（模型编辑）、A11（统计接线）、A10（语句级源码回写）未收口。
 4. `inferTypes` 决定 15 个资源目录的 IR diff（`Sdk` 320 行、`inferType`/`type`/`model`/`save`/`exports`）。
@@ -132,7 +132,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 
 ### 3.3 合并优先级
 
-1. **恢复 TS 门面**（M2.3–M2.5 源码在仓库中缺失）——M3 与 npm 默认切换的唯一硬阻塞。
+1. **M3：TS 默认切到 native**（门面已恢复，回滚开关与双跑门禁待补齐）。
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
 3. **A7 注释、A9 编辑 API、A11 统计接线**——M1 收口。
 4. **A10 source printer 语句回写**（loop/switch/try/Phi）。
@@ -652,7 +652,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 
 2026-12-14 重排（按“能不能被别人用上”排序）：
 
-1. **恢复 M2 的 TS 门面**（`src/native/`、平台包、native 单测、API 基线）。这是 M3 与 HomeGraph 切换的唯一硬阻塞；源码需重做或从旧工作区找回，不能依赖被 gitignore 的 `lib/`、`out/` 产物。
+1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
 2. **napi 批量 / 列式 ABI**（3.5）：模型枚举目前仍是逐 handle 往返；PTA 报告是唯一“一次调用一个 buffer”的先例，按它扩展场景/模型快照。
 3. **M1 收口**：A7 注释/JSDoc、A9 模型编辑（`remove_*`/compact）、A11 统计接入 `Scene` 并导出。
 4. **A10 语句级源码回写**：补 loop/switch/try/Phi；当前只有声明层与 if/else。

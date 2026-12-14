@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
+import { buildSceneFromNative, nativeCoreEnabled } from './native/scene-proxy';
 import { ModelUtils } from './core/common/ModelUtils';
 import { TypeInference } from './core/common/TypeInference';
 import { VisibleValue } from './core/common/VisibleValue';
@@ -134,6 +135,7 @@ export class Scene {
      * 这是推断期零排序遍历的事实源（见 {@link inferTypes}）。注意 FileSigID 本身的前序 intern 序不具拓扑性质（多入口/菱形场景依赖方可能晚于被依赖方 intern），不可用于排序。
      */
     private builtFileOrder: number[] = [];
+    private nativeScene?: { inferTypes(times?: number): void; dumpFileToIr(id: number): string; readonly fileCount: number };
 
     // --- Canonicalizers moved to SignatureCanonicalizerRegistry (global singleton) ---
 
@@ -285,6 +287,10 @@ export class Scene {
      ```
      */
     public buildSceneFromProjectDir(sceneConfig: SceneConfig): void {
+        if (nativeCoreEnabled()) {
+            this.buildSceneFromNativeCore(sceneConfig);
+            return;
+        }
         this.config(sceneConfig);
         this.stageStatistics?.start();
         this.stageStatistics?.startStage(StageName.Builder);
@@ -295,6 +301,17 @@ export class Scene {
         this.stageStatistics?.endStage(StageName.Builder);
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
+    }
+
+    private buildSceneFromNativeCore(sceneConfig: SceneConfig): void {
+        this.sceneConfig = sceneConfig;
+        this.options = sceneConfig.getOptions();
+        this.projectName = sceneConfig.getTargetProjectName();
+        this.realProjectDir = fs.realpathSync(sceneConfig.getTargetProjectDirectory());
+        this.includeDirs = sceneConfig.getIncludeDirs();
+        this.ccjsonPath = sceneConfig.getCcjsonPath();
+        this.cppAstPath = sceneConfig.getCppAstPath();
+        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir);
     }
 
     public buildSceneFromFiles(sceneConfig: SceneConfig): void {
@@ -933,6 +950,10 @@ export class Scene {
             return;
         } else if (times > 5) {
             times = 5;
+        }
+        if (this.nativeScene !== undefined) {
+            this.nativeScene.inferTypes(times);
+            return;
         }
         while (times > 0) {
             this.stageStatistics?.startStage(StageName.InferTypes);
