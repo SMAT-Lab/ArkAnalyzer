@@ -134,3 +134,16 @@ npx vitest run --exclude tests/unit/cppCore
 因此「JSON hydrate」路线存在两个**结构性上限**：位置（`FullPosition`）与元数据（comments/JSDoc）不在
 `JsonPrinter` 的 DTO 里，靠同一份 JSON 无法恢复。后续要么为 M3 增加独立的 position/metadata 传输通道
 （会打破当前“与 TS JsonPrinter 逐字节一致”的门禁），要么把这些用例列入 `on` 的已知豁免并保留 TS 回退。
+
+## 剩余失败根因（2026-12-15 第二轮探针）
+
+| 用例 | 证据 | 根因 |
+|---|---|---|
+| `pta/Export`（4） | `test1` 的 native IR 为 `instanceinvoke lo.<@%unk/%unk: %unk.foo()>`，TS 为 `@ExportNew/exp.ts: ExpTest.foo()` | 默认导入的**实例**导出（`export default p`，`p = new ExpTest()`）未被解析成类类型 |
+| `taskpool`（3） | `pointTo.count()` 断言失败 | 同一类跨文件/`.d.ts` 导入类型未解析导致的 PTA 目标缺失 |
+| `DummyMain`（3） | 生命周期 invoke 顺序/内容不一致 | 静态生命周期方法的类/方法可见性来自同一解析链 |
+| `Cfg` case2 / `ReachingDefinition` case1 | `stmt.getOperandOriginalPosition(0)` 为 undefined | `JsonPrinter` 不携带 **operand 级位置**，Rust 模型也没有该字段（`operand_original_positions`），JSON 通道无法恢复 |
+| `ArkFileTest` unhandled | native 容错解析成功，`unhandled_file_paths` 为空 | Rust 解析器接受该语法错误文件，与 TS 行为不同 |
+
+下一步优先「默认导入实例类型」：在 Rust 侧为 `import et from './exp'` 解析目标文件的 `ExportRef::Local`，
+再取其 `new X()` 的类类型，写入导入 local 的类型；这应同时改善 pta/Export、taskpool、DummyMain。
