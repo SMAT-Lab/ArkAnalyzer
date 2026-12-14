@@ -877,3 +877,16 @@ for _ in 0..3 {
 （字段/GlobalRef 或复制同文件字段/外层 local 的类型），而不是新建一个 type 0 的 local。
 本轮已让「声明被重复访问」不再额外建 local（`variable_def_flag` 命中已有名字即复用），
 但跨方法绑定的解析尚未实现，`RegExp.test` 仍为 `%unk`。
+
+### 文件级跨方法 local 同步（已尝试，回退）
+
+按上一节结论实现「同文件内按名字同步 local 类型」（含递归收集 invoke 的 base、字段访问等操作数），
+并额外在推断尾部再跑一次同步 + invoke 解析。实测：
+
+- 同步确实命中了 `isAcceptable` 里的 `numberRegexp`/`lettersRegexp`，但写入的类型是
+  **`unknown`（1073744820）** 而非临时类 `RegExp`；
+- 说明同步发生时，`%dflt` 里带类型的那个 local 已被写成 `unknown`，临时类 `RegExp` 是更晚才出现的；
+- 因此 `save`/`viewtree`/`pta`/`cfg` 仍停在基线（32/29、164/122、135/131、5/5），`.test` 仍为 `%unk`。
+
+结论：局部变量类型的**写回顺序**本身有问题（先写 unknown，后写真实类型），需要先让
+「声明处的常量/字面量类型」在第一次赋值时就写入 local，再做跨方法同步；否则同步只会搬运 `unknown`。
