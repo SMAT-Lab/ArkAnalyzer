@@ -66,6 +66,11 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第十步已落地：`deserializeType` 支持 `FunctionType`（方法签名 + 泛型经 registry intern）。强制 `on` 复测：
+**48 文件 / 307 用例失败**（此前 52 / 311，通过 1292），场景回退（fallback）原因分布：
+`isUnclear` 61、`GenericType` 27、`PtrCallExpr` 13、`UnhandledStmt` 11、`CaughtExceptionRef` 6、
+`LexicalEnvType` 6、native panic `break outside loop/switch` 5。下一轮按此顺序补齐。
+
 第九步已落地（接入 native 场景）：`scene-proxy.buildFile` 在构建项目文件后调用
 `getFileJson(fileId)`，把文件 DTO 里的方法 body 按 `类名#方法名#参数个数` 匹配到已镜像的方法，
 仅当 `getBody()` 为空的注入（`hydrateMethodBody`）。native 测试断言镜像场景中存在带语句的 body，

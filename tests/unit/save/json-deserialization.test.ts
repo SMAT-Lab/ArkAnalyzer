@@ -16,7 +16,7 @@
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import '../../../src';
-import { ArrayType, ClassType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
+import { ArrayType, ClassType, FunctionType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
 import {
     JsonDeserializeError,
     deserializeClassSignature,
@@ -74,6 +74,13 @@ describe('JSON type deserialization', () => {
 
         const unclearType = new UnclearReferenceType('Foo', [NumberType.getInstance()]);
         expect(roundTrip(unclearType)).toEqual(serializeType(unclearType));
+
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const fileId = registry.fileSigCanonicalizer.getOrCreateId(new FileSignature('jsonRoundTrip', 'f.ts'));
+        const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature('Fn', fileId));
+        const methodSignature = new MethodSignature(classId, new MethodSubSignature('call', [], NumberType.getInstanceID()));
+        const functionType = new FunctionType(methodSignature);
+        expect(roundTrip(functionType)).toEqual(serializeType(functionType));
     });
 
     it('round-trips a body with locals, assignments and a void return', () => {
@@ -246,6 +253,6 @@ describe('JSON type deserialization', () => {
     });
 
     it('rejects unsupported type kinds', () => {
-        expect(() => deserializeType({ _: 'FunctionType', kind: 'FunctionType', text: '(x: number) => void' } as never)).toThrow(JsonDeserializeError);
+        expect(() => deserializeType({ _: 'TupleType', kind: 'TupleType', text: '[number, string]' } as never)).toThrow(JsonDeserializeError);
     });
 });

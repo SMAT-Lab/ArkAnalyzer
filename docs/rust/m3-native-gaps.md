@@ -21,7 +21,10 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-14 复查（body hydrate 落地后）：**52 文件 / 311 用例失败**（此前 63 文件 / 657）。
+> 2026-12-14 复查（支持 FunctionType 之后）：**48 文件 / 307 用例失败**（此前 52 文件 / 311）。
+> 场景回退原因已分类记录（见 m3-ir-json-feasibility），按 `isUnclear`/`GenericType`/`PtrCallExpr` 顺序补齐。
+
+> 更早复查（body hydrate 落地后）：52 文件 / 311 用例失败（此前 63 文件 / 657）。
 > `getBody()` 不再为空：scene-proxy 通过 `getFileJson` + `hydrateMethodBody` 把 native JSON 注入镜像方法，
 > 与 IR JSON 一致性、DTO 反序列化共同生效。
 

@@ -19,6 +19,7 @@ import {
     BigIntType,
     ClassType,
     BooleanType,
+    FunctionType,
     getExistingID,
     internChild,
     NeverType,
@@ -128,6 +129,11 @@ export function deserializeType(dto: TypeDto): Type {
             const classSignature = deserializeClassSignature(dto.signature);
             const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
             return resolveChild(ClassType.getOrCreate(classSignature, genericIds));
+        }
+        case 'FunctionType': {
+            const methodSignature = deserializeMethodSignature(dto.signature);
+            const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
+            return resolveChild(FunctionType.getOrCreate(methodSignature, genericIds));
         }
         case 'UnclearReferenceType': {
             const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
