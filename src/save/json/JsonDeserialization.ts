@@ -387,5 +387,29 @@ export function hydrateMethodBody(method: import('../../core/model/ArkMethod').A
     const body = deserializeMethodBody(dto);
     method.setBody(body);
     body.getCfg().setDeclaringMethod(method);
+    normalizeConstructorInvokes(method);
     return body;
+}
+
+function normalizeConstructorInvokes(method: import('../../core/model/ArkMethod').ArkMethod): void {
+    const arkFile = method.getDeclaringArkFile();
+    if (arkFile === undefined) {
+        return;
+    }
+    for (const stmt of method.getBody()?.getCfg().getStmts() ?? []) {
+        const invoke = stmt.getInvokeExpr?.();
+        if (invoke === undefined) {
+            continue;
+        }
+        const signature = invoke.getMethodSignature();
+        const sub = signature.getMethodSubSignature();
+        if (sub.getMethodName() !== 'constructor' || sub.getReturnType().toString() !== 'unknown') {
+            continue;
+        }
+        const declaringClass = arkFile.getClassWithName(signature.getDeclaringClassSignature().getClassName());
+        const constructor = declaringClass?.getMethodWithName('constructor');
+        if (constructor !== undefined && constructor !== null) {
+            invoke.setMethodSignature(constructor.getSignature());
+        }
+    }
 }

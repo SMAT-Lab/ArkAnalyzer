@@ -319,11 +319,12 @@ export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles():
                 if (method === undefined) {
                     continue;
                 }
-                if (method.getSignature().isUnclear() === false) {
+                const refreshedSignature = deserializeMethodSignature(methodDto.signature);
+                if (method.getSignature().equals(refreshedSignature)) {
                     continue;
                 }
                 used.add(key);
-                method.setImplementationSignature(deserializeMethodSignature(methodDto.signature));
+                method.setImplementationSignature(refreshedSignature);
                 arkClass.addMethod(method);
                 refreshed += 1;
             }

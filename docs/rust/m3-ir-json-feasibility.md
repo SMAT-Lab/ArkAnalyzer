@@ -230,3 +230,19 @@ native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceView
 强制 `on` 维持 **17 文件 / 50 失败（1634 通过）**；`rta.test.ts` 仍 15 失败——探针显示
 `CHA makeSound edges = 1` 但边目标的方法为空（blank node），即调用图对 `Animal.sound` 的节点签名与
 scene 中的方法签名仍不相等，下一步需对齐 `CallGraph` 节点键与镜像方法签名。
+
+## 构造调用签名归一化（已落地）
+
+`RTA/CHA` 的 blank node 根因：body 里的 `Dog.constructor()` invoke 签名返回类型是 `unknown`，而类上
+constructor 方法签名返回 `Dog`，两者 `equals=false`，`scene.getMethod(invokeSig)` 与
+`CallGraph.getCallGraphNodeByMethod` 都只能建虚拟节点。
+
+修复：
+
+1. `hydrateMethodBody` 之后执行 `normalizeConstructorInvokes`：对返回类型为 `unknown` 的
+   `constructor` invoke，按声明类查 `getMethodWithName('constructor')` 并用其 canonical 签名
+   `setMethodSignature` 替换；
+2. `refreshMirrorSignatures` 的 gate 从 `isUnclear()` 改为「签名与 DTO 签名 `equals` 不成立」，
+   覆盖返回类型差异（此前 ctor 未被刷新）。
+
+`rta.test.ts`：15 失败 → **13 失败 / 6 通过**；强制 `on` 维持 **17 文件 / 50 失败（1634 通过）**。
