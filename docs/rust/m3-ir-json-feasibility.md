@@ -66,6 +66,11 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第二步已落地：`deserializeMethodBody(dto)` 从 `MethodBodyDto` 重建 `ArkBody`（locals + `Cfg`/`BasicBlock`，
+支持 `AssignStmt`（Local/Constant）与 `ReturnVoidStmt`），并有「构造 → 序列化 → 反序列化 → 再序列化」全等单测。
+注意：直接 import 深层模块会触发 `Stmt`/`Cfg`/`ArkBody` 的循环依赖，消费方应先 import 根 `src/index`
+（测试已按此顺序编写）。
+
 第一步已落地：`src/save/json/JsonDeserialization.ts` 的 `deserializeType(dto)` 通过
 `getExistingID`/`internChild` 与各 `getOrCreate` 工厂构造 canonical 类型；已覆盖
 primitive/array/union/unclear/generic 中的前四类，并有 round-trip 单测

@@ -32,7 +32,14 @@ import {
     UnknownType,
     VoidType,
 } from '../../core/base/Type';
-import { TypeDto } from './JsonDto';
+import { ArkAssignStmt, ArkReturnVoidStmt, Stmt } from '../../core/base/Stmt';
+import { Constant } from '../../core/base/Constant';
+import { Local } from '../../core/base/Local';
+import { Value } from '../../core/base/Value';
+import { BasicBlock } from '../../core/graph/BasicBlock';
+import { Cfg } from '../../core/graph/Cfg';
+import { MethodBodyDto, StmtDto, TypeDto, ValueDto } from './JsonDto';
+import { ArkBody } from '../../core/model/ArkBody';
 
 export class JsonDeserializeError extends Error {
     constructor(message: string) {
@@ -82,4 +89,76 @@ export function deserializeType(dto: TypeDto): Type {
         default:
             throw new JsonDeserializeError(`unsupported type dto ${dto._ ?? dto.kind}`);
     }
+}
+
+function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
+    switch (dto._) {
+        case 'Local': {
+            const existing = locals.get(dto.name);
+            if (existing !== undefined) {
+                return existing;
+            }
+            const local = new Local(dto.name, internType(deserializeType(dto.type)));
+            locals.set(dto.name, local);
+            return local;
+        }
+        case 'Constant':
+            return new Constant(dto.value, internType(deserializeType(dto.type)));
+        default:
+            throw new JsonDeserializeError(`unsupported value dto ${dto._ ?? dto.kind}`);
+    }
+}
+
+function deserializeStmt(dto: StmtDto, locals: Map<string, Local>): Stmt {
+    switch (dto._) {
+        case 'AssignStmt':
+            return new ArkAssignStmt(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals));
+        case 'ReturnVoidStmt':
+            return new ArkReturnVoidStmt();
+        default:
+            throw new JsonDeserializeError(`unsupported stmt dto ${dto._ ?? dto.kind}`);
+    }
+}
+
+export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
+    const locals = new Map<string, Local>();
+    for (const localDto of dto.locals) {
+        locals.set(localDto.name, new Local(localDto.name, internType(deserializeType(localDto.type))));
+    }
+    const cfg = new Cfg();
+    const blocks = new Map<number, BasicBlock>();
+    for (const blockDto of dto.cfg.blocks) {
+        const block = new BasicBlock(blockDto.id);
+        for (const stmtDto of blockDto.stmts) {
+            block.addStmt(deserializeStmt(stmtDto, locals));
+        }
+        cfg.addBlock(block);
+        blocks.set(blockDto.id, block);
+    }
+    for (const blockDto of dto.cfg.blocks) {
+        const block = blocks.get(blockDto.id);
+        if (block === undefined) {
+            continue;
+        }
+        for (const successor of blockDto.successors) {
+            const target = blocks.get(successor);
+            if (target !== undefined) {
+                block.addSuccessorBlock(target);
+            }
+        }
+        for (const predecessor of blockDto.predecessors) {
+            const target = blocks.get(predecessor);
+            if (target !== undefined) {
+                block.addPredecessorBlock(target);
+            }
+        }
+    }
+    const firstBlock = dto.cfg.blocks.find(block => block.stmts.length > 0);
+    if (firstBlock !== undefined) {
+        const starting = blocks.get(firstBlock.id)?.getStmts()[0];
+        if (starting !== undefined) {
+            cfg.setStartingStmt(starting);
+        }
+    }
+    return new ArkBody(new Set(locals.values()), cfg);
 }

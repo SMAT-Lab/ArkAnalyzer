@@ -14,9 +14,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import '../../../src';
 import { ArrayType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
-import { JsonDeserializeError, deserializeType } from '../../../src/save/json/JsonDeserialization';
-import { serializeType } from '../../../src/save/json/JsonSerialization';
+import { JsonDeserializeError, deserializeMethodBody, deserializeType } from '../../../src/save/json/JsonDeserialization';
+import { serializeMethodBody, serializeType } from '../../../src/save/json/JsonSerialization';
+import { ArkBody } from '../../../src/core/model/ArkBody';
+import { ArkAssignStmt, ArkReturnVoidStmt } from '../../../src/core/base/Stmt';
+import { Constant } from '../../../src/core/base/Constant';
+import { Local } from '../../../src/core/base/Local';
+import { BasicBlock } from '../../../src/core/graph/BasicBlock';
+import { Cfg } from '../../../src/core/graph/Cfg';
 
 function roundTrip(type: import('../../../src/core/base/Type').Type): unknown {
     return serializeType(deserializeType(serializeType(type)));
@@ -35,6 +42,26 @@ describe('JSON type deserialization', () => {
 
         const unclearType = new UnclearReferenceType('Foo', [NumberType.getInstance()]);
         expect(roundTrip(unclearType)).toEqual(serializeType(unclearType));
+    });
+
+    it('round-trips a body with locals, assignments and a void return', () => {
+        const x = new Local('x', NumberType.getInstance());
+        const y = new Local('y', NumberType.getInstance());
+        const block = new BasicBlock(0);
+        block.addStmt(new ArkAssignStmt(x, new Constant('1', NumberType.getInstance())));
+        block.addStmt(new ArkAssignStmt(y, x));
+        block.addStmt(new ArkReturnVoidStmt());
+        const cfg = new Cfg();
+        cfg.addBlock(block);
+        cfg.setStartingStmt(block.getStmts()[0]);
+        const body = new ArkBody(new Set([x, y]), cfg);
+
+        const first = serializeMethodBody(body);
+        const restored = deserializeMethodBody(first);
+        const second = serializeMethodBody(restored);
+        expect(second).toEqual(first);
+        expect(restored.getLocals().size).toBe(2);
+        expect(restored.getCfg().getBlocks().size).toBe(1);
     });
 
     it('rejects unsupported type kinds', () => {
