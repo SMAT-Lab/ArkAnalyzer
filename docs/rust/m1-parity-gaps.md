@@ -800,3 +800,29 @@ for _ in 0..3 {
 
 仍未解决：`numberRegexp`（正则**字面量**）的接收者类型最终是临时类且 `find_member_across_named_classes`
 返回的签名带临时声明类，导致 `RegExp.test` 仍打印 `%unk`；`Array.length`/`Number.MAX_VALUE` 同类。
+
+### 进一步定位：SDK 成员调用失败在「字段接收者」
+
+上一节的探针只看了 `Local` 接收者；本轮补充发现：
+
+- `numberRegexp.test(s)` 的接收者不是 local，而是**模块级常量的静态字段**（`%dflt.[static]numberRegexp`）；
+- 该字段签名在推断结束时 type 仍为 0/unclear，因此 `value_type_id` 取到 0，
+  `resolve_instance_invokes` 的候选过滤（`is_unclear(base_type)`）直接跳过；
+- 同理 `Array.length`、`Number.MAX_VALUE` 是实例/静态字段访问，与 invoke 共享同一根因。
+
+尝试「把赋值源类型写回字段签名」（对静态/实例字段都生效）：
+
+| 资源 | 前 | 后 |
+|---|---|---|
+| `viewtree` | 164/122 | **156/114**（−8） |
+| `arkIRTransformer` | 62/63 | **61/62**（−1） |
+| `save` | 32/29 | 34/31（+2） |
+| `inferType` | 92/88 | 94/90（+2） |
+| `exports` | 22/17 | 23/18（+1） |
+
+净差异减少但出现三个资源回退；限制为「仅默认类静态字段」后所有收益消失（viewtree 回到 164/122）。
+结论：需要按 TS `FieldInference` 的口径实现——只在字段**无显式类型**且赋值为字面量/new 时推断，
+并区分实例/静态与初始化时机；无差别传播会改变类字段类型进而影响条件回写与导出分类。
+
+本轮未提交代码改动（三条路径均未达到净正向且无回归），仅记录结论与数据，供下一轮实现
+`FieldInference` 时对照。
