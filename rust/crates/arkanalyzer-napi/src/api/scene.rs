@@ -380,6 +380,12 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids)))
     }
 
+    #[napi(js_name = "getModuleSnapshot")]
+    pub fn get_module_snapshot(&self, module_id: i32, include_sdk: Option<bool>) -> napi::Result<Option<String>> {
+        let include_sdk = include_sdk.unwrap_or(false);
+        with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_module_snapshot(scene, module_id, include_sdk)))
+    }
+
     #[napi(js_name = "getFileSnapshot")]
     pub fn get_file_snapshot(&self, file_id: i32) -> napi::Result<Option<String>> {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_file_snapshot(scene, file_id)))

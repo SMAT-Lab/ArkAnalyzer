@@ -1,0 +1,53 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import * as path from 'path';
+import { describe, expect, it } from 'vitest';
+import { createNativeScene, loadNativeAddon, NativeLoadError } from '../../../src/native';
+
+const modulesProject = path.resolve(__dirname, '..', '..', '..', 'rust', 'crates', 'arkanalyzer-core', 'tests', 'fixtures', 'modules', 'project');
+
+function nativeAvailable(): boolean {
+    try {
+        loadNativeAddon();
+        return true;
+    } catch (error) {
+        if (error instanceof NativeLoadError) {
+            return false;
+        }
+        throw error;
+    }
+}
+
+describe('native facade: module snapshots', () => {
+    const available = nativeAvailable();
+
+    it.skipIf(!available)('returns a snapshot for every module and rejects unknown ids', () => {
+        const facade = createNativeScene();
+        facade.buildByModule(modulesProject);
+        const modules = facade.modules();
+        expect(modules.length).toBeGreaterThan(0);
+        for (const module of modules) {
+            const snapshot = facade.moduleSnapshot(module.id);
+            expect(snapshot).not.toBeNull();
+            expect(snapshot!.counts.files).toBe(module.fileCount);
+            for (const fileId of snapshot!.files.id) {
+                expect(snapshot!.files.id).toContain(fileId);
+            }
+        }
+        expect(facade.moduleSnapshot(999999)).toBeNull();
+        expect(facade.moduleSnapshot(-1)).toBeNull();
+    });
+});

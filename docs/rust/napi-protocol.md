@@ -22,6 +22,8 @@
   与 `getSceneSnapshot` 内容等价。格式：`ARKB` 魔数 + 1 字节版本（当前 1）+ 自描述递归编码
   （null/bool/i64/f64/string/array/object，长度前缀 u32，整数/浮点小端）；可用于跨进程/落盘传输，
   Rust 侧 `save::binary::decode` 可还原为 JSON 值。
+- 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局
+  （等价于 `getSceneSnapshot` 传入模块的 file ids），未知模块返回 `null`。
 - 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的
   单文件切片（classes/methods/fields/imports/exports 均限定在该文件），不存在时返回 `null`；
   适合增量消费与按文件缓存。
