@@ -297,6 +297,7 @@ export interface NativeScene {
     buildSceneByModule(project: string, ohosSdkHome?: string | null, disposeModules?: boolean | null): ModuleBuildStatsDto[];
     buildCallGraph(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
     buildCallGraphDot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
+    getCallGraphSnapshot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null, includeSdk?: boolean | null): string;
     pointerAnalysis(
         methodId?: number | null,
         k?: number | null,

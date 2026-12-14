@@ -35,6 +35,25 @@ function nativeAvailable(): boolean {
 describe('native facade: batch, analysis and editing entries', () => {
     const available = nativeAvailable();
 
+    it.skipIf(!available)('returns a columnar call graph snapshot whose edges reference its nodes', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const snapshot = facade.callGraphSnapshot('cha', true, [], false);
+        expect(snapshot.nodes.id.length).toBeGreaterThan(0);
+        expect(snapshot.nodes.signature.length).toBe(snapshot.nodes.id.length);
+        expect(snapshot.nodes.name.length).toBe(snapshot.nodes.id.length);
+        expect(snapshot.edges.caller.length).toBe(snapshot.edges.callee.length);
+        expect(snapshot.counts.nodes).toBe(snapshot.nodes.id.length);
+        expect(snapshot.counts.edges).toBe(snapshot.edges.caller.length);
+        const ids = new Set(snapshot.nodes.id);
+        for (const caller of snapshot.edges.caller) {
+            expect(ids.has(caller)).toBe(true);
+        }
+        for (const callee of snapshot.edges.callee) {
+            expect(ids.has(callee)).toBe(true);
+        }
+    });
+
     it.skipIf(!available)('returns a columnar snapshot with aligned columns', () => {
         const facade = createNativeScene();
         facade.build(projectDir);

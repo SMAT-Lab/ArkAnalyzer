@@ -327,6 +327,15 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(build_graph(scene, algorithm, whole_project, entries)?.dump_json()))
     }
 
+    #[napi(js_name = "getCallGraphSnapshot")]
+    pub fn get_call_graph_snapshot(&self, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>, include_sdk: Option<bool>) -> napi::Result<String> {
+        let include_sdk = include_sdk.unwrap_or(false);
+        with_scene_ref(&self.inner, |scene| {
+            let graph = build_graph(scene, algorithm, whole_project, entries)?;
+            Ok(arkanalyzer::dump_call_graph_snapshot(scene, &graph, include_sdk))
+        })
+    }
+
     #[napi(js_name = "buildCallGraphDot")]
     pub fn build_call_graph_dot(&self, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| Ok(build_graph(scene, algorithm, whole_project, entries)?.dump_dot()))

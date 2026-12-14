@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 
+use crate::graph::call_graph::CallGraph;
 use crate::model::ark_class::ArkClass;
 use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
@@ -193,4 +194,83 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
         },
     });
     snapshot.to_string()
+}
+
+fn call_graph_node_details(scene: &Scene, sig_id: i32) -> (String, String, String, bool) {
+    let reg = &scene.registry;
+    let Some(method) = reg.method_sig_canonicalizer.get_model(sig_id.max(0) as usize) else {
+        return (String::new(), String::new(), String::new(), false);
+    };
+    let name = method.get_name(reg);
+    let class_id = method.get_declaring_class_id();
+    let Some(class) = reg.class_sig_canonicalizer.get_model(class_id.max(0) as usize) else {
+        return (name, String::new(), String::new(), false);
+    };
+    let class_name = class.get_name(reg);
+    let file = reg.file_sig_canonicalizer.get_model(class.declaring_file_id.max(0) as usize);
+    let file_name = file.map(|file| file.get_name(reg)).unwrap_or_default();
+    let is_project = file.map(|file| file.project_file).unwrap_or(false);
+    (name, class_name, file_name, is_project)
+}
+
+/// Serialises a call graph as columnar arrays, optionally hiding SDK nodes.
+///
+/// Consumers can join `nodes.id` with `edges.caller`/`edges.callee` without
+/// re-walking the model; counts are precomputed for quick sanity checks.
+pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: bool) -> String {
+    let mut node_columns: [Vec<Value>; 8] = Default::default();
+    let mut included: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    for node in graph.get_nodes().values() {
+        if !include_sdk && node.is_sdk {
+            continue;
+        }
+        included.insert(node.sig_id);
+        let (name, class_name, file_name, is_project) = call_graph_node_details(scene, node.sig_id);
+        node_columns[0].push(json!(node.sig_id));
+        node_columns[1].push(json!(node.signature));
+        node_columns[2].push(json!(node.kind.as_str()));
+        node_columns[3].push(json!(node.is_sdk));
+        node_columns[4].push(json!(name));
+        node_columns[5].push(json!(class_name));
+        node_columns[6].push(json!(file_name));
+        node_columns[7].push(json!(is_project));
+    }
+    let mut edge_columns: [Vec<Value>; 4] = Default::default();
+    for site in graph.get_call_sites() {
+        if !included.contains(&site.caller) || !included.contains(&site.callee) {
+            continue;
+        }
+        edge_columns[0].push(json!(site.caller));
+        edge_columns[1].push(json!(site.callee));
+        edge_columns[2].push(json!(site.stmt));
+        edge_columns[3].push(json!(site.kind.as_str()));
+    }
+    let entry_count = graph.entries().len();
+    let project_nodes = node_columns[7].iter().filter(|value| value.as_bool().unwrap_or(false)).count();
+    let json_value = json!({
+        "nodes": {
+            "id": node_columns[0],
+            "signature": node_columns[1],
+            "kind": node_columns[2],
+            "is_sdk": node_columns[3],
+            "name": node_columns[4],
+            "class": node_columns[5],
+            "file": node_columns[6],
+            "is_project": node_columns[7],
+        },
+        "edges": {
+            "caller": edge_columns[0],
+            "callee": edge_columns[1],
+            "stmt": edge_columns[2],
+            "kind": edge_columns[3],
+        },
+        "counts": {
+            "nodes": node_columns[0].len(),
+            "edges": edge_columns[0].len(),
+            "entries": entry_count,
+            "sdk_nodes": graph.sdk_node_count(),
+            "project_nodes": project_nodes,
+        },
+    });
+    json_value.to_string()
 }

@@ -6,7 +6,10 @@
 - 所有 napi 入口返回 `napi::Result`；Rust panic 不得跨 FFI。
 - 同步 API 保持现有 TS 签名；异步 API 另行增加。
 - 调用图（附加能力，不改变 ABI 版本）：`NativeScene.buildCallGraph(algorithm?, wholeProject?, entries?)`
-  返回 `dump_json()` 字符串（`{ entries, nodes, edges }`）；`buildCallGraphDot(...)` 返回 DOT。
+  返回 `dump_json()` 字符串（`{ entries, nodes, edges }`）；`buildCallGraphDot(...)` 返回 DOT；
+  `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
+  （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
+  `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
   `algorithm` 取 `cha` / `rta`，默认 `rta`；未知算法返回 `ARK_E_CONFIG`。
 - 输出与模块（附加能力，不改变 ABI 版本）：
   - `dumpFileToSource(id)` / `dumpProjectSource()`：源码回写文本。
