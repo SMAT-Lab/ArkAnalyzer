@@ -117,6 +117,17 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(typeof report.nodes).toBe('number');
     });
 
+    it.skipIf(!available)('returns a binary scene snapshot with the documented header', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const bytes = facade.sceneSnapshotBinary(false);
+        expect(bytes.length).toBeGreaterThan(8);
+        expect(Array.from(bytes.slice(0, 4))).toEqual([65, 82, 75, 66]);
+        expect(bytes[4]).toBe(1);
+        const jsonSnapshot = facade.sceneSnapshot(false);
+        expect(jsonSnapshot.counts.files).toBeGreaterThan(0);
+    });
+
     it.skipIf(!available)('returns a file snapshot that partitions the scene', () => {
         const facade = createNativeScene();
         facade.build(projectDir);

@@ -35,7 +35,7 @@ fn is_project_file(scene: &Scene, file_id: i32) -> bool {
 ///
 /// `include_sdk` extends the snapshot to SDK declarations; otherwise only
 /// project files, classes, methods and fields are emitted.
-pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
+pub fn scene_snapshot_value(scene: &Scene, include_sdk: bool) -> Value {
     let reg = &scene.registry;
     let files: Vec<ArkFile> = if include_sdk {
         (0..reg.file_sig_canonicalizer.size()).filter_map(|id| reg.file_sig_canonicalizer.get_model(id).cloned()).collect()
@@ -52,6 +52,10 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
 
 /// Serialises a single file (its classes, methods, fields, imports and exports)
 /// as the same columnar layout as [`dump_scene_snapshot`].
+pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
+    scene_snapshot_value(scene, include_sdk).to_string()
+}
+
 pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
     let reg = &scene.registry;
     let file = reg.file_sig_canonicalizer.get_model(file_sig_id.max(0) as usize)?.clone();
@@ -59,10 +63,10 @@ pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
         .filter_map(|id| reg.class_sig_canonicalizer.get_model(id).cloned())
         .filter(|class| class.declaring_file_id == file_sig_id)
         .collect();
-    Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file))
+    Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file).to_string())
 }
 
-fn snapshot_from_entities(scene: &Scene, files: &[ArkFile], classes: &[ArkClass], include_sdk: bool) -> String {
+fn snapshot_from_entities(scene: &Scene, files: &[ArkFile], classes: &[ArkClass], include_sdk: bool) -> Value {
     let reg = &scene.registry;
     let methods: Vec<ArkMethod> = classes.iter().flat_map(|class| class.get_methods(reg, true)).collect();
     let fields: Vec<ArkField> = classes.iter().flat_map(|class| class.get_fields(reg)).collect();
@@ -211,7 +215,12 @@ fn snapshot_from_entities(scene: &Scene, files: &[ArkFile], classes: &[ArkClass]
             "clauseType": export_columns[4],
         },
     });
-    snapshot.to_string()
+    snapshot
+}
+
+/// Serialises the scene snapshot with the self-describing binary encoding.
+pub fn dump_scene_snapshot_binary(scene: &Scene, include_sdk: bool) -> Vec<u8> {
+    crate::save::binary::encode(&scene_snapshot_value(scene, include_sdk))
 }
 
 fn call_graph_node_details(scene: &Scene, sig_id: i32) -> (String, String, String, bool) {

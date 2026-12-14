@@ -351,6 +351,13 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(diagnostics_dto(scene)))
     }
 
+    #[napi(js_name = "getSceneSnapshotBinary")]
+    pub fn get_scene_snapshot_binary(&self, include_sdk: Option<bool>) -> napi::Result<napi::bindgen_prelude::Buffer> {
+        with_scene_ref(&self.inner, |scene| {
+            Ok(napi::bindgen_prelude::Buffer::from(arkanalyzer::dump_scene_snapshot_binary(scene, include_sdk.unwrap_or(false))))
+        })
+    }
+
     #[napi(js_name = "getSceneSnapshot")]
     pub fn get_scene_snapshot(&self, include_sdk: Option<bool>) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot(scene, include_sdk.unwrap_or(false))))

@@ -1,3 +1,4 @@
+pub mod binary;
 pub mod graph_printer;
 pub mod json;
 pub mod snapshot;

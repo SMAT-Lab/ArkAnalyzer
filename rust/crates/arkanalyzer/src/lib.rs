@@ -49,7 +49,7 @@ pub use api::ir::{IrArena, Stmt, StmtKind, ValueData};
 pub use api::model::{ArkBody, ArkClass, ArkField, ArkFile, ArkMethod, ArkNamespace};
 pub use api::save::{
     DumpFormat, dump_call_graph_snapshot, dump_file, dump_file_dep_graph_dot, dump_file_snapshot, dump_file_to_source, dump_module_dep_graph_dot, dump_project, dump_project_source, dump_pta_snapshot,
-    dump_scene_snapshot, dump_view_tree_to_dot, dump_view_tree_to_json,
+    dump_scene_snapshot, dump_scene_snapshot_binary, dump_view_tree_to_dot, dump_view_tree_to_json,
 };
 pub use api::scene::{
     ModuleBuildOptions, ModuleBuildStats, Scene, dump_project_dot, dump_project_text, file_count, load_scene_config, project_file_names, statistics_report, try_build_scene_from_project_dir,

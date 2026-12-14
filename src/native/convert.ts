@@ -188,6 +188,10 @@ export class NativeSceneFacade {
         return JSON.parse(callNative(() => this.scene.getSceneSnapshot(includeSdk))) as SceneSnapshot;
     }
 
+    public sceneSnapshotBinary(includeSdk: boolean = false): Uint8Array {
+        return callNative(() => this.scene.getSceneSnapshotBinary(includeSdk));
+    }
+
     public fileSnapshot(fileId: number): SceneSnapshot | null {
         const raw = callNative(() => this.scene.getFileSnapshot(fileId));
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);

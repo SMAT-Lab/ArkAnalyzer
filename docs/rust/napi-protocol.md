@@ -17,6 +17,10 @@
 - 失败回退：native 启用但加载/构建失败时，`Scene` 回退到纯 TS 并通过
   `process.emitWarning` 显式告警，原因可用 `scene.getNativeFallbackReason()` 读取；
   `ARKANALYZER_NATIVE_STRICT=1` 时改为直接抛错（便于测试/门禁）。
+- 二进制列式快照：`NativeScene.getSceneSnapshotBinary(includeSdk?)` 返回 `Buffer/Uint8Array`，
+  与 `getSceneSnapshot` 内容等价。格式：`ARKB` 魔数 + 1 字节版本（当前 1）+ 自描述递归编码
+  （null/bool/i64/f64/string/array/object，长度前缀 u32，整数/浮点小端）；可用于跨进程/落盘传输，
+  Rust 侧 `save::binary::decode` 可还原为 JSON 值。
 - 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的
   单文件切片（classes/methods/fields/imports/exports 均限定在该文件），不存在时返回 `null`；
   适合增量消费与按文件缓存。
