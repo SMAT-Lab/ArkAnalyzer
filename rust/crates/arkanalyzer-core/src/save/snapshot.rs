@@ -91,14 +91,22 @@ pub fn dump_scene_snapshot_filtered(scene: &Scene, include_sdk: bool, file_ids: 
     scene_snapshot_value_filtered(scene, include_sdk, files, classes).to_string()
 }
 
-pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
+pub fn file_snapshot_value(scene: &Scene, file_sig_id: i32) -> Option<Value> {
     let reg = &scene.registry;
     let file = reg.file_sig_canonicalizer.get_model(file_sig_id.max(0) as usize)?.clone();
     let classes: Vec<ArkClass> = (0..reg.class_sig_canonicalizer.size())
         .filter_map(|id| reg.class_sig_canonicalizer.get_model(id).cloned())
         .filter(|class| class.declaring_file_id == file_sig_id)
         .collect();
-    Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file).to_string())
+    Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file))
+}
+
+pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
+    file_snapshot_value(scene, file_sig_id).map(|value| value.to_string())
+}
+
+pub fn dump_file_snapshot_binary(scene: &Scene, file_sig_id: i32) -> Option<Vec<u8>> {
+    file_snapshot_value(scene, file_sig_id).map(|value| crate::save::binary::encode(&value))
 }
 
 fn snapshot_from_entities(scene: &Scene, files: &[ArkFile], classes: &[ArkClass], include_sdk: bool) -> Value {

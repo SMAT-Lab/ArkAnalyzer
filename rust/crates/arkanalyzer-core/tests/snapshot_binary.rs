@@ -1,6 +1,7 @@
 use arkanalyzer_core::config::SceneConfig;
+use arkanalyzer_core::model::ark_file::ArkFile;
 use arkanalyzer_core::save::binary;
-use arkanalyzer_core::save::snapshot::{dump_scene_snapshot, dump_scene_snapshot_binary};
+use arkanalyzer_core::save::snapshot::{dump_file_snapshot, dump_file_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary};
 use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
@@ -37,4 +38,17 @@ fn decoder_rejects_corrupted_payloads() {
     wrong_magic[0] = b'X';
     assert!(binary::decode(&wrong_magic).is_none());
     assert!(binary::decode(b"").is_none());
+}
+
+#[test]
+fn file_binary_snapshot_round_trips_to_the_file_json() {
+    let scene = build_scene();
+    let files: Vec<ArkFile> = scene.get_files();
+    let file = files.first().expect("a project file");
+    let json: Value = serde_json::from_str(&dump_file_snapshot(&scene, file.file_sig_id).expect("file json")).expect("valid");
+    let bytes = dump_file_snapshot_binary(&scene, file.file_sig_id).expect("file binary");
+    assert_eq!(&bytes[..4], b"ARKB");
+    let decoded = binary::decode(&bytes).expect("decodable file snapshot");
+    assert_eq!(decoded, json);
+    assert!(dump_file_snapshot_binary(&scene, i32::MAX).is_none());
 }

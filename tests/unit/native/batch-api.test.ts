@@ -116,6 +116,19 @@ describe('native facade: batch, analysis and editing entries', () => {
         }
     });
 
+    it.skipIf(!available)('returns an ARKB binary file snapshot', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const scene = facade.sceneSnapshot(false);
+        const fileId = scene.files.id[0] as number;
+        const bytes = facade.fileSnapshotBinary(fileId);
+        expect(bytes).not.toBeNull();
+        expect(bytes!.length).toBeGreaterThan(8);
+        expect(Array.from(bytes!.slice(0, 4))).toEqual([65, 82, 75, 66]);
+        expect(bytes![4]).toBe(1);
+        expect(facade.fileSnapshotBinary(999999)).toBeNull();
+    });
+
     it.skipIf(!available)('returns a columnar snapshot with aligned columns', () => {
         const facade = createNativeScene();
         facade.build(projectDir);
