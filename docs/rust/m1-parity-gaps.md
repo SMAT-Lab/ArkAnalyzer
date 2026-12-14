@@ -1004,10 +1004,19 @@ base 解析出 class、类上无同名字段但有同名**静态方法**时，�
 即 `executor: (resolve: (value: T|PromiseLike<T>) => void, reject: (reason?: any) => void) => void`
 被建成了「一个参数、类型是 resolve 的参数类型」的函数类型。
 
-**AST 已验证正确**：解析 `lib.es2015.promise.d.ts` 后，executor 的 FunctionTypeNode 有 2 个参数
-（resolve/reject），resolve 的类型是另一个 FunctionTypeNode（1 个参数 `value: T|PromiseLike<T>`）。
-因此问题在 **builder**：构造签名的 executor 参数在 `build_parameters`/`build_type_from_function_type`
-里拿到了 resolve 的内层函数类型，而非 executor 自身。下一步按该线索在 builder 层加最小用例定位
-（`type F = (a: (x: number) => void, b: (y: string) => void) => void` 建类型后检查参数个数）。
+**AST 已验证正确**，且最小复现进一步缩小了范围：
 
+| 场景 | 结果 |
+|---|---|
+| `ts_node2_type(node 32)`（executor 节点，`TypeBuildContext::field` 无声明类） | ✅ 2 个参数（resolve/reject） |
+| `build_ark_method_signature_from_class(node 38)`（construct-signature，显式 class） | ✅ `executor: %AM0(%AM0(PromiseLike<T>|T), %AM0(any))` |
+| 真实场景构建出的 `PromiseConstructor.construct-signature` | ❌ `executor: %AM0(PromiseLike<T>|T)` |
+
+差别在 **真实构建时的 ctx（含 declaring_class_sig_id、类泛型）与类内匿名方法注册**：嵌套函数类型的方法会被
+注册进声明类并参与匿名编号/签名规范化，executor 因此拿到了 resolve 的签名。尝试“为每个函数类型新建独立类”
+可修好参数个数，但会让全量资源大幅退化（`arkIRTransformer` 44→61、`pta` 119→148），说明 TS 确实把嵌套函数
+类型注册在声明类里，不能改类。
+
+下一步：在 `build_parameters` 处理 executor 参数时打印 `build_type_from_function_type` 的中间签名与
+`reg.route_method_signature` 前后的参数个数，确认是「参数被覆盖」还是「签名规范化命中了 resolve 的实例」。
 修正候选选择本身无差异行收益（44/45 不变），已回退以保持零风险。
