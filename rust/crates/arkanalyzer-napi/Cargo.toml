@@ -12,6 +12,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+serde_json.workspace = true
 arkanalyzer = { workspace = true }
 arkanalyzer-core = { workspace = true }
 napi = "3"

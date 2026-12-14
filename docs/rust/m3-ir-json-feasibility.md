@@ -306,3 +306,17 @@ RTA 探针显示 `getClassHierarchy(Animal)` 只返回 Animal：镜像类只记�
 但重新启用「命名空间镜像 v2」后：`core` 子集 +2（嵌套方法 `outerMethod` 解析），全量 `on` 39 → **82**；
 `pta` 子集 36 → 35。说明还需要同步修 `ArkMethod` 的嵌套/outerMethod 处理与命名空间类的注册路径，
 不能只改 `buildFile`。v2 已回退。
+
+## SDK 文件路径与全局 API（已落地）
+
+镜像的 SDK 文件此前没有 `filePath`（`isGlobalPath` 恒 false），且 `SdkUtils.loadGlobalAPI` 从未被调用，
+导致 `SdkUtils.getSdkGlobal('Array')` 等内置全局缺失（RTA 的 `Array.push`、Callback 探测都受影响）。
+
+修复：
+
+1. `buildFile` 为 SDK 文件回填路径（`file.path` 为空时用 built-in SDK 目录 + 文件名）；
+2. `sdkGlobalFolders`（含 built-in lib 目录）经 `optionsJson` 传给 native，并同步到镜像 Scene 的
+   options，满足 `isGlobalPath`；
+3. SDK 文件建好后调用 `SdkUtils.loadGlobalAPI(arkFile, registry.sdkGlobalMap)`。
+
+强制 `on`：**39 → 38 失败（1646 通过）**；`SdkUtils.getSdkGlobal('Array')` 已能命中。

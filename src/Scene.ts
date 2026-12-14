@@ -330,7 +330,10 @@ export class Scene {
         this.ccjsonPath = sceneConfig.getCcjsonPath();
         this.cppAstPath = sceneConfig.getCppAstPath();
         const sdks = sceneConfig.getSdksObj().map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName }));
-        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir, undefined, sdks);
+        const sdkGlobalFolders = [...(sceneConfig.getOptions().sdkGlobalFolders ?? []), SdkUtils.getBuiltInSdk().path];
+        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir, undefined, sdks, {
+            sdkGlobalFolders,
+        });
     }
 
     public getNativeFallbackReason(): string | undefined {

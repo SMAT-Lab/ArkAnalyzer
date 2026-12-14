@@ -276,7 +276,12 @@ export interface ModuleBuildStatsDto {
 }
 
 export interface NativeScene {
-    buildSceneFromProjectDir(project: string, ohosSdkHome?: string | null, sdks?: Array<{ name: string; path: string; moduleName?: string | null }> | null): void;
+    buildSceneFromProjectDir(
+        project: string,
+        ohosSdkHome?: string | null,
+        sdks?: Array<{ name: string; path: string; moduleName?: string | null }> | null,
+        optionsJson?: string | null,
+    ): void;
     buildSceneFromProjectDirAsync(project: string, ohosSdkHome?: string | null): Promise<void>;
     buildSceneFromConfig(configPath: string): void;
     inferTypes(times?: number): void;

@@ -1,3 +1,4 @@
+import * as path from 'path';
 /*
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -41,6 +42,7 @@ import {
     VoidType,
 } from '../core/base/Type';
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
+import { SdkUtils } from '../core/common/SdkUtils';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, hydrateMethodBody } from '../save/json/JsonDeserialization';
@@ -305,10 +307,11 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     const arkFile = new NativeArkFile(languageOf(file.language));
     arkFile.primeSourceText(callNative(() => file.getCode()));
     arkFile.setScene(scene);
-    arkFile.setFilePath(file.path);
+    arkFile.setFilePath(file.path !== '' ? file.path : path.join(SdkUtils.getBuiltInSdk().path, file.name));
     arkFile.setProjectDir(file.projectDir);
     arkFile.setProjectFile(file.isProjectFile());
-    arkFile.setFileSignature(new FileSignature(projectName, file.name));
+    const fileProject = file.path.includes(SdkUtils.getBuiltInSdk().path) ? SdkUtils.BUILT_IN_NAME : projectName;
+    arkFile.setFileSignature(new FileSignature(fileProject, file.name));
     const builtClasses = new Map<number, ArkClass>();
     for (const cls of callNative(() => file.getClassesDirectly())) {
         builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
@@ -412,14 +415,24 @@ export function buildSceneFromNative(
     projectDir: string,
     ohosSdkHome?: string,
     sdks?: Array<{ moduleName?: string; name: string; path: string }>,
+    options?: { sdkGlobalFolders?: string[] },
 ): NativeScene {
     const addon = loadNativeAddon();
     const nativeScene = new addon.NativeScene();
     const sdkInputs = sdks?.map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName ?? null }));
-    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null));
+    const optionsJson = JSON.stringify({ sdkGlobalFolders: options?.sdkGlobalFolders ?? [] });
+    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null, optionsJson));
+    const globalFolders = options?.sdkGlobalFolders ?? [];
+    const sceneOptions = scene.getOptions();
+    for (const folder of globalFolders) {
+        if (sceneOptions.sdkGlobalFolders !== undefined && !sceneOptions.sdkGlobalFolders.includes(folder)) {
+            sceneOptions.sdkGlobalFolders.push(folder);
+        }
+    }
     for (const sdkFile of callNative(() => nativeScene.getSdkFiles())) {
         const arkFile = buildFile(projectName, scene, sdkFile);
         scene.addSdkArkFile(arkFile);
+        SdkUtils.loadGlobalAPI(arkFile, SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
     }
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
 

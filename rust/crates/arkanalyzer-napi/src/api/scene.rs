@@ -118,7 +118,7 @@ impl NativeScene {
     }
 
     #[napi(js_name = "buildSceneFromProjectDir")]
-    pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>, sdks: Option<Vec<SdkInput>>) -> napi::Result<()> {
+    pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>, sdks: Option<Vec<SdkInput>>, options_json: Option<String>) -> napi::Result<()> {
         let scene = self.inner.clone();
         let flags = *self.flags.lock().map_err(|_| crate::error::lock_poisoned())?;
         let label = format!("buildSceneFromProjectDir({project})");
@@ -130,6 +130,13 @@ impl NativeScene {
                     path: sdk.path,
                     module_name: sdk.module_name.unwrap_or_default(),
                 });
+            }
+            if let Some(folders) = options_json
+                .as_deref()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+                .and_then(|value| value.get("sdkGlobalFolders").and_then(|folders| folders.as_array()).cloned())
+            {
+                config.options.sdk_global_folders = folders.iter().filter_map(|folder| folder.as_str().map(str::to_string)).collect();
             }
             flags.apply(&mut config);
             with_scene(&scene, |scene| {
