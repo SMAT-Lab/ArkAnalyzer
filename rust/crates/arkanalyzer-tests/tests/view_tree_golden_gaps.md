@@ -6,7 +6,7 @@
 
 - TypeScript：`tests/unit/ViewTree.test.ts` + `tests/unit/viewtreeCases.ts`
   （按 `scene` 分组构建场景，逐个用例比对树）
-- Rust：`rust/crates/arkanalyzer-core/tests/view_tree_golden.rs`
+- Rust：`rust/crates/arkanalyzer-tests/tests/view_tree_golden.rs`
   （`VT_GOLDEN_VERBOSE=1` 打开差异详情）
 
 新增或调整用例时只改这一份 JSON；两侧断言语义相同（`name`、`children` 数量、
