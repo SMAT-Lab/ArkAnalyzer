@@ -64,4 +64,9 @@ fn source_printer_renders_try_and_catch_blocks() {
     assert!(source.contains("} catch (outer) {"), "{source}");
     assert!(source.contains("console.log(inner);"), "{source}");
     assert!(source.contains("console.log(outer);"), "{source}");
+    assert!(source.contains("} finally {"), "catch/finally must stay structural: {source}");
+    assert!(source.contains("try {\n    console.log('x');\n  } finally {"), "try/finally without catch: {source}");
+    let finally_at = source.find("} finally {").expect("finally");
+    let done_at = source.find("console.log('done');").expect("done");
+    assert!(finally_at < done_at, "finally body must follow the keyword: {source}");
 }

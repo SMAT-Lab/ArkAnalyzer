@@ -455,6 +455,7 @@ fn render_method_body(scene: &Scene, method: &ArkMethod) -> Vec<String> {
         temps: std::collections::HashMap::new(),
         visited: std::collections::HashSet::new(),
         handled_traps: std::collections::HashSet::new(),
+        handled_try_regions: std::collections::HashSet::new(),
         last_block: None,
         lines: Vec::new(),
     };
@@ -469,6 +470,7 @@ struct BodyEmitter<'a> {
     temps: std::collections::HashMap<u32, String>,
     visited: std::collections::HashSet<u32>,
     handled_traps: std::collections::HashSet<usize>,
+    handled_try_regions: std::collections::HashSet<usize>,
     last_block: Option<u32>,
     lines: Vec<String>,
 }
@@ -590,6 +592,54 @@ impl<'a> BodyEmitter<'a> {
         None
     }
 
+    fn emit_finally_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
+        let index = self
+            .cfg
+            .try_regions
+            .iter()
+            .enumerate()
+            .filter(|(index, region)| !self.handled_try_regions.contains(index) && !region.finally_blocks.is_empty())
+            .find(|(_, region)| self.region_head(&region.try_blocks) == Some(block))
+            .map(|(index, _)| index)?;
+        let region = self.cfg.try_regions[index].clone();
+        let catch_head = if region.catch_blocks.is_empty() { None } else { self.region_head(&region.catch_blocks) };
+        let finally_head = self.region_head(&region.finally_blocks);
+        if let Some(trap_index) = self.cfg.traps.iter().position(|trap| trap.get_try_blocks() == region.try_blocks.as_slice()) {
+            self.handled_traps.insert(trap_index);
+        }
+        self.handled_try_regions.insert(index);
+        let mut exit_stop = std::collections::HashSet::new();
+        if let Some(exit) = region.exit {
+            exit_stop.insert(exit);
+        }
+        let mut try_stop = exit_stop.clone();
+        if let Some(catch) = catch_head {
+            try_stop.insert(catch);
+        }
+        if let Some(finally) = finally_head {
+            try_stop.insert(finally);
+        }
+        self.push(depth, "try {".to_string());
+        self.emit_region(block, &try_stop, depth + 1);
+        if let Some(catch) = catch_head {
+            match self.catch_variable(&region.catch_blocks) {
+                Some(variable) => self.push(depth, format!("}} catch ({variable}) {{")),
+                None => self.push(depth, "} catch {".to_string()),
+            }
+            let mut catch_stop = exit_stop.clone();
+            if let Some(finally) = finally_head {
+                catch_stop.insert(finally);
+            }
+            self.emit_region(catch, &catch_stop, depth + 1);
+        }
+        self.push(depth, "} finally {".to_string());
+        if let Some(finally) = finally_head {
+            self.emit_region(finally, &exit_stop, depth + 1);
+        }
+        self.push(depth, "}".to_string());
+        Some(region.exit)
+    }
+
     fn emit_switch_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
         let index = self.cfg.switches.iter().position(|region| region.head == block)?;
         let region = self.cfg.switches[index].clone();
@@ -691,6 +741,15 @@ impl<'a> BodyEmitter<'a> {
         loop {
             if self.visited.contains(&current) || stop.contains(&current) {
                 return;
+            }
+            if let Some(exit) = self.emit_finally_at(current, depth) {
+                match exit {
+                    Some(exit) => {
+                        current = exit;
+                        continue;
+                    }
+                    None => return,
+                }
             }
             if let Some(exit) = self.emit_trap_at(current, depth) {
                 match exit {

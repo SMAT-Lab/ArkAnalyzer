@@ -19,3 +19,11 @@ function nested(): void {
         console.log(outer);
     }
 }
+
+function onlyFinally(): void {
+    try {
+        console.log('x');
+    } finally {
+        console.log('y');
+    }
+}

@@ -150,6 +150,15 @@ pub struct Cfg {
     pub for_of_spliced: std::collections::HashMap<BlockId, usize>,
     pub traps: Vec<crate::base::trap::Trap>,
     pub switches: Vec<SwitchRegion>,
+    pub try_regions: Vec<TryRegion>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TryRegion {
+    pub try_blocks: Vec<u32>,
+    pub catch_blocks: Vec<u32>,
+    pub finally_blocks: Vec<u32>,
+    pub exit: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default)]

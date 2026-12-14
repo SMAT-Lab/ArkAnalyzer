@@ -1611,7 +1611,7 @@ impl CfgBuilder {
                     self.build_traps_if_no_finally(cfg, arena, try_sb, &try_tails, &catch_bfs, &catch_tails, dummy_cfg, stable_to_cfg, &mut pruned);
                 }
             } else if let Some(finally_cfg) = finally_block {
-                self.build_traps_if_finally_exist(
+                let finally_bfs = self.build_traps_if_finally_exist(
                     cfg,
                     arena,
                     reg,
@@ -1628,6 +1628,14 @@ impl CfgBuilder {
                     &mut pending_finally_prunes,
                     &mut retarget,
                 );
+                if !finally_bfs.is_empty() {
+                    cfg.try_regions.push(crate::graph::cfg::TryRegion {
+                        try_blocks: try_bfs.clone(),
+                        catch_blocks: catch_bfs.clone(),
+                        finally_blocks: finally_bfs,
+                        exit: after_finally_block,
+                    });
+                }
             }
         }
         for finally_bfs in pending_finally_prunes {
@@ -1734,13 +1742,13 @@ impl CfgBuilder {
         pruned: &mut std::collections::HashSet<u32>,
         pending_finally_prunes: &mut Vec<Vec<u32>>,
         retarget: &mut std::collections::HashMap<u32, u32>,
-    ) {
+    ) -> Vec<u32> {
         let (finally_bfs, finally_tails) = self.bfs_trap_region(cfg, finally_cfg, after_finally_block, finally_region, source_blocks);
         if finally_bfs.is_empty() {
             if !catch_bfs.is_empty() {
                 self.link_unprotected_tails(cfg, try_tails, catch_bfs[0]);
             }
-            return;
+            return Vec::new();
         }
         let exceptional_finally = self.copy_finally_blocks(cfg, arena, reg, it, &finally_bfs, &finally_tails, after_finally_block);
         self.connect_exits(
@@ -1759,7 +1767,8 @@ impl CfgBuilder {
             pruned,
             retarget,
         );
-        pending_finally_prunes.push(finally_bfs);
+        pending_finally_prunes.push(finally_bfs.clone());
+        finally_bfs
     }
 
     fn copy_finally_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, finally_bfs: &[u32], finally_tails: &[u32], finally_end: Option<u32>) -> Vec<u32> {
