@@ -66,6 +66,10 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第四步已落地：`deserializeFileSignature`/`deserializeNamespaceSignature`/`deserializeClassSignature`/
+`deserializeMethodSignature` 通过 `getOrCreateId` 把 DTO 重新注册进 `SignatureCanonicalizerRegistry` 并取回
+canonical 实例（file → namespace → class → method 逐级 intern），新增签名往返单测。
+
 第三步已落地：语句扩展为 `IfStmt`（要求 `ConditionExpr`）、`ReturnStmt`、`ThrowStmt`；值的表达式扩展为
 `BinopExpr`（`ArkNormalBinopExpr`）、`ConditionExpr`（`ArkConditionExpr`）、`UnopExpr`（`ArkUnopExpr`），
 并新增「return/throw + 双块前驱后继」往返测试。

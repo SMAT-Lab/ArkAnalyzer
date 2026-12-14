@@ -16,8 +16,18 @@
 import { describe, expect, it } from 'vitest';
 import '../../../src';
 import { ArrayType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
-import { JsonDeserializeError, deserializeMethodBody, deserializeType } from '../../../src/save/json/JsonDeserialization';
-import { serializeMethodBody, serializeType } from '../../../src/save/json/JsonSerialization';
+import {
+    JsonDeserializeError,
+    deserializeClassSignature,
+    deserializeFileSignature,
+    deserializeMethodBody,
+    deserializeMethodSignature,
+    deserializeType,
+} from '../../../src/save/json/JsonDeserialization';
+import { serializeClassSignature, serializeFileSignature, serializeMethodBody, serializeMethodSignature, serializeType } from '../../../src/save/json/JsonSerialization';
+import { ClassSignature, FileSignature, MethodSignature, MethodSubSignature } from '../../../src/core/model/ArkSignature';
+import { MethodParameter } from '../../../src/core/model/builder/ArkMethodBuilder';
+import { SignatureCanonicalizerRegistry } from '../../../src/core/common/SignatureCanonicalizerRegistry';
 import { ArkBody } from '../../../src/core/model/ArkBody';
 import { ArkAssignStmt, ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt } from '../../../src/core/base/Stmt';
 import { ArkConditionExpr, ArkUnopExpr, ArkNormalBinopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../../src/core/base/Expr';
@@ -89,6 +99,28 @@ describe('JSON type deserialization', () => {
         const blocks = Array.from(restored.getCfg().getBlocks());
         expect(blocks[0].getSuccessors().map(block => block.getId())).toEqual([1]);
         expect(blocks[1].getPredecessors().map(block => block.getId())).toEqual([0]);
+    });
+
+    it('round-trips file, class and method signatures through the canonical registry', () => {
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const file = new FileSignature('jsonRoundTrip', 'a.ts');
+        const fileId = registry.fileSigCanonicalizer.getOrCreateId(file);
+        const classSignature = new ClassSignature('Foo', fileId);
+        const classId = registry.classSigCanonicalizer.getOrCreateId(classSignature);
+        const parameter = new MethodParameter();
+        parameter.setName('x');
+        parameter.setTypeID(NumberType.getInstanceID());
+        const method = new MethodSignature(classId, new MethodSubSignature('bar', [parameter], NumberType.getInstanceID()));
+        const methodId = registry.methodSigCanonicalizer.getOrCreateId(method);
+
+        const fileDto = serializeFileSignature(registry.fileSigCanonicalizer.get(fileId)!);
+        expect(serializeFileSignature(deserializeFileSignature(fileDto))).toEqual(fileDto);
+
+        const classDto = serializeClassSignature(registry.classSigCanonicalizer.get(classId)!);
+        expect(serializeClassSignature(deserializeClassSignature(classDto))).toEqual(classDto);
+
+        const methodDto = serializeMethodSignature(registry.methodSigCanonicalizer.get(methodId)!);
+        expect(serializeMethodSignature(deserializeMethodSignature(methodDto))).toEqual(methodDto);
     });
 
     it('rejects unsupported type kinds', () => {

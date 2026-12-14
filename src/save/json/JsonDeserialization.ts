@@ -39,7 +39,19 @@ import { Local } from '../../core/base/Local';
 import { Value } from '../../core/base/Value';
 import { BasicBlock } from '../../core/graph/BasicBlock';
 import { Cfg } from '../../core/graph/Cfg';
-import { MethodBodyDto, StmtDto, TypeDto, ValueDto } from './JsonDto';
+import { ClassSignature, FileSignature, MethodSignature, MethodSubSignature, NamespaceSignature } from '../../core/model/ArkSignature';
+import { MethodParameter } from '../../core/model/builder/ArkMethodBuilder';
+import { SignatureCanonicalizerRegistry } from '../../core/common/SignatureCanonicalizerRegistry';
+import {
+    ClassSignatureDto,
+    FileSignatureDto,
+    MethodBodyDto,
+    MethodSignatureDto,
+    NamespaceSignatureDto,
+    StmtDto,
+    TypeDto,
+    ValueDto,
+} from './JsonDto';
 import { ArkBody } from '../../core/model/ArkBody';
 
 export class JsonDeserializeError extends Error {
@@ -179,4 +191,54 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
         }
     }
     return new ArkBody(new Set(locals.values()), cfg);
+}
+
+function internFileSignature(dto: FileSignatureDto): number {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().fileSigCanonicalizer;
+    return canonicalizer.getOrCreateId(new FileSignature(dto.projectName, dto.fileName));
+}
+
+function internNamespaceSignature(dto: NamespaceSignatureDto): number {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer;
+    const fileId = internFileSignature(dto.declaringFile);
+    const parentId = dto.declaringNamespace === undefined ? undefined : internNamespaceSignature(dto.declaringNamespace);
+    return canonicalizer.getOrCreateId(new NamespaceSignature(dto.name, fileId, parentId));
+}
+
+function internClassSignature(dto: ClassSignatureDto): number {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer;
+    const fileId = internFileSignature(dto.declaringFile);
+    const namespaceId = dto.declaringNamespace === undefined ? undefined : internNamespaceSignature(dto.declaringNamespace);
+    return canonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId, namespaceId));
+}
+
+export function deserializeFileSignature(dto: FileSignatureDto): FileSignature {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().fileSigCanonicalizer;
+    return canonicalizer.get(internFileSignature(dto))!;
+}
+
+export function deserializeNamespaceSignature(dto: NamespaceSignatureDto): NamespaceSignature {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().namespaceSigCanonicalizer;
+    return canonicalizer.get(internNamespaceSignature(dto))!;
+}
+
+export function deserializeClassSignature(dto: ClassSignatureDto): ClassSignature {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer;
+    return canonicalizer.get(internClassSignature(dto))!;
+}
+
+export function deserializeMethodSignature(dto: MethodSignatureDto): MethodSignature {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer;
+    const classId = internClassSignature(dto.declaringClass);
+    const parameters = dto.parameters.map(parameterDto => {
+        const parameter = new MethodParameter();
+        parameter.setName(parameterDto.name);
+        parameter.setTypeID(internType(deserializeType(parameterDto.type)));
+        parameter.setOptional(parameterDto.isOptional);
+        parameter.setRestFlag(parameterDto.isRest);
+        return parameter;
+    });
+    const returnTypeId = internType(deserializeType(dto.returnType));
+    const id = canonicalizer.getOrCreateId(new MethodSignature(classId, new MethodSubSignature(dto.name, parameters, returnTypeId)));
+    return canonicalizer.get(id)!;
 }
