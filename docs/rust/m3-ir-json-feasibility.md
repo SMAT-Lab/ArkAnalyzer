@@ -395,3 +395,17 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 
 效果：`pta/Export` **4/4 全绿**（PTA 的导出变量 PAG 边打通）；强制 `on` **31 → 27 失败
 （1657 通过，14/132 文件）**；`exports` parity 维持 22/17，`pta` parity 113/109。
+
+## 静态方法标记
+
+`MethodSignatureDto`（JsonPrinter）不携带 `staticFlag`，hydrate/`refreshMirrorSignatures` 反序列化出的签名
+一律为非静态，导致 `[static]onCreate` 变成 `onCreate`，`DummyMain` 选中错误的生命周期方法。
+
+修复：
+
+- `buildMethod` 由 native `getModifiers()` 的 STATIC 位兜底（`dto.staticFlag || modifiers & STATIC`）；
+- `refreshMirrorSignatures` 在重建签名时保留原实现的静态标记（重建带 `staticFlag=true` 的
+  `MethodSubSignature` 并重新 intern）。
+
+效果：`DummyMain` **18 → 19 通过（21 例，剩 2 个 First Block 顺序断言）**；强制 `on` **27 → 26 失败
+（1658 通过）**。

@@ -47,6 +47,7 @@ import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
+import { ModifierType } from '../core/model/ArkBaseModel';
 import { ExportInfo } from '../core/model/ArkExport';
 import { ImportInfo, ImportType } from '../core/model/ArkImport';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
@@ -147,8 +148,10 @@ function methodParametersOf(projectName: string, method: NativeMethod): MethodPa
 
 function buildMethod(projectName: string, classSigId: number, method: NativeMethod): ArkMethod {
     const dto = callNative(() => method.getSignature());
+    const modifiers = callNative(() => method.getModifiers());
     const returnTypeId = typeIdFromDto(projectName, dto.returnType);
-    const subSignature = new MethodSubSignature(dto.name, methodParametersOf(projectName, method), returnTypeId, dto.staticFlag);
+    const staticFlag = dto.staticFlag || (modifiers & ModifierType.STATIC) === ModifierType.STATIC;
+    const subSignature = new MethodSubSignature(dto.name, methodParametersOf(projectName, method), returnTypeId, staticFlag);
     const signature = new MethodSignature(classSigId, subSignature);
     const declareSignatures = callNative(() => method.getDeclareSignatures()).map(declare => {
         const parameters: MethodParameter[] = declare.parameters.map(parameter => {
@@ -167,7 +170,7 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
     if (declarePositions.length > 0) {
         arkMethod.setDeclareOriginFullPositions(declarePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol)));
     }
-    arkMethod.setModifiers(callNative(() => method.getModifiers()));
+    arkMethod.setModifiers(modifiers);
     const position = callNative(() => method.getPosition());
     arkMethod.setImplOriginFullPosition(new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol));
     if (callNative(() => method.isGenerated())) {
@@ -422,7 +425,12 @@ export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles():
                 if (method === undefined) {
                     continue;
                 }
-                const refreshedSignature = deserializeMethodSignature(methodDto.signature);
+                let refreshedSignature = deserializeMethodSignature(methodDto.signature);
+                if (method.getSignature().getMethodSubSignature().isStatic()) {
+                    const sub = refreshedSignature.getMethodSubSignature();
+                    const classId = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(refreshedSignature.getDeclaringClassSignature());
+                    refreshedSignature = new MethodSignature(classId, new MethodSubSignature(sub.getMethodName(), sub.getParameters(), sub.getReturnTypeID(), true));
+                }
                 if (method.getSignature().equals(refreshedSignature)) {
                     continue;
                 }
