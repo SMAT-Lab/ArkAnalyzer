@@ -22,6 +22,8 @@ npx vitest run --exclude tests/unit/cppCore
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
 > 2026-12-14 复查（支持 FunctionType 之后）：**48 文件 / 307 用例失败**（此前 52 文件 / 311）。
+> `isUnclear` 回退根因已定位（字段签名 -1 哨兵），但修复会让 native 场景提前启用并暴露 IR 差异
+> （失败 307→342），因此在剩余 DTO 覆盖完成前保留整场景回退。
 > 场景回退原因已分类记录（见 m3-ir-json-feasibility），按 `isUnclear`/`GenericType`/`PtrCallExpr` 顺序补齐。
 
 > 更早复查（body hydrate 落地后）：52 文件 / 311 用例失败（此前 63 文件 / 657）。

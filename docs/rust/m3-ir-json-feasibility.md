@@ -115,3 +115,22 @@ primitive/array/union/unclear/generic 中的前四类，并有 round-trip 单测
    值类型先覆盖 Local/Constant/ParameterRef/ThisRef；
 3. round-trip 测试：构造若干模型 → `serializeArkFile` → `deserialize` → 再次 `serialize`，断言两次 JSON 相等；
 4. 再扩展 ClassType/FunctionType/闭包与位置信息。
+
+## 回退粒度与 isUnclear 根因（本轮实验结论）
+
+`Cannot read properties of undefined (reading 'isUnclear')` 的根因已定位：`deserializeFieldSignature` 用
+`getExistingId` 判断时把 canonicalizer 的 **-1 哨兵**当成有效 id，`get(-1)` 返回 undefined，
+随后 `ArkInstanceFieldRef` 构造时对 undefined 签名调用 `isUnclear`。
+
+修复方式（已尝试）：改为 `getOrCreateId` + `id >= 0` 再取实例，并按值重新 intern。修复后：
+
+| 指标 | 修复前 | 修复后 |
+|---|---|---|
+| 强制 `on` 失败用例 | 307 | **342** |
+| 场景回退数 | 129 | ~103（`GenericType` 56、`UnhandledStmt` 16、`LexicalEnvType` 13、`CaughtExceptionRef` 12、panic 5） |
+
+原因：原先这些场景因 `isUnclear` 整场回退到 TS（测试通过）；修复后场景改为 native 构建，但
+`ArkIRTransformer` 等仍有 IR 差异，失败数上升 35（`ArkIRTransformer` 31、`InferArray` 4 等）。
+
+结论：**在 `GenericType`/`LexicalEnvType`/`UnhandledStmt`/`CaughtExceptionRef` 补齐之前，保留整场景回退更划算**。
+修复本身正确（字段签名 -1 哨兵处理），但应在剩余 DTO 覆盖完成后再启用；本轮已回退保持 307 基线。
