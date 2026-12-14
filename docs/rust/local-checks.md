@@ -33,7 +33,7 @@ native 双跑门禁（拆分/快照/IR 与 TS 模型逐实体对比）：
 # 构建 addon（debug 即可）并拷到测试加载路径
 cd rust && cargo build -p arkanalyzer-napi && cp target/debug/libarkanalyzer_napi.dylib /tmp/ark-native-test.node
 
-# 运行 native 单测（含 native-parity：文件/类/方法/字段 + text IR 双跑对比）
+# 运行 native 单测（含 native-parity：文件/类/方法/字段、text IR、CHA 节点/边、PTA per-local 计数）
 ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
 ```
 
