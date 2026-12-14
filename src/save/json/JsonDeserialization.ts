@@ -318,6 +318,11 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
             }
         }
     }
+    for (const block of cfg.getBlocks()) {
+        for (const stmt of block.getStmts()) {
+            stmt.setCfg(cfg);
+        }
+    }
     const firstBlock = dto.cfg.blocks.find(block => block.stmts.length > 0);
     if (firstBlock !== undefined) {
         const starting = blocks.get(firstBlock.id)?.getStmts()[0];

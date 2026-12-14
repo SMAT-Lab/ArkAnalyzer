@@ -96,8 +96,11 @@ function typeIdFromDto(projectName: string, dto: TypeDto): number {
             if (dto.declaringFile === undefined || dto.declaringFile === '') {
                 return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
             }
+            const registry = SignatureCanonicalizerRegistry.getInstance();
             const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
-            const classSig = new ClassSignature(dto.name, fileSig);
+            const fileId = registry.fileSigCanonicalizer.getOrCreateId(fileSig);
+            const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId));
+            const classSig = registry.classSigCanonicalizer.get(classId)!;
             return ClassType.getOrCreate(classSig);
         }
         case 'ArrayType': {

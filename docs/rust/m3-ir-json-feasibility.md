@@ -208,3 +208,14 @@ native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceView
 强制 `on`：**18 文件 / 50 用例失败**（此前 20 / 53，通过 1632）；`main` 中的 `makeSound` 已解析为
 `%dflt.makeSound(Animal)`。`rta.test.ts` 仍有 15 个失败，说明 RTA 还缺其它输入（实例化类/调用图构建），
 需继续定位。
+
+## 镜像一致性修复（stmt→cfg、类签名先 intern）
+
+1. `deserializeMethodBody` 组装完 CFG 后为每条语句 `setCfg(cfg)`，否则 `stmt.getCfg()` 为 undefined，
+   `CallGraphBuilder`/CHA/RTA 在 `invokeStmt.getCfg().getDeclaringMethod()` 处直接抛错；
+2. `typeIdFromDto` 的 ClassType 分支先把 file/class 签名 `getOrCreateId` 再构造 ClassType，避免镜像方法
+   签名里留下 **temp 类型**。
+
+强制 `on`：**17 文件 / 50 用例失败**（通过 1634）。`rta.test.ts` 仍 15 失败：定位到镜像方法签名的参数
+类型仍是 temp id（`1073743xxx`），而推断后 body 内 invoke 用的是 formal id，导致
+`scene.getMethod(invokeSig)` 命中不到，调用图边无法建立；下一步需要在推断后同步刷新镜像方法签名。
