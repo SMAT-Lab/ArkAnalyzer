@@ -159,3 +159,10 @@ native 失败**，因此本轮两处修复均未保留，`on` 维持 307。
 
 另：为定位 native panic，`buildSceneFromProjectDir` 的错误标签已带上项目路径，下次复测即可直接看出
 哪 5 个 fixture 触发 `break outside loop/switch`。
+
+### 错误信息改进
+
+`deserializeFieldSignature` 现在显式检查 `getOrCreateId` 的结果：id 为负或取不到实例时抛
+`JsonDeserializeError("field signature could not be interned")`，替代此前把 undefined 传给
+`ArkInstanceFieldRef` 后产生的 `Cannot read properties of undefined (reading 'isUnclear')`。
+行为不变（仍然触发整场景回退），但回退日志可直接定位原因。
