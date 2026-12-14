@@ -87,3 +87,18 @@ fn rebuilding_the_statement_index_restores_per_statement_lookups() {
     assert!(!cfg.stmt_to_block.is_empty());
     assert_eq!(cfg.get_starting_block(), Some(before));
 }
+
+#[test]
+fn class_name_index_covers_every_registered_class() {
+    let mut scene = build_scene();
+    scene.rebuild_class_name_index();
+    let mut registered = 0usize;
+    for id in 0..scene.registry.class_sig_canonicalizer.size() {
+        if scene.registry.class_sig_canonicalizer.get_model(id).is_some() {
+            registered += 1;
+        }
+    }
+    let indexed: usize = scene.class_name_index.values().map(|ids| ids.len()).sum();
+    assert_eq!(indexed, registered);
+    assert!(scene.class_ids_by_name("Foo").is_some());
+}

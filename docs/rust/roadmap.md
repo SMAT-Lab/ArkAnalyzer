@@ -136,7 +136,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
 3. **M1.7 布局不变量**——M1 收口。
 4. **A10 source printer 语句回写**（switch/try/Phi；loop 已完成）。
-5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 32/47 目录一致）。
+5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 32/47 目录一致；类名索引已把 viewtree 推断从 15.9 s 降到 5.6 s，IR 不变）。
 6. **M1.7 布局不变量**（`Idx<T>` / newtype、Arena 边界、Symbol 策略）。
 7. 其余子系统深化（PTA 对拍、VFG/dataflow、C++）。
 

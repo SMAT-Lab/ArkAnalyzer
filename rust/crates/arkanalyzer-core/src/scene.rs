@@ -38,6 +38,7 @@ pub struct Scene {
     pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
     pub unhandled_file_paths: Vec<String>,
     pub statistics: StageStatistics,
+    pub class_name_index: std::collections::HashMap<String, Vec<i32>>,
 }
 
 #[derive(Clone, Debug)]
@@ -76,6 +77,7 @@ impl Scene {
             module_dep_graph: None,
             unhandled_file_paths: Vec::new(),
             statistics: StageStatistics::new(false),
+            class_name_index: std::collections::HashMap::new(),
         }
     }
 
@@ -1213,6 +1215,23 @@ impl Scene {
         true
     }
 
+    /// Rebuilds the name to class-id index used by the inference passes.
+    pub fn rebuild_class_name_index(&mut self) -> usize {
+        self.class_name_index.clear();
+        for id in 0..self.registry.class_sig_canonicalizer.size() {
+            let Some(class) = self.registry.class_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            let name = class.get_signature(&self.registry).class_name.clone();
+            self.class_name_index.entry(name).or_default().push(id as i32);
+        }
+        self.class_name_index.len()
+    }
+
+    pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<i32>> {
+        self.class_name_index.get(name)
+    }
+
     /// Removes a class from its declaring file and from the class registry.
     pub fn remove_class(&mut self, class_sig_id: i32) -> bool {
         let Some(class) = self.get_class(class_sig_id) else {
@@ -1224,6 +1243,7 @@ impl Scene {
             }
         }
         self.registry.class_sig_canonicalizer.remove_model(class_sig_id as usize);
+        self.class_name_index.clear();
         true
     }
 

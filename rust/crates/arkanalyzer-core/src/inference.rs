@@ -13,52 +13,55 @@ use crate::scene::Scene;
 use crate::utils::type_utils::is_unclear;
 
 pub fn infer_types(scene: &mut Scene, times: u32) {
-    hydrate_invoke_signatures(scene);
-    let rounds = times.clamp(1, 5);
-    for _ in 0..rounds {
+    fn timed(scene: &mut Scene, name: &str, pass: impl FnOnce(&mut Scene)) {
+        scene.statistics.start_stage(name);
+        pass(scene);
+        scene.statistics.end_stage();
+    }
+
+    fn infer_classes(scene: &mut Scene) {
         let files: Vec<ArkFile> = scene.get_files();
         for file in files {
             for class in collect_classes(&file, &scene.registry) {
                 infer_class(scene, &class);
             }
         }
-        resolve_new_exprs(scene);
     }
-    resolve_new_exprs(scene);
-    let files: Vec<ArkFile> = scene.get_files();
-    for file in files {
-        for class in collect_classes(&file, &scene.registry) {
-            infer_class(scene, &class);
-        }
+
+    scene.rebuild_class_name_index();
+    timed(scene, "infer:hydrate", hydrate_invoke_signatures);
+    let rounds = times.clamp(1, 5);
+    for _ in 0..rounds {
+        timed(scene, "infer:round", |scene| {
+            timed(scene, "infer:class", infer_classes);
+            timed(scene, "infer:new-expr", resolve_new_exprs);
+        });
     }
-    resolve_callback_parameters(scene);
-    resolve_array_callback_parameters(scene);
-    sync_parameter_refs(scene);
-    propagate_local_types(scene);
-    sync_this_locals(scene);
-    resolve_array_refs(scene);
-    resolve_function_field_invokes(scene);
-    resolve_callback_parameters(scene);
-    resolve_array_callback_parameters(scene);
-    sync_parameter_refs(scene);
-    let files: Vec<ArkFile> = scene.get_files();
-    for file in files {
-        for class in collect_classes(&file, &scene.registry) {
-            infer_class(scene, &class);
-        }
-    }
-    resolve_instance_invokes(scene);
-    resolve_instance_field_refs(scene);
-    resolve_accessor_refs(scene);
-    resolve_dynamic_import_members(scene);
-    resolve_static_invokes(scene);
-    resolve_type_aliases(scene);
-    resolve_alias_type_defines(scene);
-    finalize_struct_constructor_params(scene);
-    finalize_void_returns(scene);
-    sync_unknown_invoke_locals(scene);
-    sync_unknown_field_locals(scene);
-    hydrate_invoke_signatures(scene);
+    timed(scene, "infer:new-expr", resolve_new_exprs);
+    timed(scene, "infer:class", infer_classes);
+    timed(scene, "infer:callback", resolve_callback_parameters);
+    timed(scene, "infer:array-callback", resolve_array_callback_parameters);
+    timed(scene, "infer:param-sync", sync_parameter_refs);
+    timed(scene, "infer:propagate-locals", propagate_local_types);
+    timed(scene, "infer:this-sync", sync_this_locals);
+    timed(scene, "infer:array-refs", resolve_array_refs);
+    timed(scene, "infer:function-field-invokes", resolve_function_field_invokes);
+    timed(scene, "infer:callback", resolve_callback_parameters);
+    timed(scene, "infer:array-callback", resolve_array_callback_parameters);
+    timed(scene, "infer:param-sync", sync_parameter_refs);
+    timed(scene, "infer:class", infer_classes);
+    timed(scene, "infer:instance-invokes", resolve_instance_invokes);
+    timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
+    timed(scene, "infer:accessor-refs", resolve_accessor_refs);
+    timed(scene, "infer:dynamic-import-members", resolve_dynamic_import_members);
+    timed(scene, "infer:static-invokes", resolve_static_invokes);
+    timed(scene, "infer:type-aliases", resolve_type_aliases);
+    timed(scene, "infer:alias-type-defines", resolve_alias_type_defines);
+    timed(scene, "infer:struct-ctor-params", finalize_struct_constructor_params);
+    timed(scene, "infer:void-returns", finalize_void_returns);
+    timed(scene, "infer:unknown-invoke-locals", sync_unknown_invoke_locals);
+    timed(scene, "infer:unknown-field-locals", sync_unknown_field_locals);
+    timed(scene, "infer:hydrate", hydrate_invoke_signatures);
 }
 
 pub(crate) fn sync_unknown_field_locals(scene: &mut Scene) {
@@ -1928,10 +1931,13 @@ fn find_qualified_class(scene: &Scene, name: &str) -> Option<ArkClass> {
 }
 
 fn find_class_by_name(scene: &Scene, name: &str) -> Option<ArkClass> {
+    if let Some(ids) = scene.class_ids_by_name(name) {
+        return ids.iter().find_map(|id| scene.registry.class_sig_canonicalizer.get_model(*id as usize).cloned());
+    }
     let size = scene.registry.class_sig_canonicalizer.size();
     (0..size).find_map(|id| {
         let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
-        if class.get_name(&scene.registry) == name { Some(class.clone()) } else { None }
+        if class.get_signature(&scene.registry).class_name == name { Some(class.clone()) } else { None }
     })
 }
 
@@ -2003,8 +2009,12 @@ fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefDat
             .unwrap_or(false);
         if is_sdk {
             let class_name = class.get_name(&scene.registry);
-            for id in 0..scene.registry.class_sig_canonicalizer.size() {
-                let Some(candidate) = scene.registry.class_sig_canonicalizer.get_model(id).cloned() else {
+            let candidate_ids: Vec<i32> = scene
+                .class_ids_by_name(&class_name)
+                .cloned()
+                .unwrap_or_else(|| (0..scene.registry.class_sig_canonicalizer.size() as i32).collect());
+            for id in candidate_ids {
+                let Some(candidate) = scene.registry.class_sig_canonicalizer.get_model(id.max(0) as usize).cloned() else {
                     continue;
                 };
                 if candidate.get_class_sig_id() == class.get_class_sig_id() || candidate.get_name(&scene.registry) != class_name {

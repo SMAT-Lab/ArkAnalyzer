@@ -18,6 +18,8 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 
 ## 结果
 
+2026-12-14 首轮（引入类名索引前）：
+
 | 语料 | 项目文件 | 总文件 | build | 其中 SDK | inferTypes | 峰值 RSS | 类/方法 |
 |---|---|---|---|---|---|---|---|
 | `scene` | 2 | 273 | 930 ms | 920 ms | 5123 ms | 31.8 MB | 3 / 9 |
@@ -25,12 +27,26 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 | `callgraph` | 49 | 320 | 1012 ms | 908 ms | 6588 ms | 35.6 MB | 152 / 525 |
 | `Sdk` | 27 | 298 | 1432 ms | 914 ms | 6918 ms | 39.7 MB | 516 / 1702 |
 
+逐 pass 计时后定位到两个热点：`infer:class` 与 `infer:instance-field-refs`（viewtree 上 5616 ms）。
+根因是 `find_class_by_name` 与 SDK 同名字段回退都按“遍历全部 2495 个类”线性扫描，且每处理一个字段引用就重复一次。
+`Scene` 增加按名字分桶的类索引（`rebuild_class_name_index`，推断开始前重建、模型删除时失效）后：
+
+| 语料 | inferTypes（优化后） | 提升 | 其中 `infer:class` | `infer:instance-field-refs` | 峰值 RSS |
+|---|---|---|---|---|---|
+| `scene` | **82 ms** | ≈61× | 7 ms ×3 | 8 ms | 27.8 MB |
+| `viewtree` | **5649 ms** | ≈2.8× | 1591 / 1569 / 1560 ms | 9 ms | 33.7 MB |
+
+`viewtree` 端到端从 16.9 s 降到 6.7 s；IR 输出与优化前逐字节一致（`scene` 0 diff，`viewtree`/`Sdk` 的 diff 行数不变：
+214/170、320/320）。
+
+剩余热点：`infer:class`（每次约 1.6 s，含 `resolve_class` / `infer_value` 的重复类型解析）与 `infer:static-invokes`（851 ms）。
+
 ## 观察
 
 1. **SDK 构建是固定成本**：四个语料都在 900 ms、`3.6 → 31 MB` 附近，与项目文件数几乎无关。
    万级工程下 SDK 的成本被摊薄，但 271 个 SDK 文件、2.5k 类、7.3k 字段常驻内存是基线的一部分。
-2. **`inferTypes` 是时间主项**：占总时长 71%–94%；`viewtree`（33 个 `.ets`、含大量 ArkUI 组件）推断 15.9 s，
-   明显高于纯 TS 语料。后续 S2（SoA）/S7（并行）应优先针对推断热路径，而不是构建。
+2. **`inferTypes` 是时间主项**（优化前占 71%–94%）：`viewtree` 33 个 `.ets` 推断 15.9 s。类名索引落地后降到 5.6 s，
+   剩余热点的性质是重复的类型解析而不是数据布局，S2 之前应先把重复解析消掉。
 3. **构建内存增量主要来自 SDK**：`builderSdk` 一次抬高约 27 MB；`builderFiles`/`builderBodies` 增量与项目规模相关
    （`viewtree` +5.7 MB / 33 文件，`callgraph` +3.6 MB / 49 文件）。
 4. **源码保留已量化**（见下节）：默认改为不保留、`load_code()` 懒读，峰值 RSS 下降 4–4.4 MB（约 10–13%），耗时不变。
@@ -51,6 +67,6 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 
 ## 下一步
 
-1. 对 `inferTypes` 做 profile（逐 pass 计时），确认 S2/S7 的收益点。
+1. 继续拆 `infer:class`（每次 1.6 s）与 `infer:static-invokes`（851 ms）的内部热点。
 2. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
 3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。
