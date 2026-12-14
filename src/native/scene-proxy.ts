@@ -181,13 +181,19 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     arkFile.setProjectDir(file.projectDir);
     arkFile.setProjectFile(file.isProjectFile());
     arkFile.setFileSignature(new FileSignature(projectName, file.name));
+    const builtClasses = new Map<number, ArkClass>();
     for (const cls of callNative(() => file.getClassesDirectly())) {
-        buildClass(projectName, arkFile, cls);
+        builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
     }
     for (const namespace of callNative(() => file.getNamespaces())) {
         for (const cls of callNative(() => namespace.getClasses())) {
-            buildClass(projectName, arkFile, cls);
+            builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
         }
+    }
+    const nativeDefaultClass = callNative(() => file.getDefaultClass());
+    if (nativeDefaultClass) {
+        const defaultClass = builtClasses.get(nativeDefaultClass.id) ?? buildClass(projectName, arkFile, nativeDefaultClass);
+        arkFile.setDefaultClass(defaultClass);
     }
     return arkFile;
 }
