@@ -48,7 +48,7 @@ pub use api::config::{SceneConfig, SceneOptions, Sdk, build_scene_config_from_pr
 pub use api::ir::{IrArena, Stmt, StmtKind, ValueData};
 pub use api::model::{ArkBody, ArkClass, ArkField, ArkFile, ArkMethod, ArkNamespace};
 pub use api::save::{
-    DumpFormat, dump_call_graph_snapshot, dump_call_graph_snapshot_binary, dump_file, dump_file_dep_graph_dot, dump_file_snapshot, dump_file_snapshot_binary, dump_file_to_source,
+    DumpFormat, dump_call_graph_snapshot, dump_call_graph_snapshot_binary, dump_class_snapshot, dump_file, dump_file_dep_graph_dot, dump_file_snapshot, dump_file_snapshot_binary, dump_file_to_source,
     dump_module_dep_graph_dot, dump_module_snapshot, dump_project, dump_project_source, dump_pta_snapshot, dump_pta_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary,
     dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary, dump_view_tree_to_dot, dump_view_tree_to_json,
 };

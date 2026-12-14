@@ -47,6 +47,13 @@ describe('native facade: module snapshots', () => {
                 expect(snapshot!.files.id).toContain(fileId);
             }
         }
+        const classSnapshot = facade.classSceneSnapshot(facade.sceneSnapshot(false).classes.id[0] as number);
+        expect(classSnapshot).not.toBeNull();
+        expect(classSnapshot!.counts.classes).toBe(1);
+        for (const methodClass of classSnapshot!.methods.classId) {
+            expect(methodClass).toBe(classSnapshot!.classes.id[0]);
+        }
+        expect(facade.classSceneSnapshot(999999)).toBeNull();
         expect(facade.moduleSnapshot(999999)).toBeNull();
         expect(facade.moduleSnapshot(-1)).toBeNull();
     });

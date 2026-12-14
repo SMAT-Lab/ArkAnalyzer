@@ -295,6 +295,7 @@ export interface NativeScene {
     getFileSnapshotBinary(fileId: number): Uint8Array | null;
     getFileJson(fileId: number): string | null;
     getModuleSnapshot(moduleId: number, includeSdk?: boolean | null): string | null;
+    getClassSnapshot(classId: number): string | null;
     getModules(): ModuleDto[];
     dumpModuleDepGraphDot(): string;
     disposeModule(moduleId: number): number;

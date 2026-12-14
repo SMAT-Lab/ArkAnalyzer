@@ -204,6 +204,11 @@ export class NativeSceneFacade {
         return callNative(() => this.scene.getSceneSnapshotBinary(includeSdk, fileIds ?? null, classIds ?? null));
     }
 
+    public classSceneSnapshot(classId: number): SceneSnapshot | null {
+        const raw = callNative(() => this.scene.getClassSnapshot(classId));
+        return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
+    }
+
     public moduleSnapshot(moduleId: number, includeSdk: boolean = false): SceneSnapshot | null {
         const raw = callNative(() => this.scene.getModuleSnapshot(moduleId, includeSdk));
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
