@@ -95,7 +95,7 @@ pub struct ValueTransformer {
     pub this_local: ValueId,
     pub temp_local_no: u32,
     pub globals: Option<IndexMap<String, ValueId>>,
-    pub line_starts: Vec<u32>,
+    pub line_starts: std::rc::Rc<Vec<u32>>,
     pub conditional_operator_no: u32,
     pub declaring_class: Option<ArkClass>,
     pub declaring_method_name: Option<String>,
@@ -148,7 +148,7 @@ impl ValueTransformer {
             this_local,
             temp_local_no: 0,
             globals: None,
-            line_starts: Vec::new(),
+            line_starts: std::rc::Rc::new(Vec::new()),
             conditional_operator_no: 0,
             declaring_class: None,
             declaring_method_name: None,
@@ -637,7 +637,7 @@ impl ValueTransformer {
         }
     }
 
-    pub fn set_line_starts(&mut self, line_starts: Vec<u32>) {
+    pub fn set_line_starts(&mut self, line_starts: std::rc::Rc<Vec<u32>>) {
         self.line_starts = line_starts;
     }
 

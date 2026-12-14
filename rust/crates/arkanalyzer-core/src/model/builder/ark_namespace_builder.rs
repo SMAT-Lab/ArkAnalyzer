@@ -332,7 +332,7 @@ fn build_ns_default_method_body(reg: &mut Registry, ir_arena: &mut IrArena, cfgs
     let statements = ast.get(body_node).nodes_field("statements");
     let mut cb = CfgBuilder::new();
     cb.declaring_method_sig_id = Some(default_method_sig_id);
-    cb.line_starts = crate::base::position::build_line_starts(text);
+    cb.line_starts = crate::base::position::build_line_starts_shared(text);
     cb.build_statement_graph(&statements, ast, text);
     let (cfg, locals, globals) = cb.build_cfg(ir_arena, reg, ast, text, &[], this_type_id);
     let cfg_id = cfgs.len() as u32;

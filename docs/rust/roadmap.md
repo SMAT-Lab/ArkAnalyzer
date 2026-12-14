@@ -126,7 +126,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | P0 | ModuleBuilder / `analyseByModule` / 按模块驱逐 | ✅ Rust + napi `buildSceneByModule` / `disposeModule`；万级 RSS 门禁未验证 | M4.2 |
 | P1 | ViewTree | ✅ 模型 + builder + DOT/JSON printer，36 个 golden 通过，已过 napi | M4.1 |
 | P1 | `dispose` / 模块级释放 | ✅ `dispose_module` / `dispose_all_modules` | M4.2 |
-| P1 | 批量 / 列式 ABI | 🟡 模型/单文件/模块/调用图/PTA 列式快照已落地，场景/调用图/PTA 支持 `ARKB` 二进制；类级过滤与增量传输未做 | 3.5 |
+| P1 | 批量 / 列式 ABI | 🟡 模型/单文件/模块/调用图/PTA 列式快照已落地，场景/调用图/PTA 支持 `ARKB` 二进制；场景快照支持文件/类级过滤，增量传输未做 | 3.5 |
 | P2 | IR 表达式级访问器、`getComments` | 🟡 表达式访问器有；注释仍缺 | M1.2 / M2.2 |
 | P3 | callgraph/VFG/dataflow/SSA | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧 | M4.3–M4.7 |
 

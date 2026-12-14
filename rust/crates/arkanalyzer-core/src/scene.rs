@@ -1065,7 +1065,7 @@ impl Scene {
         let statements = ast.get(root).nodes_field("statements");
         let mut cb = CfgBuilder::new();
         cb.declaring_method_sig_id = Some(default_method_sig_id);
-        cb.line_starts = crate::base::position::build_line_starts(text);
+        cb.line_starts = crate::base::position::build_line_starts_shared(text);
         cb.build_statement_graph(&statements, ast, text);
         let (cfg, locals, globals) = cb.build_cfg(&mut self.ir_arena, &mut self.registry, ast, text, &[], this_type_id);
         let cfg_id = self.cfgs.len() as u32;

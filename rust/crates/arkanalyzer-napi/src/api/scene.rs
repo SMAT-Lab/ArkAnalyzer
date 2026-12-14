@@ -374,10 +374,11 @@ impl NativeScene {
     }
 
     #[napi(js_name = "getSceneSnapshot")]
-    pub fn get_scene_snapshot(&self, include_sdk: Option<bool>, file_ids: Option<Vec<i32>>) -> napi::Result<String> {
+    pub fn get_scene_snapshot(&self, include_sdk: Option<bool>, file_ids: Option<Vec<i32>>, class_ids: Option<Vec<i32>>) -> napi::Result<String> {
         let include_sdk = include_sdk.unwrap_or(false);
         let file_ids = file_ids.unwrap_or_default();
-        with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids)))
+        let class_ids = class_ids.unwrap_or_default();
+        with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids, &class_ids)))
     }
 
     #[napi(js_name = "getModuleSnapshot")]

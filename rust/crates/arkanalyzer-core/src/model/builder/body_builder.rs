@@ -1,7 +1,6 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::base::ir::{IrArena, StmtId, StmtKind};
-use crate::base::position::build_line_starts;
 use crate::common::ir_transformer::IrTransformer;
 use crate::common::registry::Registry;
 use crate::common::value_transformer::more_than_one_address;
@@ -72,7 +71,7 @@ fn build_simple_arrow_body(
     declaring_method_sig_id: Option<u32>,
 ) -> (Cfg, IndexMap<String, u32>, IndexMap<String, u32>, Vec<(ArkMethod, Cfg)>, Vec<(ArkClass, Vec<Cfg>)>) {
     let mut it = IrTransformer::new(arena, this_type_id);
-    it.vt.set_line_starts(build_line_starts(text));
+    it.vt.set_line_starts(crate::base::position::build_line_starts_shared(text));
     it.vt.declaring_method_sig_id = declaring_method_sig_id;
     it.vt.in_builder_method = is_arkui_builder_method(reg, declaring_method_sig_id);
     if let Some(sig_id) = declaring_method_sig_id {
@@ -140,7 +139,7 @@ pub fn build_method_body(
     cb.declaring_method_sig_id = declaring_method_sig_id;
     cb.ast_root = Some(method_node);
     cb.in_builder_method = is_arkui_builder_method(reg, declaring_method_sig_id);
-    cb.line_starts = crate::base::position::build_line_starts(text);
+    cb.line_starts = crate::base::position::build_line_starts_shared(text);
     let graph_started = std::time::Instant::now();
     cb.build_statement_graph(&body_stmts, ast, text);
     crate::common::build_counters::add("body.graph", graph_started.elapsed().as_nanos() as u64);

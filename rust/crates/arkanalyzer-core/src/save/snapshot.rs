@@ -36,13 +36,14 @@ fn is_project_file(scene: &Scene, file_id: i32) -> bool {
 /// `include_sdk` extends the snapshot to SDK declarations; otherwise only
 /// project files, classes, methods and fields are emitted.
 pub fn scene_snapshot_value(scene: &Scene, include_sdk: bool) -> Value {
-    scene_snapshot_value_filtered(scene, include_sdk, None)
+    scene_snapshot_value_filtered(scene, include_sdk, None, None)
 }
 
 /// Serialises the scene, optionally restricted to the given file ids.
-pub fn scene_snapshot_value_filtered(scene: &Scene, include_sdk: bool, file_ids: Option<&[i32]>) -> Value {
+pub fn scene_snapshot_value_filtered(scene: &Scene, include_sdk: bool, file_ids: Option<&[i32]>, class_ids: Option<&[i32]>) -> Value {
     let reg = &scene.registry;
     let selected: Option<std::collections::HashSet<i32>> = file_ids.map(|ids| ids.iter().copied().collect());
+    let selected_classes: Option<std::collections::HashSet<i32>> = class_ids.map(|ids| ids.iter().copied().collect());
     let keep_file = |file_id: i32| selected.as_ref().map(|ids| ids.contains(&file_id)).unwrap_or(true);
     let files: Vec<ArkFile> = if include_sdk {
         (0..reg.file_sig_canonicalizer.size()).filter_map(|id| reg.file_sig_canonicalizer.get_model(id).cloned()).collect()
@@ -55,7 +56,17 @@ pub fn scene_snapshot_value_filtered(scene: &Scene, include_sdk: bool, file_ids:
     } else {
         scene.get_classes()
     };
-    let classes: Vec<ArkClass> = classes.into_iter().filter(|class| keep_file(class.declaring_file_id)).collect();
+    let classes: Vec<ArkClass> = classes
+        .into_iter()
+        .filter(|class| keep_file(class.declaring_file_id))
+        .filter(|class| selected_classes.as_ref().map(|ids| ids.contains(&class.class_sig_id)).unwrap_or(true))
+        .collect();
+    let emitted_files: std::collections::HashSet<i32> = classes.iter().map(|class| class.declaring_file_id).collect();
+    let files: Vec<ArkFile> = if selected_classes.is_some() {
+        files.into_iter().filter(|file| emitted_files.contains(&file.file_sig_id)).collect()
+    } else {
+        files
+    };
     snapshot_from_entities(scene, &files, &classes, include_sdk)
 }
 
@@ -70,13 +81,14 @@ pub fn dump_module_snapshot(scene: &Scene, module_id: i32, include_sdk: bool) ->
     let module = scene.get_module(module_id)?;
     let file_ids: Vec<i32> = module.get_file_sig_ids().to_vec();
     let filter = if file_ids.is_empty() { None } else { Some(file_ids.as_slice()) };
-    Some(scene_snapshot_value_filtered(scene, include_sdk, filter).to_string())
+    Some(scene_snapshot_value_filtered(scene, include_sdk, filter, None).to_string())
 }
 
 /// Serialises the scene restricted to `file_ids` (empty means no filtering).
-pub fn dump_scene_snapshot_filtered(scene: &Scene, include_sdk: bool, file_ids: &[i32]) -> String {
-    let filter = if file_ids.is_empty() { None } else { Some(file_ids) };
-    scene_snapshot_value_filtered(scene, include_sdk, filter).to_string()
+pub fn dump_scene_snapshot_filtered(scene: &Scene, include_sdk: bool, file_ids: &[i32], class_ids: &[i32]) -> String {
+    let files = if file_ids.is_empty() { None } else { Some(file_ids) };
+    let classes = if class_ids.is_empty() { None } else { Some(class_ids) };
+    scene_snapshot_value_filtered(scene, include_sdk, files, classes).to_string()
 }
 
 pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {

@@ -467,7 +467,7 @@ fn build_static_blocks_for_class(
             let stmts = ast.get(body_node).nodes_field("statements");
             let mut cb = CfgBuilder::new();
             cb.declaring_method_sig_id = m.get_method_sig_id();
-            cb.line_starts = (*line_starts).clone();
+            cb.line_starts = std::rc::Rc::clone(&line_starts);
             cb.build_statement_graph(&stmts, ast, text);
             let (cfg, locals, _globals) = cb.build_cfg(ir_arena, reg, ast, text, &[], class_type_id);
             let cfg_id = cfgs.len() as u32;

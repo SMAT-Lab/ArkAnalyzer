@@ -196,8 +196,8 @@ export class NativeSceneFacade {
         return callNative(() => this.scene.getStatisticsReport());
     }
 
-    public sceneSnapshot(includeSdk: boolean = false, fileIds?: number[]): SceneSnapshot {
-        return JSON.parse(callNative(() => this.scene.getSceneSnapshot(includeSdk, fileIds ?? null))) as SceneSnapshot;
+    public sceneSnapshot(includeSdk: boolean = false, fileIds?: number[], classIds?: number[]): SceneSnapshot {
+        return JSON.parse(callNative(() => this.scene.getSceneSnapshot(includeSdk, fileIds ?? null, classIds ?? null))) as SceneSnapshot;
     }
 
     public sceneSnapshotBinary(includeSdk: boolean = false): Uint8Array {

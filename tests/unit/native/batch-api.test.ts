@@ -48,6 +48,25 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(empty.counts.classes).toBe(0);
     });
 
+    it.skipIf(!available)('filters the scene snapshot by class ids', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const scene = facade.sceneSnapshot(false);
+        const classId = scene.classes.id[0] as number;
+        const filtered = facade.sceneSnapshot(false, undefined, [classId]);
+        expect(filtered.counts.classes).toBe(1);
+        expect(filtered.classes.id).toEqual([classId]);
+        for (const methodClass of filtered.methods.classId) {
+            expect(methodClass).toBe(classId);
+        }
+        for (const fieldClass of filtered.fields.classId) {
+            expect(fieldClass).toBe(classId);
+        }
+        const empty = facade.sceneSnapshot(false, undefined, [999999]);
+        expect(empty.counts.classes).toBe(0);
+        expect(empty.counts.methods).toBe(0);
+    });
+
     it.skipIf(!available)('returns a columnar call graph snapshot whose edges reference its nodes', () => {
         const facade = createNativeScene();
         facade.build(projectDir);
