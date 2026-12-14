@@ -12,9 +12,9 @@
 |---|---|---|---|
 | `Sdk` | 302 → **269** | `callgraph` | 207/177 → **167/137** |
 | `pta` | 157/153 → **119/115** | `viewtree` | 178/136 → **164/122** |
-| `cfg` | 5/5 | `inference` | `inferType` 94/90 → **90/86** |
+| `cfg` | 5/5 | `inference` | `inferType` 94/90 → **87/83** |
 | `save` | 35/32 → **28/25** | `model` | 50/96 → **45/91** |
-| `type` | 97/87 | `arkIRTransformer` | 61/62 → **50/51** |
+| `type` | 97/87 | `arkIRTransformer` | 61/62 → **44/45** |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
 补充（2026-12-14 第二批）：
@@ -975,3 +975,14 @@ base 解析出 class、类上无同名字段但有同名**静态方法**时，�
 否则会出现 `(%closures0, %closures0, 2)`。
 
 效果：`arkIRTransformer` 57/58 → **50/51**、`pta` 125/121 → **119/115**；其余资源与通过集合不变，822 测试全绿。
+
+### 命名空间成员与枚举字段类型（已落地）
+
+1. **命名空间成员访问**：`bundleManager.BundleType`（`import`/`namespace` 成员）此前按实例字段解析成 `%unk`；
+   现在 `infer_value` 的 `InstanceFieldRef` 分支会先按 base local 名查**命名空间**，命中成员类/枚举后构造
+   `FieldSignature::new_namespace(..., static=true)` 并改写为 `StaticFieldRef`（类型 = 该成员的 ClassType）。
+2. **枚举成员字段类型**：`enum X { APP = 0 }` 的字段类型此前被设为**枚举类本身**，导致 `t.toString()` 解析成
+   `%unk`；现在按初始化字面量取 `number`/`string`（无初始化按 `number`），因此 `t`/`kind` 的类型变成 number，
+   `toString` 正确解析为 `Number.toString(number)`。
+
+效果：`arkIRTransformer` 50/51 → **44/45**、`inferType` 90/86 → **87/83**；其余资源与通过集合不变，822 测试全绿。

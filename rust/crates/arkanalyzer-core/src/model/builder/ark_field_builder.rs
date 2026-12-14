@@ -83,8 +83,11 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
 
     if kind == 308 {
         field.add_modifier(modifier_type::STATIC);
-        let class_sig = cls.get_signature(reg).clone();
-        field_type_id = reg.class_type_id(&class_sig, None);
+        let initializer_kind = ast.get(member).node_field("initializer").map(|initializer| ast.get(initializer).kind);
+        field_type_id = match initializer_kind {
+            Some(10) => reg.string_type_id(),
+            _ => reg.number_type_id(),
+        };
     }
     if kind == 171 && ast.get(member).node_field("exclamationToken").is_some() {
         field.set_exclamation_token(true);

@@ -618,14 +618,19 @@ impl ValueTransformer {
             enum_info.last_field_name = field_name.to_string();
             v
         };
-        let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(field_sig);
+        let mut field_sig = field_sig.clone();
+        let init_type_id = value_type_id_with_reg(arena, reg, init_value);
+        if init_type_id == reg.number_type_id() || init_type_id == reg.string_type_id() {
+            field_sig.type_id = init_type_id;
+        }
+        let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(&field_sig);
         let field_ref = arena.add_value(ValueData::InstanceFieldRef {
             base: self.this_local,
             field: FieldRefData {
                 field_sig_id,
                 temp_field_sig_id,
                 real_generic_type_ids: None,
-                instantiated_type_id: None,
+                instantiated_type_id: Some(init_type_id),
             },
             dynamic: false,
         });

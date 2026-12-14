@@ -1759,6 +1759,18 @@ fn resolve_unclear_type_in_file(scene: &mut Scene, type_id: u32, file_id: i32) -
     resolve_unclear_type_at(scene, type_id, 0, Some(file_id))
 }
 
+fn find_namespace_by_name(scene: &Scene, name: &str) -> Option<crate::model::ark_namespace::ArkNamespace> {
+    for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
+        let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if namespace.get_name(&scene.registry) == name {
+            return Some(namespace.clone());
+        }
+    }
+    None
+}
+
 fn find_class_in_file(scene: &Scene, file_id: i32, name: &str) -> Option<ArkClass> {
     (0..scene.registry.class_sig_canonicalizer.size()).find_map(|id| {
         let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
@@ -2014,6 +2026,27 @@ fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u3
             element_type(scene, base_type)
         }
         ValueData::InstanceFieldRef { base, field, dynamic } => {
+            if let ValueData::Local(local) = scene.ir_arena.value(base) {
+                let member_name = field_name_for_ref(scene, &field);
+                if let Some(namespace) = find_namespace_by_name(scene, &local.name) {
+                    if let Some(member) = namespace.get_classes(&scene.registry).into_iter().find(|class| class.get_name(&scene.registry) == member_name) {
+                        if let Some(signature) = scene.registry.class_sig_canonicalizer.get(member.get_class_sig_id() as usize) {
+                            let type_id = scene.registry.class_type_id(&signature, None);
+                            let field_signature = crate::model::ark_signature::FieldSignature::new_namespace(&member_name, namespace.get_namespace_sig_id(), type_id, true);
+                            let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&field_signature);
+                            *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef {
+                                field: FieldRefData {
+                                    field_sig_id,
+                                    temp_field_sig_id,
+                                    real_generic_type_ids: None,
+                                    instantiated_type_id: Some(type_id),
+                                },
+                            };
+                            return type_id;
+                        }
+                    }
+                }
+            }
             let base_type = infer_value(scene, base, visited);
             if dynamic {
                 if let Some(TypeData::Array { base_type_id, .. }) = scene.registry.type_canonicalizer.get(base_type) {
