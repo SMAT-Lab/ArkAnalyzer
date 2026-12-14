@@ -215,6 +215,34 @@ impl StageStatistics {
         self.started.map(|started| started.elapsed().as_secs_f64() * 1000.0).unwrap_or(0.0)
     }
 
+    pub fn report_json(&self) -> String {
+        let stages: Vec<String> = self
+            .stages
+            .iter()
+            .map(|stage| {
+                format!(
+                    "{{\"name\":\"{}\",\"parent\":{},\"durationMs\":{:.3},\"rssBeforeMb\":{:.3},\"rssAfterMb\":{:.3}}}",
+                    stage.name,
+                    match &stage.parent {
+                        Some(parent) => format!("\"{parent}\""),
+                        None => "null".to_string(),
+                    },
+                    stage.duration_ms,
+                    stage.mem_before.rss_mb,
+                    stage.mem_after.rss_mb
+                )
+            })
+            .collect();
+        let counters: Vec<String> = self.custom_counters.iter().map(|(name, value)| format!("{{\"name\":\"{name}\",\"value\":{value}}}")).collect();
+        format!(
+            "{{\"totalMs\":{:.3},\"peakRssMb\":{:.3},\"stages\":[{}],\"counters\":[{}]}}",
+            self.total_duration_ms(),
+            self.mem_peak.rss_mb,
+            stages.join(","),
+            counters.join(",")
+        )
+    }
+
     pub fn report_text(&self) -> String {
         let mut out = String::from("ArkAnalyzer Stage Statistics Report\n");
         out.push_str(&format!("total: {:.1} ms, peak rss: {:.1} MB\n", self.total_duration_ms(), self.mem_peak.rss_mb));
