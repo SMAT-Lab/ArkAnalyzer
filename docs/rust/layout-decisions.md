@@ -71,7 +71,7 @@
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| M1.7-a | 新增 `base/ids.rs`（newtype + 转换），先用于新增 API | 编译通过、无 `Deref`、现有测试全绿 |
+| M1.7-a | ✅ `base/ids.rs` 已落地（`TypeId/StmtId/ValueId/BlockId/MethodId/FileId/ClassId/FieldId/NamespaceId` + `From/Into`，`TypeId` 提供 `is_formal/is_temp/is_unclear`）；`Scene::get_type` 接受 `u32` 与 `TypeId` 两种形式 | 3 个单测通过；全量 797 通过 |
 | M1.7-b | 内部热点结构改用 newtype（`IrArena`/`Cfg`/索引） | 全量测试 + `cargo xtask parity` 结果不变 |
 | M1.7-c | 公共 API 切换（M5 冻结之后） | API 基线 + 迁移指南更新 |
 

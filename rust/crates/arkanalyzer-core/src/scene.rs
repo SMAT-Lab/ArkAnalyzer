@@ -1209,9 +1209,10 @@ impl Scene {
         self.get_namespaces().into_iter().find(|namespace| namespace.get_name(&self.registry) == name)
     }
 
-    /// Resolves a type id into its canonical type data.
-    pub fn get_type(&self, type_id: u32) -> Option<TypeData> {
-        self.registry.type_canonicalizer.get(type_id)
+    /// Resolves a type id into its canonical type data. Accepts both `u32` and
+    /// [`crate::base::ids::TypeId`].
+    pub fn get_type(&self, type_id: impl Into<crate::base::ids::TypeId>) -> Option<TypeData> {
+        self.registry.type_canonicalizer.get(type_id.into().get())
     }
 
     pub fn get_fields(&self) -> Vec<ArkField> {
