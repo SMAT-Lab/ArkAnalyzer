@@ -85,6 +85,9 @@ impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
     pub fn get_model(&self, id: usize) -> Option<&M> {
         self.models.get(id).and_then(|m| m.as_ref())
     }
+    pub fn get_model_mut(&mut self, id: usize) -> Option<&mut M> {
+        self.models.get_mut(id).and_then(|m| m.as_mut())
+    }
     pub fn remove_model(&mut self, id: usize) {
         if id < self.models.len() {
             self.models[id] = None;

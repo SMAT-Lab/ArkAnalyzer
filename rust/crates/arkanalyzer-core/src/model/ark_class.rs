@@ -229,6 +229,58 @@ impl ArkClass {
         }
     }
 
+    /// Removes `method` from this class and from the registry, mirroring `ArkClass.removeMethod`.
+    pub fn remove_method(&mut self, reg: &mut Registry, method: &ArkMethod) -> bool {
+        let Some(id) = method.get_method_sig_id() else {
+            return false;
+        };
+        let name = method.get_name(reg);
+        let index = if method.is_static() { &mut self.static_method_name_index } else { &mut self.method_name_index };
+        let mut removed = false;
+        if let Some(ids) = index.get_mut(&name) {
+            if let Some(position) = ids.iter().position(|candidate| *candidate == id) {
+                ids.remove(position);
+                removed = true;
+                if ids.is_empty() {
+                    index.shift_remove(&name);
+                }
+            }
+        }
+        if removed {
+            reg.method_sig_canonicalizer.remove_model(id as usize);
+        }
+        removed
+    }
+
+    /// Removes `field` from this class and from the registry, mirroring `ArkClass.removeField`.
+    pub fn remove_field(&mut self, reg: &mut Registry, field: &ArkField) -> bool {
+        let id = field.get_field_sig_id();
+        if id < 0 {
+            return false;
+        }
+        let id = id as u32;
+        let list = if field.is_static() { &mut self.top_static_field_sig_ids } else { &mut self.top_field_sig_ids };
+        let Some(position) = list.iter().position(|candidate| *candidate == id) else {
+            return false;
+        };
+        list.remove(position);
+        reg.field_sig_canonicalizer.remove_model(id as usize);
+        true
+    }
+
+    /// Trims the class-side indexes once the model is no longer mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        self.top_field_sig_ids.shrink_to_fit();
+        self.top_static_field_sig_ids.shrink_to_fit();
+        self.extended_class_sig_ids.shrink_to_fit();
+        for ids in self.method_name_index.values_mut() {
+            ids.shrink_to_fit();
+        }
+        for ids in self.static_method_name_index.values_mut() {
+            ids.shrink_to_fit();
+        }
+    }
+
     pub fn get_method_with_name(&self, reg: &Registry, name: &str) -> Option<ArkMethod> {
         let ids = self.method_name_index.get(name)?;
         for &id in ids {

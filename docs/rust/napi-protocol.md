@@ -19,4 +19,6 @@
     （`format=text` 或默认 JSON）；`methodId` 缺省为 whole-project，未知 `context` 返回 `ARK_E_CONFIG`。
   - `setStatisticsEnabled(enabled)` / `getStatisticsReport()`：开启后 build 会记录阶段耗时、RSS 与签名快照，
     报告为文本；未开启返回 `null`。
+  - `removeFile` / `removeClass` / `removeMethod` / `removeField` / `compactOccupiedMemory`：模型编辑入口，
+    删除返回 `boolean`（不存在时为 `false`）。
 - 每个 worker 线程使用独立 Scene。

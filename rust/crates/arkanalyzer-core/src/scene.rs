@@ -1148,6 +1148,15 @@ impl Scene {
         None
     }
 
+    pub fn get_static_method_with_name(&self, name: &str) -> Option<ArkMethod> {
+        for class in self.get_classes() {
+            if let Some(method) = class.get_static_method_with_name(&self.registry, name) {
+                return Some(method);
+            }
+        }
+        None
+    }
+
     pub fn get_namespace_with_name(&self, name: &str) -> Option<ArkNamespace> {
         self.get_namespaces().into_iter().find(|namespace| namespace.get_name(&self.registry) == name)
     }
@@ -1182,6 +1191,95 @@ impl Scene {
             return None;
         }
         Some(self.statistics.report_text())
+    }
+
+    /// Removes a file from the file registry; returns whether it was present.
+    pub fn remove_file(&mut self, file_sig_id: i32) -> bool {
+        if file_sig_id < 0 || self.registry.file_sig_canonicalizer.get_model(file_sig_id as usize).is_none() {
+            return false;
+        }
+        self.registry.file_sig_canonicalizer.remove_model(file_sig_id as usize);
+        self.built_file_order.retain(|&id| id != file_sig_id);
+        true
+    }
+
+    /// Removes a class from its declaring file and from the class registry.
+    pub fn remove_class(&mut self, class_sig_id: i32) -> bool {
+        let Some(class) = self.get_class(class_sig_id) else {
+            return false;
+        };
+        if class.declaring_file_id >= 0 {
+            if let Some(file) = self.registry.file_sig_canonicalizer.get_model_mut(class.declaring_file_id as usize) {
+                file.top_class_sig_ids.shift_remove(&(class_sig_id as u32));
+            }
+        }
+        self.registry.class_sig_canonicalizer.remove_model(class_sig_id as usize);
+        true
+    }
+
+    /// Removes a method from its declaring class and from the method registry.
+    pub fn remove_method(&mut self, method_sig_id: u32) -> bool {
+        let Some(method) = self.get_method(method_sig_id) else {
+            return false;
+        };
+        let class_id = method.get_declaring_class_id();
+        if class_id < 0 {
+            self.registry.method_sig_canonicalizer.remove_model(method_sig_id as usize);
+            return true;
+        }
+        let Some(mut class) = self.get_class(class_id) else {
+            return false;
+        };
+        let removed = class.remove_method(&mut self.registry, &method);
+        if removed {
+            self.registry.class_sig_canonicalizer.set_model(class_id as usize, class);
+        }
+        removed
+    }
+
+    /// Removes a field from its declaring class and from the field registry.
+    pub fn remove_field(&mut self, field_sig_id: i32) -> bool {
+        let Some(field) = self.registry.field_sig_canonicalizer.get_model(field_sig_id.max(0) as usize).cloned() else {
+            return false;
+        };
+        let class_id = field.get_declaring_class_id();
+        let Some(mut class) = self.get_class(class_id) else {
+            return false;
+        };
+        let removed = class.remove_field(&mut self.registry, &field);
+        if removed {
+            self.registry.class_sig_canonicalizer.set_model(class_id as usize, class);
+        }
+        removed
+    }
+
+    /// Trims model and IR indexes after the scene stops being mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        for cfg in &mut self.cfgs {
+            cfg.blocks.shrink_to_fit();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
+        }
+        self.cfgs.shrink_to_fit();
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.built_file_order.shrink_to_fit();
+        for file_id in 0..self.registry.file_sig_canonicalizer.size() {
+            if let Some(file) = self.registry.file_sig_canonicalizer.get_model_mut(file_id) {
+                file.compact_occupied_memory();
+            }
+        }
+        for class_id in 0..self.registry.class_sig_canonicalizer.size() {
+            if let Some(class) = self.registry.class_sig_canonicalizer.get_model_mut(class_id) {
+                class.compact_occupied_memory();
+            }
+        }
+        self.registry.file_sig_canonicalizer.shrink_to_fit();
+        self.registry.class_sig_canonicalizer.shrink_to_fit();
+        self.registry.method_sig_canonicalizer.shrink_to_fit();
+        self.registry.field_sig_canonicalizer.shrink_to_fit();
+        self.registry.namespace_sig_canonicalizer.shrink_to_fit();
+        self.registry.type_canonicalizer.shrink_to_fit();
     }
 
     pub fn build_def_use_chains(&mut self) {

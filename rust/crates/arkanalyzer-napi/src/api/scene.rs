@@ -325,6 +325,34 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(diagnostics_dto(scene)))
     }
 
+    #[napi(js_name = "removeFile")]
+    pub fn remove_file(&self, file_id: i32) -> napi::Result<bool> {
+        with_scene(&self.inner, |scene| Ok(scene.remove_file(file_id)))
+    }
+
+    #[napi(js_name = "removeClass")]
+    pub fn remove_class(&self, class_id: i32) -> napi::Result<bool> {
+        with_scene(&self.inner, |scene| Ok(scene.remove_class(class_id)))
+    }
+
+    #[napi(js_name = "removeMethod")]
+    pub fn remove_method(&self, method_id: u32) -> napi::Result<bool> {
+        with_scene(&self.inner, |scene| Ok(scene.remove_method(method_id)))
+    }
+
+    #[napi(js_name = "removeField")]
+    pub fn remove_field(&self, field_id: i32) -> napi::Result<bool> {
+        with_scene(&self.inner, |scene| Ok(scene.remove_field(field_id)))
+    }
+
+    #[napi(js_name = "compactOccupiedMemory")]
+    pub fn compact_occupied_memory(&self) -> napi::Result<()> {
+        with_scene(&self.inner, |scene| {
+            scene.compact_occupied_memory();
+            Ok(())
+        })
+    }
+
     #[napi(js_name = "setStatisticsEnabled")]
     pub fn set_statistics_enabled(&self, enabled: bool) {
         self.statistics_enabled.store(enabled, std::sync::atomic::Ordering::Relaxed);

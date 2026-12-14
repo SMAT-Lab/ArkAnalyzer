@@ -179,6 +179,11 @@ impl ArkFile {
             self.top_namespace_sig_ids.push(ns_sig_id as u32);
         }
     }
+    /// Trims the file-side indexes once the model is no longer mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        self.top_namespace_sig_ids.shrink_to_fit();
+    }
+
     pub fn get_namespaces(&self, reg: &Registry) -> Vec<ArkNamespace> {
         self.top_namespace_sig_ids
             .iter()

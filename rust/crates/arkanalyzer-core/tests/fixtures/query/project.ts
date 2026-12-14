@@ -5,6 +5,10 @@ namespace ns {
         bar(): number {
             return this.field;
         }
+
+        static create(): Foo {
+            return new Foo();
+        }
     }
 }
 

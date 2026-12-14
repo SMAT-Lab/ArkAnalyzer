@@ -55,6 +55,19 @@ let start = cfg.get_starting_block().expect("starting block");
 - CFG：`ArkMethod::get_cfg(&scene)` 直达；构建收尾会释放 `stmt_to_block`，`get_starting_block`
   依赖缓存的起始块继续可用，需要按语句查询时调用 `Cfg::rebuild_stmt_maps()`。
 
+## 模型编辑
+
+```rust
+scene.remove_method(method_id);
+scene.remove_field(field_id);
+scene.remove_class(class_id);
+scene.remove_file(file_id);
+scene.compact_occupied_memory();
+```
+
+删除会同步维护类的方法/字段索引与 canonicalizer；返回值表示模型是否存在（重复删除返回 `false`）。
+`compact_occupied_memory` 在场景不再变动后收缩 IR、CFG 与模型索引的容量。
+
 ## 统计与内存观测
 
 ```rust
