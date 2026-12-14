@@ -7,10 +7,10 @@
 //! ## Scope
 //!
 //! The current Rust path covers project scanning, SDK declaration loading,
-//! Scene/model/IR/CFG construction and text IR dumping. Type inference,
-//! JSON/DOT output and the optional analysis subsystems are still being
-//! migrated. Unsupported operations return errors rather than silently
-//! changing semantics.
+//! Scene/model/IR/CFG construction, text IR dumping, call graph construction
+//! (class-hierarchy and RTA) and RTA queries. Pointer analysis, VFG, dataflow,
+//! SSA and the module system are still being migrated. Unsupported operations
+//! return errors rather than silently changing semantics.
 //!
 //! ## Example
 //!
@@ -39,6 +39,10 @@ pub mod prelude;
 
 pub use error::{ArkError, Result};
 
+pub use api::callgraph::{
+    CallEdgeKind, CallGraph, CallGraphNode, CallGraphNodeKind, CallGraphStats, CallSite, RtaEdge, RtaOptions, RtaOutcome, RtaResult, analyze_rta, apply_rta, build_call_graph, build_rta_call_graph,
+    call_graph_dot, call_graph_json, call_graph_stats, cha_call_graph, pick_entries, rta_call_graph, rta_call_graph_from_entries, run_rta,
+};
 pub use api::cfg::{BasicBlock, Cfg};
 pub use api::config::{SceneConfig, SceneOptions, Sdk, build_scene_config_from_project};
 pub use api::ir::{IrArena, Stmt, StmtKind, ValueData};

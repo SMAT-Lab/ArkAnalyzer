@@ -644,3 +644,58 @@ cfg 754 → 1075（大幅变差）    tr 18 / tf 9 / tc2 5 / tc3 16（四个 fix
 
 已回退。说明第 81 轮引入的「内层优先」是必要条件，`/tmp/tr` 的 return 提前返回问题不能靠调整整体顺序解决，必须按第 95 轮记录的方式改造 `place_return_after_finally`（考虑 `finally_end` 指向的外层 finally）。
 
+
+### 第 97 轮：try/finally 收口（cfg 754 → 33，TryFinallySample 归零）
+
+第 95 轮把问题定位为「`place_return_after_finally` 不参考外层 pending finally」，但第 94 轮的负结果说明只改这一个函数的接线目标不成立。本轮按 TS `TrapBuilder` 的真实机制逐项对齐，共五处配套改动，全部在 `rust/crates/arkanalyzer-core/src/graph/cfg_builder.rs`：
+
+1. **外层 finally 延迟 prune**（镜像 TS `pendingFinallyPrunes`）：`build_traps_if_finally_exist` 不再立刻做 `prune_original_finally_if_unreachable`，而是把 `finally_bfs` 收集到 `pending_finally_prunes`，等所有 try 处理完再统一 prune。原实现处理内层时会把「已无前驱的内层 finally」及其出边（外层 finally）级联删除，外层 try 再处理时 `finally` 已是 tombstone，正常路径整段丢失。
+2. **块映射重定向**（镜像 TS `blockBuilderToCfgBlock` / `retargetBlock`）：新增 `retarget: HashMap<u32, u32>`，两处写入——空 try 前块 prune 时记 `try_block_cfg → try_head`；`attach_finally_copy` 在 abort 尾为空时记 `abort_tail → copy_head`。`try_head` / `catch_head` / `finally_block` / `after_finally_block` 以及区域映射都沿该表解析。否则外层 try 的 head/finally 会指向已删除的下标（`try_first` 是内层 tryStatement、finally 是 finally 体的 tryStatement 时最典型）。
+3. **TS 式区域集合**：新增 `collect_region_blocks`（在 `self.blocks` 的 builder 图上 BFS，并用 `hasPredecessorOutside` 剔除有区域外前驱的块）与 `map_region`；`bfs_trap_region` 按 TS `successorLeavesTryRegion` 判定——后继等于 end 或「是真实块且不在区域内」才成 tail，**合成副本不算真实块、继续穿透**。原实现的 `copies` 排除把内层 finally 副本当作边界，外层 try 会误把 abort 尾判在副本之前。
+4. **source 集合用原始块快照**：`source_blocks` 改为 try 处理前所有现存块（解析重定向后过滤已删块）。`stable_to_cfg` 只含非空 builder 块，循环重建产生的增量块不在其中，用它当 source 会把 `for` 的 incrementor 误当副本穿透（`case10` 的 `continue` 把 incrementor 排到了 finally 之前）。
+5. **break/continue 包一层 abrupt 语句**（镜像 TS `linkAbruptCompletion`）：当 `last` 是 tryStatement/catchOrNot 时不再直接 `judge_last_type(target, last)`（这会把 `tryFirst` 改成 loopExit），而是新建 `break`/`continue` SB，`try.next = abrupt; abrupt.next = target`。修复 `case37/41/59` 一类「try 体只有 break/continue」的 head 解析与 finally 串联。
+
+验证：
+
+```text
+cfg       754 → 33（累计 −950）        model 245 → 158      text_pass 27/36（不变）
+TryFinallySample  426 → 0 行 diff      Rust 用例 521 → 526
+剩余 cfg   loop 18 · increment 11 · closure 4（均非 try/finally）
+```
+
+回归 fixture（`rust/crates/arkanalyzer-tests/tests/fixtures`）：
+
+```text
+try_finally_nested_return   嵌套 return 先内层 finally、再外层 finally
+try_finally_siblings        同级 try 按源序执行 finally（异常副本编号同步）
+try_finally_break           break 穿过 finally 且循环分支序不变（不做返回值快照）
+try_finally_finally_try     finally 体内再套 try/finally
+try_finally_continue        catch 的 continue 经 finally 后才合并 incrementor
+```
+
+### 第 98 轮：CFG UT 用例对齐 + loop 重建修正（cfg 33 → 22，increment 归零）
+
+核对 `tests/unit/core/graph/Cfg.test.ts` / `BasicBlock.test.ts` 与 Rust 侧用例，先补齐用例再对拍：
+
+- 新增 `rust/scripts/gen-cfg-blocks-expect.mjs`：直接 import TS 的 `*Expect.ts`，导出 `rust/crates/arkanalyzer-tests/tests/cfg_expect/blocks.json`（12 组 / 128 个方法）。
+- 新增 `rust/crates/arkanalyzer-tests/tests/cfg_blocks.rs`：逐块比较 `id` / `stmts` / `preds` / `succes` / 异常边，构建配置对齐 TS UT（不加载 SDK、不做 `inferTypes`）。
+- 新增 `rust/crates/arkanalyzer-tests/tests/basic_block.rs`：覆盖 BasicBlock 的语句增删、前驱/后继顺序、异常边懒创建。
+- `Cfg.test.ts` 的 `case1: patching interface` 移植了 insertAfter/insertBefore/remove 的顺序断言（TS 的 `validate()` 错误码 API 在 Rust 未移植，见 `ts-vs-rust-api.md` §3.9）。
+
+对拍暴露 4 处 loop 重建差异，按 TS `LoopBuilder` 修正（`cfg_builder.rs::rebuild_loop_block`）：
+
+1. **空循环体自环**：TS 在 `emptyLoopBody` 时 `prependSuccessorBlock(self)` + `addPredecessorBlock(self)`。Rust 缺，`while (i++) {}` 的条件块少一条自环边（`increment/case7`）。
+2. **空循环体的 incrementor 块**：TS `adjustIncrementorStmts` 的 `emptyLoopBody` 分支始终新建 incrementor 块并把条件块的 `succ[0]/lasts[1]` 换成它；Rust 之前把 incrementor 并入条件块或丢失（`increment/case9` 内层 for）。
+3. **reenter 是循环条件块时必须新建 incrementor 块**：TS 的 `blocksContainLoopCondition.has(reenter[0])` 判断。Rust 只判「reenter 单后继」就把 incrementor 语句 append 进 reenter 块，导致内层 for 的 incrementor 被写进外层 incrementor 块。
+4. **stmts_before 前插块的前驱顺序**：TS `updateConditionBlockBuilder` 得到 `[pre, ...reenter]`；Rust 之前 push 到末尾，条件块前驱变成 `[reenter, pre]`（`LogicalExpr/case1`、`case3` 的 `preds` 顺序）。
+
+验证（构建配置与 TS UT 一致、无 SDK/无推导时 128/128 块级用例通过；4 处 for-of 差异为「TS 推导期 vs Rust 构建期」的等价形式，已在测试内归一）：
+
+```text
+cfg 块级用例        128/128 通过（12 组）
+BasicBlock 用例     6/6 通过
+cfg IR 差异         33 → 22（increment 11 → 0；余 loop 18 + closure 4，均为类型推导差异）
+Rust 用例           新增 8（cfg_blocks 2 + basic_block 6）
+```
+
+`--infer 1` 下这 4 处 for-of 差异与 TS 逐字节一致（Rust 在构建期完成了 TS 的推导期解析），因此不随测试归一而丢失门禁。

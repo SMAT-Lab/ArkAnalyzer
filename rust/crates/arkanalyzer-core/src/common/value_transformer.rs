@@ -795,7 +795,8 @@ impl ValueTransformer {
                 continue;
             }
             let from = info.get_from()?;
-            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from)?;
+            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            let target_file = target_file?;
             if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(reg, &target_file, member) {
                 return Some(class);
             }
@@ -815,7 +816,8 @@ impl ValueTransformer {
                 continue;
             }
             let from = info.get_from()?;
-            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from)?;
+            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            let target_file = target_file?;
             let target_cls = if info.is_default() {
                 crate::model::builder::ark_method_builder::find_default_export_class(reg, &target_file)
             } else {
@@ -1200,8 +1202,10 @@ impl ValueTransformer {
         let position = self.node_position(ast, node, text);
         let declaring_file_id = self.declaring_class.as_ref().map(|class| class.get_declaring_file_id()).unwrap_or(0);
         let declaring_namespace_id = self.declaring_class.as_ref().and_then(|class| class.get_declaring_namespace_sig_id());
-        let class_sig = if let Some(signature) = find_class_signature_by_name(reg, component_name) {
+        let class_sig = if let Some(signature) = find_class_signature_scoped(reg, component_name, declaring_file_id, declaring_namespace_id) {
             signature
+        } else if let Some(imported) = self.resolve_imported_class(reg, component_name) {
+            imported.get_signature(reg).clone()
         } else if class_exists_in_file(reg, declaring_file_id, component_name) {
             crate::model::ark_signature::ClassSignature::new(component_name, declaring_file_id, declaring_namespace_id)
         } else {
@@ -1702,6 +1706,64 @@ impl ValueTransformer {
                         }
                     }
                 }
+            }
+            let named_class_sig: Option<MethodSignature> = {
+                let mut wanted: Vec<String> = Vec::new();
+                match reg.type_canonicalizer.get(base_type_id) {
+                    Some(TypeData::Class { class_sig_id, temp_sig_id, .. }) => {
+                        if class_sig_id > 0 {
+                            if let Some(signature) = reg.class_sig_canonicalizer.get(class_sig_id as usize) {
+                                wanted.push(signature.class_name.clone());
+                            }
+                        } else if let Some(temp_id) = temp_sig_id {
+                            if let Some(signature) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
+                                wanted.push(signature.class_name.clone());
+                            }
+                        }
+                    }
+                    Some(TypeData::UnclearReference { name, .. }) => wanted.push(name.clone()),
+                    _ => {}
+                }
+                wanted.push(base_name.clone());
+                let mut candidates: Vec<String> = Vec::new();
+                for name in wanted {
+                    if name.is_empty() {
+                        continue;
+                    }
+                    if !candidates.contains(&name) {
+                        candidates.push(name.clone());
+                    }
+                    let ctor = format!("{name}Constructor");
+                    if !candidates.contains(&ctor) {
+                        candidates.push(ctor);
+                    }
+                }
+                let mut found: Option<MethodSignature> = None;
+                for candidate in candidates {
+                    if let Some(signature) = find_method_across_named_classes(reg, &candidate, &method_name) {
+                        found = Some(signature);
+                        break;
+                    }
+                }
+                found
+            };
+            if let Some(mut signature) = named_class_sig {
+                signature.declaring_class_temp_sig_id = None;
+                let (fn_id, fn_temp) = reg.route_method_signature(&signature);
+                let invoke = InvokeExprData {
+                    signature: Some(signature),
+                    method_name: Some(method_name.clone()),
+                    method_sig_id: fn_id,
+                    temp_method_sig_id: fn_temp,
+                    args: args.arg_values.clone(),
+                    real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                    instantiated_type_id: None,
+                    spread_flags: args.spread_flags.clone().map(Box::new),
+                };
+                let v = arena.add_value(ValueData::InstanceInvokeExpr { base: base_local, invoke });
+                let mut pos = vec![invoke_position];
+                pos.extend(base_positions);
+                return (v, pos);
             }
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&msig);
             let invoke = InvokeExprData {
@@ -2445,7 +2507,7 @@ impl ValueTransformer {
                 .unwrap_or_else(|| ClassSignature::new(&class_name, 0, None))
         } else if class_exists_in_file(reg, declaring_file_id, &class_name) {
             ClassSignature::new(&class_name, declaring_file_id, declaring_namespace_id)
-        } else if let Some(signature) = find_class_signature_by_name(reg, &class_name) {
+        } else if let Some(signature) = find_class_signature_scoped(reg, &class_name, declaring_file_id, declaring_namespace_id) {
             signature
         } else {
             ClassSignature::new(&class_name, 0, None)
@@ -3236,6 +3298,22 @@ fn find_class_signature_by_prefix(reg: &Registry, prefix: &str) -> Option<ClassS
     None
 }
 
+fn find_method_across_named_classes(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    for id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if class.get_name(reg) != class_name {
+            continue;
+        }
+        let method = class.get_method_with_name(reg, method_name).or_else(|| class.get_static_method_with_name(reg, method_name));
+        if let Some(signature) = method.and_then(|method| method.get_signature(reg).cloned()) {
+            return Some(signature);
+        }
+    }
+    None
+}
+
 fn find_method_signature_by_class_and_name(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
     let size = reg.method_sig_canonicalizer.size();
     for id in 0..size {
@@ -3251,6 +3329,30 @@ fn find_method_signature_by_class_and_name(reg: &Registry, class_name: &str, met
         }
     }
     None
+}
+
+fn find_class_signature_scoped(reg: &Registry, name: &str, file_id: i32, namespace_id: Option<i32>) -> Option<ClassSignature> {
+    let size = reg.class_sig_canonicalizer.size();
+    let mut same_file: Option<ClassSignature> = None;
+    let mut any: Option<ClassSignature> = None;
+    for id in 0..size {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if signature.class_name != name {
+            continue;
+        }
+        if file_id > 0 && signature.declaring_file_sig_id == file_id && namespace_id.is_some() && signature.declaring_namespace_sig_id == namespace_id {
+            return Some(signature);
+        }
+        if file_id > 0 && signature.declaring_file_sig_id == file_id && same_file.is_none() {
+            same_file = Some(signature.clone());
+        }
+        if any.is_none() {
+            any = Some(signature);
+        }
+    }
+    same_file.or(any)
 }
 
 fn find_class_signature_by_name(reg: &Registry, name: &str) -> Option<ClassSignature> {

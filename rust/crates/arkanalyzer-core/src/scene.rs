@@ -1030,9 +1030,23 @@ impl Scene {
     }
 
     pub fn get_classes(&self) -> Vec<ArkClass> {
-        let mut result = Vec::new();
-        for file in self.get_files() {
-            result.extend(file.get_classes(&self.registry));
+        let size = self.registry.class_sig_canonicalizer.size();
+        let mut result: Vec<ArkClass> = Vec::new();
+        let mut seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
+        for id in 0..size {
+            let Some(class) = self.registry.class_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            if !seen.insert(class.class_sig_id) {
+                continue;
+            }
+            let Some(file) = self.registry.file_sig_canonicalizer.get_model(class.declaring_file_id as usize) else {
+                continue;
+            };
+            if !file.project_file {
+                continue;
+            }
+            result.push(class.clone());
         }
         result
     }
@@ -1050,6 +1064,16 @@ impl Scene {
             result.extend(file.get_namespaces(&self.registry));
         }
         result
+    }
+
+    /// Returns every project class; equivalent to [`Scene::get_classes`].
+    pub fn get_all_classes(&self) -> Vec<ArkClass> {
+        self.get_classes()
+    }
+
+    /// Returns every method of every project class; equivalent to [`Scene::get_methods`].
+    pub fn get_all_methods(&self) -> Vec<ArkMethod> {
+        self.get_methods()
     }
 
     pub fn get_method(&self, id: u32) -> Option<ArkMethod> {

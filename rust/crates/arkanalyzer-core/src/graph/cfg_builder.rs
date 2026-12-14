@@ -213,11 +213,11 @@ impl CfgBuilder {
             } else if kind == 259 {
                 last = self.ast_node_try_statement(c, last, scope, ast, text);
             } else if kind == 253 {
-                self.ast_node_break_statement(last);
+                self.ast_node_break_statement(last, c);
                 return;
             } else if kind == 252 {
                 let last_loop = *self.loop_stack.last().expect("continue outside loop");
-                self.link_abrupt_completion(last, last_loop);
+                self.link_abrupt_completion(last, last_loop, "continueStatement", c);
                 return;
             } else if kind == 250 || kind == 251 {
                 last = self.ast_node_for_of_in_statement(c, last, scope, ast, text);
@@ -487,18 +487,22 @@ impl CfgBuilder {
         final_exit
     }
 
-    fn link_abrupt_completion(&mut self, last: SBId, target: SBId) {
-        let last_is_try = self.stmts[last as usize].is_try();
-        let last_type = self.stmts[last as usize].type_tag.clone();
-        let _ = last_is_try;
-        let _ = last_type;
-        self.judge_last_type(target, last);
-        self.stmts[target as usize].lasts.insert(last);
+    fn link_abrupt_completion(&mut self, last: SBId, target: SBId, kind: &str, node: NodeId) {
+        if !self.stmts[last as usize].is_try() && self.stmts[last as usize].type_tag != "catchOrNot" {
+            self.judge_last_type(target, last);
+            self.stmts[target as usize].lasts.insert(last);
+            return;
+        }
+        let code = if kind == "breakStatement" { "break" } else { "continue" };
+        let abrupt = self.add_sb(kind, code.to_string(), Some(node), self.stmts[last as usize].scope_id);
+        self.judge_last_type(abrupt, last);
+        self.stmts[abrupt as usize].next = Some(target);
+        self.stmts[target as usize].lasts.insert(abrupt);
     }
 
-    fn ast_node_break_statement(&mut self, last: SBId) {
+    fn ast_node_break_statement(&mut self, last: SBId, node: NodeId) {
         if let Some(&target) = self.break_stack.last() {
-            self.link_abrupt_completion(last, target);
+            self.link_abrupt_completion(last, target, "breakStatement", node);
             return;
         }
         panic!("break outside loop/switch");
@@ -1039,7 +1043,7 @@ impl CfgBuilder {
             it.pre_register_local_classes(arena, reg, ast, root, text);
         }
         let mut cfg = Cfg::new();
-        let mut loop_condition_cfg_blocks: Vec<u32> = Vec::new();
+        let mut loop_condition_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
         let mut switch_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
         let mut switch_values: std::collections::HashMap<SBId, Vec<crate::common::value_transformer::ValueAndStmts>> = std::collections::HashMap::new();
         let mut try_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
@@ -1053,12 +1057,12 @@ impl CfgBuilder {
                     bb.add_stmt(stmt);
                 }
             }
-            let mut has_loop_condition = false;
+            let mut loop_sb: Option<SBId> = None;
             let mut switch_sb: Option<SBId> = None;
             for &sb_id in &block.stmts {
                 let sb = &self.stmts[sb_id as usize];
                 if sb.type_tag == "loopStatement" {
-                    has_loop_condition = true;
+                    loop_sb = Some(sb_id);
                 }
                 if sb.is_switch() {
                     switch_sb = Some(sb_id);
@@ -1079,8 +1083,8 @@ impl CfgBuilder {
                     }
                 }
             }
-            if has_loop_condition {
-                loop_condition_cfg_blocks.push(cfg_idx as u32);
+            if let Some(loop_sb) = loop_sb {
+                loop_condition_cfg_blocks.push((cfg_idx as u32, loop_sb));
             }
             if let Some(ssb) = switch_sb {
                 switch_cfg_blocks.push((cfg_idx as u32, ssb));
@@ -1106,8 +1110,9 @@ impl CfgBuilder {
                 }
             }
         }
-        for cfg_idx in loop_condition_cfg_blocks {
-            self.rebuild_loop_block(&mut cfg, arena, reg, cfg_idx);
+        let loop_condition_blocks: std::collections::HashSet<u32> = loop_condition_cfg_blocks.iter().map(|&(cfg_idx, _)| cfg_idx).collect();
+        for &(cfg_idx, loop_sb) in &loop_condition_cfg_blocks {
+            self.rebuild_loop_block(&mut cfg, arena, reg, cfg_idx, loop_sb, &loop_condition_blocks);
         }
         self.rebuild_switch_blocks(&mut cfg, arena, reg, &switch_cfg_blocks, &mut it, &stable_to_cfg, &switch_values);
         self.rebuild_conditional_blocks(&mut cfg, arena);
@@ -1121,7 +1126,7 @@ impl CfgBuilder {
             }
         }
         self.rebuild_if_blocks(&mut cfg, arena);
-        self.rebuild_try_blocks(&mut cfg, arena, reg, &mut it, &try_cfg_blocks, &stable_to_cfg);
+        self.rebuild_try_blocks(&mut cfg, arena, reg, &mut it, &try_cfg_blocks, &stable_to_cfg, ast);
         self.merge_loop_initial_blocks(&mut cfg, arena);
         if let Some(head) = cfg.block(cfg.entry_block).get_head() {
             cfg.set_starting_stmt(head);
@@ -1163,7 +1168,8 @@ impl CfgBuilder {
         (cfg, it.vt.locals.clone(), globals)
     }
 
-    fn rebuild_loop_block(&self, cfg: &mut Cfg, arena: &IrArena, reg: &Registry, cond_idx: u32) {
+    fn rebuild_loop_block(&self, cfg: &mut Cfg, arena: &IrArena, reg: &Registry, cond_idx: u32, loop_sb: SBId, loop_condition_blocks: &std::collections::HashSet<u32>) {
+        let empty_loop_body = self.stmts[loop_sb as usize].block.map(|block| self.blocks[block as usize].nexts.len() == 1).unwrap_or(false);
         let stmts = cfg.block(cond_idx).stmts.clone();
         let dummy_idx = stmts
             .iter()
@@ -1215,25 +1221,32 @@ impl CfgBuilder {
             cfg.add_block(pre_block);
             let cond_preds = &mut cfg.block_mut(cond_idx).predecessor_blocks;
             cond_preds.retain(|p| !before_preds.contains(p));
-            cond_preds.push(pre_idx);
+            cond_preds.insert(0, pre_idx);
         }
 
+        if empty_loop_body {
+            cfg.block_mut(cond_idx).successor_blocks.insert(0, cond_idx);
+            cfg.block_mut(cond_idx).predecessor_blocks.push(cond_idx);
+        }
         if !stmts_after.is_empty() {
-            if reenter_preds.is_empty() {
-                if cfg.block(cond_idx).successor_blocks.len() == 1 {
-                    let inc_idx = cfg.blocks.len() as u32;
-                    let mut inc_block = BasicBlock::new();
-                    inc_block.id = inc_idx as i32;
-                    inc_block.stmts = stmts_after.clone();
-                    inc_block.predecessor_blocks = vec![cond_idx];
-                    inc_block.successor_blocks = vec![cond_idx];
-                    cfg.add_block(inc_block);
-                    cfg.block_mut(cond_idx).successor_blocks.insert(0, inc_idx);
-                    cfg.block_mut(cond_idx).predecessor_blocks.push(inc_idx);
+            if empty_loop_body {
+                let inc_idx = cfg.blocks.len() as u32;
+                let mut inc_block = BasicBlock::new();
+                inc_block.id = inc_idx as i32;
+                inc_block.stmts = stmts_after.clone();
+                inc_block.predecessor_blocks = vec![cond_idx];
+                inc_block.successor_blocks = vec![cond_idx];
+                cfg.add_block(inc_block);
+                cfg.block_mut(cond_idx).successor_blocks[0] = inc_idx;
+                if let Some(pos) = cfg.block(cond_idx).predecessor_blocks.iter().rposition(|&p| p == cond_idx) {
+                    cfg.block_mut(cond_idx).predecessor_blocks[pos] = inc_idx;
                 }
                 return;
             }
-            if reenter_preds.len() == 1 && cfg.block(reenter_preds[0]).successor_blocks.len() == 1 {
+            if reenter_preds.is_empty() {
+                return;
+            }
+            if reenter_preds.len() == 1 && cfg.block(reenter_preds[0]).successor_blocks.len() == 1 && !loop_condition_blocks.contains(&reenter_preds[0]) {
                 let reenter = reenter_preds[0];
                 cfg.block_mut(reenter).stmts.extend(stmts_after.iter().copied());
                 cfg.update_stmt_to_block(reenter, &stmts_after);
@@ -1354,7 +1367,7 @@ impl CfgBuilder {
             cfg.add_block(pre_block);
             let cond_preds = &mut cfg.block_mut(cond_idx).predecessor_blocks;
             cond_preds.retain(|p| !before_preds.contains(p));
-            cond_preds.push(pre_idx);
+            cond_preds.insert(0, pre_idx);
         }
 
         if !stmts_after.is_empty() {
@@ -1494,16 +1507,33 @@ impl CfgBuilder {
         }
     }
 
-    fn rebuild_try_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, try_cfg_blocks: &[(u32, SBId)], stable_to_cfg: &std::collections::HashMap<BBId, u32>) {
+    fn rebuild_try_blocks(
+        &self,
+        cfg: &mut Cfg,
+        arena: &mut IrArena,
+        reg: &mut Registry,
+        it: &mut IrTransformer,
+        try_cfg_blocks: &[(u32, SBId)],
+        stable_to_cfg: &std::collections::HashMap<BBId, u32>,
+        ast: &Arena,
+    ) {
         let mut pruned: std::collections::HashSet<u32> = std::collections::HashSet::new();
-        let mut copies: std::collections::HashSet<u32> = std::collections::HashSet::new();
-        for &(_try_block_idx, try_sb) in try_cfg_blocks.iter().rev() {
+        let mut retarget: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        let mut pending_finally_prunes: Vec<Vec<u32>> = Vec::new();
+        let original_blocks: std::collections::HashSet<u32> = (0..cfg.blocks.len() as u32).collect();
+        let mut try_order: Vec<(usize, usize, SBId)> = try_cfg_blocks
+            .iter()
+            .enumerate()
+            .map(|(index, &(_, try_sb))| (self.try_nesting_depth(ast, try_sb), index, try_sb))
+            .collect();
+        try_order.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        for &(_, _, try_sb) in &try_order {
             let try_head = match self.stmts[try_sb as usize]
                 .try_first
                 .and_then(|tf| self.stmts[tf as usize].block)
                 .and_then(|b| stable_to_cfg.get(&b).copied())
             {
-                Some(t) => t,
+                Some(t) => Self::resolve_retarget(&retarget, t),
                 None => continue,
             };
             if let Some(try_block_cfg) = self.stmts[try_sb as usize].block.and_then(|b| stable_to_cfg.get(&b).copied()) {
@@ -1514,25 +1544,32 @@ impl CfgBuilder {
                     && cfg.block(try_block_cfg).successor_blocks[0] == try_head
                 {
                     cfg.prune_basic_block(try_block_cfg);
+                    retarget.insert(try_block_cfg, try_head);
                 }
             }
-            let catch_head = self.stmts[try_sb as usize]
-                .catch_statement
-                .and_then(|cs| self.stmts[cs as usize].block)
-                .and_then(|b| stable_to_cfg.get(&b).copied());
+            let catch_stable = self.stmts[try_sb as usize].catch_statement.and_then(|cs| self.stmts[cs as usize].block);
+            let catch_head = catch_stable.and_then(|b| stable_to_cfg.get(&b).copied()).map(|b| Self::resolve_retarget(&retarget, b));
             let finally_sb = self.stmts[try_sb as usize].finally_statement;
-            let finally_block = finally_sb.and_then(|fs| self.stmts[fs as usize].block).and_then(|b| stable_to_cfg.get(&b).copied());
-            let after_finally_block = self.stmts[try_sb as usize]
-                .after_final
-                .and_then(|a| self.stmts[a as usize].block)
-                .and_then(|b| stable_to_cfg.get(&b).copied());
-            let (try_bfs, try_tails) = self.bfs_region_excluding(cfg, try_head, finally_block, &copies);
+            let finally_stable = finally_sb.and_then(|fs| self.stmts[fs as usize].block);
+            let finally_block = finally_stable.and_then(|b| stable_to_cfg.get(&b).copied()).map(|b| Self::resolve_retarget(&retarget, b));
+            let after_stable = self.stmts[try_sb as usize].after_final.and_then(|a| self.stmts[a as usize].block);
+            let after_finally_block = after_stable.and_then(|b| stable_to_cfg.get(&b).copied()).map(|b| Self::resolve_retarget(&retarget, b));
+            let source_blocks = self.source_blocks(cfg, &original_blocks, &retarget);
+            let try_region = self.map_region(
+                cfg,
+                self.collect_region_blocks(self.stmts[try_sb as usize].try_first.and_then(|tf| self.stmts[tf as usize].block), finally_stable)
+                    .as_ref(),
+                stable_to_cfg,
+                &retarget,
+            );
+            let catch_region = self.map_region(cfg, self.collect_region_blocks(catch_stable, finally_stable).as_ref(), stable_to_cfg, &retarget);
+            let finally_region = self.map_region(cfg, self.collect_region_blocks(finally_stable, after_stable).as_ref(), stable_to_cfg, &retarget);
+            let (try_bfs, try_tails) = self.bfs_trap_region(cfg, try_head, finally_block, try_region.as_ref(), &source_blocks);
             let (catch_bfs, catch_tails) = match catch_head {
-                Some(ch) => self.bfs_region_excluding(cfg, ch, finally_block, &copies),
+                Some(ch) => self.bfs_trap_region(cfg, ch, finally_block, catch_region.as_ref(), &source_blocks),
                 None => (Vec::new(), Vec::new()),
             };
             let is_dummy_finally = finally_sb.map(|fs| self.stmts[fs as usize].code == "dummyFinally").unwrap_or(false);
-            let blocks_before = cfg.blocks.len() as u32;
             if is_dummy_finally {
                 if catch_bfs.is_empty() {
                     continue;
@@ -1541,12 +1578,110 @@ impl CfgBuilder {
                     self.build_traps_if_no_finally(cfg, arena, try_sb, &try_tails, &catch_bfs, &catch_tails, dummy_cfg, stable_to_cfg, &mut pruned);
                 }
             } else if let Some(finally_cfg) = finally_block {
-                self.build_traps_if_finally_exist(cfg, arena, reg, it, &try_bfs, &try_tails, &catch_bfs, &catch_tails, finally_cfg, after_finally_block, &mut pruned);
-            }
-            for block in blocks_before..cfg.blocks.len() as u32 {
-                copies.insert(block);
+                self.build_traps_if_finally_exist(
+                    cfg,
+                    arena,
+                    reg,
+                    it,
+                    &try_bfs,
+                    &try_tails,
+                    &catch_bfs,
+                    &catch_tails,
+                    finally_cfg,
+                    after_finally_block,
+                    finally_region.as_ref(),
+                    &source_blocks,
+                    &mut pruned,
+                    &mut pending_finally_prunes,
+                    &mut retarget,
+                );
             }
         }
+        for finally_bfs in pending_finally_prunes {
+            self.prune_original_finally_if_unreachable(cfg, &finally_bfs, &mut pruned);
+        }
+    }
+
+    fn try_nesting_depth(&self, ast: &Arena, try_sb: SBId) -> usize {
+        let mut depth = 0;
+        let mut parent = self.stmts[try_sb as usize].ast_node.and_then(|node| ast.get(node).parent);
+        while let Some(node) = parent {
+            if ast.get(node).kind == 259 {
+                depth += 1;
+            }
+            parent = ast.get(node).parent;
+        }
+        depth
+    }
+
+    fn resolve_retarget(retarget: &std::collections::HashMap<u32, u32>, mut block: u32) -> u32 {
+        let mut steps = 0;
+        while let Some(&next) = retarget.get(&block) {
+            if next == block || steps > retarget.len() {
+                break;
+            }
+            block = next;
+            steps += 1;
+        }
+        block
+    }
+
+    fn collect_region_blocks(&self, start: Option<BBId>, end: Option<BBId>) -> Option<std::collections::HashSet<BBId>> {
+        let end = end?;
+        let start = match start {
+            Some(start) => start,
+            None => return Some(std::collections::HashSet::new()),
+        };
+        let mut tentative: std::collections::HashSet<BBId> = std::collections::HashSet::new();
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back(start);
+        while let Some(curr) = queue.pop_front() {
+            if tentative.contains(&curr) || curr == end {
+                continue;
+            }
+            tentative.insert(curr);
+            for &child in &self.blocks[curr as usize].nexts {
+                if child != end {
+                    queue.push_back(child);
+                }
+            }
+        }
+        let mut region = std::collections::HashSet::new();
+        for &block in &tentative {
+            let outside = block != start && self.blocks[block as usize].lasts.iter().any(|pred| !tentative.contains(pred));
+            if !outside {
+                region.insert(block);
+            }
+        }
+        Some(region)
+    }
+
+    fn map_region(
+        &self,
+        cfg: &Cfg,
+        region: Option<&std::collections::HashSet<BBId>>,
+        stable_to_cfg: &std::collections::HashMap<BBId, u32>,
+        retarget: &std::collections::HashMap<u32, u32>,
+    ) -> Option<std::collections::HashSet<u32>> {
+        let region = region?;
+        let mut mapped = std::collections::HashSet::new();
+        for &block in region {
+            if let Some(&cfg_block) = stable_to_cfg.get(&block) {
+                let cfg_block = Self::resolve_retarget(retarget, cfg_block);
+                if !cfg.removed_blocks.contains(&cfg_block) {
+                    mapped.insert(cfg_block);
+                }
+            }
+        }
+        Some(mapped)
+    }
+
+    fn source_blocks(&self, cfg: &Cfg, original_blocks: &std::collections::HashSet<u32>, retarget: &std::collections::HashMap<u32, u32>) -> std::collections::HashSet<u32> {
+        original_blocks
+            .iter()
+            .map(|&block| Self::resolve_retarget(retarget, block))
+            .filter(|block| !cfg.removed_blocks.contains(block))
+            .collect()
     }
 
     fn build_traps_if_finally_exist(
@@ -1561,9 +1696,13 @@ impl CfgBuilder {
         catch_tails: &[u32],
         finally_cfg: u32,
         after_finally_block: Option<u32>,
+        finally_region: Option<&std::collections::HashSet<u32>>,
+        source_blocks: &std::collections::HashSet<u32>,
         pruned: &mut std::collections::HashSet<u32>,
+        pending_finally_prunes: &mut Vec<Vec<u32>>,
+        retarget: &mut std::collections::HashMap<u32, u32>,
     ) {
-        let (finally_bfs, finally_tails) = self.bfs_region(cfg, finally_cfg, after_finally_block);
+        let (finally_bfs, finally_tails) = self.bfs_trap_region(cfg, finally_cfg, after_finally_block, finally_region, source_blocks);
         if finally_bfs.is_empty() {
             if !catch_bfs.is_empty() {
                 self.link_unprotected_tails(cfg, try_tails, catch_bfs[0]);
@@ -1585,8 +1724,9 @@ impl CfgBuilder {
             after_finally_block,
             &exceptional_finally,
             pruned,
+            retarget,
         );
-        self.prune_original_finally_if_unreachable(cfg, &finally_bfs, pruned);
+        pending_finally_prunes.push(finally_bfs);
     }
 
     fn copy_finally_blocks(&self, cfg: &mut Cfg, arena: &mut IrArena, reg: &mut Registry, it: &mut IrTransformer, finally_bfs: &[u32], finally_tails: &[u32], finally_end: Option<u32>) -> Vec<u32> {
@@ -1704,6 +1844,7 @@ impl CfgBuilder {
         finally_end: Option<u32>,
         exceptional_finally: &[u32],
         pruned: &mut std::collections::HashSet<u32>,
+        retarget: &mut std::collections::HashMap<u32, u32>,
     ) {
         for &block in try_bfs {
             if pruned.contains(&block) || !self.ends_with_throw(cfg, arena, block) || cfg.block(block).successor_blocks.is_empty() {
@@ -1712,7 +1853,20 @@ impl CfgBuilder {
             cfg.unlink_successors_of_basic_block(block);
         }
         let try_catch_region: std::collections::HashSet<u32> = try_bfs.iter().chain(catch_bfs.iter()).copied().collect();
-        let abort_tails = self.splice_finally_after_abort(cfg, arena, reg, it, try_tails, catch_tails, finally_bfs, finally_tails, &try_catch_region, finally_end, pruned);
+        let abort_tails = self.splice_finally_after_abort(
+            cfg,
+            arena,
+            reg,
+            it,
+            try_tails,
+            catch_tails,
+            finally_bfs,
+            finally_tails,
+            &try_catch_region,
+            finally_end,
+            pruned,
+            retarget,
+        );
         let shared_finally = finally_bfs[0];
         let exceptional_handler = exceptional_finally[0];
         if !catch_bfs.is_empty() {
@@ -1745,6 +1899,7 @@ impl CfgBuilder {
         try_catch_region: &std::collections::HashSet<u32>,
         finally_end: Option<u32>,
         pruned: &mut std::collections::HashSet<u32>,
+        retarget: &mut std::collections::HashMap<u32, u32>,
     ) -> std::collections::HashSet<u32> {
         let mut abort_tails = std::collections::HashSet::new();
         let finally_head = finally_bfs[0];
@@ -1753,7 +1908,7 @@ impl CfgBuilder {
                 continue;
             }
             abort_tails.insert(tail);
-            self.link_finally_copy_after(cfg, arena, reg, it, tail, finally_bfs, finally_tails, finally_end, pruned);
+            self.link_finally_copy_after(cfg, arena, reg, it, tail, finally_bfs, finally_tails, finally_end, pruned, retarget);
         }
         abort_tails
     }
@@ -1769,13 +1924,14 @@ impl CfgBuilder {
         finally_tails: &[u32],
         finally_end: Option<u32>,
         pruned: &mut std::collections::HashSet<u32>,
+        retarget: &mut std::collections::HashMap<u32, u32>,
     ) {
         let original_successors = cfg.block(abort_tail).successor_blocks.clone();
         cfg.unlink_successors_of_basic_block(abort_tail);
         let (copied_blocks, copied_tails) = self.duplicate_finally(cfg, arena, finally_bfs, finally_tails, finally_end);
         let source_return = self.take_return_stmt(cfg, arena, abort_tail);
         let slot = source_return.map(|ret| self.return_value_slot(cfg, arena, reg, it, abort_tail, ret));
-        self.attach_finally_copy(cfg, abort_tail, copied_blocks[0], pruned);
+        self.attach_finally_copy(cfg, abort_tail, copied_blocks[0], pruned, retarget);
         if let (Some(ret), Some(slot)) = (source_return, slot) {
             self.place_return_after_finally(cfg, arena, &copied_tails, &copied_blocks, slot, ret);
             return;
@@ -1834,13 +1990,14 @@ impl CfgBuilder {
         }
     }
 
-    fn attach_finally_copy(&self, cfg: &mut Cfg, abort_tail: u32, copy_head: u32, pruned: &mut std::collections::HashSet<u32>) {
+    fn attach_finally_copy(&self, cfg: &mut Cfg, abort_tail: u32, copy_head: u32, pruned: &mut std::collections::HashSet<u32>, retarget: &mut std::collections::HashMap<u32, u32>) {
         if !cfg.block(abort_tail).stmts.is_empty() {
             cfg.link_basic_block(abort_tail, copy_head);
             return;
         }
         cfg.replace_basic_block_in_predecessors(abort_tail, copy_head);
         pruned.insert(abort_tail);
+        retarget.insert(abort_tail, copy_head);
     }
 
     fn place_return_after_finally(&self, cfg: &mut Cfg, arena: &mut IrArena, copied_tails: &[u32], copied_blocks: &[u32], slot: u32, source_return: StmtId) {
@@ -1993,11 +2150,7 @@ impl CfgBuilder {
         }
     }
 
-    fn bfs_region(&self, cfg: &Cfg, start: u32, end: Option<u32>) -> (Vec<u32>, Vec<u32>) {
-        self.bfs_region_excluding(cfg, start, end, &std::collections::HashSet::new())
-    }
-
-    fn bfs_region_excluding(&self, cfg: &Cfg, start: u32, end: Option<u32>, excluded: &std::collections::HashSet<u32>) -> (Vec<u32>, Vec<u32>) {
+    fn bfs_trap_region(&self, cfg: &Cfg, start: u32, end: Option<u32>, region: Option<&std::collections::HashSet<u32>>, source_blocks: &std::collections::HashSet<u32>) -> (Vec<u32>, Vec<u32>) {
         let mut bfs = Vec::new();
         let mut tails = Vec::new();
         let mut visited = std::collections::HashSet::new();
@@ -2015,10 +2168,14 @@ impl CfgBuilder {
                 tails.push(curr);
             }
             for succ in successors {
-                if excluded.contains(&succ) {
-                    continue;
-                }
-                if Some(succ) == end {
+                let leaves = match end {
+                    Some(e) if succ == e => true,
+                    _ => match region {
+                        Some(region) => !region.contains(&succ) && source_blocks.contains(&succ),
+                        None => false,
+                    },
+                };
+                if leaves {
                     if !tails.contains(&curr) {
                         tails.push(curr);
                     }
@@ -2027,7 +2184,7 @@ impl CfgBuilder {
                 }
             }
             for succ in *exceptional {
-                if Some(succ) != end && !excluded.contains(&succ) {
+                if Some(succ) != end {
                     queue.push_back(succ);
                 } else if !tails.contains(&curr) {
                     tails.push(curr);

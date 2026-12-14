@@ -92,6 +92,24 @@ impl BasicBlock {
     pub fn add_predecessor_block(&mut self, block: BlockId) {
         self.predecessor_blocks.push(block);
     }
+    pub fn set_successor_block(&mut self, index: usize, block: BlockId) -> bool {
+        match self.successor_blocks.get_mut(index) {
+            Some(slot) => {
+                *slot = block;
+                true
+            }
+            None => false,
+        }
+    }
+    pub fn set_predecessor_block(&mut self, index: usize, block: BlockId) -> bool {
+        match self.predecessor_blocks.get_mut(index) {
+            Some(slot) => {
+                *slot = block;
+                true
+            }
+            None => false,
+        }
+    }
     pub fn remove_successor_block(&mut self, block: BlockId) -> bool {
         match self.successor_blocks.iter().position(|&b| b == block) {
             Some(index) => {

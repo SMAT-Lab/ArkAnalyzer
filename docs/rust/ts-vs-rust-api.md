@@ -20,7 +20,8 @@
 | CFG | `Cfg`、`BasicBlock` | 同名结构体 | 🟡 |
 | 输出 | `Printer`、`PrinterBuilder`、8 种 Printer | `DumpFormat` + `dump_*` 函数 | 🟡 少源码/Graph/ViewTree 打印 |
 | 类型推导 | `Scene.inferTypes(times=1)` | `Scene::infer_types(times)` | 🟡 初版 |
-| 调用图 / 指针分析 | `CallGraphBuilder`、`ClassHierarchyAnalysis`、`RapidTypeAnalysis`、`PointerAnalysis`、`PagBuilder` | 无 | ❌ |
+| 调用图 / RTA | `CallGraphBuilder`、`ClassHierarchyAnalysis`、`RapidTypeAnalysis`、`CallGraph` | `build_call_graph`（CHA）、`build_rta_call_graph`、`CallGraph` 查询/JSON/DOT，门面 `cha_call_graph`/`rta_call_graph` | 🟡 无 `Scene.makeCallGraph*`、无 PT 统计 |
+| 指针分析 | `PointerAnalysis`、`PagBuilder`、`PAG/Pag`、`PtsSet` | `utils::sparse_bit_vector`、`graph::pta`（PtsSet/PtsBv/DiffPtsData/Context/ContextCache/三种 selector/PTAUtils 分类器/PointerAnalysisConfig/PAG 图结构层） | 🟡 数据层与上下文层已移植，Pag/PA 未移植 |
 | VFG | `DVFG`、`DVFGBuilder` | 无 | ❌ |
 | 数据流框架 | `GenericDataFlow`、`ReachingDefProblem` | 无 | ❌ |
 | SSA | `StaticSingleAssignmentFormer` | 无 | ❌ |
@@ -134,11 +135,15 @@ let file = class.and_then(|c| scene.get_file(c.get_declaring_file_id()));
 | `Scene.inferTypes(times = 1)` 多轮迭代 + `inferTypesOld`/`inferSimpleTypes` 旁路 | `Scene::infer_types(times)` 单一路径，初版 pass |
 | 覆盖字段/参数/返回/invoke/callback，含 SDK 方法解析 | 已有局部/字段/参数/invoke/return；SDK 方法、回调参数、类表达式仍是 `%unk`（见 [m1-parity-gaps.md](m1-parity-gaps.md)） |
 
-### 2.9 调用图与指针分析（Rust 全缺）
+### 2.9 调用图与指针分析
 
 TS 导出：`CallGraphBuilder`、`AbstractAnalysis`、`ClassHierarchyAnalysis`、`RapidTypeAnalysis`、`PointerAnalysis`、`PagBuilder`、`PAG/Pag`、`PtsSet`、`DiffPTData`、`PointerAnalysisConfig`、`DummyCallCreator`、`CallGraph`、`PTAStat/PAGStat/CGStat`，以及 `Scene.makeCallGraphCHA/RTA`、`hasMainMethod`、`getEntryPoints`。
 
-Rust：没有 `callgraph` 模块，也没有入口点识别。
+Rust：`graph::call_graph`（节点/调用点/边类型/查询/JSON/DOT/统计）与 `graph::rta`（worklist RTA、entry/whole-project
+两种模式、回调绑定、RTA-only 图）已落地，门面露 `cha_call_graph` / `rta_call_graph` / `rta_call_graph_from_entries` /
+`call_graph_json` / `call_graph_dot` / `call_graph_stats`，示例 `examples/build_call_graph.rs`。
+差异：没有 `Scene.makeCallGraph*` 便捷方法；`@dummyMain` 只以 `CallGraph::add_dummy_main` 的 virtual 根形式提供
+（CLI 默认使用），没有完整的 `DummyMainCreater` 生命周期编织；指针分析仍缺失。
 
 ### 2.10 VFG / 数据流 / SSA（Rust 全缺）
 

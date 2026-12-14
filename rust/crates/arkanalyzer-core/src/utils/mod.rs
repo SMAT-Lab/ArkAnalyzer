@@ -5,4 +5,5 @@ pub mod hash_utils;
 pub mod int_map;
 pub mod packed_sparse_map;
 pub mod path_transfer;
+pub mod sparse_bit_vector;
 pub mod type_utils;

@@ -15,7 +15,12 @@ fn build_with(configure: impl FnOnce(&mut SceneConfig)) -> Scene {
 #[test]
 fn disabling_method_body_build_skips_default_class_bodies() {
     let scene = build_with(|config| config.options.enable_method_body_build = false);
-    let default_methods: Vec<_> = scene.get_methods().into_iter().filter(|method| method.get_name(&scene.registry) == "%dflt").collect();
+    let file_default_classes: Vec<i32> = scene.get_files().iter().map(|file| file.default_class_id).collect();
+    let default_methods: Vec<_> = scene
+        .get_methods()
+        .into_iter()
+        .filter(|method| method.get_name(&scene.registry) == "%dflt" && file_default_classes.contains(&method.declaring_class_id))
+        .collect();
     assert!(!default_methods.is_empty());
     assert!(default_methods.iter().all(|method| method.get_body().is_none()));
     assert!(any_method(&scene, "compute").get_body().is_some());

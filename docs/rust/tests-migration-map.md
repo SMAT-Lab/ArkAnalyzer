@@ -66,6 +66,8 @@
 | `core/model/ModelGetId.test.ts` | `tests/model_get_id.rs` | 3 | 文件/类/字段/方法 id 即 canonicalizer 签名 id，且能反查回同一模型 |
 | `core/base/DefUseChain.test.ts` | `tests/def_use_chain.rs` | 5 | 构造存储、def 与 use 可同一、链独立、字段可写、Clone |
 | `core/base/Trap.test.ts` | `tests/trap.rs` | 4 | 尝试/捕获块列表按序返回、空列表、实例独立（TS 的对象同一性断言改为 id 值断言） |
+| `core/graph/Cfg.test.ts` | `tests/cfg_blocks.rs` + `tests/cfg_expect/blocks.json` | 128 | `testBlocks` 的 12 组期望全部由 TS `*Expect.ts` 生成；逐块对拍 id/stmts/preds/succes/异常边。另含 `case1` 的 insert/remove 顺序断言 |
+| `core/graph/BasicBlock.test.ts` | `tests/basic_block.rs` | 6 | 语句增删/插入、前驱后继顺序、异常边懒创建；`validate()`/`toString()`/按索引 set 未移植（API 缺口见 `ts-vs-rust-api.md` §3.9） |
 | `core/dataflow/ReachingDefiniton.test.ts` | `tests/reaching_def.rs` | 1 | 等价语义断言（见 §4.6）；TS 的数值表未对齐 | 依赖 `tests/unit/common` 的 `testReachingDef` 与 `tests/resources/reachingDef/**` 期望结构；Rust 到达定义已实现但期望格式不同，需先定对照格式（见 §4.5） |
 
 ### 4.8 ReachingDefinition 数值对照的最终结论
@@ -231,19 +233,24 @@ text IR parity                   ✅ 27/36
 2. 修 `script/diag/parity-one.sh` 之外的全量脚本（`/tmp/parity.sh` 未入库），把基线生成脚本纳入仓库，避免基线漂移再次误导
 3. 再回头处理 `closure`（依赖 1 完成后易定位）
 
-### 本轮会话的 IR 收敛（第 77–96 轮）
+### 本轮会话的 IR 收敛（第 77–97 轮）
 
 | 修复 | 效果 |
 |---|---|
 | 嵌套 finally 副本重复复制 | cfg 940 → 756 |
 | no-finally 路径的多余后继 | cfg 756 → 754，tc2 归零 |
 | finally 路径的重复连边 | model 246 → 245，tc3 归零 |
+| 外层 pending finally（延迟 prune + 映射重定向） | cfg 754 → 312，model 245 → 219 |
+| TS 式区域集合 + 副本穿透 + 同级源序 | cfg 312 → 132，model 219 → 158 |
+| 原始块 source 集合（退出循环的 finally 路径） | cfg 132 → 51 |
+| break/continue 包一层 abrupt 语句 | cfg 51 → 33 |
+| abort 尾重定向到 finally 副本（外层 finally 接续） | cfg 33 → 33，TryFinallySample 归零 |
 
 ```text
-cfg 差异   983 → 754（累计 −229）      model 265 → 245
-最小 fixture  tf · tc2 · tc3 · tr（全部可与 TS 逐字节对照）
-证伪的假设    块编号预留 / 语句层调序 / 整体顺序反转
-待办          place_return_after_finally 需考虑外层 pending finally（两处配套改造）
-              返回值快照（case5 类，规则已归纳）
+cfg 差异   983 → 33（累计 −950）      model 265 → 158
+text_pass  27/36（不变）              Rust 用例 521 → 526
+TryFinallySample  426 行 diff → 0（逐字节一致）
+最小 fixture  tf · tc2 · tc3 · tr · c5/c10/c34/c37/c41/c47（全部与 TS 逐字节对照）
+剩余 cfg 差异  loop 18 · increment 11 · closure 4（均非 try/finally）
 ```
 

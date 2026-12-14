@@ -299,6 +299,16 @@ impl NativeScene {
         with_scene(&self.inner, |scene| Ok(arkanalyzer::dump_project_text(scene)))
     }
 
+    #[napi(js_name = "buildCallGraph")]
+    pub fn build_call_graph(&self, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<String> {
+        with_scene_ref(&self.inner, |scene| Ok(build_graph(scene, algorithm, whole_project, entries)?.dump_json()))
+    }
+
+    #[napi(js_name = "buildCallGraphDot")]
+    pub fn build_call_graph_dot(&self, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<String> {
+        with_scene_ref(&self.inner, |scene| Ok(build_graph(scene, algorithm, whole_project, entries)?.dump_dot()))
+    }
+
     #[napi(js_name = "dumpProjectJson")]
     pub fn dump_project_json(&self) -> napi::Result<String> {
         with_scene(&self.inner, |scene| Ok(arkanalyzer::dump_scene_to_json(scene)))
@@ -337,5 +347,21 @@ pub(crate) fn collect_namespaces(scene_handle: &SharedScene, scene: &Scene, name
     });
     for child in namespace.get_namespaces(&scene.registry) {
         collect_namespaces(scene_handle, scene, &child, out);
+    }
+}
+
+fn build_graph(scene: &Scene, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<arkanalyzer::CallGraph> {
+    let algorithm = algorithm.unwrap_or_else(|| "rta".to_string());
+    match algorithm.as_str() {
+        "cha" => Ok(arkanalyzer::build_call_graph(scene)),
+        "rta" => {
+            let entries: Vec<i32> = entries.unwrap_or_default().into_iter().map(|id| id as i32).collect();
+            if whole_project.unwrap_or(true) || entries.is_empty() {
+                Ok(arkanalyzer::build_rta_call_graph(scene, &arkanalyzer::RtaOptions::whole_project()))
+            } else {
+                Ok(arkanalyzer::build_rta_call_graph(scene, &arkanalyzer::RtaOptions::from_entries(entries)))
+            }
+        }
+        other => Err(crate::error::coded_error(crate::error::CODE_CONFIG, format!("unsupported call graph algorithm: {other}"))),
     }
 }

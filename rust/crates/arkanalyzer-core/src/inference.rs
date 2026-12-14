@@ -8,6 +8,7 @@ use crate::model::ark_class::ArkClass;
 use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
 use crate::model::ark_method::ArkMethod;
+use crate::model::ark_signature::MethodSignature;
 use crate::scene::Scene;
 use crate::utils::type_utils::is_unclear;
 
@@ -873,23 +874,38 @@ fn resolve_instance_invokes(scene: &mut Scene) {
             let Some(name) = name.filter(|name| !name.is_empty() && name != "constructor") else {
                 continue;
             };
-            if is_unclear(base_type) {
+            let unclear_name = unclear_reference_name(&scene.registry, base_type);
+            if unclear_name.is_none() && is_unclear(base_type) {
                 continue;
             }
-            candidates.push((index, base_type, name));
+            candidates.push((index, base_type, name, unclear_name));
         }
     }
-    for (index, base_type, name) in candidates {
-        let Some((class, _)) = resolve_class(scene, base_type) else {
+    for (index, base_type, name, unclear_name) in candidates {
+        let signature = if let Some(class_name) = unclear_name {
+            let mut found = None;
+            for candidate in [class_name.clone(), format!("{class_name}Constructor")] {
+                if let Some(signature) = find_member_across_named_classes(&scene.registry, &candidate, &name) {
+                    found = Some(signature);
+                    break;
+                }
+            }
+            found
+        } else {
+            let Some((class, _)) = resolve_class(scene, base_type) else {
+                continue;
+            };
+            let Some(method) = class.get_method_with_name(&scene.registry, &name) else {
+                continue;
+            };
+            method.get_signature(&scene.registry).cloned().map(|mut signature| {
+                signature.declaring_class_sig_id = class.get_class_sig_id();
+                signature
+            })
+        };
+        let Some(mut signature) = signature else {
             continue;
         };
-        let Some(method) = class.get_method_with_name(&scene.registry, &name) else {
-            continue;
-        };
-        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
-            continue;
-        };
-        signature.declaring_class_sig_id = class.get_class_sig_id();
         signature.declaring_class_temp_sig_id = None;
         let (sig_id, temp_id) = scene.registry.route_method_signature(&signature);
         if let ValueData::InstanceInvokeExpr { invoke, .. } = &mut scene.ir_arena.values[index] {
@@ -1810,6 +1826,29 @@ fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u3
         ValueData::DeleteExpr { .. } | ValueData::AwaitExpr { .. } | ValueData::YieldExpr { .. } => 0,
         ValueData::GlobalRef { .. } => 0,
     }
+}
+
+fn unclear_reference_name(registry: &Registry, type_id: u32) -> Option<String> {
+    match registry.type_canonicalizer.get(type_id)? {
+        TypeData::UnclearReference { name, .. } => Some(name),
+        _ => None,
+    }
+}
+
+fn find_member_across_named_classes(registry: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    for id in 0..registry.class_sig_canonicalizer.size() {
+        let Some(class) = registry.class_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if class.get_name(registry) != class_name {
+            continue;
+        }
+        let method = class.get_method_with_name(registry, method_name).or_else(|| class.get_static_method_with_name(registry, method_name));
+        if let Some(signature) = method.and_then(|method| method.get_signature(registry).cloned()) {
+            return Some(signature);
+        }
+    }
+    None
 }
 
 fn resolve_class(scene: &mut Scene, type_id: u32) -> Option<(ArkClass, u32)> {
