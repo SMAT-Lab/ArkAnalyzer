@@ -325,6 +325,11 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(diagnostics_dto(scene)))
     }
 
+    #[napi(js_name = "getSceneSnapshot")]
+    pub fn get_scene_snapshot(&self, include_sdk: Option<bool>) -> napi::Result<String> {
+        with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot(scene, include_sdk.unwrap_or(false))))
+    }
+
     #[napi(js_name = "removeFile")]
     pub fn remove_file(&self, file_id: i32) -> napi::Result<bool> {
         with_scene(&self.inner, |scene| Ok(scene.remove_file(file_id)))

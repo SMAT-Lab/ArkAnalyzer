@@ -1,0 +1,156 @@
+//! Columnar scene snapshot: every model entity becomes one column set so a
+//! consumer can receive the whole scene through a single buffer.
+
+use serde_json::{Value, json};
+
+use crate::model::ark_class::ArkClass;
+use crate::model::ark_field::ArkField;
+use crate::model::ark_file::ArkFile;
+use crate::model::ark_method::ArkMethod;
+use crate::scene::Scene;
+
+fn decorator_names(decorators: &[crate::base::decorator::Decorator]) -> Vec<Value> {
+    decorators.iter().map(|decorator| Value::String(decorator.kind.clone())).collect()
+}
+
+fn method_block_stats(scene: &Scene, method: &ArkMethod) -> (u64, u64) {
+    let Some(cfg_id) = method.get_cfg_id() else {
+        return (0, 0);
+    };
+    let Some(cfg) = scene.cfgs.get(cfg_id as usize) else {
+        return (0, 0);
+    };
+    let blocks = cfg.blocks.len() as u64;
+    let statements = cfg.blocks.iter().map(|block| block.stmts.len() as u64).sum();
+    (blocks, statements)
+}
+
+fn is_project_file(scene: &Scene, file_id: i32) -> bool {
+    file_id >= 0 && scene.registry.file_sig_canonicalizer.get_model(file_id as usize).map(|file| file.project_file).unwrap_or(false)
+}
+
+/// Serialises the scene as parallel arrays of entity columns.
+///
+/// `include_sdk` extends the snapshot to SDK declarations; otherwise only
+/// project files, classes, methods and fields are emitted.
+pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
+    let reg = &scene.registry;
+    let files: Vec<ArkFile> = if include_sdk {
+        (0..reg.file_sig_canonicalizer.size()).filter_map(|id| reg.file_sig_canonicalizer.get_model(id).cloned()).collect()
+    } else {
+        scene.get_files()
+    };
+    let classes: Vec<ArkClass> = if include_sdk {
+        (0..reg.class_sig_canonicalizer.size()).filter_map(|id| reg.class_sig_canonicalizer.get_model(id).cloned()).collect()
+    } else {
+        scene.get_classes()
+    };
+    let methods: Vec<ArkMethod> = classes.iter().flat_map(|class| class.get_methods(reg, true)).collect();
+    let fields: Vec<ArkField> = classes.iter().flat_map(|class| class.get_fields(reg)).collect();
+
+    let mut file_columns: [Vec<Value>; 6] = Default::default();
+    for file in &files {
+        file_columns[0].push(json!(file.file_sig_id));
+        file_columns[1].push(json!(file.get_name(reg)));
+        file_columns[2].push(json!(file.get_absolute_file_path()));
+        file_columns[3].push(json!(file.language));
+        file_columns[4].push(json!(file.project_file));
+        file_columns[5].push(json!(file.get_classes(reg).len() as u64));
+    }
+
+    let mut class_columns: [Vec<Value>; 8] = Default::default();
+    for class in &classes {
+        class_columns[0].push(json!(class.class_sig_id));
+        class_columns[1].push(json!(class.declaring_file_id));
+        class_columns[2].push(json!(class.declaring_namespace_sig_id));
+        class_columns[3].push(json!(class.get_name(reg)));
+        class_columns[4].push(json!(class.get_category()));
+        class_columns[5].push(json!(class.base.get_modifiers()));
+        class_columns[6].push(Value::Array(decorator_names(&class.get_decorators())));
+        class_columns[7].push(json!(is_project_file(scene, class.declaring_file_id)));
+    }
+
+    let mut method_columns: [Vec<Value>; 12] = Default::default();
+    for method in &methods {
+        let (blocks, statements) = method_block_stats(scene, method);
+        method_columns[0].push(json!(method.get_method_sig_id()));
+        method_columns[1].push(json!(method.get_declaring_class_id()));
+        method_columns[2].push(json!(method.get_name(reg)));
+        method_columns[3].push(json!(method.get_signature(reg).map(|signature| signature.to_string_repr(reg)).unwrap_or_default()));
+        method_columns[4].push(json!(method.is_static()));
+        method_columns[5].push(json!(method.base.contains_modifier(crate::model::ark_base_model::modifier_type::ABSTRACT)));
+        method_columns[6].push(json!(method.is_generated()));
+        method_columns[7].push(json!(method.get_body().is_some()));
+        method_columns[8].push(json!(blocks));
+        method_columns[9].push(json!(statements));
+        method_columns[10].push(Value::Array(decorator_names(&method.get_decorators())));
+        let declaring_file = reg
+            .class_sig_canonicalizer
+            .get_model(method.get_declaring_class_id().max(0) as usize)
+            .map(|class| class.declaring_file_id)
+            .unwrap_or(-1);
+        method_columns[11].push(json!(is_project_file(scene, declaring_file)));
+    }
+
+    let mut field_columns: [Vec<Value>; 6] = Default::default();
+    for field in &fields {
+        field_columns[0].push(json!(field.get_field_sig_id()));
+        field_columns[1].push(json!(field.get_declaring_class_id()));
+        field_columns[2].push(json!(field.get_name(reg)));
+        field_columns[3].push(json!(crate::base::r#type::type_to_string(reg, field.get_type_id(reg))));
+        field_columns[4].push(json!(field.is_static()));
+        field_columns[5].push(Value::Array(decorator_names(&field.get_decorators())));
+    }
+
+    let snapshot = json!({
+        "version": 1,
+        "includeSdk": include_sdk,
+        "counts": {
+            "files": files.len(),
+            "classes": classes.len(),
+            "methods": methods.len(),
+            "fields": fields.len(),
+        },
+        "files": {
+            "id": file_columns[0],
+            "name": file_columns[1],
+            "path": file_columns[2],
+            "language": file_columns[3],
+            "project": file_columns[4],
+            "classCount": file_columns[5],
+        },
+        "classes": {
+            "id": class_columns[0],
+            "fileId": class_columns[1],
+            "namespaceId": class_columns[2],
+            "name": class_columns[3],
+            "category": class_columns[4],
+            "modifiers": class_columns[5],
+            "decorators": class_columns[6],
+            "project": class_columns[7],
+        },
+        "methods": {
+            "id": method_columns[0],
+            "classId": method_columns[1],
+            "name": method_columns[2],
+            "signature": method_columns[3],
+            "static": method_columns[4],
+            "abstract": method_columns[5],
+            "generated": method_columns[6],
+            "hasBody": method_columns[7],
+            "blocks": method_columns[8],
+            "statements": method_columns[9],
+            "decorators": method_columns[10],
+            "project": method_columns[11],
+        },
+        "fields": {
+            "id": field_columns[0],
+            "classId": field_columns[1],
+            "name": field_columns[2],
+            "type": field_columns[3],
+            "static": field_columns[4],
+            "decorators": field_columns[5],
+        },
+    });
+    snapshot.to_string()
+}

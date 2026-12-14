@@ -21,4 +21,6 @@
     报告为文本；未开启返回 `null`。
   - `removeFile` / `removeClass` / `removeMethod` / `removeField` / `compactOccupiedMemory`：模型编辑入口，
     删除返回 `boolean`（不存在时为 `false`）。
+  - `getSceneSnapshot(includeSdk?)`：列式模型快照，一次调用返回一个 JSON buffer（files / classes /
+    methods / fields 平行数组，列与 `counts` 对齐）。
 - 每个 worker 线程使用独立 Scene。

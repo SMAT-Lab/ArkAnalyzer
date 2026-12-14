@@ -68,6 +68,16 @@ scene.compact_occupied_memory();
 删除会同步维护类的方法/字段索引与 canonicalizer；返回值表示模型是否存在（重复删除返回 `false`）。
 `compact_occupied_memory` 在场景不再变动后收缩 IR、CFG 与模型索引的容量。
 
+## 列式场景快照
+
+```rust
+let json = arkanalyzer::dump_scene_snapshot(&scene, false);
+```
+
+一次调用返回整份模型的列式 JSON：`files` / `classes` / `methods` / `fields` 各列按实体顺序对齐，
+含 id、名称、路径、类别、修饰符、装饰器、签名、方法体块数与语句数。`include_sdk` 为 `true` 时包含 SDK 声明。
+这是 HomeGraph“一个 buffer 跨边界”的模型侧入口。
+
 ## 统计与内存观测
 
 ```rust

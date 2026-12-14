@@ -77,7 +77,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
 | 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 47 个目录中 32 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），15 个有 diff |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
-| napi 适配器 | 173 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图；`cargo xtask native-smoke` 全绿 |
+| napi 适配器 | 181 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 27 passed |
 | 分析子系统 | callgraph + CHA/RTA 完成；PTA 11 个 fixture 中 9 个对拍通过；ViewTree 36 个 golden 用例通过；VFG / dataflow 首片；SSA 定义侧 + phi；statistics 模块未接入 Scene |
 | C++ / ABC | 无实现，仅有 [cpp-frontend-integration.md](cpp-frontend-integration.md) 方案稿 |
@@ -86,7 +86,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 当前最大缺口：
 
 1. TS 门面已恢复（M2.3–M2.5），但默认路径仍是纯 TS；M3（默认切 native + 回滚开关）未开始。
-2. napi 仍是逐 handle / 逐方法往返，没有批量或列式 ABI（3.5 的硬约束）。
+2. napi 的模型枚举已有列式快照，但分析与增量查询仍是逐次调用（3.5 的硬约束未完全满足）。
 3. A7（注释）、A9（模型编辑）、A11（统计接线）、A10（语句级源码回写）未收口。
 4. `inferTypes` 决定 15 个资源目录的 IR diff（`Sdk` 320 行、`inferType`/`type`/`model`/`save`/`exports`）。
 5. M1.7 的布局不变量（`Idx<T>` / newtype ID、Arena 边界、Symbol 策略）未定。
@@ -126,7 +126,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | P0 | ModuleBuilder / `analyseByModule` / 按模块驱逐 | ✅ Rust + napi `buildSceneByModule` / `disposeModule`；万级 RSS 门禁未验证 | M4.2 |
 | P1 | ViewTree | ✅ 模型 + builder + DOT/JSON printer，36 个 golden 通过，已过 napi | M4.1 |
 | P1 | `dispose` / 模块级释放 | ✅ `dispose_module` / `dispose_all_modules` | M4.2 |
-| P1 | 批量 / 列式 ABI | 🔴 仍是逐 handle 往返；只有 PTA 报告是“一次调用一个 buffer” | 3.5 |
+| P1 | 批量 / 列式 ABI | 🟡 模型列式快照 `getSceneSnapshot` 已落地（一次调用一个 buffer）；分析结果仍按入口单次返回，未做二进制编码 | 3.5 |
 | P2 | IR 表达式级访问器、`getComments` | 🟡 表达式访问器有；注释仍缺 | M1.2 / M2.2 |
 | P3 | callgraph/VFG/dataflow/SSA | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧 | M4.3–M4.7 |
 
@@ -188,7 +188,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | P0 ModuleBuilder | ✅ 已关闭（Rust + napi） | M4.2 |
 | P1 ViewTree | ✅ 已关闭（Rust + napi） | M4.1 |
 | P1 dispose / 驱逐 | ✅ 已关闭 | M4.2 |
-| P1 批量 / 列式 ABI | 🔴 未开始 | 3.5 |
+| P1 批量 / 列式 ABI | 🟡 模型快照已落地；分析快照与二进制编码未开始 | 3.5 |
 | P2 IR 原语 / 注释 | 🟡 原语已关闭，注释未开始 | M1.2 / M1.4 / M2.2 |
 | P3 callgraph/VFG/dataflow/SSA | 🟡 分层（见 A13） | M4.3–M4.7 |
 
@@ -378,7 +378,7 @@ Exit gate：
 
 本阶段关闭的缺口：P0（napi 桥）与 P2 的跨边界部分；napi 枚举面同时是 A1–A6 的对外投影（见 3.6）。
 
-> 状态（2026-12-14）：napi 协议与覆盖已在 Rust 侧完成并扩展到 ViewTree / 模块 / PTA（173 个 `#[napi]` 项，`cargo xtask native-smoke` 全绿）。**TS 侧 `src/native/`、`packages/arkanalyzer-native`、native 单测与 API 基线在仓库任意分支/历史中都不存在**，只剩 12-10 的编译产物；因此 M2.3–M2.5 的 exit gate 无法复现，M3 不能开始。
+> 状态（2026-12-14）：napi 协议与覆盖已在 Rust 侧完成并扩展到 ViewTree / 模块 / PTA / 统计 / 模型编辑 / 列式快照（181 个 `#[napi]` 项，`cargo xtask native-smoke` 全绿）。TS 侧 `src/native/`、`packages/arkanalyzer-native`、native 单测与 API 基线已于 2026-12-14 从 dangling commit `93d29d02` 恢复，`tests/unit/native` 27 passed，`tsc --noEmit` 0 error；M2 的 exit gate 可在本地复现，剩余外部依赖是多平台 CI、HomeGraph 端到端与 registry 发布凭证。
 
 #### M2.1 napi 协议
 
@@ -653,7 +653,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 2026-12-14 重排（按“能不能被别人用上”排序）：
 
 1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
-2. **napi 批量 / 列式 ABI**（3.5）：模型枚举目前仍是逐 handle 往返；PTA 报告是唯一“一次调用一个 buffer”的先例，按它扩展场景/模型快照。
+2. **napi 批量 / 列式 ABI**（3.5）：模型列式快照（`getSceneSnapshot`）已落地；剩余是分析结果快照、增量/过滤参数与二进制编码。
 3. **M1 收口**：A7 注释/JSDoc、A10 语句级源码回写。
 4. **A10 语句级源码回写**：补 loop/switch/try/Phi；当前只有声明层与 if/else。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 47 个目录为口径（当前 32 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。

@@ -1,5 +1,6 @@
 pub mod graph_printer;
 pub mod json;
+pub mod snapshot;
 pub mod source_printer;
 pub mod view_tree_printer;
 
