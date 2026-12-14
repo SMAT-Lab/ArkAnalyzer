@@ -48,6 +48,18 @@
 | import/导出顺序 | `dependency`、`reverseTopo` | `circularImport` 已对齐；导入类 `new` 已能解析，构造调用签名仍有 `%unk` |
 | JSON 输出 | 全部 | 字段、顺序、SDK 引用尚未与 TS golden 对齐 |
 
+## 剩余 diff 的根因分类（2026-12-14）
+
+| 类别 | 典型资源 | 根因 |
+|---|---|---|
+| SDK 泛型成员解析 | `cfg`、`reachingDef`、`type`、`save` | `iterator.next()`、`IteratorResult.value/done`、`String.length` 等在 SDK 泛型/联合类型上解析失败，回退 `%unk`；进而 for-of 的 `<yield>` 类型、闭包参数类型、cast 目标类型都留空 |
+| 联合成员选择 | `reachingDef`、`model` | 联合类型上同名字段（`done` 同时存在于 `IteratorYieldResult` / `IteratorReturnResult`）的成员选择顺序与 TS 不一致 |
+| 类型字面量打印 | `reachingDef`、`type` | `keyof User` 打印为 `keyof @file: User` 的限定形式差异 |
+| TS 自身缺陷（不复刻） | `classTransformer` | TS 把 `new BusCreator()` 的构造调用打印成 `create()`、`create(): void` 丢失返回类型、漏掉源文件里的 `export {BusCreatorVar}`；Rust 侧保持正确语义 |
+| JSON / 输出顺序 | `save`、`exports` | 字段与顺序尚未与 TS golden 对齐 |
+
+> 结论：`classTransformer` 的差异属于 TS 侧缺陷，不应作为 parity 目标；`cfg` / `reachingDef` 收口的关键是把 SDK 泛型/iterator 成员解析补齐。
+
 ## 优先顺序
 
 1. 解析器：类表达式、类型字面量节点

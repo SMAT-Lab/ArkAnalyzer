@@ -10,6 +10,24 @@ cargo xtask check-all
 cargo xtask fix
 ```
 
+IR 对齐与性能基线：
+
+```bash
+# TypeScript / Rust IR 逐字节对比（默认只打摘要，退出码 0）
+cargo xtask parity
+# 只跑名字包含 cfg 的资源
+cargo xtask parity cfg
+# 作为门禁：有 diff 时退出非 0
+cargo xtask parity --fail-on-diff
+
+# 构建 + 推断的阶段耗时 / RSS 报告（参数透传给 profile_scene）
+cargo xtask profile tests/resources/viewtree 1
+cargo xtask profile tests/resources/viewtree 1 --retain-source
+```
+
+`parity` 需要 `bash` 与 `NODE_BIN` 指向的 node（默认 `node`）。
+
+
 含义：
 
 | 命令 | 内容 |

@@ -656,7 +656,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 2. **napi 批量 / 列式 ABI**（3.5）：模型列式快照（`getSceneSnapshot`）已落地；剩余是分析结果快照、增量/过滤参数与二进制编码。
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for 已补齐；剩余 switch/try/Phi。
-5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
+5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)；`cargo xtask parity` 可直接复跑。
 6. **M1.7 布局不变量**：P0 profiling 已完成（见 [memory-baseline.md](memory-baseline.md)）；下一步是 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略的不可逆决策。
 7. **发布**：`0.1.0-beta.3`（Rust）与对应 npm 版本需要 registry 凭证；发布前复跑 `cargo xtask check-all` 与 `cargo xtask native-smoke`。
 8. **文档同步**：本表每次落地后更新；[supported-syntax.md](supported-syntax.md)、[rust-api.md](rust-api.md) 已按 2026-12-14 状态刷新，[api-reference.md](api-reference.md) 的版本号仍待更新。

@@ -93,5 +93,5 @@ SDK 构建已经反超推断。
 ## 下一步
 
 1. 继续拆 `infer:class`（每趟 180 ms）：剩余成本分散在 `infer_value` 的字段/数组分支，收益已小于构建阶段。
-2. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
+2. ✅ `cargo xtask profile` 与 `cargo xtask parity` 已接入（见 [local-checks.md](local-checks.md)），可直接作为回归基线。
 3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。

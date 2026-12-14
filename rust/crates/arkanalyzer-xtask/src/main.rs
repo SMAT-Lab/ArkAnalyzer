@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 fn run_cargo(args: &[&str]) -> bool {
@@ -97,6 +97,83 @@ fn doc(flags: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("..")
+}
+
+fn profile(flags: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let manifest = root.join("rust").join("Cargo.toml");
+    let mut command = Command::new("cargo");
+    command
+        .arg("run")
+        .arg("-q")
+        .arg("--manifest-path")
+        .arg(&manifest)
+        .arg("-p")
+        .arg("arkanalyzer")
+        .arg("--example")
+        .arg("profile_scene")
+        .arg("--")
+        .args(flags)
+        .current_dir(&root);
+    match command.status() {
+        Ok(status) if status.success() => ExitCode::SUCCESS,
+        Ok(_) => ExitCode::FAILURE,
+        Err(error) => {
+            eprintln!("cannot run cargo: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn parity(flags: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let resources = root.join("tests").join("resources");
+    let script = root.join("rust").join("scripts").join("compare-ts-ir.sh");
+    let node = std::env::var("NODE_BIN").unwrap_or_else(|_| "node".to_string());
+    let filter: Option<&String> = flags.iter().find(|flag| !flag.starts_with("--"));
+    let fail_on_diff = flags.iter().any(|flag| flag == "--fail-on-diff");
+    let mut entries: Vec<PathBuf> = match std::fs::read_dir(&resources) {
+        Ok(entries) => entries.filter_map(|entry| entry.ok()).map(|entry| entry.path()).filter(|path| path.is_dir()).collect(),
+        Err(error) => {
+            eprintln!("cannot read {}: {error}", resources.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    entries.sort();
+    let mut passed = 0usize;
+    let mut failed: Vec<String> = Vec::new();
+    for directory in &entries {
+        let name = directory.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
+        if filter.map(|filter| !name.contains(filter.as_str())).unwrap_or(false) {
+            continue;
+        }
+        let output = Command::new("bash").arg(&script).arg(directory).arg("1").env("NODE_BIN", &node).current_dir(&root).output();
+        match output {
+            Ok(output) if output.status.success() => {
+                passed += 1;
+                println!("pass  {name}");
+            }
+            Ok(_) => {
+                println!("diff  {name}");
+                failed.push(name);
+            }
+            Err(error) => {
+                eprintln!("cannot run {}: {error}", script.display());
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let total = passed + failed.len();
+    println!();
+    println!("IR parity: {passed}/{total} exact, {} with diff", failed.len());
+    if !failed.is_empty() {
+        println!("diff: {}", failed.join(", "));
+    }
+    if fail_on_diff && !failed.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+}
+
 fn check(include_tests: bool) -> ExitCode {
     let mut ok = run_cargo(&["fmt", "--all", "--", "--check"]);
     ok &= run_cargo(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]);
@@ -123,6 +200,8 @@ fn main() -> ExitCode {
         "fix" => fix(),
         "doc" => doc(&flags),
         "native-smoke" => native_smoke(),
+        "profile" => profile(&flags),
+        "parity" => parity(&flags),
         "version" => {
             println!("{}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -134,6 +213,8 @@ fn main() -> ExitCode {
             println!("  fix         cargo fmt + cargo clippy --fix");
             println!("  doc         public API docs for arkanalyzer (flags: --workspace, --open)");
             println!("  native-smoke  build the napi addon and run script/native/smoke.js");
+            println!("  profile     build a project with statistics and print the stage report (args pass to profile_scene)");
+            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff)");
             println!("  version     print the workspace version");
             ExitCode::SUCCESS
         }
