@@ -21,7 +21,9 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-14 复查（stmt 位置通道之后）：**16 文件 / 48 用例失败**（通过 1636）。
+> 2026-12-15 复查（类继承补链之后）：**15 文件 / 39 用例失败**（通过 1645）。
+
+> 更早复查（stmt 位置通道之后）：16 文件 / 48 用例失败（通过 1636）。
 
 > 更早复查（stmt→cfg 与类签名 intern 之后）：17 文件 / 50 用例失败（通过 1634）。
 
@@ -115,7 +117,7 @@ npx vitest run --exclude tests/unit/cppCore
 
 | 文件 | 失败数 | 性质 |
 |---|---|---|
-| `cg/rta.test.ts` | 13 | RTA 动态派发：`Animal.sound` 解析到方法，但 `instancedClasses`/虚派发仍缺子类边（构造签名已归一化） |
+| `cg/rta.test.ts` | 5 | 继承补链后子类虚派发已通；剩余为 `instancedClasses` 时序/回调绑定等细节 |
 | `core/model/MergeIdempotency.test.ts` | 6 | 合并/规范化幂等语义 |
 | `core/model/ArkMetadata.test.ts` | 5 | **JSON IR 不携带 metadata/JSDoc**（`JsonPrinter` 本身不序列化），hydrate 后 `getMetadata` 为空/null |
 | `pta/Export.test.ts` 等 | 4+3+3 | PTA/任务池/闭包相关 |

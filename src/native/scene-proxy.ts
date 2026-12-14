@@ -390,6 +390,18 @@ export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): N
     return hydrated;
 }
 
+function linkClassHeritage(scene: Scene): void {
+    for (const arkClass of scene.getClasses()) {
+        const superName = arkClass.getSuperClassName();
+        if (superName !== '') {
+            arkClass.getHeritageClass(superName);
+        }
+        for (const interfaceName of arkClass.getImplementedInterfaceNames()) {
+            arkClass.getHeritageClass(interfaceName);
+        }
+    }
+}
+
 export function nativeCoreEnabled(): boolean {
     return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
 }
@@ -410,11 +422,13 @@ export function buildSceneFromNative(
         scene.addSdkArkFile(arkFile);
     }
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
+
     for (const projectFile of callNative(() => nativeScene.getFiles())) {
         const arkFile = buildFile(projectName, scene, projectFile);
         const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
         hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)), false, positions);
         scene.setFile(arkFile);
     }
+    linkClassHeritage(scene);
     return nativeScene;
 }

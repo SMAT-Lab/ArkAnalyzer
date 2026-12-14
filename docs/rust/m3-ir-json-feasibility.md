@@ -281,3 +281,13 @@ metadata/JSDoc 仍无通道（`ArkMetadata.test.ts` 5 个失败）。
 
 因此整体回退，保持 48 基线。下一步若要继续：先用 `NativeClass` 的**原始签名**（含 namespace）构类，
 并在 polyspace 里确认 `classSigCanonicalizer` 只注册一份，再重开命名空间镜像与 metadata 回填。
+
+## 类继承关系补链（已落地，RTA 大幅改善）
+
+RTA 探针显示 `getClassHierarchy(Animal)` 只返回 Animal：镜像类只记录了 `heritage` **名字**，
+`extendedClassSigIDs` 从未建立，虚派发行里没有任何子类。`scene-proxy` 在 native 构建完成、
+所有类都注册后执行 `linkClassHeritage`：对每个类调用 `getHeritageClass(名字)` 触发解析并
+`superClass.addExtendedClass(this)`。
+
+效果：`rta.test.ts` 从 **13 失败 / 6 通过 → 5 失败 / 14 通过**；强制 `on` 从 **48 → 39 失败**
+（15 文件，1645 通过）。

@@ -206,6 +206,8 @@ NODE_BIN=$(command -v node) cargo xtask native-on --json /tmp/native-on.json
 cargo xtask native-on --baseline /tmp/native-on.json
 ```
 
+当前基线：**39 failed / 1645 passed（15/131 文件）**。
+
 `native-on` 会自动设置 `ARKANALYZER_NATIVE_MODE=on`、`ARKANALYZER_NATIVE_PATH`（默认
 `/tmp/ark-native-test.node`）与 `NO_COLOR`，解析 vitest 摘要并写
 `{testsFailed,testsPassed,filesFailed,filesPassed}`。
