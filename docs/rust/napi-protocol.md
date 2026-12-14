@@ -12,6 +12,9 @@
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
 - 运行开关：`ARKANALYZER_NATIVE=1` 启用 native 路径；`ARKANALYZER_LEGACY_TS=1` 强制回滚到纯 TS，
   且**优先于** native 开关（两个入口 `protocol.nativeCoreEnabled` 与 `scene-proxy.nativeCoreEnabled` 行为一致）。
+- 失败回退：native 启用但加载/构建失败时，`Scene` 回退到纯 TS 并通过
+  `process.emitWarning` 显式告警，原因可用 `scene.getNativeFallbackReason()` 读取；
+  `ARKANALYZER_NATIVE_STRICT=1` 时改为直接抛错（便于测试/门禁）。
 - 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的
   单文件切片（classes/methods/fields/imports/exports 均限定在该文件），不存在时返回 `null`；
   适合增量消费与按文件缓存。

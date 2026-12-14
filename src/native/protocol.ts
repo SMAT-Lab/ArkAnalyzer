@@ -21,6 +21,8 @@ export const NATIVE_ENABLE_ENV = 'ARKANALYZER_NATIVE';
 
 export const LEGACY_TS_ENV = 'ARKANALYZER_LEGACY_TS';
 
+export const NATIVE_STRICT_ENV = 'ARKANALYZER_NATIVE_STRICT';
+
 export enum NativeErrorCode {
     NOT_FOUND = 'ARK_E_NOT_FOUND',
     INVALID_ARGUMENT = 'ARK_E_INVALID_ARGUMENT',
@@ -50,4 +52,8 @@ export function legacyTsForced(): boolean {
 
 export function nativeCoreEnabled(): boolean {
     return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
+}
+
+export function nativeStrictEnabled(): boolean {
+    return process.env[NATIVE_STRICT_ENV] === '1';
 }

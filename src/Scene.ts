@@ -18,6 +18,7 @@ import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
 import { buildSceneFromNative, nativeCoreEnabled } from './native/scene-proxy';
+import { nativeStrictEnabled } from './native/protocol';
 import { ModelUtils } from './core/common/ModelUtils';
 import { TypeInference } from './core/common/TypeInference';
 import { VisibleValue } from './core/common/VisibleValue';
@@ -136,6 +137,7 @@ export class Scene {
      */
     private builtFileOrder: number[] = [];
     private nativeScene?: { inferTypes(times?: number): void; dumpFileToIr(id: number): string; readonly fileCount: number };
+    private nativeFallbackReason?: string;
 
     // --- Canonicalizers moved to SignatureCanonicalizerRegistry (global singleton) ---
 
@@ -287,9 +289,19 @@ export class Scene {
      ```
      */
     public buildSceneFromProjectDir(sceneConfig: SceneConfig): void {
+        this.nativeFallbackReason = undefined;
         if (nativeCoreEnabled()) {
-            this.buildSceneFromNativeCore(sceneConfig);
-            return;
+            try {
+                this.buildSceneFromNativeCore(sceneConfig);
+                return;
+            } catch (error) {
+                if (nativeStrictEnabled()) {
+                    throw error;
+                }
+                this.nativeScene = undefined;
+                this.nativeFallbackReason = error instanceof Error ? error.message : String(error);
+                process.emitWarning(`[arkanalyzer] native scene unavailable, falling back to the TypeScript core: ${this.nativeFallbackReason}`);
+            }
         }
         this.config(sceneConfig);
         this.stageStatistics?.start();
@@ -312,6 +324,10 @@ export class Scene {
         this.ccjsonPath = sceneConfig.getCcjsonPath();
         this.cppAstPath = sceneConfig.getCppAstPath();
         this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir);
+    }
+
+    public getNativeFallbackReason(): string | undefined {
+        return this.nativeFallbackReason;
     }
 
     public buildSceneFromFiles(sceneConfig: SceneConfig): void {

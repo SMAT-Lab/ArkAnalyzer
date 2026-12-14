@@ -466,6 +466,8 @@ Exit gate：
 
 - `Scene`、核心模型、save 默认 native。
 - 旧 TS 实现放到 feature flag/环境变量 `ARKANALYZER_LEGACY_TS=1`（已落地，优先于 native 开关）。
+- native 加载/构建失败时回退 TS 并显式告警（已落地：`getNativeFallbackReason()` + `process.emitWarning`；
+  `ARKANALYZER_NATIVE_STRICT=1` 直接抛错）。
 - 统一错误、日志、时间戳、退出码行为。
 - 修复 wrapper 兼容问题：重载、getter、异常文本、对象身份、回调。
 - 性能/内存基线：build、infer、dump 的 wall time 与 RSS。
