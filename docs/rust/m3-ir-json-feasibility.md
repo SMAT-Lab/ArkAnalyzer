@@ -55,3 +55,21 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
 2. 接入 `NativeSceneFacade.fileBody(file)` 的惰性 hydrate，`getBody()` 缺失时触发；
 3. 以 `ArkBodyTest`/`Stmt`/`Cfg` 三个文件在 `ARKANALYZER_NATIVE_MODE=on` 下归零作为阶段目标；
 4. 再扩到类/命名空间/字段与导入导出，逐步把 `m3-native-gaps.md` 的 619/657 失败压到 0。
+
+## 反序列化的实现约束（探查结论）
+
+准备实现「JSON → TS 模型」时发现 `src/core/base/Type.ts` 的类型构造是**规范化驻留**的：
+
+- `ArrayType`/`UnionType`/`UnclearReferenceType` 等构造函数走 `internChild`/`getOrCreate`，
+  直接 `new` 出来的对象不是 canonical（不占表行），序列化/比较行为与构建期类型不一致；
+- 因此反序列化不应按 DTO 自行 `new` 类型，而应复用现有的 **getOrCreate 工厂 + registry**，
+  并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
+- 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
+
+下一步实现顺序（已按此调整）：
+
+1. `deserializeType(dto)`：只走 getOrCreate 工厂，覆盖 primitive/array/union/unclear/generic；
+2. `deserializeBody(dto, method)`：locals → cfg blocks → stmt（Assign/If/Return/ReturnVoid），
+   值类型先覆盖 Local/Constant/ParameterRef/ThisRef；
+3. round-trip 测试：构造若干模型 → `serializeArkFile` → `deserialize` → 再次 `serialize`，断言两次 JSON 相等；
+4. 再扩展 ClassType/FunctionType/闭包与位置信息。
