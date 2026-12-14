@@ -208,6 +208,13 @@ cargo xtask native-on --baseline /tmp/native-on.json
 
 当前基线：**39 failed / 1645 passed（15/131 文件）**。
 
+`--filter <pattern>` 可只跑匹配的测试文件（快速迭代），例如：
+
+```bash
+cargo xtask native-on --filter tests/unit/cg/rta
+# native-on: 5 failed / 14 passed tests
+```
+
 `native-on` 会自动设置 `ARKANALYZER_NATIVE_MODE=on`、`ARKANALYZER_NATIVE_PATH`（默认
 `/tmp/ark-native-test.node`）与 `NO_COLOR`，解析 vitest 摘要并写
 `{testsFailed,testsPassed,filesFailed,filesPassed}`。

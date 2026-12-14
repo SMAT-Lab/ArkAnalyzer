@@ -133,6 +133,7 @@ fn native_on(flags: &[String]) -> ExitCode {
     let value_after = |index: usize| flags.get(index + 1).cloned();
     let json_path = option_index("--json").and_then(value_after);
     let baseline_path = option_index("--baseline").and_then(value_after);
+    let filter = option_index("--filter").and_then(value_after);
     let node = std::env::var("NODE_BIN").unwrap_or_else(|_| "node".to_string());
     let addon = std::env::var("ARKANALYZER_NATIVE_PATH").unwrap_or_else(|_| "/tmp/ark-native-test.node".to_string());
     let node_dir = Path::new(&node).parent().map(|dir| dir.to_string_lossy().to_string()).unwrap_or_default();
@@ -146,11 +147,12 @@ fn native_on(flags: &[String]) -> ExitCode {
         .map(|dir| dir.join("npx"))
         .filter(|path| path.exists())
         .unwrap_or_else(|| PathBuf::from("npx"));
-    let output = Command::new(npx)
-        .arg("vitest")
-        .arg("run")
-        .arg("--exclude")
-        .arg("tests/unit/cppCore")
+    let mut command = Command::new(npx);
+    command.arg("vitest").arg("run").arg("--exclude").arg("tests/unit/cppCore");
+    if let Some(pattern) = &filter {
+        command.arg(pattern);
+    }
+    let output = command
         .current_dir(&root)
         .env("ARKANALYZER_NATIVE_MODE", "on")
         .env("ARKANALYZER_NATIVE_PATH", &addon)
