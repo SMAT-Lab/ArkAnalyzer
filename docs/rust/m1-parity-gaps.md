@@ -890,3 +890,18 @@ for _ in 0..3 {
 
 结论：局部变量类型的**写回顺序**本身有问题（先写 unknown，后写真实类型），需要先让
 「声明处的常量/字面量类型」在第一次赋值时就写入 local，再做跨方法同步；否则同步只会搬运 `unknown`。
+
+### 结论修正：同名 local 不是「同一方法内重复」
+
+在 `add_new_local` 入口加断言统计后跑 `save`：**没有任何一次**命中「名字已存在」。
+结合上一轮探针（赋值在 `%dflt`、使用在 `isAcceptable`），可以确认：
+
+- 两个 local 属于**不同方法**，不是同一方法里的重复创建；
+- `numberRegexp` 是**命名空间级变量**，被建模成 `%dflt` 方法里的 local，兄弟函数 `isAcceptable` 里
+  又各自建了一个 type 0 的 local；
+- 因此修法不在「去重」或「尾部同步」，而在**作用域建模**：命名空间/文件级变量应有可被兄弟方法查到的
+  绑定（静态字段或文件级 type map），构建 `isAcceptable` 时据此写入初始类型。
+
+建议实现：为每个 ArkFile（或 namespace 默认类）在构建前收集「顶层变量名 → 类型」表，构建方法时传给
+`ValueTransformer` 作为 fallback（`get_or_create_local` 的新建路径优先取表中类型）。这样 `isAcceptable`
+的 local 一开始就是 `RegExp`，后续 invoke/字段解析无需再兜底。
