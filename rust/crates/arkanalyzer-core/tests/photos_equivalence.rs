@@ -384,7 +384,7 @@ fn init_method_ternary_strips_conditional_dummies() {
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
     assert!(!ir.contains("ConditionalOperator"), "init-method ternary must not leak ConditionalOperator dummy markers:\n{}", ir);
-    assert!(ir.contains("if %0 != undefined"), "the ternary condition if must remain linear:\n{}", ir);
+    assert!(ir.contains("if %0 != 0"), "the ternary condition if must remain linear:\n{}", ir);
 }
 
 #[test]

@@ -2907,15 +2907,7 @@ impl ValueTransformer {
             condition_value = v;
             condition_positions = p;
         }
-        let condition_type = value_type_id_with_reg(arena, reg, condition_value);
-        let false_value = if condition_type == reg.boolean_type_id() {
-            Constant::boolean(false, reg.boolean_type_id())
-        } else if condition_type == 0 {
-            Constant::new("undefined", reg.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false))
-        } else {
-            Constant::number("0", reg.number_type_id())
-        };
-        let zero = arena.add_value(ValueData::Constant(false_value));
+        let zero = arena.add_value(ValueData::Constant(Constant::number("0", reg.number_type_id())));
         let binop = BinopExprData {
             op1: condition_value,
             op2: zero,
