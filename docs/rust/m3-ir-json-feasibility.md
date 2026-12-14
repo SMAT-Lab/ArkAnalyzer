@@ -197,3 +197,14 @@ native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceView
 
 强制 `on`：**53 失败 / 1629 通过**（此前 54/1628）；`rta.test.ts` 的参数类型已恢复为 `Animal`，
 剩余失败来自原生 IR 的顶层函数调用未解析（`%unk.makeSound()`）等 IR 差异。
+
+## 推断后重新 hydrate（已落地）
+
+`Scene.inferTypes()` 在 native 场景下只调用 `nativeScene.inferTypes()`；此前 TS 镜像里的 body 是在
+构建期 hydrate 的**推断前 IR**，因此 native 推断出的调用签名/类型不会反映到 TS 模型（例如
+`%unk.makeSound()` 一直保留）。现在 native 推断结束后调用 `refreshHydratedBodies()`，按文件重新
+`getFileJson` 并以 overwrite 方式覆盖镜像方法 body，使 TS 侧看到推断后的 IR。
+
+强制 `on`：**18 文件 / 50 用例失败**（此前 20 / 53，通过 1632）；`main` 中的 `makeSound` 已解析为
+`%dflt.makeSound(Animal)`。`rta.test.ts` 仍有 15 个失败，说明 RTA 还缺其它输入（实例化类/调用图构建），
+需继续定位。

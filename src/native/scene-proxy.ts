@@ -213,7 +213,7 @@ class NativeArkFile extends ArkFile {
     }
 }
 
-function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null): number {
+function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false): number {
     if (rawJson === null) {
         return 0;
     }
@@ -244,7 +244,7 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null): number {
     let hydrated = 0;
     for (const arkClass of arkFile.getClasses()) {
         for (const method of arkClass.getMethods()) {
-            if (method.getBody() !== undefined) {
+            if (!overwriteBodies && method.getBody() !== undefined) {
                 continue;
             }
             const bodyDto = methodsByKey.get(methodKey(arkClass.getName(), method.getName(), method.getParameters().length));
@@ -285,6 +285,18 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
         arkFile.setDefaultClass(defaultClass);
     }
     return arkFile;
+}
+
+export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null }): number {
+    let hydrated = 0;
+    for (const file of callNative(() => nativeScene.getFiles())) {
+        const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
+        if (arkFile === undefined) {
+            continue;
+        }
+        hydrated += hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(file.id)), true);
+    }
+    return hydrated;
 }
 
 export function nativeCoreEnabled(): boolean {

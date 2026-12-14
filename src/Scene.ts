@@ -17,7 +17,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
-import { buildSceneFromNative } from './native/scene-proxy';
+import { buildSceneFromNative, refreshHydratedBodies } from './native/scene-proxy';
+import { NativeScene } from './native/binding';
 import { nativeMode, nativeStrictEnabled } from './native/protocol';
 import { ModelUtils } from './core/common/ModelUtils';
 import { TypeInference } from './core/common/TypeInference';
@@ -136,7 +137,7 @@ export class Scene {
      * 这是推断期零排序遍历的事实源（见 {@link inferTypes}）。注意 FileSigID 本身的前序 intern 序不具拓扑性质（多入口/菱形场景依赖方可能晚于被依赖方 intern），不可用于排序。
      */
     private builtFileOrder: number[] = [];
-    private nativeScene?: { inferTypes(times?: number): void; dumpFileToIr(id: number): string; readonly fileCount: number };
+    private nativeScene?: NativeScene;
     private nativeFallbackReason?: string;
 
     // --- Canonicalizers moved to SignatureCanonicalizerRegistry (global singleton) ---
@@ -975,6 +976,7 @@ export class Scene {
         }
         if (this.nativeScene !== undefined) {
             this.nativeScene.inferTypes(times);
+            refreshHydratedBodies(this, this.nativeScene);
             return;
         }
         while (times > 0) {
