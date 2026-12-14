@@ -847,3 +847,63 @@ describe('ArkClass packed origin position', () => {
         expect(position.getLastCol()).toBe(6);
     });
 });
+
+describe('ArkClass ts2cxxFuncMap lazy storage', () => {
+    it('creates the map on demand and preserves insertion order', () => {
+        const arkClass = new ArkClass();
+        const internal = arkClass as unknown as { ts2cxxFuncMap?: unknown };
+        expect(internal.ts2cxxFuncMap).toBeUndefined();
+
+        const map = arkClass.getTs2cxxFuncMap();
+        expect(internal.ts2cxxFuncMap).toBe(map);
+        expect(map.size).toBe(0);
+
+        arkClass.addTs2cxxFuncMapElement('first', []);
+        arkClass.addTs2cxxFuncMapElement('second', []);
+        arkClass.addTs2cxxFuncMapElement('first', []);
+        expect(map.size).toBe(2);
+        expect([...map.keys()]).toEqual(['first', 'second']);
+        expect(arkClass.getTs2cxxFuncMap()).toBe(map);
+    });
+});
+
+describe('ArkClass heritageClasses lazy storage', () => {
+    interface HeritageMapLike {
+        size: number;
+        keys(): IterableIterator<string>;
+        get(key: string): unknown;
+    }
+
+    it('creates the map on demand and preserves heritage order', () => {
+        const arkClass = new ArkClass();
+        const internal = arkClass as unknown as { heritageClasses?: HeritageMapLike };
+        expect(internal.heritageClasses).toBeUndefined();
+        expect(arkClass.getSuperClassName()).toBe('');
+
+        arkClass.addHeritageClassName('Base');
+        const map = internal.heritageClasses;
+        assert.isDefined(map);
+        expect(map!.size).toBe(1);
+        expect(arkClass.getSuperClassName()).toBe('Base');
+
+        arkClass.addHeritageClassName('IFace');
+        expect(arkClass.getImplementedInterfaceNames()).toEqual(['IFace']);
+        expect(arkClass.hasImplementedInterface('IFace')).toBe(true);
+        expect(arkClass.hasImplementedInterface('Base')).toBe(false);
+
+        arkClass.addHeritageClassName('Base');
+        expect([...map!.keys()]).toEqual(['Base', 'IFace']);
+        expect(map!.get('Base')).toBeUndefined();
+    });
+
+    it('stores heritage info and keeps insertion order in the compact map', () => {
+        const arkClass = new ArkClass();
+        const info = { baseClass: undefined, isVirtual: true, access: 'public' };
+        arkClass.addHeritageClassName('Base');
+        arkClass.addHeritageClassNameWithInfo('VirtualBase', info);
+
+        const map = (arkClass as unknown as { heritageClasses: HeritageMapLike }).heritageClasses;
+        expect([...map.keys()]).toEqual(['Base', 'VirtualBase']);
+        expect(map.get('VirtualBase')).toBe(info);
+    });
+});

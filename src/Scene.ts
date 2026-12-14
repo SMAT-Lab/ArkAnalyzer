@@ -1160,7 +1160,7 @@ export class Scene {
             ns.getDefaultClass()
                 .getDefaultArkMethod()!
                 .getBody()
-                ?.getLocals()
+                ?.getLocalsStorage()
                 .forEach(local => {
                     if (local.getDeclaringStmt() && local.getName() !== 'this' && local.getName()[0] !== '$') {
                         nsGlobalLocals.push(local);
@@ -1275,7 +1275,7 @@ export class Scene {
             file.getDefaultClass()
                 ?.getDefaultArkMethod()!
                 .getBody()
-                ?.getLocals()
+                ?.getLocalsStorage()
                 .forEach(local => {
                     if (local.getDeclaringStmt() && local.getName() !== 'this' && local.getName()[0] !== '$') {
                         globalLocals.push(local);

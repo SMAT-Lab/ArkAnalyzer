@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { BasicBlock, Cfg } from '../../../src';
 import { EMPTY_STMTS } from '../../../src/core/base/Value';
+import { CompactSet } from '../../../src/utils/HighPerfUtils/CompactSet';
 
 function rawBlocks(cfg: Cfg): unknown {
     return (cfg as unknown as Record<string, unknown>).blocks;
@@ -48,15 +49,16 @@ describe('Cfg blocks single-entry union storage', () => {
         expect(cfg.getBlocks()).toEqual(new Set([block]));
     });
 
-    it('upgrades to a Set for the second block', () => {
+    it('upgrades to a CompactSet for the second block', () => {
         const cfg = new Cfg();
         const first = new BasicBlock(0);
         const second = new BasicBlock(1);
         cfg.addBlock(first);
         cfg.addBlock(second);
-        expect(rawBlocks(cfg) instanceof Set).toBe(true);
+        expect(rawBlocks(cfg) instanceof CompactSet).toBe(true);
         expect(cfg.getBlockSize()).toBe(2);
         expect(Array.from(cfg.getBlocks())).toEqual([first, second]);
+        expect(cfg.getBlocks() instanceof Set).toBe(true);
     });
 
     it('setBlocks normalizes empty/single/multiple forms', () => {
@@ -68,7 +70,7 @@ describe('Cfg blocks single-entry union storage', () => {
         expect(rawBlocks(cfg)).toBe(first);
 
         cfg.setBlocks(new Set([first, second]));
-        expect(rawBlocks(cfg) instanceof Set).toBe(true);
+        expect(rawBlocks(cfg) instanceof CompactSet).toBe(true);
 
         cfg.setBlocks(new Set());
         expect(rawBlocks(cfg)).toBeUndefined();

@@ -68,7 +68,7 @@ export class StaticSingleAssignmentFormer {
         let blockToPhiLocals = new Map<BasicBlock, Set<Local>>();
         let localToPhiBlock = new Map<Local, Set<BasicBlock>>();
 
-        for (const [_, local] of body.getLocals()) {
+        for (const [_, local] of body.getLocalsStorage()) {
             localToPhiBlock.set(local, new Set());
             let phiBlocks = localToPhiBlock.get(local) as Set<BasicBlock>;
             let blocks = Array.from(localToBlocks.get(local) as Set<BasicBlock>);
@@ -192,7 +192,7 @@ export class StaticSingleAssignmentFormer {
     }
 
     private renameLocals(body: ArkBody, dominanceTree: DominanceTree, blockToPhiStmts: Map<BasicBlock, Set<Stmt>>): void {
-        let newLocals = new Set(body.getLocals().values());
+        let newLocals = new Set(body.getLocalsStorage().values());
         let localToNameStack = new Map<Local, Local[]>();
         for (const local of newLocals) {
             localToNameStack.set(local, new Array<Local>());

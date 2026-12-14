@@ -29,6 +29,7 @@ import {
 } from '../../../core/base/Expr';
 import { ArkArrayRef, ArkCaughtExceptionRef, ArkInstanceFieldRef, ArkParameterRef, ArkThisRef, GlobalRef } from '../../../core/base/Ref';
 import { Value } from '../../../core/base/Value';
+import { CompactMap } from '../../../utils/HighPerfUtils/CompactMap';
 import * as ts from 'ohos-typescript';
 import { Local } from '../../../core/base/Local';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../../core/base/Stmt';
@@ -101,7 +102,7 @@ export class ArkCxxIRTransformer extends ArkIRTransformer {
         return this.ArkCxxValueTransformer.getLocals();
     }
 
-    public getGlobals(): Map<string, GlobalRef> | null {
+    public getGlobals(): CompactMap<string, GlobalRef> | null {
         return this.ArkCxxValueTransformer.getGlobals();
     }
 

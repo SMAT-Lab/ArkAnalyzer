@@ -21,6 +21,7 @@ import { ClassType } from '../../src/core/base/Type';
 import { ClassSignature } from '../../src/core/model/ArkSignature';
 import { buildScene } from './common';
 import { SignatureCanonicalizerRegistry } from '../../src/core/common/SignatureCanonicalizerRegistry';
+import { CompactMap } from '../../src/utils/HighPerfUtils/CompactMap';
 
 describe('Local class deterministic resolution (method scope chain)', () => {
     let scene: Scene;
@@ -52,6 +53,7 @@ describe('Local class deterministic resolution (method scope chain)', () => {
         const outer = getOuterClass();
         const m = outer.getMethodWithName('m');
         expect(m).toBeDefined();
+        expect((m as unknown as Record<string, unknown>).localClassSigIDs).toBeInstanceOf(CompactMap);
         const sigID = m!.getLocalClassSigID('Local');
         expect(sigID).toBeDefined();
         const cls = SignatureCanonicalizerRegistry.getInstance().getClassById(sigID!);

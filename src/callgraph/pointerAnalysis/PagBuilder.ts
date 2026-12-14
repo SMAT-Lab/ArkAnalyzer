@@ -523,7 +523,7 @@ export class PagBuilder {
             throw new Error(`can not find ArkMethod by FuncID ${funcID}`);
         }
 
-        let locals = method.getBody()?.getLocals()!;
+        let locals = method.getBody()?.getLocalsStorage()!;
 
         funcPag.getUnknownCallSites().forEach(unknownCallSite => {
             let calleeName = unknownCallSite.callStmt.getInvokeExpr()?.getMethodSignature().getMethodSubSignature().getMethodName()!;
@@ -1384,7 +1384,7 @@ export class PagBuilder {
 
         let declaringNameSpace = arkMethod.getDeclaringArkClass().getDeclaringArkNamespace();
         while (declaringNameSpace) {
-            let nameSpaceLocals = declaringNameSpace.getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocals() ?? new Map();
+            let nameSpaceLocals = declaringNameSpace.getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocalsStorage() ?? new Map();
             if (nameSpaceLocals.has(value.getName())) {
                 return nameSpaceLocals.get(value.getName());
             }
@@ -1394,7 +1394,7 @@ export class PagBuilder {
 
         // file check
         let declaringFile = arkMethod.getDeclaringArkFile();
-        let fileLocals = declaringFile.getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocals() ?? new Map();
+        let fileLocals = declaringFile.getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocalsStorage() ?? new Map();
         if (!fileLocals.has(value.getName())) {
             return undefined;
         }

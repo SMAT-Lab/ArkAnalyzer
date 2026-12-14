@@ -33,6 +33,7 @@ import { BlockBuilder as CoreBlockBuilder, Catch, TextError, Variable, Scope } f
 import { ModelUtils } from '../../../../core/common/ModelUtils';
 import { CONSTRUCTOR_NAME, PROMISE } from '../../../../core/common/TSConst';
 import { AstKind, CxxNodeFlag, CxxAstNode, CxxTranslationUnit } from '../../utils/ArkCxxAstNode';
+import { CompactMap } from '../../../../utils/HighPerfUtils/CompactMap';
 import { hasNodeFlag } from '../../utils/cppUtils';
 import { CxxLoopBuilder } from './LoopBuilder';
 import { CxxIfBuilder } from './IfBuilder';
@@ -1300,7 +1301,7 @@ export class CfgBuilder {
 
     public buildCfg(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: CxxTrap[];
     } {
@@ -1313,7 +1314,7 @@ export class CfgBuilder {
 
     public buildCfgForSimpleArrowFunction(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: CxxTrap[];
     } {
@@ -1352,7 +1353,7 @@ export class CfgBuilder {
 
     public buildNormalCfg(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: CxxTrap[];
     } {

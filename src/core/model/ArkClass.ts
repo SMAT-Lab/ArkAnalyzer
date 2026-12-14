@@ -29,6 +29,7 @@ import { ArkBaseModel, CLASS_SPECIFIC_TAG_SHIFT } from './ArkBaseModel';
 import { ArkError } from '../common/ArkError';
 import { ModelUtils } from '../common/ModelUtils';
 import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkClass');
@@ -38,7 +39,7 @@ const forEachMethodOverflow: Array<Set<ArkMethod> | undefined> = [];
 let forEachMethodDepth = 0;
 const SEEN_LINEAR_LIMIT = 32;
 
-type MethodNameIndex = Map<string, number[] | number>;
+type CompactMethodNameIndex = CompactMap<string, number[] | number>;
 
 function markSeen(base: number, depth: number, method: ArkMethod): boolean {
     const overflow = forEachMethodOverflow[depth];
@@ -132,7 +133,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * The superclass name is placed first; if it does not exist, an empty string `''` will occupy this position.
      * The values of the `heritageClasses` map will be replaced with `ArkClass` or `null` during type inference.
      */
-    private heritageClasses?: Map<string, heritageClassWithInfo | undefined>;
+    private heritageClasses?: CompactMap<string, heritageClassWithInfo | undefined>;
 
     /** @internal 泛形参声明组与泛型实参组的 TypeID 存储（模型层引用消除，D2-6"引用全部经表"）。实例视图经 {@link getGenericsTypes}/{@link getRealTypes} 反查。 */
     private genericTypeIDs?: number[];
@@ -144,13 +145,13 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
      * One entry per method; same-name coexistence only for overload-supported languages (CXX).
      * undefined = no instance methods yet.
      */
-    private methodNameIndex?: MethodNameIndex;
+    private methodNameIndex?: CompactMethodNameIndex;
 
     /**
      * @internal Name index of direct static methods. Same layout as {@link methodNameIndex}.
      * undefined = no static methods yet.
      */
-    private staticMethodNameIndex?: MethodNameIndex;
+    private staticMethodNameIndex?: CompactMethodNameIndex;
 
     /** @internal SigIDs of direct subclasses (parent→child back-references). undefined = none yet. */
     private extendedClassSigIDs?: number[];
@@ -167,7 +168,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     private viewTree?: ViewTree;
 
     // In order to record the mapping between arkTS and CPP functions
-    private ts2cxxFuncMap: Map<string, ArkMethod[]> = new Map<string, ArkMethod[]>();
+    private ts2cxxFuncMap?: Map<string, ArkMethod[]>;
     // When the declaration and definition of a class in C++ are separated, record the signature of the relevant declaration.
     private classDeclareSignature?: ClassSignature;
 
@@ -432,11 +433,11 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public addHeritageClassName(className: string): void {
-        (this.heritageClasses ??= new Map()).set(Registry.internString(className), undefined);
+        (this.heritageClasses ??= new CompactMap<string, heritageClassWithInfo | undefined>()).set(Registry.internString(className), undefined);
     }
 
     public addHeritageClassNameWithInfo(className: string, classInfo: heritageClassWithInfo): void {
-        (this.heritageClasses ??= new Map()).set(Registry.internString(className), classInfo);
+        (this.heritageClasses ??= new CompactMap<string, heritageClassWithInfo | undefined>()).set(Registry.internString(className), classInfo);
     }
 
     /**
@@ -482,7 +483,10 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
             isVirtual: superClassWithInfo?.isVirtual ?? false,
             access: superClassWithInfo?.access ?? 'private',
         };
-        (this.heritageClasses ??= new Map()).set(Registry.internString(heritageClassName), superClassWithInfo);
+        (this.heritageClasses ??= new CompactMap<string, heritageClassWithInfo | undefined>()).set(
+            Registry.internString(heritageClassName),
+            superClassWithInfo
+        );
         return superClassWithInfo?.baseClass || null;
     }
 
@@ -593,7 +597,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         if (this.getCategory() === ClassCategory.INTERFACE) {
             return [];
         }
-        return this.heritageClasses ? Array.from(this.heritageClasses.keys()).slice(1) : [];
+        return this.heritageClasses === undefined ? [] : Array.from(this.heritageClasses.keys()).slice(1);
     }
 
     /** @deprecated No callers remain in the codebase; no replacement. */
@@ -861,7 +865,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     private walkNestedMethodIndex(
-        index: MethodNameIndex | undefined,
+        index: CompactMethodNameIndex | undefined,
         suffix: string,
         base: number,
         depth: number,
@@ -1317,16 +1321,16 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     // --- Instance/static method name index ---
 
     /** @internal Returns the instance method name index, or undefined if no instance methods exist. */
-    public getMethodNameIndex(): MethodNameIndex | undefined {
+    public getMethodNameIndex(): CompactMethodNameIndex | undefined {
         return this.methodNameIndex;
     }
 
     /** @internal Returns the static method name index, or undefined if no static methods exist. */
-    public getStaticMethodNameIndex(): MethodNameIndex | undefined {
+    public getStaticMethodNameIndex(): CompactMethodNameIndex | undefined {
         return this.staticMethodNameIndex;
     }
 
-    private static forEachIndexID(index: MethodNameIndex | undefined, fn: (id: number) => void): void {
+    private static forEachIndexID(index: CompactMethodNameIndex | undefined, fn: (id: number) => void): void {
         if (index === undefined) {
             return;
         }
@@ -1341,7 +1345,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
     }
 
-    private static forEachIndexIDUntil(index: MethodNameIndex | undefined, fn: (id: number) => boolean): boolean {
+    private static forEachIndexIDUntil(index: CompactMethodNameIndex | undefined, fn: (id: number) => boolean): boolean {
         if (index === undefined) {
             return false;
         }
@@ -1359,9 +1363,9 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return false;
     }
 
-    private static appendIndexEntry(index: MethodNameIndex | undefined, name: string, id: number): MethodNameIndex {
+    private static appendIndexEntry(index: CompactMethodNameIndex | undefined, name: string, id: number): CompactMethodNameIndex {
         if (index === undefined) {
-            const created: MethodNameIndex = new Map();
+            const created = new CompactMap<string, number[] | number>();
             created.set(name, id);
             return created;
         }
@@ -1376,8 +1380,8 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return index;
     }
 
-    private static setIndexEntry(index: MethodNameIndex | undefined, name: string, id: number): MethodNameIndex {
-        const result = index ?? new Map<string, number[] | number>();
+    private static setIndexEntry(index: CompactMethodNameIndex | undefined, name: string, id: number): CompactMethodNameIndex {
+        const result = index ?? new CompactMap<string, number[] | number>();
         result.set(name, id);
         return result;
     }
@@ -1424,7 +1428,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return this.replaceMethodSigIDByMatchIn(this.staticMethodNameIndex, newMethod);
     }
 
-    private replaceMethodSigIDByMatchIn(index: MethodNameIndex | undefined, newMethod: ArkMethod): boolean {
+    private replaceMethodSigIDByMatchIn(index: CompactMethodNameIndex | undefined, newMethod: ArkMethod): boolean {
         if (index === undefined) {
             return false;
         }
@@ -1442,7 +1446,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     private replaceIndexEntrySigID(
-        index: MethodNameIndex,
+        index: CompactMethodNameIndex,
         name: string,
         value: number | number[],
         newSig: MethodSignature,
@@ -1477,7 +1481,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return this.removeMethodSigIDFrom(this.staticMethodNameIndex, id);
     }
 
-    private removeMethodSigIDFrom(index: MethodNameIndex | undefined, id: number): boolean {
+    private removeMethodSigIDFrom(index: CompactMethodNameIndex | undefined, id: number): boolean {
         if (index === undefined) {
             return false;
         }
@@ -1489,7 +1493,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         return false;
     }
 
-    private removeIndexEntrySigID(index: MethodNameIndex, name: string, value: number | number[], id: number): boolean {
+    private removeIndexEntrySigID(index: CompactMethodNameIndex, name: string, value: number | number[], id: number): boolean {
         if (Array.isArray(value)) {
             const i = value.indexOf(id);
             if (i < 0) {
@@ -1635,7 +1639,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         }
     }
 
-    private compactMapValueArrays(map: MethodNameIndex | undefined): void {
+    private compactMapValueArrays(map: CompactMethodNameIndex | undefined): void {
         if (map === undefined) {
             return;
         }
@@ -1687,11 +1691,11 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
     }
 
     public addTs2cxxFuncMapElement(funcName: string, methods: ArkMethod[]): void {
-        this.ts2cxxFuncMap.set(funcName, methods);
+        (this.ts2cxxFuncMap ??= new Map<string, ArkMethod[]>()).set(funcName, methods);
     }
 
     public getTs2cxxFuncMap(): Map<string, ArkMethod[]> {
-        return this.ts2cxxFuncMap;
+        return (this.ts2cxxFuncMap ??= new Map<string, ArkMethod[]>());
     }
 
     public getDeclareSignature(): ClassSignature | undefined {
@@ -1723,7 +1727,7 @@ export class ArkClass extends ArkBaseModel implements ArkExport {
         this.topStaticFieldSigIDs = undefined;
         this.extendedClassSigIDs = undefined;
         this.heritageClasses = undefined;
-        this.ts2cxxFuncMap.clear();
+        this.ts2cxxFuncMap = undefined;
         this.defaultMethodSigID = undefined;
         this.instanceInitMethodSigID = undefined;
         this.staticInitMethodSigID = undefined;

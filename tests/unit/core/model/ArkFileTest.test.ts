@@ -19,6 +19,8 @@ import path from 'path';
 import { Language } from '../../../../src/core/model/ArkFile';
 import { ArkClass, ArkFile, Scene } from '../../../../src';
 import { SignatureCanonicalizerRegistry } from '../../../../src/core/common/SignatureCanonicalizerRegistry';
+import { CompactMap } from '../../../../src/utils/HighPerfUtils/CompactMap';
+import { CompactSet } from '../../../../src/utils/HighPerfUtils/CompactSet';
 
 function checkLanguageOfModelWithinClass(cls: ArkClass, expectedLanguage: Language): void {
     assert.equal(cls.getLanguage(), expectedLanguage);
@@ -122,5 +124,39 @@ namespace ConstructorTest {
 }
 `;
         expect(code!.replace(/\r\n/g, '\n').endsWith(expectedCodeEnd)).eq(true);
+    });
+});
+
+describe('ArkFile import/export map storage', () => {
+    it('uses CompactMap for the import and export tables', () => {
+        const file = new ArkFile(Language.TYPESCRIPT);
+        const exportInfoMap = (file as unknown as Record<string, unknown>).exportInfoMap;
+        const importInfoMap = (file as unknown as Record<string, unknown>).importInfoMap;
+        expect(exportInfoMap).toBeInstanceOf(CompactMap);
+        expect(importInfoMap).toBeInstanceOf(CompactMap);
+        expect(file.getExportInfos()).toEqual([]);
+        expect(file.getImportInfos()).toEqual([]);
+        expect(file.getExportInfoBy('missing')).toBeUndefined();
+        expect(file.getImportInfoBy('missing')).toBeUndefined();
+    });
+});
+
+
+describe('ArkFile topClassSigIDSet storage', () => {
+    let scene: Scene;
+
+    beforeAll(() => {
+        SignatureCanonicalizerRegistry.dispose();
+        scene = buildScene(path.join(__dirname, '../../../resources/model/file'));
+    });
+
+    it('returns the CompactSet storage from the internal getter', () => {
+        const file = scene.getFiles().find(candidate => candidate.getClasses().length > 0);
+        expect(file).toBeDefined();
+        const storage = (file as unknown as Record<string, unknown>).topClassSigIDSet;
+        expect(storage).toBeInstanceOf(CompactSet);
+        expect(file!.getTopClassSigIDs()).toBe(storage);
+        const firstClass = file!.getClasses()[0];
+        expect(file!.hasTopClassWithID(firstClass.getClassSigID())).toBe(true);
     });
 });

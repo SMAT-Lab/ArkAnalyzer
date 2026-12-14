@@ -15,6 +15,7 @@
 
 import * as ts from 'ohos-typescript';
 import { SdkUtils } from './SdkUtils';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 import { Local } from '../base/Local';
 import { FullPosition } from '../base/Position';
 import { ArkAliasTypeDefineStmt, ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, Stmt } from '../base/Stmt';
@@ -116,7 +117,7 @@ export class ArkValueTransformer {
     protected tempLocalNo: number = 0;
     protected sourceFile: ts.SourceFile;
     protected locals: Map<string, Local> = new Map();
-    protected globals?: Map<string, GlobalRef>;
+    protected globals?: CompactMap<string, GlobalRef>;
     protected thisLocal: Local;
     protected declaringMethod: ArkMethod;
     protected declaringClass: ArkClass;
@@ -159,13 +160,13 @@ export class ArkValueTransformer {
         return local;
     }
 
-    public getGlobals(): Map<string, GlobalRef> | null {
+    public getGlobals(): CompactMap<string, GlobalRef> | null {
         return this.globals ?? null;
     }
 
     protected addNewGlobal(name: string, ref?: Value): GlobalRef {
         let globalRef = new GlobalRef(name, ref);
-        this.globals = this.globals ?? new Map();
+        this.globals = this.globals ?? new CompactMap<string, GlobalRef>();
         this.globals.set(name, globalRef);
         return globalRef;
     }

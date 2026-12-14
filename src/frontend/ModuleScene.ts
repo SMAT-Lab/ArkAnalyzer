@@ -20,6 +20,7 @@ import { OH_PACKAGE_JSON5 } from '../core/common/EtsConst';
 import { fetchDependenciesFromFile } from '../utils/json5parser';
 import { getAllFiles } from '../utils/getAllFiles';
 import Logger, { LOG_MODULE_TYPE } from '../utils/logger';
+import { CompactMap } from '../utils/HighPerfUtils/CompactMap';
 import type { Scene } from '../Scene';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ModuleScene');
@@ -39,7 +40,7 @@ export class ModuleScene {
     private projectScene: Scene;
     private moduleName: string = '';
     private modulePath: string = '';
-    private moduleFileMap: Map<number, ArkFile> = new Map();
+    private moduleFileMap: CompactMap<number, ArkFile> = new CompactMap();
 
     private moduleOhPkgFilePath: string = '';
     private ohPkgContent: { [k: string]: unknown } = {};
@@ -106,8 +107,11 @@ export class ModuleScene {
         return this.ohPkgContent;
     }
 
+    /**
+     * Returns a snapshot copy of the module file map (FileSigID → ArkFile). Mutating it does not affect this module; use {@link addArkFile} to add files.
+     */
     public getModuleFilesMap(): Map<number, ArkFile> {
-        return this.moduleFileMap;
+        return new Map<number, ArkFile>(this.moduleFileMap);
     }
 
     public addArkFile(arkFile: ArkFile): void {

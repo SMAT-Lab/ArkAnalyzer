@@ -25,6 +25,7 @@ import { buildGenericType } from '../../../../core/model/builder/builderUtils';
 import { AstKind, CXX_PRIMITIVE_TYPE_MAP, CxxAstNode, CxxTranslationUnit } from '../../utils/ArkCxxAstNode';
 import { cxxStorageClassToString } from '../../utils/cppUtils';
 import { Decorator } from '../../../../core/base/Decorator';
+import { CompactSet } from '../../../../utils/HighPerfUtils/CompactSet';
 import { buildArkMethodFromArkClass } from './ArkMethodBuilder';
 import { BuiltinCxx } from '../../common/Builtin';
 import { CxxModelUtils } from '../../common/ModelUtils';
@@ -219,9 +220,8 @@ export function buildModifiers(node: CxxAstNode): number {
     return modifiers;
 }
 
-export function buildDecorators(node: CxxAstNode, sourceFile: CxxAstNode): Set<Decorator> {
-    let decorators: Set<Decorator> = new Set();
-    return decorators;
+export function buildDecorators(node: CxxAstNode, sourceFile: CxxAstNode): CompactSet<Decorator> {
+    return new CompactSet<Decorator>();
 }
 
 export function buildModifiersForCxxClass(cls: ArkClass): number {

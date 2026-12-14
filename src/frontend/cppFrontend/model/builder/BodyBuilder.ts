@@ -38,6 +38,7 @@ import { CxxAstNode, AstKind } from '../../utils/ArkCxxAstNode';
 import { IRUtils } from '../../common/IRUtils';
 import { CxxClosureCaptureType, CxxClosureFieldRef } from '../../base/Ref';
 import Logger, { LOG_MODULE_TYPE } from '../../../../utils/logger';
+import { CompactMap } from '../../../../utils/HighPerfUtils/CompactMap';
 import { SignatureCanonicalizerRegistry } from '../../../../core/common/SignatureCanonicalizerRegistry';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'BodyBuilder');
@@ -49,7 +50,7 @@ type NestedMethodChain = {
 
 export class CxxBodyBuilder {
     private cfgBuilder: CfgBuilder;
-    private globals?: Map<string, GlobalRef>;
+    private globals?: CompactMap<string, GlobalRef>;
 
     constructor(methodSignature: MethodSignature, sourceAstNode: CxxAstNode, declaringMethod: ArkMethod, sourceFile: CxxAstNode) {
         this.cfgBuilder = new CfgBuilder(sourceAstNode, methodSignature.getMethodSubSignature().getMethodName(), declaringMethod, sourceFile);
@@ -74,11 +75,11 @@ export class CxxBodyBuilder {
         return this.cfgBuilder;
     }
 
-    public getGlobals(): Map<string, GlobalRef> | undefined {
+    public getGlobals(): CompactMap<string, GlobalRef> | undefined {
         return this.globals;
     }
 
-    public setGlobals(globals: Map<string, GlobalRef>): void {
+    public setGlobals(globals: CompactMap<string, GlobalRef>): void {
         this.globals = globals;
     }
 
@@ -91,7 +92,11 @@ export class CxxBodyBuilder {
      * When processing the CxxAstNode 'lambdaExpr', the closures of the nested function may be initially constructed.
      * Here, the true closures of the nested function are filtered out based on the locals and closures of the outer function.
      */
-    private findClosuresUsedInNested(childrenChain: NestedMethodChain, baseLocals: Map<string, Local>, allNestedLocals: Map<string, Local>): Local[] | null {
+    private findClosuresUsedInNested(
+        childrenChain: NestedMethodChain,
+        baseLocals: CompactMap<string, Local>,
+        allNestedLocals: Map<string, Local>
+    ): Local[] | null {
         let closuresRes: Local[] = [];
 
         const nestedMethod = childrenChain.parent;
@@ -110,7 +115,7 @@ export class CxxBodyBuilder {
             return closuresRes;
         }
         for (let chain of children) {
-            const nestedLocals = nestedMethod.getBody()?.getLocals();
+            const nestedLocals = nestedMethod.getBody()?.getLocalsStorage();
             if (nestedLocals !== undefined) {
                 nestedLocals.forEach((value, key) => {
                     allNestedLocals.set(key, value);
@@ -130,7 +135,7 @@ export class CxxBodyBuilder {
      * 3. Update the root node of the childrenChain to add parameterRef assign stmt and closureRef assign stmt.
      * 4. Recursively do this for all nested method level by level.
      */
-    private buildLexicalEnv(childrenChain: NestedMethodChain, baseLocals: Map<string, Local>, index: number, baseClosures: Local[] | null): number {
+    private buildLexicalEnv(childrenChain: NestedMethodChain, baseLocals: CompactMap<string, Local>, index: number, baseClosures: Local[] | null): number {
         let usedClosures = this.findClosuresUsedInNested(childrenChain, baseLocals, new Map<string, Local>());
         const nestedMethod = childrenChain.parent;
         const nestedSignature = nestedMethod.getImplementationSignature();
@@ -147,7 +152,7 @@ export class CxxBodyBuilder {
             return index;
         }
         for (let nextChain of nextNestedChains) {
-            const newBaseLocals = nestedMethod.getBody()?.getLocals();
+            const newBaseLocals = nestedMethod.getBody()?.getLocalsStorage();
             if (newBaseLocals === undefined) {
                 return index;
             }
@@ -170,7 +175,7 @@ export class CxxBodyBuilder {
         let outerMethod = this.getCfgBuilder().getDeclaringMethod();
         let outerGlobals = outerMethod.getCxxBodyBuilder()?.getGlobals();
         outerMethod.freeCxxBodyBuilder();
-        let outerLocals = outerMethod.getBody()?.getLocals();
+        let outerLocals = outerMethod.getBody()?.getLocalsStorage();
         if (outerGlobals !== undefined && outerLocals !== undefined) {
             outerGlobals.forEach((value, key) => {
                 const local = outerLocals!.get(key);
@@ -180,7 +185,7 @@ export class CxxBodyBuilder {
                 }
             });
             if (outerGlobals.size > 0) {
-                outerMethod.getBody()?.setUsedGlobals(outerGlobals);
+                outerMethod.getBody()?.adoptUsedGlobals(outerGlobals);
             }
         }
 
@@ -229,7 +234,7 @@ export class CxxBodyBuilder {
         }
     }
 
-    private updateLocalTypesWithTypeAlias(locals: Map<string, Local>, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): void {
+    private updateLocalTypesWithTypeAlias(locals: CompactMap<string, Local>, typeAliases: CompactMap<string, [number, ArkAliasTypeDefineStmt]>): void {
         for (let local of locals.values()) {
             const newType = this.inferUnclearReferenceTypeWithTypeAlias(local.getType(), typeAliases);
             if (newType !== null) {
@@ -238,7 +243,7 @@ export class CxxBodyBuilder {
         }
     }
 
-    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: Map<string, [number, ArkAliasTypeDefineStmt]>): Type | null {
+    private inferUnclearReferenceTypeWithTypeAlias(localType: Type, typeAliases: CompactMap<string, [number, ArkAliasTypeDefineStmt]>): Type | null {
         if (localType instanceof ArrayType && localType.getBaseType() instanceof UnclearReferenceType) {
             const typeAlias = typeAliases.get((localType.getBaseType() as UnclearReferenceType).getName());
             if (typeAlias !== undefined) {
@@ -310,7 +315,7 @@ export class CxxBodyBuilder {
 
     private moveCurrentMethodLocalToGlobal(method: ArkMethod): void {
         const globals = method.getCxxBodyBuilder()?.getGlobals();
-        const locals = method.getBody()?.getLocals();
+        const locals = method.getBody()?.getLocalsStorage();
         if (locals === undefined || globals === undefined) {
             return;
         }
@@ -323,7 +328,7 @@ export class CxxBodyBuilder {
         });
 
         if (globals.size > 0) {
-            method.getBody()?.setUsedGlobals(globals);
+            method.getBody()?.adoptUsedGlobals(globals);
         }
     }
 
@@ -351,8 +356,8 @@ export class CxxBodyBuilder {
 
     // Type derivation of variables of UnclearReferenceType type in nested functions. Whether the type is a type alias defined in the outer function
     private inferTypesDefineInOuter(outerMethod: ArkMethod, childrenChain: NestedMethodChain): void {
-        const typeAliases = outerMethod.getBody()?.getAliasTypeMapIDs();
-        const nestedLocals = childrenChain.parent.getBody()?.getLocals();
+        const typeAliases = outerMethod.getBody()?.getAliasTypeMapStorage();
+        const nestedLocals = childrenChain.parent.getBody()?.getLocalsStorage();
         if (typeAliases !== undefined && nestedLocals !== undefined) {
             this.updateLocalTypesWithTypeAlias(nestedLocals, typeAliases);
         }
@@ -379,7 +384,7 @@ export class CxxBodyBuilder {
         if (outerMethod === undefined) {
             return;
         }
-        const outerLocals = outerMethod.getBody()?.getLocals();
+        const outerLocals = outerMethod.getBody()?.getLocalsStorage();
         if (outerLocals !== undefined) {
             for (let local of outerLocals.values()) {
                 if (
@@ -394,7 +399,7 @@ export class CxxBodyBuilder {
 
         const nestedMethodName = nestedMethod.getName();
         const originalMethodName = this.getOriginalNestedMethodName(nestedMethodName) ?? '';
-        const outerGlobals = outerMethod.getBody()?.getUsedGlobals();
+        const outerGlobals = outerMethod.getBody()?.getUsedGlobalsStorage();
         const callGlobal = outerGlobals?.get(nestedMethodName) ?? outerGlobals?.get(originalMethodName);
         if (callGlobal !== undefined && callGlobal instanceof GlobalRef && callGlobal.getRef() === null) {
             const fieldSignature = new FieldSignature(
@@ -461,11 +466,11 @@ export class CxxBodyBuilder {
 
     private updateOuterMethodWithClosures(outerMethod: ArkMethod, nestedMethod: ArkMethod, closuresLocal: Local): void {
         const nestedMethodName = nestedMethod.getName();
-        const nestedMethodLocal = outerMethod.getBody()?.getLocals().get(nestedMethodName);
+        const nestedMethodLocal = outerMethod.getBody()?.getLocalsStorage().get(nestedMethodName);
         if (nestedMethodLocal !== undefined) {
             this.updateLocalInfoWithClosures(nestedMethodLocal, outerMethod, nestedMethod, closuresLocal);
         } else {
-            const nestedMethodGlobal = outerMethod.getBody()?.getUsedGlobals()?.get(nestedMethodName);
+            const nestedMethodGlobal = outerMethod.getBody()?.getUsedGlobalsStorage()?.get(nestedMethodName);
             if (nestedMethodGlobal !== undefined && nestedMethodGlobal instanceof GlobalRef) {
                 this.updateGlobalInfoWithClosures(nestedMethodGlobal, outerMethod, nestedMethod, closuresLocal);
             }
@@ -475,11 +480,11 @@ export class CxxBodyBuilder {
         if (originalMethodName === null) {
             return;
         }
-        const originalMethodLocal = outerMethod.getBody()?.getLocals().get(originalMethodName);
+        const originalMethodLocal = outerMethod.getBody()?.getLocalsStorage().get(originalMethodName);
         if (originalMethodLocal !== undefined) {
             this.updateLocalInfoWithClosures(originalMethodLocal, outerMethod, nestedMethod, closuresLocal);
         } else {
-            const originalMethodGlobal = outerMethod.getBody()?.getUsedGlobals()?.get(originalMethodName);
+            const originalMethodGlobal = outerMethod.getBody()?.getUsedGlobalsStorage()?.get(originalMethodName);
             if (originalMethodGlobal !== undefined && originalMethodGlobal instanceof GlobalRef) {
                 this.updateGlobalInfoWithClosures(originalMethodGlobal, outerMethod, nestedMethod, closuresLocal);
             }
@@ -669,7 +674,7 @@ export class CxxBodyBuilder {
         const explicitCaptureTypeMap = this.buildExplicitClosureCaptureTypeMap(explicitVars);
 
         for (let closure of closures) {
-            let local = body.getLocals().get(closure.getName());
+            let local = body.getLocalsStorage().get(closure.getName());
             if (local === undefined) {
                 local = new Local(closure.getName(), closure.getType());
                 body.addLocal(local.getName(), local);
