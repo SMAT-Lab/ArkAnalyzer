@@ -291,6 +291,7 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
         }
     }
     let mut anonymous_counter = cls.anonymous_method_number;
+    let sig_started = std::time::Instant::now();
     let build = build_method_signature(
         reg,
         ast,
@@ -304,11 +305,16 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
         declaring_method_name,
         &line_starts,
     );
+    crate::common::build_counters::add("build.sig_body", sig_started.elapsed().as_nanos() as u64);
     cls.anonymous_method_number = anonymous_counter;
+    let sync_started = std::time::Instant::now();
     crate::model::builder::ark_class_builder::sync_class_methods_from_registry(reg, cls);
+    crate::common::build_counters::add("build.sig_sync", sync_started.elapsed().as_nanos() as u64);
     let mut mtd = ArkMethod::new(cid);
     mtd.set_modifiers(build.modifiers);
+    let decorator_started = std::time::Instant::now();
     let decorators = build_decorators(ast, method_node, text);
+    crate::common::build_counters::add("build.sig_decorators", decorator_started.elapsed().as_nanos() as u64);
     let is_extend = decorators.iter().any(|decorator| matches!(decorator.get_kind(), "Extend" | "AnimatableExtend"));
     mtd.set_decorators(decorators);
     if !build.generic_type_ids.is_empty() {
@@ -330,9 +336,13 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
         mtd.set_declare_signatures(reg, vec![signature]);
         mtd.set_declare_origin_full_positions(vec![position]);
     }
+    let check_started = std::time::Instant::now();
     check_and_update_method(reg, &mut mtd, cls);
     cls.add_method(reg, &mtd);
+    crate::common::build_counters::add("build.sig_check", check_started.elapsed().as_nanos() as u64);
+    let register_started = std::time::Instant::now();
     reg.register_class(cls.get_class_sig_id(), cls.clone());
+    crate::common::build_counters::add("build.sig_register", register_started.elapsed().as_nanos() as u64);
     mtd
 }
 

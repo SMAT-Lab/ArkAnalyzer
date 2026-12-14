@@ -588,13 +588,11 @@ fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name
     if namespace_id < 0 {
         return None;
     }
-    for id in 0..reg.class_sig_canonicalizer.size() {
-        let Some(signature) = reg.class_sig_canonicalizer.get(id) else {
+    let candidates = reg.class_ns_name_index.get(&(namespace_id, name.to_string())).cloned().unwrap_or_default();
+    for id in candidates {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id.max(0) as usize) else {
             continue;
         };
-        if signature.declaring_namespace_sig_id != Some(namespace_id) || signature.class_name != name {
-            continue;
-        }
         let signature = signature.clone();
         let reals = pad_class_type_arguments(reg, &signature, real_generic_type_ids);
         return Some(reg.class_type_id(&signature, reals));

@@ -1321,6 +1321,12 @@ impl Scene {
                 file.top_class_sig_ids.shift_remove(&(class_sig_id as u32));
             }
         }
+        if let Some(namespace_id) = class.declaring_namespace_sig_id {
+            let name = class.get_name(&self.registry);
+            if let Some(ids) = self.registry.class_ns_name_index.get_mut(&(namespace_id, name)) {
+                ids.retain(|id| *id != class_sig_id);
+            }
+        }
         self.registry.class_sig_canonicalizer.remove_model(class_sig_id as usize);
         self.class_name_index.clear();
         true

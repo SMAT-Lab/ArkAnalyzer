@@ -35,6 +35,7 @@ pub struct Registry {
     pub builtin_class_type_cache: HashMap<String, u32>,
     pub class_type_id_cache: HashMap<i32, u32>,
     pub type_alias_defs: HashMap<String, u32>,
+    pub class_ns_name_index: HashMap<(i32, String), Vec<i32>>,
     pub custom_component_map: indexmap::IndexMap<String, ClassSignature>,
     pub sdk_global_map: indexmap::IndexMap<String, Vec<SdkGlobal>>,
     pub module_name2path_map: indexmap::IndexMap<String, String>,
@@ -65,6 +66,7 @@ impl Registry {
             builtin_class_type_cache: HashMap::new(),
             class_type_id_cache: HashMap::new(),
             type_alias_defs: HashMap::new(),
+            class_ns_name_index: HashMap::new(),
             custom_component_map: indexmap::IndexMap::new(),
             sdk_global_map: indexmap::IndexMap::new(),
             module_name2path_map: indexmap::IndexMap::new(),
@@ -116,6 +118,13 @@ impl Registry {
 
     pub fn register_class(&mut self, class_sig_id: i32, cls: ArkClass) {
         if class_sig_id > 0 {
+            if let Some(namespace_id) = cls.get_declaring_namespace_sig_id() {
+                let name = cls.get_name(self);
+                let entry = self.class_ns_name_index.entry((namespace_id, name)).or_default();
+                if !entry.contains(&class_sig_id) {
+                    entry.push(class_sig_id);
+                }
+            }
             self.class_sig_canonicalizer.set_model(class_sig_id as usize, cls);
         }
     }
