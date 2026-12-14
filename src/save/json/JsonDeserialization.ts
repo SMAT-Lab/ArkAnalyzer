@@ -403,13 +403,22 @@ function normalizeConstructorInvokes(method: import('../../core/model/ArkMethod'
         }
         const signature = invoke.getMethodSignature();
         const sub = signature.getMethodSubSignature();
-        if (sub.getMethodName() !== 'constructor' || sub.getReturnType().toString() !== 'unknown') {
+        if (sub.getReturnType().toString() !== 'unknown') {
             continue;
         }
         const declaringClass = arkFile.getClassWithName(signature.getDeclaringClassSignature().getClassName());
-        const constructor = declaringClass?.getMethodWithName('constructor');
-        if (constructor !== undefined && constructor !== null) {
-            invoke.setMethodSignature(constructor.getSignature());
+        if (declaringClass === null) {
+            continue;
+        }
+        const parameterCount = sub.getParameters().length;
+        const candidates = [...declaringClass.getMethods()];
+        const constructorMethod = declaringClass.getMethodWithName('constructor');
+        if (constructorMethod !== null && constructorMethod !== undefined) {
+            candidates.push(constructorMethod);
+        }
+        const candidate = candidates.find(method => method.getName() === sub.getMethodName() && method.getParameters().length === parameterCount);
+        if (candidate !== undefined && candidate !== null) {
+            invoke.setMethodSignature(candidate.getSignature());
         }
     }
 }

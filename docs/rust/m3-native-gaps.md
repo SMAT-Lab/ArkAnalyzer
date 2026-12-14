@@ -103,3 +103,18 @@ npx vitest run --exclude tests/unit/cppCore
 | P2 | cg/pta 的 native 入口与 TS 对齐 | `cg`、`pta` 相关用例归零 |
 
 退出标准：在 `ARKANALYZER_NATIVE_MODE=on` 下全量套件 0 失败，且四条双跑门禁保持通过。
+
+## 剩余 50 个失败的结构性分类（2026-12-14）
+
+| 文件 | 失败数 | 性质 |
+|---|---|---|
+| `cg/rta.test.ts` | 13 | RTA 动态派发：`Animal.sound` 解析到方法，但 `instancedClasses`/虚派发仍缺子类边（构造签名已归一化） |
+| `core/model/MergeIdempotency.test.ts` | 6 | 合并/规范化幂等语义 |
+| `core/model/ArkMetadata.test.ts` | 5 | **JSON IR 不携带 metadata/JSDoc**（`JsonPrinter` 本身不序列化），hydrate 后 `getMetadata` 为空/null |
+| `pta/Export.test.ts` 等 | 4+3+3 | PTA/任务池/闭包相关 |
+| `core/base/Stmt.test.ts` | 2 | **JSON IR 不携带 stmt 位置**（`ifStmt.getOriginFullPosition()` 为 undefined） |
+| 其它 | 14 | `DummyStmtInitializer`、`ReachingDefinition`、`InferArray`、`Cfg`、`Promise` 等 IR 差异 |
+
+因此「JSON hydrate」路线存在两个**结构性上限**：位置（`FullPosition`）与元数据（comments/JSDoc）不在
+`JsonPrinter` 的 DTO 里，靠同一份 JSON 无法恢复。后续要么为 M3 增加独立的 position/metadata 传输通道
+（会打破当前“与 TS JsonPrinter 逐字节一致”的门禁），要么把这些用例列入 `on` 的已知豁免并保留 TS 回退。
