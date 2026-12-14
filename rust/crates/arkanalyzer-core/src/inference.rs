@@ -1342,7 +1342,16 @@ fn is_unknown_type(scene: &Scene, type_id: u32) -> bool {
 
 fn infer_field(scene: &mut Scene, field: &ArkField) {
     if is_unclear(field.get_type_id(&scene.registry)) {
-        if let Some(type_id) = resolve_unclear_type(scene, field.get_type_id(&scene.registry)) {
+        let scope_file = scene
+            .registry
+            .class_sig_canonicalizer
+            .get_model(field.get_declaring_class_id().max(0) as usize)
+            .map(|class| class.declaring_file_id);
+        let resolved = match scope_file {
+            Some(file_id) => resolve_unclear_type_in_file(scene, field.get_type_id(&scene.registry), file_id),
+            None => resolve_unclear_type(scene, field.get_type_id(&scene.registry)),
+        };
+        if let Some(type_id) = resolved {
             if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field.get_field_sig_id() as usize) {
                 signature.type_id = type_id;
             }
@@ -1648,16 +1657,28 @@ fn infer_method_parameters(scene: &mut Scene, method: &ArkMethod) {
     let Some(signature) = scene.registry.method_sig_canonicalizer.get(signature_id as usize) else {
         return;
     };
+    let scope_file = scene
+        .registry
+        .class_sig_canonicalizer
+        .get_model(signature.declaring_class_sig_id.max(0) as usize)
+        .map(|class| class.declaring_file_id);
     let mut updates = Vec::new();
     for (index, parameter) in signature.method_sub_signature.parameters.iter().enumerate() {
         if is_unclear(parameter.type_id) {
-            if let Some(type_id) = resolve_unclear_type(scene, parameter.type_id) {
+            let resolved = match scope_file {
+                Some(file_id) => resolve_unclear_type_in_file(scene, parameter.type_id, file_id),
+                None => resolve_unclear_type(scene, parameter.type_id),
+            };
+            if let Some(type_id) = resolved {
                 updates.push((index, type_id));
             }
         }
     }
     let return_update = if is_unclear(signature.method_sub_signature.return_type_id) {
-        resolve_unclear_type(scene, signature.method_sub_signature.return_type_id)
+        match scope_file {
+            Some(file_id) => resolve_unclear_type_in_file(scene, signature.method_sub_signature.return_type_id, file_id),
+            None => resolve_unclear_type(scene, signature.method_sub_signature.return_type_id),
+        }
     } else {
         None
     };
@@ -1692,10 +1713,21 @@ fn pad_real_generic_type_ids(scene: &mut Scene, class: &ArkClass, real_generic_t
 }
 
 fn resolve_unclear_type(scene: &mut Scene, type_id: u32) -> Option<u32> {
-    resolve_unclear_type_at(scene, type_id, 0)
+    resolve_unclear_type_at(scene, type_id, 0, None)
 }
 
-fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Option<u32> {
+fn resolve_unclear_type_in_file(scene: &mut Scene, type_id: u32, file_id: i32) -> Option<u32> {
+    resolve_unclear_type_at(scene, type_id, 0, Some(file_id))
+}
+
+fn find_class_in_file(scene: &Scene, file_id: i32, name: &str) -> Option<ArkClass> {
+    (0..scene.registry.class_sig_canonicalizer.size()).find_map(|id| {
+        let class = scene.registry.class_sig_canonicalizer.get_model(id)?;
+        (class.declaring_file_id == file_id && class.get_name(&scene.registry) == name).then(|| class.clone())
+    })
+}
+
+fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32, scope_file: Option<i32>) -> Option<u32> {
     if depth > 4 {
         return None;
     }
@@ -1705,7 +1737,7 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
         let mut changed = false;
         let mut resolved = Vec::with_capacity(members.len());
         for member in members {
-            match resolve_unclear_type_at(scene, member, depth + 1) {
+            match resolve_unclear_type_at(scene, member, depth + 1, scope_file) {
                 Some(new_id) => {
                     changed = true;
                     resolved.push(new_id);
@@ -1723,7 +1755,7 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
         let mut changed = false;
         let mut resolved = Vec::with_capacity(members.len());
         for member in members {
-            match resolve_unclear_type_at(scene, member, depth + 1) {
+            match resolve_unclear_type_at(scene, member, depth + 1, scope_file) {
                 Some(new_id) => {
                     changed = true;
                     resolved.push(new_id);
@@ -1736,6 +1768,17 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
         }
         return None;
     }
+    if let Some(TypeData::Array {
+        base_type_id,
+        dimension,
+        readonly_flag,
+    }) = scene.registry.type_canonicalizer.get(type_id)
+    {
+        if let Some(new_base) = resolve_unclear_type_at(scene, base_type_id, depth + 1, scope_file) {
+            return Some(scene.registry.array_type_id(new_base, dimension, readonly_flag));
+        }
+        return None;
+    }
     if let Some(TypeData::AliasType {
         method_sig_id,
         alias_name,
@@ -1744,7 +1787,7 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
         real_generic_type_ids,
     }) = scene.registry.type_canonicalizer.get(type_id)
     {
-        if let Some(new_original) = resolve_unclear_type_at(scene, original_type_id, depth + 1) {
+        if let Some(new_original) = resolve_unclear_type_at(scene, original_type_id, depth + 1, scope_file) {
             return Some(scene.registry.alias_type_id(method_sig_id, &alias_name, new_original, generic_type_ids, real_generic_type_ids));
         }
         return None;
@@ -1770,6 +1813,14 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
         }
         _ => return None,
     };
+    if let Some(file_id) = scope_file {
+        if let Some(class) = find_class_in_file(scene, file_id, &name) {
+            let reals = pad_real_generic_type_ids(scene, &class, generic_ids.clone());
+            if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+                return Some(scene.registry.class_type_id(&signature, reals));
+            }
+        }
+    }
     if let Some(SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(&scene.registry, &name) {
         if let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
             let reals = pad_real_generic_type_ids(scene, &class, generic_ids.clone());
