@@ -182,6 +182,22 @@ pub(crate) fn sync_class_methods_from_registry(reg: &mut Registry, cls: &mut Ark
     if cid < 0 {
         return;
     }
+    let class_total: usize = cls.method_name_index.values().map(Vec::len).sum::<usize>() + cls.static_method_name_index.values().map(Vec::len).sum::<usize>();
+    let reg_total = {
+        let reg_cls = match reg.class_sig_canonicalizer.get_model(cid as usize) {
+            Some(c) => c,
+            None => return,
+        };
+        let total = reg_cls.method_name_index.values().map(Vec::len).sum::<usize>() + reg_cls.static_method_name_index.values().map(Vec::len).sum::<usize>();
+        if total == class_total {
+            if reg_cls.anonymous_method_number > cls.anonymous_method_number {
+                cls.anonymous_method_number = reg_cls.anonymous_method_number;
+            }
+            return;
+        }
+        total
+    };
+    let _ = reg_total;
     let (reg_anon, candidates) = {
         let reg_cls = match reg.class_sig_canonicalizer.get_model(cid as usize) {
             Some(c) => c,
@@ -310,7 +326,9 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             }
         } else if kind == 171 || kind == 170 {
             reg.register_class(cls.get_class_sig_id(), cls.clone());
+            let prop_started = std::time::Instant::now();
             let field = build_property_to_ark_field(reg, ast, member, text, cls);
+            crate::common::build_counters::add("build.mem_prop", prop_started.elapsed().as_nanos() as u64);
             sync_class_methods_from_registry(reg, cls);
             if let Some(init_node) = ast.get(member).node_field("initializer") {
                 let field_sig = field.get_signature(reg).clone();
@@ -364,6 +382,7 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             static_block_id += 1;
         }
     }
+    let post_started = std::time::Instant::now();
     for (field_sig_id, initializer) in std::mem::take(&mut pending_field_initializers) {
         if field_sig_id >= 0 {
             if let Some(mut field) = reg.field_sig_canonicalizer.get_model(field_sig_id as usize).cloned() {
@@ -374,12 +393,15 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
         }
     }
     reg.register_class(cls.get_class_sig_id(), cls.clone());
+    crate::common::build_counters::add("build.mem_post", post_started.elapsed().as_nanos() as u64);
     if reg.defer_class_bodies {
         reg.deferred_class_bodies.push((cls.get_class_sig_id(), class_type_id, deferred_methods, deferred_field_bodies));
     } else {
+        let deferred_started = std::time::Instant::now();
         for (member, mut mtd) in deferred_methods {
             build_deferred_method_body(reg, ir_arena, cfgs, ast, member, text, cls, class_type_id, &mut mtd);
         }
+        crate::common::build_counters::add("build.mem_deferred", deferred_started.elapsed().as_nanos() as u64);
         for (node, mut mtd, ttid) in deferred_field_bodies {
             build_deferred_method_body(reg, ir_arena, cfgs, ast, node, text, cls, ttid, &mut mtd);
         }

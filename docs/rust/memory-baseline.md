@@ -103,21 +103,25 @@ SDK 构建已经反超推断。
 
 | 计数器 | 优化前 | 当前 | 说明 |
 |---|---|---|---|
-| `builderSdk` | 890 ms | **~570-590 ms** | 273 个 d.ts |
+| `builderSdk` | 890 ms | **~540-570 ms** | 273 个 d.ts |
 | `build.namespace` | 497 ms | **174 ms** | 命名空间构建（约 30%） |
 | `build.ns_loop` | 478 ms | **158 ms** | 命名空间成员循环 |
 | `build.ns_class` | 287 ms | **103 ms** | 命名空间内类构建（1412 个） |
 | `build.ns_fn_sig` | 138 ms | **26 ms** | 命名空间内函数签名（757 个） |
 | `build.ns_body` | 59 ms | ~35 ms | default method body |
-| `build.method_sig` | 174 ms | **~90 ms** | 类方法签名 |
+| `build.method_sig` | 174 ms | **~60 ms** | 类方法签名 |
 | `build.sig_params` | 151 ms | **~30 ms** | 方法参数类型解析 |
 | `build.sig_return` | 98 ms | **~11 ms** | 返回类型解析 |
-| `build.members` | 338 ms | ~200 ms | 类成员构建 |
+| `build.members` | 338 ms | **~139 ms** | 类成员构建 |
 
 关键修复：`resolve_namespace_class_type` 原来对**每个命名空间类型引用**线性扫描全部类，
 类型解析因此成为签名构建的主要成本。`Registry::class_ns_name_index`（命名空间 + 类名 → 类 id）
 在 `register_class` 时维护、`remove_class` 时清理后，参数/返回类型解析从 O(类数) 降到 O(1)，
 SDK 构建整体下降约 37%，且 IR 对齐结果不变（31/44，无回归）。
 
-仍有优化空间：`build.sig_body` 剩余约 50 ms（参数/返回解析之外的装饰器、方法名、泛型处理），
-`build.members` ~200 ms，以及 `builderFiles`（项目构建）~220 ms。
+第二批修复：`sync_class_methods_from_registry` 在类已持有 registry 中全部方法时**提前返回**（不构建候选集），
+`build.sig_sync` 33→4 ms、`build.method_sig` 92→~60 ms。注意：逐属性/逐签名的类再注册**不能删**——
+匿名方法计数器与 bodyless function-type 方法的可见性依赖它（删除会使 `typeInference` 退化）。
+
+仍有优化空间：`build.sig_body` 剩余约 50 ms（参数约 31 ms、返回约 7 ms），
+`build.members` ~139 ms，以及 `builderFiles`（项目构建）~220 ms。
