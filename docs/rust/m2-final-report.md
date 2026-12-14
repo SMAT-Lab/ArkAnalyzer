@@ -1,5 +1,10 @@
 # M2 最终报告
 
+> 复核（2026-12-14）：本报告第 1 节列的 TS 侧交付物 **在当前仓库中无法复现**——`src/native/`、
+> `packages/arkanalyzer-native/`、`tests/unit/native/`、`public-api-baseline.json` 在任何分支/历史里都不存在，
+> 只剩 12-10 的 `lib/`、`out/` 编译产物（被 gitignore）。Rust 侧（napi 协议与覆盖）仍然有效，并已扩展到
+> ViewTree / 模块 / PTA（173 个 `#[napi]` 项）。第 2 节与第 3 节的 TS/npm 结论请以本注为准。
+
 > 日期：2026-12-11  
 > 结论：**M2 代码与交付物已完成并通过全部本地可执行门禁；exit gate 尚有三项外部依赖未满足**
 

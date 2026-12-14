@@ -1,5 +1,7 @@
 # M1 状态报告
 
+> 注（2026-12-14）：本文保留当时的实现快照，最新状态以 [roadmap.md](roadmap.md) §2 / §3.6 / §12 为准。
+
 > 日期：2026-12-10  
 > 目标：Rust Core MVP（Scene 查询、parser 诊断、DOT/JSON、inferTypes、错误模型、M1 exit gate）
 

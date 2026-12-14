@@ -1,9 +1,9 @@
 # arkanalyzer 对外 API 参考
 
-- crate：`arkanalyzer`（版本 `0.1.0-beta.1`）
+- crate：`arkanalyzer`（版本 `0.1.0-beta.3`）
 - 语言标准：Rust 2024，最低 Rust 1.85
 - 角色：Rust 侧唯一对外门面。`arkanalyzer-core`、`arkanalyzer-parser` 是实现 crate，外部使用者不需要直接依赖。
-- 状态：beta。公共 API 已可用，但类型推导、JSON/DOT 输出仍在与 TS 实现对齐，签名可能随迁移调整。
+- 状态：beta。公共 API 已覆盖 Scene/模型/IR/CFG、查询与反向引用、源码/行表、callgraph/RTA、模块构建、source/Graph/ViewTree printer 与 PTA 报告；类型推导与 JSON 输出仍在与 TS 对齐，签名可能随迁移调整。
 
 本文按“怎么用”组织：先场景构建，再查询与输出，再逐类列出模型、IR、CFG、类型、签名与错误。每个类型给出公共字段与方法签名，非显而易见的语义差异写在方法说明里。
 
@@ -43,7 +43,7 @@ arkanalyzer = { path = "rust/crates/arkanalyzer" }
 
 ```toml
 [dependencies]
-arkanalyzer = "0.1.0-beta.1"
+arkanalyzer = "0.1.0-beta.3"
 ```
 
 一个依赖即可：门面 crate 已重导出场景、配置、模型、IR、CFG、类型、签名与错误类型。
