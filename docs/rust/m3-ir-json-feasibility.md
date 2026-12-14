@@ -141,3 +141,21 @@ closure locals），这两类此前共占 69 次场景回退。复测后回退�
 
 结论：**在 `GenericType`/`LexicalEnvType`/`UnhandledStmt`/`CaughtExceptionRef` 补齐之前，保留整场景回退更划算**。
 修复本身正确（字段签名 -1 哨兵处理），但应在剩余 DTO 覆盖完成后再启用；本轮已回退保持 307 基线。
+
+## 回退减少的收益评估（本轮实验结论）
+
+尝试启用两处「减少回退」的修复，并逐目标文件测量：
+
+| 变更 | `tests/unit/pta`（on） | `ArkIRTransformer`（on） | 结论 |
+|---|---|---|---|
+| 基线 | 36 failed | 12 failed | — |
+| 仅 PtrCallExpr 支持 | 36 failed | **29 failed** | 净负（+17） |
+| PtrCallExpr + 字段签名 -1 修复 | **24 failed** | **42 failed** | 净负（−12 +30） |
+
+原因：这些 fixture 一旦不再整场回退，就会走 native IR，而 `ArkIRTransformer` 等仍有 IR 差异
+（ptrinvoke 匿名方法命名/编号、Promise 构造签名、复合赋值、标签模板、方法引用等，见
+`compare-ts-ir.sh arkIRTransformer` 的 62/63 行差异）。**在 IR 差异收敛前，减少回退只会把 TS 兜底换成
+native 失败**，因此本轮两处修复均未保留，`on` 维持 307。
+
+另：为定位 native panic，`buildSceneFromProjectDir` 的错误标签已带上项目路径，下次复测即可直接看出
+哪 5 个 fixture 触发 `break outside loop/switch`。

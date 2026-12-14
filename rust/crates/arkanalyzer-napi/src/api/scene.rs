@@ -101,7 +101,8 @@ impl NativeScene {
     pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>) -> napi::Result<()> {
         let scene = self.inner.clone();
         let flags = *self.flags.lock().map_err(|_| crate::error::lock_poisoned())?;
-        guard("buildSceneFromProjectDir", move || {
+        let label = format!("buildSceneFromProjectDir({project})");
+        guard(&label, move || {
             let mut config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
             flags.apply(&mut config);
             with_scene(&scene, |scene| {
