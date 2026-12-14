@@ -20,6 +20,13 @@ fn main() {
     println!("classes: {}", scene.get_classes().len());
     println!("methods: {}", scene.get_methods().len());
     println!("fields: {}", scene.get_fields().len());
+    let dynamic_field_refs = scene
+        .ir_arena
+        .values
+        .iter()
+        .filter(|value| matches!(value, arkanalyzer::base::ir::ValueData::InstanceFieldRef { dynamic: true, .. }))
+        .count();
+    println!("dynamic field refs: {dynamic_field_refs} (values {})", scene.ir_arena.values.len());
     println!();
     print!("{}", scene.statistics_report().unwrap_or_default());
 }

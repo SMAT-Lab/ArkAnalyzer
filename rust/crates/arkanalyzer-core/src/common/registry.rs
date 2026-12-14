@@ -33,6 +33,7 @@ pub struct Registry {
     pub temp_field_sig_canonicalizer: TempSignatureCanonicalizer<FieldSignature>,
     pub type_canonicalizer: TypeCanonicalizer,
     pub builtin_class_type_cache: HashMap<String, u32>,
+    pub class_type_id_cache: HashMap<i32, u32>,
     pub custom_component_map: indexmap::IndexMap<String, ClassSignature>,
     pub sdk_global_map: indexmap::IndexMap<String, Vec<SdkGlobal>>,
     pub module_name2path_map: indexmap::IndexMap<String, String>,
@@ -61,6 +62,7 @@ impl Registry {
             temp_field_sig_canonicalizer: TempSignatureCanonicalizer::new(),
             type_canonicalizer: TypeCanonicalizer::new(TypeData::Unknown),
             builtin_class_type_cache: HashMap::new(),
+            class_type_id_cache: HashMap::new(),
             custom_component_map: indexmap::IndexMap::new(),
             sdk_global_map: indexmap::IndexMap::new(),
             module_name2path_map: indexmap::IndexMap::new(),
@@ -321,26 +323,36 @@ impl Registry {
     }
 
     pub fn class_type_id(&mut self, class_sig: &ClassSignature, real_generic_type_ids: Option<Vec<u32>>) -> u32 {
+        let has_generics = real_generic_type_ids.is_some();
         let (identity_sig_key, class_sig_id, temp_sig_id, unclear) = if class_sig.is_unclear() {
             let temp_id = self.temp_class_sig_canonicalizer.register(class_sig.clone());
             (-(temp_id as i32) - 1, -1, Some(temp_id as u32), true)
         } else {
             let existing = self.class_sig_canonicalizer.get_existing_id(class_sig);
             if existing != -1 {
+                if !has_generics {
+                    if let Some(cached) = self.class_type_id_cache.get(&(existing as i32)) {
+                        return *cached;
+                    }
+                }
                 (existing as i32, existing as i32, None, false)
             } else {
                 let temp_id = self.temp_class_sig_canonicalizer.register(class_sig.clone());
                 (-(temp_id as i32) - 1, -1, Some(temp_id as u32), true)
             }
         };
-        let bare_promise = class_sig.get_class_name() == PROMISE && real_generic_type_ids.is_none();
+        let bare_promise = class_sig.get_class_name() == PROMISE && !has_generics;
         let td = TypeData::Class {
             identity_sig_key,
             class_sig_id,
             temp_sig_id,
             real_generic_type_ids,
         };
-        self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise)
+        let type_id = self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise);
+        if !has_generics && class_sig_id > 0 && !unclear && !bare_promise {
+            self.class_type_id_cache.insert(class_sig_id, type_id);
+        }
+        type_id
     }
 
     pub fn generic_type_id(&mut self, name: &str, default_type_id: Option<u32>, constraint_id: Option<u32>, index: u32) -> u32 {

@@ -39,7 +39,10 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 `viewtree` 端到端从 16.9 s 降到 6.7 s；IR 输出与优化前逐字节一致（`scene` 0 diff，`viewtree`/`Sdk` 的 diff 行数不变：
 214/170、320/320）。
 
-剩余热点：`infer:class`（每次约 1.6 s，含 `resolve_class` / `infer_value` 的重复类型解析）与 `infer:static-invokes`（851 ms）。
+剩余热点：`infer:class`（每次约 1.55 s）与 `infer:static-invokes`（约 850 ms）。按语句类型拆开后，
+三次 sweep 合计 Assign 1553 ms、Invoke 1686 ms，其余语句类型可忽略；两者都落在 `infer_value` 的
+`InstanceInvokeExpr` / `InstanceFieldRef` 分支上（`resolve_invoke` 与 `find_method_by_name` 仍会克隆签名、
+按名字扫描方法）。
 
 ## 观察
 
@@ -67,6 +70,6 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 
 ## 下一步
 
-1. 继续拆 `infer:class`（每次 1.6 s）与 `infer:static-invokes`（851 ms）的内部热点。
+1. 继续拆 `infer:class`：`resolve_invoke` 去掉签名克隆、`find_method_by_name` 建索引，目标是把 Invoke 分支的 1.7 s 压下去。
 2. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
 3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。

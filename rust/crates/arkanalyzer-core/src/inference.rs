@@ -1090,11 +1090,19 @@ fn collect_namespace_classes(reg: &Registry, namespace: &crate::model::ark_names
 }
 
 fn infer_class(scene: &mut Scene, class: &ArkClass) {
+    let fields_started = timer(scene);
     for field in class.get_fields(&scene.registry) {
         infer_field(scene, &field);
     }
+    if let Some(fields_started) = fields_started {
+        scene.statistics.count("infer.field_ms", fields_started.elapsed().as_millis() as u64);
+    }
+    let methods_started = timer(scene);
     for method in class.get_methods(&scene.registry, true) {
         infer_method(scene, &method);
+    }
+    if let Some(methods_started) = methods_started {
+        scene.statistics.count("infer.class_methods_ms", methods_started.elapsed().as_millis() as u64);
     }
 }
 
@@ -1134,7 +1142,12 @@ fn infer_field(scene: &mut Scene, field: &ArkField) {
     }
 }
 
+fn timer(scene: &Scene) -> Option<std::time::Instant> {
+    scene.statistics.is_enabled().then(std::time::Instant::now)
+}
+
 fn infer_method(scene: &mut Scene, method: &ArkMethod) {
+    let started = timer(scene);
     infer_method_parameters(scene, method);
     let Some(body) = method.get_body() else {
         return;
@@ -1143,8 +1156,15 @@ fn infer_method(scene: &mut Scene, method: &ArkMethod) {
         return;
     };
     let stmt_ids: Vec<u32> = scene.cfgs[cfg_id as usize].get_stmts();
+    let stmt_started = timer(scene);
     for &stmt_id in &stmt_ids {
         infer_stmt(scene, Some(method), stmt_id, &mut HashSet::new());
+    }
+    if let Some(stmt_started) = stmt_started {
+        scene.statistics.count("infer.stmt_ms", stmt_started.elapsed().as_millis() as u64);
+    }
+    if let Some(started) = started {
+        scene.statistics.count("infer.method_ms", started.elapsed().as_millis() as u64);
     }
 }
 
@@ -1545,17 +1565,39 @@ fn resolve_unclear_type_at(scene: &mut Scene, type_id: u32, depth: u32) -> Optio
 }
 
 fn infer_stmt(scene: &mut Scene, method: Option<&ArkMethod>, stmt_id: u32, visited: &mut HashSet<ValueId>) {
-    let kind = scene.ir_arena.stmt(stmt_id).kind.clone();
-    match kind {
-        StmtKind::Assign { left, right } => {
+    enum Shape {
+        Assign(u32, u32),
+        Invoke(u32),
+        Condition(u32),
+        Return(u32),
+        Throw(u32),
+        None,
+    }
+
+    let shape = match &scene.ir_arena.stmts[stmt_id as usize].kind {
+        StmtKind::Assign { left, right } => Shape::Assign(*left, *right),
+        StmtKind::Invoke { invoke_expr } => Shape::Invoke(*invoke_expr),
+        StmtKind::If { condition_expr } => Shape::Condition(*condition_expr),
+        StmtKind::Return { op } => Shape::Return(*op),
+        StmtKind::Throw { op } => Shape::Throw(*op),
+        StmtKind::ReturnVoid | StmtKind::Dummy { .. } | StmtKind::AliasTypeDefine { .. } => Shape::None,
+    };
+
+    let started = timer(scene);
+    match shape {
+        Shape::Assign(left, right) => {
             let right_type = infer_value(scene, right, visited);
             assign_type(scene, left, right_type, visited);
             let _ = infer_value(scene, left, visited);
-            if let ValueData::InstanceFieldRef { base, field, .. } = scene.ir_arena.value(left).clone() {
+            let instance_field = match &scene.ir_arena.values[left as usize] {
+                ValueData::InstanceFieldRef { base, field, .. } => Some((*base, field.clone())),
+                _ => None,
+            };
+            if let Some((base, field)) = instance_field {
                 if !is_unclear(right_type) {
                     let base_type = infer_value(scene, base, visited);
                     if let Some((field_sig_id, _)) = resolve_instance_field(scene, base_type, &field) {
-                        if let ValueData::InstanceFieldRef { field: value_field, .. } = scene.ir_arena.value_mut(left) {
+                        if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[left as usize] {
                             value_field.field_sig_id = field_sig_id;
                         }
                         set_field_type_by_id(scene, field_sig_id, right_type);
@@ -1565,22 +1607,32 @@ fn infer_stmt(scene: &mut Scene, method: Option<&ArkMethod>, stmt_id: u32, visit
                 }
             }
         }
-        StmtKind::Invoke { invoke_expr } => {
+        Shape::Invoke(invoke_expr) => {
             infer_value(scene, invoke_expr, visited);
         }
-        StmtKind::If { condition_expr } => {
+        Shape::Condition(condition_expr) => {
             infer_value(scene, condition_expr, visited);
         }
-        StmtKind::Return { op } => {
+        Shape::Return(op) => {
             let type_id = infer_value(scene, op, visited);
             if let Some(method) = method {
                 set_method_return_type(scene, method, type_id);
             }
         }
-        StmtKind::Throw { op } => {
+        Shape::Throw(op) => {
             infer_value(scene, op, visited);
         }
-        StmtKind::ReturnVoid | StmtKind::Dummy { .. } | StmtKind::AliasTypeDefine { .. } => {}
+        Shape::None => {}
+    }
+    if let Some(started) = started {
+        let elapsed = started.elapsed().as_millis() as u64;
+        match &scene.ir_arena.stmts[stmt_id as usize].kind {
+            StmtKind::Assign { .. } => scene.statistics.count("infer.assign_ms", elapsed),
+            StmtKind::Invoke { .. } => scene.statistics.count("infer.invoke_ms", elapsed),
+            StmtKind::If { .. } => scene.statistics.count("infer.if_ms", elapsed),
+            StmtKind::Return { .. } => scene.statistics.count("infer.return_ms", elapsed),
+            _ => scene.statistics.count("infer.other_ms", elapsed),
+        }
     }
 }
 
@@ -1600,40 +1652,43 @@ fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u3
     if !visited.insert(id) {
         return 0;
     }
-    let value = scene.ir_arena.value(id).clone();
-    match value {
+    match &scene.ir_arena.values[id as usize] {
         ValueData::Local(local) => {
             let mut type_id = local.type_id;
             if is_unclear(type_id) {
-                if let Some(class) = find_class_by_name(scene, &local.name) {
+                let name = local.name.clone();
+                if let Some(class) = find_class_by_name(scene, &name) {
                     if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
                         type_id = scene.registry.class_type_id(&signature, None);
-                        if let ValueData::Local(value) = scene.ir_arena.value_mut(id) {
-                            value.type_id = type_id;
-                        }
+                    }
+                    if let ValueData::Local(value) = &mut scene.ir_arena.values[id as usize] {
+                        value.type_id = type_id;
                     }
                 }
             }
-            type_id
+            return type_id;
         }
-        ValueData::Constant(constant) => constant.get_type_id(),
-        ValueData::ThisRef { type_id } => type_id,
+        ValueData::Constant(constant) => return constant.get_type_id(),
+        ValueData::ThisRef { type_id } => return *type_id,
+        ValueData::CaughtExceptionRef { type_id } => return *type_id,
+        ValueData::ClosureFieldRef { type_id, .. } => return *type_id,
         ValueData::ParameterRef { param_type_id, .. } => {
-            if is_unclear(param_type_id) {
-                if let Some(resolved) = resolve_unclear_type(scene, param_type_id) {
-                    if let ValueData::ParameterRef { param_type_id: value, .. } = scene.ir_arena.value_mut(id) {
+            let type_id = *param_type_id;
+            if is_unclear(type_id) {
+                if let Some(resolved) = resolve_unclear_type(scene, type_id) {
+                    if let ValueData::ParameterRef { param_type_id: value, .. } = &mut scene.ir_arena.values[id as usize] {
                         *value = resolved;
                     }
-                    resolved
-                } else {
-                    param_type_id
+                    return resolved;
                 }
-            } else {
-                param_type_id
             }
+            return type_id;
         }
-        ValueData::CaughtExceptionRef { type_id } => type_id,
-        ValueData::ClosureFieldRef { type_id, .. } => type_id,
+        _ => {}
+    }
+    let value = scene.ir_arena.value(id).clone();
+    match value {
+        ValueData::Local(_) | ValueData::Constant(_) | ValueData::ThisRef { .. } | ValueData::ParameterRef { .. } | ValueData::CaughtExceptionRef { .. } | ValueData::ClosureFieldRef { .. } => 0,
         ValueData::ArrayRef { base, .. } => {
             let base_type = infer_value(scene, base, visited);
             element_type(scene, base_type)
