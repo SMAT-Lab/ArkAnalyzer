@@ -116,6 +116,21 @@ describe('native facade: batch, analysis and editing entries', () => {
         }
     });
 
+    it.skipIf(!available)('returns only the unknown files and classes for a delta snapshot', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const scene = facade.sceneSnapshot(false);
+        const knownFile = scene.files.id[0] as number;
+        const delta = facade.sceneSnapshotDelta(false, [knownFile]);
+        expect(delta.files.id).not.toContain(knownFile);
+        for (const classId of delta.classes.id) {
+            expect(scene.classes.id).toContain(classId);
+        }
+        const everything = facade.sceneSnapshotDelta(false, scene.files.id as number[], scene.classes.id as number[]);
+        expect(everything.counts.files).toBe(0);
+        expect(everything.counts.classes).toBe(0);
+    });
+
     it.skipIf(!available)('filters the binary scene snapshot', () => {
         const facade = createNativeScene();
         facade.build(path.join(resourcesDir, 'save'));

@@ -32,6 +32,8 @@
   编码（解码结果与 `getModuleSnapshot` 的 JSON 一致），未知模块返回 `null`。
 - 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局
   （等价于 `getSceneSnapshot` 传入模块的 file ids），未知模块返回 `null`。
+- 场景增量快照：`getSceneSnapshotDelta(includeSdk?, knownFileIds?, knownClassIds?)` 只返回调用方
+  尚未持有的文件与类（已知文件里的类也被排除），用于把首次全量 + 后续增量拼成完整场景。
 - 场景二进制快照：`getSceneSnapshotBinary(includeSdk?, fileIds?, classIds?)` 与文本版共用过滤语义，
   返回 `ARKB` v1 编码（Rust 测试校验解码结果等于过滤后的 JSON）。
 - 单文件二进制快照：`NativeScene.getFileSnapshotBinary(fileId)` 返回同一文件快照的 `ARKB` v1 编码

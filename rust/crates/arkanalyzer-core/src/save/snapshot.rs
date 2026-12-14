@@ -76,6 +76,27 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     scene_snapshot_value(scene, include_sdk).to_string()
 }
 
+/// Serialises only the files/classes that are not in the known id sets.
+pub fn scene_snapshot_delta_value(scene: &Scene, include_sdk: bool, known_file_ids: &[i32], known_class_ids: &[i32]) -> Value {
+    let known_files: std::collections::HashSet<i32> = known_file_ids.iter().copied().collect();
+    let known_classes: std::collections::HashSet<i32> = known_class_ids.iter().copied().collect();
+    let files: Vec<i32> = scene.get_files().iter().map(|file| file.file_sig_id).filter(|id| !known_files.contains(id)).collect();
+    let classes: Vec<i32> = (0..scene.registry.class_sig_canonicalizer.size() as i32)
+        .filter(|id| !known_classes.contains(id))
+        .filter(|id| {
+            scene
+                .registry
+                .class_sig_canonicalizer
+                .get_model(*id as usize)
+                .map(|class| !known_files.contains(&class.declaring_file_id))
+                .unwrap_or(false)
+        })
+        .collect();
+    let files = if files.is_empty() { None } else { Some(files.as_slice()) };
+    let classes = if classes.is_empty() { None } else { Some(classes.as_slice()) };
+    scene_snapshot_value_filtered(scene, include_sdk, files, classes)
+}
+
 /// Serialises the files owned by one module with the scene snapshot layout.
 pub fn module_snapshot_value(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<Value> {
     let module = scene.get_module(module_id)?;

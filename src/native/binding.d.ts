@@ -290,6 +290,7 @@ export interface NativeScene {
     buildViewTree(classId: number): string;
     dumpViewTreeDot(classId: number): string;
     getSceneSnapshot(includeSdk?: boolean | null, fileIds?: number[] | null, classIds?: number[] | null): string;
+    getSceneSnapshotDelta(includeSdk?: boolean | null, knownFileIds?: number[] | null, knownClassIds?: number[] | null): string;
     getSceneSnapshotBinary(includeSdk?: boolean | null, fileIds?: number[] | null, classIds?: number[] | null): Uint8Array;
     getFileSnapshot(fileId: number): string | null;
     getFileSnapshotBinary(fileId: number): Uint8Array | null;
