@@ -466,8 +466,8 @@ Exit gate：
 
 - `Scene`、核心模型、save 默认 native。
 - 旧 TS 实现放到 feature flag/环境变量 `ARKANALYZER_LEGACY_TS=1`（已落地，优先于 native 开关）。
-- 模式开关 `ARKANALYZER_NATIVE_MODE=off|auto|on` 已落地（默认 `off`；`on` 失败按回退/严格规则处理，
-  `auto` 失败静默回退）。M3 的默认切换只需把默认值改为 `auto`（受双跑门禁约束）。
+- 模式开关 `ARKANALYZER_NATIVE_MODE=off|auto|on` 已落地，**默认已切到 `auto`**：addon 可加载则走 native，
+  否则静默走 TS；`on` 失败按回退/严格规则处理。后续只差把默认调成 `on`（受双跑门禁与全量套件约束）。
 - native 加载/构建失败时回退 TS 并显式告警（已落地：`getNativeFallbackReason()` + `process.emitWarning`；
   `ARKANALYZER_NATIVE_STRICT=1` 直接抛错）。
 - 统一错误、日志、时间戳、退出码行为。

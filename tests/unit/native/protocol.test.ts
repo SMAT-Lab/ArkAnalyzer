@@ -39,14 +39,25 @@ describe('native protocol', () => {
 
     it('reads the enable flag from the environment', () => {
         const saved = process.env[NATIVE_ENABLE_ENV];
+        const savedMode = process.env[NATIVE_MODE_ENV];
         delete process.env[NATIVE_ENABLE_ENV];
+        delete process.env[NATIVE_MODE_ENV];
+        expect(nativeMode()).toBe('auto');
+        expect(nativeCoreEnabled()).toBe(true);
+        process.env[NATIVE_MODE_ENV] = 'off';
         expect(nativeCoreEnabled()).toBe(false);
+        delete process.env[NATIVE_MODE_ENV];
         process.env[NATIVE_ENABLE_ENV] = '1';
         expect(nativeCoreEnabled()).toBe(true);
         if (saved === undefined) {
             delete process.env[NATIVE_ENABLE_ENV];
         } else {
             process.env[NATIVE_ENABLE_ENV] = saved;
+        }
+        if (savedMode === undefined) {
+            delete process.env[NATIVE_MODE_ENV];
+        } else {
+            process.env[NATIVE_MODE_ENV] = savedMode;
         }
     });
 
@@ -56,8 +67,8 @@ describe('native protocol', () => {
         for (const key of keys) {
             delete process.env[key];
         }
-        expect(nativeMode()).toBe('off');
-        expect(nativeCoreEnabled()).toBe(false);
+        expect(nativeMode()).toBe('auto');
+        expect(nativeCoreEnabled()).toBe(true);
         process.env[NATIVE_ENABLE_ENV] = '1';
         expect(nativeMode()).toBe('on');
         process.env[NATIVE_MODE_ENV] = 'auto';

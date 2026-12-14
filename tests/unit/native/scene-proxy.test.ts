@@ -19,6 +19,7 @@ import { Scene } from '../../../src/Scene';
 import { SceneConfig } from '../../../src/Config';
 import { SignatureCanonicalizerRegistry } from '../../../src/core/common/SignatureCanonicalizerRegistry';
 import { loadNativeAddon, NativeLoadError, NATIVE_ENABLE_ENV } from '../../../src/native';
+import { LEGACY_TS_ENV } from '../../../src/native/protocol';
 
 function nativeAvailable(): boolean {
     try {
@@ -32,13 +33,27 @@ function nativeAvailable(): boolean {
     }
 }
 
-function buildScene(projectPath: string): Scene {
+function buildScene(projectPath: string, legacy: boolean): Scene {
     SignatureCanonicalizerRegistry.dispose();
-    const config = new SceneConfig();
-    config.buildFromProjectDir(projectPath);
-    const scene = new Scene();
-    scene.buildSceneFromProjectDir(config);
-    return scene;
+    const saved = process.env[LEGACY_TS_ENV];
+    if (legacy) {
+        process.env[LEGACY_TS_ENV] = '1';
+    } else {
+        delete process.env[LEGACY_TS_ENV];
+    }
+    try {
+        const config = new SceneConfig();
+        config.buildFromProjectDir(projectPath);
+        const scene = new Scene();
+        scene.buildSceneFromProjectDir(config);
+        return scene;
+    } finally {
+        if (saved === undefined) {
+            delete process.env[LEGACY_TS_ENV];
+        } else {
+            process.env[LEGACY_TS_ENV] = saved;
+        }
+    }
 }
 
 interface SceneSnapshot {
@@ -72,10 +87,10 @@ describe('Scene native proxy', () => {
     });
 
     it.skipIf(!nativeAvailable())('exposes the same files, classes and methods as the TypeScript core', () => {
-        const tsSnapshot = snapshot(buildScene(projectDir));
+        const tsSnapshot = snapshot(buildScene(projectDir, true));
 
         process.env[NATIVE_ENABLE_ENV] = '1';
-        const nativeScene = buildScene(projectDir);
+        const nativeScene = buildScene(projectDir, false);
         const nativeSnapshot = snapshot(nativeScene);
         const scene = nativeScene;
 

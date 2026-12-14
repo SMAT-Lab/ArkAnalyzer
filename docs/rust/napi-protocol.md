@@ -10,7 +10,7 @@
   `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
-- 运行开关：`ARKANALYZER_NATIVE_MODE=off|auto|on`（默认 `off`）；未设置时兼容旧变量
+- 运行开关：`ARKANALYZER_NATIVE_MODE=off|auto|on`（默认 `auto`）；未设置 mode 时兼容旧变量
   `ARKANALYZER_NATIVE=1`（等价 `on`）。`ARKANALYZER_LEGACY_TS=1` 强制回滚到纯 TS，
   且**优先于**所有 native 开关（两个入口 `protocol.nativeCoreEnabled` 与 `scene-proxy.nativeCoreEnabled` 行为一致）。
   `auto` 表示“能加载 native 就用，否则静默走 TS”；`on` 表示必须用 native（失败按下方回退/严格规则处理）。

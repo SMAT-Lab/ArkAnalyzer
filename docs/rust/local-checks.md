@@ -39,6 +39,9 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
 
 回滚开关：`ARKANALYZER_LEGACY_TS=1` 优先于 `ARKANALYZER_NATIVE=1`，强制走纯 TS 路径。
 
+默认模式是 `auto`（`ARKANALYZER_NATIVE_MODE`）：能加载 addon 就用 native，否则静默走 TS。
+native 测试里做 TS 侧对照时需显式设置 `ARKANALYZER_LEGACY_TS=1`（`native-parity` / `scene-proxy` 已封装）。
+
 
 含义：
 

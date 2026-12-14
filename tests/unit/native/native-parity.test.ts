@@ -20,6 +20,25 @@ import { describe, expect, it } from 'vitest';
 import { buildSceneConfigFromProject, Scene } from '../../../src';
 import { ScenePrinter } from '../../../src/save/PrinterBuilder';
 import { createNativeScene, loadNativeAddon, NativeLoadError } from '../../../src/native';
+import { LEGACY_TS_ENV } from '../../../src/native/protocol';
+
+function buildTsScene(projectDirPath: string): Scene {
+    const saved = process.env[LEGACY_TS_ENV];
+    process.env[LEGACY_TS_ENV] = '1';
+    try {
+        const config = buildSceneConfigFromProject(projectDirPath, undefined);
+        const scene = new Scene();
+        scene.buildSceneFromProjectDir(config);
+        scene.inferTypes(1);
+        return scene;
+    } finally {
+        if (saved === undefined) {
+            delete process.env[LEGACY_TS_ENV];
+        } else {
+            process.env[LEGACY_TS_ENV] = saved;
+        }
+    }
+}
 
 function nativeAvailable(): boolean {
     try {
@@ -82,10 +101,7 @@ describe('native parity', () => {
 });
 
 function compareTextIr(projectDirPath: string): void {
-        const config = buildSceneConfigFromProject(projectDirPath, undefined);
-        const tsScene = new Scene();
-        tsScene.buildSceneFromProjectDir(config);
-        tsScene.inferTypes(1);
+        const tsScene = buildTsScene(projectDirPath);
 
         const outputDir = mkdtempSync(path.join(tmpdir(), 'ark-native-ir-'));
         new ScenePrinter(tsScene, outputDir).dumpToIR();
@@ -112,10 +128,7 @@ function compareTextIr(projectDirPath: string): void {
 
 
 function expectSnapshotParity(projectDirPath: string): void {
-    const config = buildSceneConfigFromProject(projectDirPath, undefined);
-    const tsScene = new Scene();
-    tsScene.buildSceneFromProjectDir(config);
-    tsScene.inferTypes(1);
+    const tsScene = buildTsScene(projectDirPath);
 
     const tsFiles: string[] = [];
     const tsClasses: string[] = [];
@@ -218,10 +231,7 @@ interface ChaParity {
 }
 
 function buildChaParity(projectDirPath: string): ChaParity {
-    const config = buildSceneConfigFromProject(projectDirPath, undefined);
-    const tsScene = new Scene();
-    tsScene.buildSceneFromProjectDir(config);
-    tsScene.inferTypes(1);
+    const tsScene = buildTsScene(projectDirPath);
     const entries = tsScene
         .getFiles()
         .flatMap(file => file.getClasses())
