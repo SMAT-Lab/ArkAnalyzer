@@ -755,3 +755,30 @@ Rust 用例           新增 8（cfg_blocks 2 + basic_block 6）
 
 结论：TS 的回调参数类型来自**泛型替换 + 多趟推断的顺序**（`T` 不会被具体化），简单的“按目标形参回写”
 会改变泛型回调的签名。回退该方案；后续需要与 `TypeInference` 的泛型替换一起实现，单独立项。
+
+## SDK 成员解析：`RegExp.test` / `Array.length` / `Number.MAX_VALUE`（定位到根因）
+
+现象：`save`/`viewtree` 的差异里，`numberRegexp.<%unk.test()>`、`lineTime.<%unk.length>`、
+`Number.<%unk.MAX_VALUE>` 等 SDK 成员调用/字段访问仍未解析。
+
+本轮用探针确认：
+
+| 事实 | 证据 |
+|---|---|
+| SDK 类本身存在且可解析 | `RegExp` 类在 `lib.es5.d.ts` 有 5 个同名类，其中 `id=28` 的类 `get_method_with_name("test")` 为真 |
+| 接收者类型在 invoke 解析时是 **0/Unknown** | 在 `resolve_instance_invokes` 的候选收集处打印，`base_type=0`、`TypeData::Unknown` |
+| 最终类型是 **临时类**（unclear） | 探针显示 `numberRegexp` 最终为 `Class { class_sig_id: -1, temp_sig_id: 60 }`，打印为 `@built-in/lib.es5.d.ts: RegExp` |
+
+因此这不是“SDK 表缺失”，而是**局部变量类型推断顺序**问题：`const numberRegexp = /^[0-9]+$/`
+的接收者类型在 `resolve_instance_invokes` 运行时还没写回 local（或只写入了 unclear 临时类型），
+而 `resolve_instance_invokes` 对 unclear/0 的接收者直接跳过。
+
+本轮还验证了三种局部修复，均无效或有害：
+
+1. 临时类按名字回退（`resolve_class` / `unclear_reference_name` 扩展）：无输出变化（invoke 在更早处已被跳过）；
+2. 正则字面量解析为正式 `RegExp` 类：无输出变化（字面量类型不走该分支）；
+3. 在 invoke 前新增“源类型传播到 unclear local”：`save` 33/30 → 34/31（条件表达式回写退化为 `!= 0`），无效且引入新差异。
+
+结论：需要把「局部变量类型推断」与「invoke/字段解析」的**轮次顺序**一起调整（TS 的 LocalInference 与
+ValueInference 在同一轮内互相驱动），单点修一处不会生效。建议后续把 `assign` 的源类型写回、invoke/字段解析、
+条件表达式回写放进同一轮迭代直至收敛，再评估 `RegExp.test` 等差异。
