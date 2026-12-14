@@ -225,6 +225,23 @@ export interface NativeType {
     toDto(): TypeDto;
 }
 
+export interface ModuleDto {
+    id: number;
+    modulePath: string;
+    moduleName: string;
+    packageName: string;
+    loadState: number;
+    moduleType: number;
+    fileCount: number;
+}
+
+export interface ModuleBuildStatsDto {
+    moduleId: number;
+    moduleName: string;
+    filesBuilt: number;
+    filesDisposed: number;
+}
+
 export interface NativeScene {
     buildSceneFromProjectDir(project: string, ohosSdkHome?: string | null): void;
     buildSceneFromProjectDirAsync(project: string, ohosSdkHome?: string | null): Promise<void>;
@@ -244,9 +261,36 @@ export interface NativeScene {
     getNamespaceWithName(name: string): NativeNamespace | null;
     getMethodWithName(name: string): NativeMethod | null;
     getType(typeId: number): TypeDto;
+    getStaticMethodWithName(name: string): NativeMethod | null;
     dumpFileToIr(id: number): string;
     dumpProjectText(): string;
     dumpProjectJson(): string;
+    dumpFileToSource(id: number): string;
+    dumpProjectSource(): string;
+    buildViewTree(classId: number): string;
+    dumpViewTreeDot(classId: number): string;
+    getSceneSnapshot(includeSdk?: boolean | null): string;
+    getModules(): ModuleDto[];
+    dumpModuleDepGraphDot(): string;
+    disposeModule(moduleId: number): number;
+    disposeAllModules(): number;
+    buildSceneByModule(project: string, ohosSdkHome?: string | null, disposeModules?: boolean | null): ModuleBuildStatsDto[];
+    buildCallGraph(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
+    buildCallGraphDot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
+    pointerAnalysis(
+        methodId?: number | null,
+        k?: number | null,
+        context?: string | null,
+        format?: string | null,
+        outputDirectory?: string | null
+    ): string;
+    setStatisticsEnabled(enabled: boolean): void;
+    getStatisticsReport(): string | null;
+    removeFile(fileId: number): boolean;
+    removeClass(classId: number): boolean;
+    removeMethod(methodId: number): boolean;
+    removeField(fieldId: number): boolean;
+    compactOccupiedMemory(): void;
     takeDiagnostics(): DiagnosticDto[];
     clear(): void;
 }

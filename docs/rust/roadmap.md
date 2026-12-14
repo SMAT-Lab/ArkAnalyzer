@@ -78,7 +78,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 47 个目录中 32 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），15 个有 diff |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
 | napi 适配器 | 181 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
-| TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 27 passed |
+| TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
 | 分析子系统 | callgraph + CHA/RTA 完成；PTA 11 个 fixture 中 9 个对拍通过；ViewTree 36 个 golden 用例通过；VFG / dataflow 首片；SSA 定义侧 + phi；statistics 模块未接入 Scene |
 | C++ / ABC | 无实现，仅有 [cpp-frontend-integration.md](cpp-frontend-integration.md) 方案稿 |
 | crates.io 流水线 | 已建立；三个 crate 尚未实际发布（缺 registry 凭证） |

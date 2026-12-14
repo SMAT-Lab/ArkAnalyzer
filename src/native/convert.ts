@@ -13,7 +13,20 @@
  * limitations under the License.
  */
 
-import { BlockDto, DiagnosticDto, ExportDto, ImportDto, NativeClass, NativeFile, NativeMethod, NativeNamespace, NativeScene, SignatureDto } from './binding';
+import {
+    BlockDto,
+    DiagnosticDto,
+    ExportDto,
+    ImportDto,
+    ModuleBuildStatsDto,
+    ModuleDto,
+    NativeClass,
+    NativeFile,
+    NativeMethod,
+    NativeNamespace,
+    NativeScene,
+    SignatureDto,
+} from './binding';
 import { callNative } from './errors';
 import { HandleKind } from './protocol';
 
@@ -38,6 +51,29 @@ export interface ClassSnapshot {
     interfaceNames: string[];
     fieldNames: string[];
     methodNames: string[];
+}
+
+export interface SceneSnapshot {
+    version: number;
+    includeSdk: boolean;
+    counts: { files: number; classes: number; methods: number; fields: number };
+    files: Record<string, unknown[]>;
+    classes: Record<string, unknown[]>;
+    methods: Record<string, unknown[]>;
+    fields: Record<string, unknown[]>;
+}
+
+export interface ViewTreeSnapshot {
+    root: unknown;
+    stateValues: Record<string, string[]>;
+    containsBuilderParam: boolean;
+}
+
+export interface PointerAnalysisOptions {
+    k?: number;
+    context?: 'callsite' | 'obj' | 'func';
+    format?: 'json' | 'text';
+    outputDirectory?: string;
 }
 
 export interface MethodSnapshot {
@@ -102,6 +138,89 @@ export class NativeSceneFacade {
 
     public clear(): void {
         callNative(() => this.scene.clear());
+    }
+
+    public enableStatistics(enabled: boolean = true): void {
+        callNative(() => this.scene.setStatisticsEnabled(enabled));
+    }
+
+    public statisticsReport(): string | null {
+        return callNative(() => this.scene.getStatisticsReport());
+    }
+
+    public sceneSnapshot(includeSdk: boolean = false): SceneSnapshot {
+        return JSON.parse(callNative(() => this.scene.getSceneSnapshot(includeSdk))) as SceneSnapshot;
+    }
+
+    public viewTree(classId: number): ViewTreeSnapshot {
+        return JSON.parse(callNative(() => this.scene.buildViewTree(classId))) as ViewTreeSnapshot;
+    }
+
+    public viewTreeDot(classId: number): string {
+        return callNative(() => this.scene.dumpViewTreeDot(classId));
+    }
+
+    public projectSource(): string {
+        return callNative(() => this.scene.dumpProjectSource());
+    }
+
+    public fileSource(name: string): string | null {
+        const file = callNative(() => this.scene.getFileByName(name));
+        return file === null ? null : callNative(() => this.scene.dumpFileToSource(file.id));
+    }
+
+    public modules(): ModuleDto[] {
+        return callNative(() => this.scene.getModules());
+    }
+
+    public moduleGraphDot(): string {
+        return callNative(() => this.scene.dumpModuleDepGraphDot());
+    }
+
+    public buildByModule(project: string, ohosSdkHome?: string, disposeModules: boolean = false): ModuleBuildStatsDto[] {
+        return callNative(() => this.scene.buildSceneByModule(project, ohosSdkHome ?? null, disposeModules));
+    }
+
+    public disposeModule(moduleId: number): number {
+        return callNative(() => this.scene.disposeModule(moduleId));
+    }
+
+    public disposeAllModules(): number {
+        return callNative(() => this.scene.disposeAllModules());
+    }
+
+    public callGraph(algorithm: 'cha' | 'rta' = 'rta', wholeProject: boolean = true, entries: number[] = []): string {
+        return callNative(() => this.scene.buildCallGraph(algorithm, wholeProject, entries));
+    }
+
+    public callGraphDot(algorithm: 'cha' | 'rta' = 'rta', wholeProject: boolean = true, entries: number[] = []): string {
+        return callNative(() => this.scene.buildCallGraphDot(algorithm, wholeProject, entries));
+    }
+
+    public pointerAnalysis(methodId: number | null = null, options: PointerAnalysisOptions = {}): string {
+        return callNative(() =>
+            this.scene.pointerAnalysis(methodId, options.k ?? null, options.context ?? null, options.format ?? null, options.outputDirectory ?? null)
+        );
+    }
+
+    public removeFile(fileId: number): boolean {
+        return callNative(() => this.scene.removeFile(fileId));
+    }
+
+    public removeClass(classId: number): boolean {
+        return callNative(() => this.scene.removeClass(classId));
+    }
+
+    public removeMethod(methodId: number): boolean {
+        return callNative(() => this.scene.removeMethod(methodId));
+    }
+
+    public removeField(fieldId: number): boolean {
+        return callNative(() => this.scene.removeField(fieldId));
+    }
+
+    public compactMemory(): void {
+        callNative(() => this.scene.compactOccupiedMemory());
     }
 
     public file(name: string): NativeFile | null {

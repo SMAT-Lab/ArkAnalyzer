@@ -1,0 +1,106 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import * as path from 'path';
+import { describe, expect, it } from 'vitest';
+import { createNativeScene, loadNativeAddon, NativeLoadError } from '../../../src/native';
+
+const resourcesDir = path.resolve(__dirname, '..', '..', 'resources');
+const projectDir = path.join(resourcesDir, 'defUseChain');
+
+function nativeAvailable(): boolean {
+    try {
+        loadNativeAddon();
+        return true;
+    } catch (error) {
+        if (error instanceof NativeLoadError) {
+            return false;
+        }
+        throw error;
+    }
+}
+
+describe('native facade: batch, analysis and editing entries', () => {
+    const available = nativeAvailable();
+
+    it.skipIf(!available)('returns a columnar snapshot with aligned columns', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        facade.inferTypes(1);
+
+        const snapshot = facade.sceneSnapshot(false);
+        expect(snapshot.version).toBe(1);
+        expect(snapshot.includeSdk).toBe(false);
+        expect(snapshot.files.id.length).toBe(snapshot.counts.files);
+        expect(snapshot.classes.id.length).toBe(snapshot.counts.classes);
+        expect(snapshot.methods.signature.length).toBe(snapshot.counts.methods);
+        expect(snapshot.fields.id.length).toBe(snapshot.counts.fields);
+        expect(snapshot.counts.files).toBe(facade.projectFiles().length);
+    });
+
+    it.skipIf(!available)('reports stage statistics once enabled', () => {
+        const facade = createNativeScene();
+        expect(facade.statisticsReport()).toBeNull();
+        facade.enableStatistics(true);
+        facade.build(projectDir);
+        const report = facade.statisticsReport();
+        expect(report).toContain('builderSdk:');
+        expect(report).toContain('builderFiles:');
+    });
+
+    it.skipIf(!available)('exposes source, view tree, modules and the call graph', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+
+        expect(facade.projectSource()).toContain('function defUseChain');
+        expect(facade.fileSource('test.ts')).toContain('defUseChain');
+
+        const snapshot = facade.sceneSnapshot(false);
+        const classId = snapshot.classes.id[0] as number;
+        const tree = facade.viewTree(classId);
+        expect(tree).toHaveProperty('root');
+        expect(tree).toHaveProperty('containsBuilderParam');
+        expect(typeof facade.viewTreeDot(classId)).toBe('string');
+
+        const stats = facade.buildByModule(projectDir);
+        expect(stats.length).toBeGreaterThanOrEqual(1);
+        expect(facade.modules().length).toBeGreaterThanOrEqual(1);
+        expect(facade.moduleGraphDot()).toContain('digraph');
+
+        const graph = JSON.parse(facade.callGraph('cha')) as { nodes: unknown[]; edges: unknown[] };
+        expect(Array.isArray(graph.nodes)).toBe(true);
+        expect(Array.isArray(graph.edges)).toBe(true);
+    });
+
+    it.skipIf(!available)('runs pointer analysis and returns the report', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        facade.inferTypes(1);
+        const report = JSON.parse(facade.pointerAnalysis(null, { format: 'json', context: 'func' })) as {
+            mode: string;
+            nodes: number;
+        };
+        expect(report.mode).toBe('whole-project');
+        expect(typeof report.nodes).toBe('number');
+    });
+
+    it.skipIf(!available)('edits and compacts the model', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        expect(facade.removeMethod(999999)).toBe(false);
+        facade.compactMemory();
+        expect(facade.sceneSnapshot(false).version).toBe(1);
+    });
+});
