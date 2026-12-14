@@ -1034,6 +1034,7 @@ impl CfgBuilder {
         }
         it.vt.in_builder_method = self.in_builder_method;
         it.vt.declaring_method_sig_id = self.declaring_method_sig_id;
+        let context_started = std::time::Instant::now();
         if let Some(sig_id) = self.declaring_method_sig_id {
             if let Some(sig) = reg.method_sig_canonicalizer.get(sig_id as usize) {
                 let method_name = sig.method_sub_signature.method_name.clone();
@@ -1042,14 +1043,18 @@ impl CfgBuilder {
                 }
             }
         }
+        crate::common::build_counters::add("cfg.model_context", context_started.elapsed().as_nanos() as u64);
+        let prereg_started = std::time::Instant::now();
         if let Some(root) = self.ast_root {
             it.pre_register_local_classes(arena, reg, ast, root, text);
         }
+        crate::common::build_counters::add("cfg.pre_register", prereg_started.elapsed().as_nanos() as u64);
         let mut cfg = Cfg::new();
         let mut loop_condition_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
         let mut switch_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
         let mut switch_values: std::collections::HashMap<SBId, Vec<crate::common::value_transformer::ValueAndStmts>> = std::collections::HashMap::new();
         let mut try_cfg_blocks: Vec<(u32, SBId)> = Vec::new();
+        let ir_loop_started = std::time::Instant::now();
         for (cfg_idx, &stable) in active.iter().enumerate() {
             let block = &self.blocks[stable as usize];
             let mut bb = BasicBlock::new();
@@ -1099,6 +1104,8 @@ impl CfgBuilder {
             }
             cfg.add_block(bb);
         }
+        crate::common::build_counters::add("cfg.ir_loop", ir_loop_started.elapsed().as_nanos() as u64);
+        let links_started = std::time::Instant::now();
         for &stable in &active {
             let cfg_idx = stable_to_cfg[&stable];
             let block = &self.blocks[stable as usize];
@@ -1113,12 +1120,19 @@ impl CfgBuilder {
                 }
             }
         }
+        crate::common::build_counters::add("cfg.links", links_started.elapsed().as_nanos() as u64);
         let loop_condition_blocks: std::collections::HashSet<u32> = loop_condition_cfg_blocks.iter().map(|&(cfg_idx, _)| cfg_idx).collect();
+        let rebuild_started = std::time::Instant::now();
         for &(cfg_idx, loop_sb) in &loop_condition_cfg_blocks {
             self.rebuild_loop_block(&mut cfg, arena, reg, cfg_idx, loop_sb, &loop_condition_blocks);
         }
+        crate::common::build_counters::add("cfg.rebuild_loop", rebuild_started.elapsed().as_nanos() as u64);
+        let switch_started = std::time::Instant::now();
         self.rebuild_switch_blocks(&mut cfg, arena, reg, &switch_cfg_blocks, &mut it, &stable_to_cfg, &switch_values);
+        crate::common::build_counters::add("cfg.rebuild_switch", switch_started.elapsed().as_nanos() as u64);
+        let cond_started = std::time::Instant::now();
         self.rebuild_conditional_blocks(&mut cfg, arena);
+        crate::common::build_counters::add("cfg.rebuild_cond", cond_started.elapsed().as_nanos() as u64);
         if !cfg.block_remap.is_empty() {
             for v in stable_to_cfg.values_mut() {
                 let mut cur = *v;

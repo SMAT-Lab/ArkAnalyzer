@@ -133,13 +133,19 @@ pub fn build_method_body(
             }
         }
     }
+    let extract_started = std::time::Instant::now();
     let body_stmts = extract_body_stmts(ast, method_node)?;
+    crate::common::build_counters::add("body.extract", extract_started.elapsed().as_nanos() as u64);
     let mut cb = CfgBuilder::new();
     cb.declaring_method_sig_id = declaring_method_sig_id;
     cb.ast_root = Some(method_node);
     cb.in_builder_method = is_arkui_builder_method(reg, declaring_method_sig_id);
     cb.line_starts = crate::base::position::build_line_starts(text);
+    let graph_started = std::time::Instant::now();
     cb.build_statement_graph(&body_stmts, ast, text);
+    crate::common::build_counters::add("body.graph", graph_started.elapsed().as_nanos() as u64);
+    let cfg_started = std::time::Instant::now();
     let (cfg, locals, globals) = cb.build_cfg(arena, reg, ast, text, parameters, this_type_id);
+    crate::common::build_counters::add("body.cfg", cfg_started.elapsed().as_nanos() as u64);
     Some((cfg, locals, globals, std::mem::take(&mut cb.nested_methods), std::mem::take(&mut cb.nested_classes)))
 }

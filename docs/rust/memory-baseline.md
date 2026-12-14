@@ -125,3 +125,23 @@ SDK 构建整体下降约 37%，且 IR 对齐结果不变（31/44，无回归）
 
 仍有优化空间：`build.sig_body` 剩余约 50 ms（参数约 31 ms、返回约 7 ms），
 `build.members` ~139 ms，以及 `builderFiles`（项目构建）~220 ms。
+
+## 项目构建细分（2026-12-14，viewtree）
+
+`builderFiles`（项目文件构建，~220 ms）现在直接输出阶段计数器：
+
+| 计数器 | 耗时 | 说明 |
+|---|---|---|
+| `builderFiles` | ~220 ms | 33 个项目文件 |
+| `project.parse` | 9 ms | 解析 |
+| `project.file` | 20 ms | `build_ark_file` |
+| `project.default_body` | 2 ms | 默认类方法体 |
+| `project.deferred` | 5 ms | 顶层函数延迟体 |
+| `project.class_bodies` | **167 ms** | `build_deferred_class_bodies` |
+
+继续细分方法体构建：`body.extract` 0 ms、`body.graph` 2 ms、`body.cfg` 195 ms（含 SDK 阶段的方法体）；
+`CfgBuilder::build_cfg` 内部 `cfg.ir_loop` **213 ms**，而 `cfg.model_context`（类克隆）1 ms、
+`cfg.pre_register` 2 ms、块连接与 loop/switch/conditional 重建均 <1 ms。
+
+结论：项目构建的剩余成本是**逐语句 IR lowering 本身**，不是查表/克隆开销；想继续下降需要优化
+`ts_node_to_stmts` 热路径（表达式降级、临时量分配），而不是再找 O(n²)。

@@ -957,7 +957,9 @@ impl Scene {
         } else {
             Vec::new()
         };
+        let parse_started = std::time::Instant::now();
         let parsed = arkanalyzer_parser::parser::parse_with_full_options_result(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        crate::common::build_counters::add("project.parse", parse_started.elapsed().as_nanos() as u64);
         for diagnostic in &parsed.diagnostics {
             self.parse_diagnostics.push(ParseDiagnosticRecord {
                 file_path: project_file.to_string(),
@@ -981,21 +983,28 @@ impl Scene {
         let mut ark_file = ArkFile::new(get_file_language(project_file));
         ark_file.set_file_path(project_file);
         ark_file.set_project_dir(&self.real_project_dir);
-        ark_file.set_source_code(&source_text);
-        ark_file.set_line_starts(crate::base::position::build_line_starts(&source_text.encode_utf16().collect::<Vec<u16>>()));
+        if self.options.save_source_code_by_default {
+            ark_file.set_source_code(&source_text);
+        }
+        ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
         ark_file.set_file_signature(&mut self.registry, &sig);
         let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
         let this_type_id = self.registry.class_type_id(&dflt_sig, None);
         self.registry.defer_class_bodies = true;
         self.registry.defer_function_bodies = true;
         self.registry.building_project_file = true;
+        let file_started = std::time::Instant::now();
         build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+        crate::common::build_counters::add("project.file", file_started.elapsed().as_nanos() as u64);
         self.registry.building_project_file = false;
         self.registry.defer_class_bodies = false;
         self.registry.defer_function_bodies = false;
         if self.options.enable_method_body_build {
+            let body_started = std::time::Instant::now();
             self.build_default_method_body(&ast, root, &utf16, &mut ark_file, this_type_id);
+            crate::common::build_counters::add("project.default_body", body_started.elapsed().as_nanos() as u64);
         }
+        let deferred_started = std::time::Instant::now();
         let deferred_functions = std::mem::take(&mut self.registry.deferred_function_bodies);
         if !deferred_functions.is_empty() {
             if let Some(mut default_cls) = ark_file.get_default_class(&self.registry) {
@@ -1015,7 +1024,10 @@ impl Scene {
                 self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
             }
         }
+        crate::common::build_counters::add("project.deferred", deferred_started.elapsed().as_nanos() as u64);
+        let class_bodies_started = std::time::Instant::now();
         crate::model::builder::ark_class_builder::build_deferred_class_bodies(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, &utf16);
+        crate::common::build_counters::add("project.class_bodies", class_bodies_started.elapsed().as_nanos() as u64);
         ark_file.set_project_file(true);
         if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
             for &id in reg_file.get_top_class_sig_ids() {
@@ -1025,7 +1037,9 @@ impl Scene {
                 ark_file.anonymous_class_number = reg_file.anonymous_class_number;
             }
         }
+        let metadata_started = std::time::Instant::now();
         crate::model::builder::metadata_builder::attach_file_metadata(&mut self.registry, &ark_file, &source_text, &self.options);
+        crate::common::build_counters::add("project.metadata", metadata_started.elapsed().as_nanos() as u64);
         if !self.options.save_source_code_by_default {
             ark_file.clear_source_code();
         }
