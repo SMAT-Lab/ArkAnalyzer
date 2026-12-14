@@ -37,6 +37,7 @@ pub struct StmtBuilder {
     pub after_final: Option<SBId>,
     pub do_statement: Option<SBId>,
     pub switch_cases: Vec<SBId>,
+    pub switch_case_labels: Vec<String>,
     pub switch_default: Option<SBId>,
     pub ast_is_case: bool,
 }
@@ -68,6 +69,7 @@ impl StmtBuilder {
             after_final: None,
             do_statement: None,
             switch_cases: Vec::new(),
+            switch_case_labels: Vec::new(),
             switch_default: None,
             ast_is_case: false,
         }
@@ -378,7 +380,7 @@ impl CfgBuilder {
             } else {
                 "default:".to_string()
             };
-            let casestm = self.add_sb("statement", casestm_code, Some(clause), scope);
+            let casestm = self.add_sb("statement", casestm_code.clone(), Some(clause), scope);
             self.stmts[casestm as usize].ast_is_case = true;
             self.stmts[switchstm as usize].nexts.push(casestm);
             self.stmts[casestm as usize].lasts.insert(switchstm);
@@ -388,6 +390,7 @@ impl CfgBuilder {
             self.walk_ast(casestm, case_exit, &clause_stmts, ast, text);
             let casestm_next = self.stmts[casestm as usize].next;
             if is_case {
+                self.stmts[switchstm as usize].switch_case_labels.push(casestm_code.clone());
                 if let Some(cn) = casestm_next {
                     self.stmts[switchstm as usize].switch_cases.push(cn);
                 }
@@ -1439,6 +1442,33 @@ impl CfgBuilder {
                 }
             }
             self.link_if_block_and_case_block(cfg, cfg_idx, &case_if_blocks, switch_sb, stable_to_cfg);
+            let labels = self.stmts[switch_sb as usize].switch_case_labels.clone();
+            let case_blocks: Vec<(String, u32)> = cases
+                .iter()
+                .enumerate()
+                .filter_map(|(index, &case_sb)| {
+                    let block = self.stmts[case_sb as usize].block.and_then(|b| stable_to_cfg.get(&b).copied())?;
+                    let label = labels.get(index).cloned().unwrap_or_default();
+                    Some((label.trim_end_matches(':').to_string(), block))
+                })
+                .collect();
+            if !case_blocks.is_empty() {
+                let default_block = self.stmts[switch_sb as usize]
+                    .switch_default
+                    .and_then(|d| self.stmts[d as usize].block)
+                    .and_then(|b| stable_to_cfg.get(&b).copied());
+                let exit = self.stmts[switch_sb as usize]
+                    .after_switch
+                    .and_then(|a| self.stmts[a as usize].block)
+                    .and_then(|b| stable_to_cfg.get(&b).copied());
+                cfg.switches.push(crate::graph::cfg::SwitchRegion {
+                    head: cfg_idx,
+                    expression: switch_value,
+                    cases: case_blocks,
+                    default: default_block,
+                    exit,
+                });
+            }
         }
     }
 

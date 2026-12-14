@@ -149,6 +149,16 @@ pub struct Cfg {
     pub block_remap: std::collections::HashMap<BlockId, BlockId>,
     pub for_of_spliced: std::collections::HashMap<BlockId, usize>,
     pub traps: Vec<crate::base::trap::Trap>,
+    pub switches: Vec<SwitchRegion>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SwitchRegion {
+    pub head: u32,
+    pub expression: u32,
+    pub cases: Vec<(String, u32)>,
+    pub default: Option<u32>,
+    pub exit: Option<u32>,
 }
 
 impl Cfg {

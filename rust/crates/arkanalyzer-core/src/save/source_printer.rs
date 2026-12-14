@@ -455,6 +455,7 @@ fn render_method_body(scene: &Scene, method: &ArkMethod) -> Vec<String> {
         temps: std::collections::HashMap::new(),
         visited: std::collections::HashSet::new(),
         handled_traps: std::collections::HashSet::new(),
+        last_block: None,
         lines: Vec::new(),
     };
     let start = cfg.get_starting_block().unwrap_or(cfg.entry_block);
@@ -468,6 +469,7 @@ struct BodyEmitter<'a> {
     temps: std::collections::HashMap<u32, String>,
     visited: std::collections::HashSet<u32>,
     handled_traps: std::collections::HashSet<usize>,
+    last_block: Option<u32>,
     lines: Vec<String>,
 }
 
@@ -588,6 +590,60 @@ impl<'a> BodyEmitter<'a> {
         None
     }
 
+    fn emit_switch_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
+        let index = self.cfg.switches.iter().position(|region| region.head == block)?;
+        let region = self.cfg.switches[index].clone();
+        let expression = render_value_source(self.scene, region.expression, &self.temps);
+        self.push(depth, format!("switch ({expression}) {{"));
+        let mut stop: std::collections::HashSet<u32> = region.cases.iter().map(|(_, case)| *case).collect();
+        if let Some(default) = region.default {
+            stop.insert(default);
+        }
+        if let Some(exit) = region.exit {
+            stop.insert(exit);
+        }
+        for (label, case_block) in &region.cases {
+            if self.visited.contains(case_block) {
+                continue;
+            }
+            self.push(depth + 1, format!("{label}:"));
+            let mut case_stop = stop.clone();
+            case_stop.remove(case_block);
+            self.emit_region(*case_block, &case_stop, depth + 2);
+            self.emit_break_for(depth + 2, region.exit);
+        }
+        if let Some(default) = region.default {
+            if !self.visited.contains(&default) {
+                self.push(depth + 1, "default:".to_string());
+                let mut default_stop = stop.clone();
+                default_stop.remove(&default);
+                self.emit_region(default, &default_stop, depth + 2);
+            }
+        }
+        self.push(depth, "}".to_string());
+        Some(region.exit)
+    }
+
+    fn emit_break_for(&mut self, depth: usize, exit: Option<u32>) {
+        let (Some(exit), Some(block)) = (exit, self.last_block) else {
+            return;
+        };
+        let successors = &self.cfg.blocks[block as usize].successor_blocks;
+        if successors.as_slice() != [exit] {
+            return;
+        }
+        let last_stmt = self.cfg.blocks[block as usize].stmts.last().copied();
+        if let Some(stmt) = last_stmt {
+            if matches!(
+                self.scene.ir_arena.stmt(stmt).kind,
+                crate::base::ir::StmtKind::Return { .. } | crate::base::ir::StmtKind::ReturnVoid | crate::base::ir::StmtKind::Throw { .. }
+            ) {
+                return;
+            }
+        }
+        self.push(depth, "break;".to_string());
+    }
+
     fn emit_trap_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
         let index = self
             .cfg
@@ -645,7 +701,17 @@ impl<'a> BodyEmitter<'a> {
                     None => return,
                 }
             }
+            if let Some(exit) = self.emit_switch_at(current, depth) {
+                match exit {
+                    Some(exit) => {
+                        current = exit;
+                        continue;
+                    }
+                    None => return,
+                }
+            }
             self.visited.insert(current);
+            self.last_block = Some(current);
             let condition = self.emit_stmts(current, depth);
             let successors = self.cfg.blocks[current as usize].successor_blocks.clone();
             if let Some(condition) = condition {
