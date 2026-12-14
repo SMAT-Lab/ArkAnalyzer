@@ -60,6 +60,10 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:dynamic-import-members", resolve_dynamic_import_members);
     timed(scene, "infer:static-invokes", resolve_static_invokes);
     timed(scene, "infer:cast-expr", resolve_cast_exprs);
+    timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
+    timed(scene, "infer:propagate", propagate_assigned_types);
+    timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
+    timed(scene, "infer:cast-expr", resolve_cast_exprs);
     timed(scene, "infer:condition-expr", resolve_condition_exprs);
     timed(scene, "infer:type-aliases", resolve_type_aliases);
     timed(scene, "infer:alias-type-defines", resolve_alias_type_defines);
@@ -941,6 +945,33 @@ fn union_is_class_null_undefined(reg: &Registry, type_id: u32) -> bool {
         }
     }
     classes == 1
+}
+
+fn propagate_assigned_types(scene: &mut Scene) {
+    let unknown = scene.registry.unknown_type_id();
+    let mut updates: Vec<(u32, u32)> = Vec::new();
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = stmt.kind else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(left) else {
+            continue;
+        };
+        if !is_unclear(local.type_id) && local.type_id != unknown {
+            continue;
+        }
+        let source_type = value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
+        if !is_unclear(source_type) && source_type != 0 && source_type != unknown {
+            updates.push((left, source_type));
+        }
+    }
+    for (left, source_type) in updates {
+        if let ValueData::Local(local) = &mut scene.ir_arena.values[left as usize] {
+            if is_unclear(local.type_id) || local.type_id == unknown {
+                local.type_id = source_type;
+            }
+        }
+    }
 }
 
 fn resolve_cast_exprs(scene: &mut Scene) {
