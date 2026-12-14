@@ -19,7 +19,8 @@ import { ArrayType, NumberType, StringType, UnclearReferenceType, UnionType, Unk
 import { JsonDeserializeError, deserializeMethodBody, deserializeType } from '../../../src/save/json/JsonDeserialization';
 import { serializeMethodBody, serializeType } from '../../../src/save/json/JsonSerialization';
 import { ArkBody } from '../../../src/core/model/ArkBody';
-import { ArkAssignStmt, ArkReturnVoidStmt } from '../../../src/core/base/Stmt';
+import { ArkAssignStmt, ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt } from '../../../src/core/base/Stmt';
+import { ArkConditionExpr, ArkUnopExpr, ArkNormalBinopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../../src/core/base/Expr';
 import { Constant } from '../../../src/core/base/Constant';
 import { Local } from '../../../src/core/base/Local';
 import { BasicBlock } from '../../../src/core/graph/BasicBlock';
@@ -49,7 +50,8 @@ describe('JSON type deserialization', () => {
         const y = new Local('y', NumberType.getInstance());
         const block = new BasicBlock(0);
         block.addStmt(new ArkAssignStmt(x, new Constant('1', NumberType.getInstance())));
-        block.addStmt(new ArkAssignStmt(y, x));
+        block.addStmt(new ArkAssignStmt(y, new ArkNormalBinopExpr(x, new Constant('2', NumberType.getInstance()), NormalBinaryOperator.Addition)));
+        block.addStmt(new ArkIfStmt(new ArkConditionExpr(x, new Constant('0', NumberType.getInstance()), RelationalBinaryOperator.GreaterThan)));
         block.addStmt(new ArkReturnVoidStmt());
         const cfg = new Cfg();
         cfg.addBlock(block);
@@ -62,6 +64,31 @@ describe('JSON type deserialization', () => {
         expect(second).toEqual(first);
         expect(restored.getLocals().size).toBe(2);
         expect(restored.getCfg().getBlocks().size).toBe(1);
+        expect(restored.getCfg().getStmts()).toHaveLength(4);
+    });
+
+    it('round-trips return, throw and unary statements', () => {
+        const x = new Local('x', NumberType.getInstance());
+        const negated = new ArkUnopExpr(x, UnaryOperator.Neg);
+        const first = new BasicBlock(0);
+        first.addStmt(new ArkReturnStmt(negated));
+        const second = new BasicBlock(1);
+        second.addStmt(new ArkThrowStmt(x));
+        const cfg = new Cfg();
+        cfg.addBlock(first);
+        cfg.addBlock(second);
+        cfg.setStartingStmt(first.getStmts()[0]);
+        first.addSuccessorBlock(second);
+        second.addPredecessorBlock(first);
+        const body = new ArkBody(new Set([x]), cfg);
+
+        const dto = serializeMethodBody(body);
+        const restored = deserializeMethodBody(dto);
+        expect(serializeMethodBody(restored)).toEqual(dto);
+        expect(restored.getCfg().getBlocks().size).toBe(2);
+        const blocks = Array.from(restored.getCfg().getBlocks());
+        expect(blocks[0].getSuccessors().map(block => block.getId())).toEqual([1]);
+        expect(blocks[1].getPredecessors().map(block => block.getId())).toEqual([0]);
     });
 
     it('rejects unsupported type kinds', () => {

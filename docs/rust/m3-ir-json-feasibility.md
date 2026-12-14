@@ -66,6 +66,10 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第三步已落地：语句扩展为 `IfStmt`（要求 `ConditionExpr`）、`ReturnStmt`、`ThrowStmt`；值的表达式扩展为
+`BinopExpr`（`ArkNormalBinopExpr`）、`ConditionExpr`（`ArkConditionExpr`）、`UnopExpr`（`ArkUnopExpr`），
+并新增「return/throw + 双块前驱后继」往返测试。
+
 第二步已落地：`deserializeMethodBody(dto)` 从 `MethodBodyDto` 重建 `ArkBody`（locals + `Cfg`/`BasicBlock`，
 支持 `AssignStmt`（Local/Constant）与 `ReturnVoidStmt`），并有「构造 → 序列化 → 反序列化 → 再序列化」全等单测。
 注意：直接 import 深层模块会触发 `Stmt`/`Cfg`/`ArkBody` 的循环依赖，消费方应先 import 根 `src/index`

@@ -32,7 +32,8 @@ import {
     UnknownType,
     VoidType,
 } from '../../core/base/Type';
-import { ArkAssignStmt, ArkReturnVoidStmt, Stmt } from '../../core/base/Stmt';
+import { ArkAssignStmt, ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../core/base/Stmt';
+import { ArkConditionExpr, ArkUnopExpr, ArkNormalBinopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../core/base/Expr';
 import { Constant } from '../../core/base/Constant';
 import { Local } from '../../core/base/Local';
 import { Value } from '../../core/base/Value';
@@ -104,6 +105,12 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
         }
         case 'Constant':
             return new Constant(dto.value, internType(deserializeType(dto.type)));
+        case 'BinopExpr':
+            return new ArkNormalBinopExpr(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals), dto.op as NormalBinaryOperator);
+        case 'ConditionExpr':
+            return new ArkConditionExpr(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals), dto.op as RelationalBinaryOperator);
+        case 'UnopExpr':
+            return new ArkUnopExpr(deserializeValue(dto.arg, locals), dto.op as UnaryOperator);
         default:
             throw new JsonDeserializeError(`unsupported value dto ${dto._ ?? dto.kind}`);
     }
@@ -115,6 +122,17 @@ function deserializeStmt(dto: StmtDto, locals: Map<string, Local>): Stmt {
             return new ArkAssignStmt(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals));
         case 'ReturnVoidStmt':
             return new ArkReturnVoidStmt();
+        case 'IfStmt': {
+            const condition = deserializeValue(dto.condition, locals);
+            if (!(condition instanceof ArkConditionExpr)) {
+                throw new JsonDeserializeError('if condition must be a ConditionExpr');
+            }
+            return new ArkIfStmt(condition);
+        }
+        case 'ReturnStmt':
+            return new ArkReturnStmt(deserializeValue(dto.arg, locals));
+        case 'ThrowStmt':
+            return new ArkThrowStmt(deserializeValue(dto.arg, locals));
         default:
             throw new JsonDeserializeError(`unsupported stmt dto ${dto._ ?? dto.kind}`);
     }
