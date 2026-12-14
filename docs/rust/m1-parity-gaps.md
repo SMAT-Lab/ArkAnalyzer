@@ -937,3 +937,19 @@ for _ in 0..3 {
 尝试移除 `resolve_instance_field_refs` 对 unclear base 的提前过滤：无任何输出变化（save 仍 28/25），
 说明瓶颈在 `resolve_class(temp RegExpMatchArray)` 而不是候选过滤。下一实验：在临时类回退中按名字查
 interface/派生类（含 `Array` 基类字段 `length` 的父类链），并对静态字段引用单独解析 `NumberConstructor`。
+
+## `ArkIRTransformer` 差异分类（61/62 行，当前）
+
+| 类别 | 行数 | 代表 | 可能修法 |
+|---|---|---|---|
+| `%unk` 成员/函数解析 | ~14 | `nestedNMethod()`、`unboundStatic`、`bundleManager.BundleType`、`APP`/`ATOMIC_SERVICE`、`listener.forEach` | 静态字段按类名解析、方法引用字段类型、命名空间函数签名 |
+| 闭包参数类型 | ~6 | `ClosureParamsTest` 的 `outerInput`/`innerInput`/`num`/`item` 为 `unknown`/`string` | 闭包捕获与参数推断（与已回退的 callback 传递实验同源） |
+| Promise 构造签名 | 4 | `PromiseConstructor.construct-signature(...)` vs `iterable.constructor()` | 构造签名选择（Promise 专用构造签名） |
+| 复合赋值（数组元素） | 2 | `%7[0] = %7[0] + 5` vs `%8 = %7[0]; %7[0] = %8 + 5` | 赋值左侧为 ArrayRef 时不做临时变量 |
+| 标签模板 | 2 | `myTag\`raw text³${p}...\`` vs 展开的 `newarray` 序列 | 标签模板 lowering |
+| 方法引用 | 3 | `ContainsMethods.[static]unboundStatic`、`ptrinvoke staticUnbound<...>` | 与第一类同源 |
+| 其他 | ~30 | `if staticUnbound != undefined`、`item = <unknown>%N` 等 | 逐项定位 |
+
+结论：`ArkIRTransformer` 的差异是**多个独立 lowering/推断问题**的集合，不是单点可批量修复；这解释了为何
+「减少回退」的实验会净负（fixture 一旦走 native 就会暴露这些差异）。后续按表逐类修，优先第一类（`%unk` 成员，
+约 14 行）与 Promise 构造签名（4 行）。
