@@ -484,6 +484,9 @@ Exit gate：
   `getPtaSnapshot(entryId)`，按 `类::方法::局部` 比较 points-to 计数，普通局部全部一致；
   `this` 局部被排除（TS 把 this 映射到 PagNode，Rust 以 ThisRef 建模，计数口径不同）。
   求解器计数器（`processed_*`/`iterations`）仍只作诊断信息，不参与断言（节点粒度不同）。
+- 强制 `on` 的覆盖缺口已实测并归档到 [m3-native-gaps.md](m3-native-gaps.md)：全量套件
+  619/1667 失败（64 个文件），根因是 native 只镜像模型骨架、缺 body/CFG/IR/AST/行表/类型结果；
+  `on` 之前必须先补深层镜像或按 API 回退。
 
 Exit gate：
 

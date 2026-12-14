@@ -1,0 +1,71 @@
+# M3 native 覆盖缺口（强制 on 的实测）
+
+> 目的：回答「默认切 `on` 还差什么」。方法是把整个 TS 单测套件强制跑在 native 路径上，
+> 记录失败面，而不是凭印象列缺口。
+
+## 复现
+
+```bash
+cd rust && cargo build -p arkanalyzer-napi
+cp target/debug/libarkanalyzer_napi.dylib /tmp/ark-native-test.node
+cd ..
+ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node \
+ARKANALYZER_NATIVE_MODE=on \
+npx vitest run --exclude tests/unit/cppCore
+```
+
+## 结果（2026-12-14）
+
+| 口径 | 基线（默认 `auto`，无 addon） | 强制 `on` |
+|---|---|---|
+| 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
+| 用例 | 1636 passed | **619 failed / 987 passed** |
+
+失败最集中的文件（按文件统计）：
+
+| 文件 | 失败数 |
+|---|---|
+| `tests/unit/Type.test.ts` | 102 |
+| `tests/unit/InferArray.test.ts` | 58 |
+| `tests/unit/ArkIRTransformer.test.ts` | 56 |
+| `tests/unit/core/model/ArkMethod.test.ts` | 41 |
+| `tests/unit/core/model/ArkClass.test.ts` | 37 |
+| `tests/unit/ViewTree.test.ts` | 37 |
+| `tests/unit/ExportInfo.test.ts` | 33 |
+| `tests/unit/core/model/ArkBodyTest.test.ts` | 27 |
+| `tests/unit/cg/rta.test.ts` | 19 |
+| `tests/unit/core/base/Stmt.test.ts` | 16 |
+
+按目录：`core/model` 158、`core/base` 16、`core/graph` 14、`cg` 19、`pta` 25+、`save` 20+。
+
+典型错误签名：
+
+| 错误 | 次数 | 含义 |
+|---|---|---|
+| `expected undefined to not equal undefined` | 195 | 取不到 body / local / AST 等对象 |
+| `Cannot read properties of undefined (reading 'getMethods')` | 48 | 文件/类的 native 镜像没有方法表 |
+| `Cannot read properties of undefined (reading 'getMethodWithName')` | 47 | 类镜像缺少按名查询 |
+| `Cannot read properties of undefined (reading 'getTraps')` | 28 | body 未镜像 |
+| `Cannot read properties of undefined (reading 'getFirstLine')` | 25 | 源码/行表未镜像 |
+| `Cannot read properties of undefined (reading 'getDefaultArkMethod')` | 11 | 默认类/方法未镜像 |
+
+## 结论
+
+1. **当前 native 路径只镜像“模型骨架”**（文件/类/方法签名/字段名），不提供 body、CFG、IR、
+   AST、行表、类型推导结果等 TS 公共 API 的深层对象；因此绝大多数单测在 `on` 下拿不到对象而失败。
+2. 双跑门禁（场景/单文件快照、text IR、CHA、PTA）证明**已镜像部分**与 TS 一致，但不能代表
+   全量 API 覆盖。
+3. `auto` 默认是当前唯一安全选择；`on` 需要先补齐模型深层镜像，或在 `Scene` 层做**按 API 回退**
+   （native 拿不到的对象回落到 TS 构建），否则 619 个用例无法收敛。
+
+## 达到 `on` 的前置清单
+
+| 优先级 | 缺口 | 验收 |
+|---|---|---|
+| P0 | body/locals/CFG/IR 的 native 镜像（含 `getTraps`、`getFirstLine`） | `ArkBodyTest`、`Stmt`、`Cfg`、`ArkIRTransformer` 归零 |
+| P0 | 类/文件按名查询与默认类/方法镜像 | `ArkClass`、`ArkMethod`、`ArkNamespace`、`Import/Export` 归零 |
+| P1 | 类型系统镜像（Type/TypeInference/InferArray） | `Type.test`、`TypeInference`、`InferArray` 归零 |
+| P1 | ViewTree/源码回写/打印器的 native 路径 | `ViewTree`、`save/*` 归零 |
+| P2 | cg/pta 的 native 入口与 TS 对齐 | `cg`、`pta` 相关用例归零 |
+
+退出标准：在 `ARKANALYZER_NATIVE_MODE=on` 下全量套件 0 失败，且四条双跑门禁保持通过。

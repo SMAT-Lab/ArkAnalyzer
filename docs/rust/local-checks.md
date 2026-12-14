@@ -39,6 +39,14 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
 
 回滚开关：`ARKANALYZER_LEGACY_TS=1` 优先于 `ARKANALYZER_NATIVE=1`，强制走纯 TS 路径。
 
+强制 native 覆盖检查（用于评估 `on` 的缺口，预期大量失败，见
+[m3-native-gaps.md](m3-native-gaps.md)）：
+
+```bash
+ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node ARKANALYZER_NATIVE_MODE=on \
+  npx vitest run --exclude tests/unit/cppCore
+```
+
 默认模式是 `auto`（`ARKANALYZER_NATIVE_MODE`）：能加载 addon 就用 native，否则静默走 TS。
 native 测试里做 TS 侧对照时需显式设置 `ARKANALYZER_LEGACY_TS=1`（`native-parity` / `scene-proxy` 已封装）。
 
