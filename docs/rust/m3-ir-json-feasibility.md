@@ -66,6 +66,11 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第一步已落地：`src/save/json/JsonDeserialization.ts` 的 `deserializeType(dto)` 通过
+`getExistingID`/`internChild` 与各 `getOrCreate` 工厂构造 canonical 类型；已覆盖
+primitive/array/union/unclear/generic 中的前四类，并有 round-trip 单测
+（`serializeType(deserializeType(serializeType(t)))` 与 `serializeType(t)` 全等）。
+
 下一步实现顺序（已按此调整）：
 
 1. `deserializeType(dto)`：只走 getOrCreate 工厂，覆盖 primitive/array/union/unclear/generic；
