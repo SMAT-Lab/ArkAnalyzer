@@ -1,4 +1,4 @@
-use crate::base::position::build_line_starts;
+use crate::base::position::build_line_starts_shared;
 use crate::common::registry::Registry;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_class::ArkClass;
@@ -31,7 +31,7 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
     if let Some(cat) = map_syntax_kind_to_field_origin_type(kind) {
         field.set_category(cat);
     }
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     let origin = full_position_from_node(ast, member, text, &line_starts);
     field.set_origin_full_position(origin);
     field.set_source_code(crate::base::position::slice_source_by_full_position(text, &line_starts, &origin));
@@ -100,7 +100,7 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
 pub fn build_index_signature_to_ark_field(reg: &mut Registry, ast: &Arena, member: NodeId, text: &[u16], cls: &mut ArkClass) {
     let mut field = ArkField::new(cls.get_class_sig_id());
     field.set_category(field_category::INDEX_SIGNATURE);
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     field.set_origin_full_position(full_position_from_node(ast, member, text, &line_starts));
     field.add_modifier(build_modifiers(ast, member));
     let params = ast.get(member).nodes_field("parameters");

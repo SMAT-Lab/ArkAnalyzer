@@ -224,9 +224,11 @@ fn build_namespace_members(
     let mut export_temp = 0u32;
     let mut deferred_functions: Vec<(NodeId, ArkMethod)> = Vec::new();
     let loop_started = std::time::Instant::now();
+    let mut cached_default: Option<ArkClass> = None;
     for &child in &statements {
         let kind = ast.get(child).kind;
         if kind == 270 {
+            flush_namespace_default_class(reg, &mut cached_default);
             let nested_started = std::time::Instant::now();
             build_and_collect_namespace(reg, ir_arena, cfgs, ast, child, text, line_starts, NsParent::Namespace(ns), this_type_id);
             crate::common::build_counters::add("build.ns_nested", nested_started.elapsed().as_nanos() as u64);
@@ -257,14 +259,17 @@ fn build_namespace_members(
                 crate::common::build_counters::add("build.ns_class_export", export_started.elapsed().as_nanos() as u64);
             }
         } else if matches!(kind, 174 | 263) {
-            let mut default_cls = match ns.get_default_class(reg) {
-                Some(c) => c,
-                None => continue,
+            let mut default_cls = match cached_default.take() {
+                Some(class) => class,
+                None => match ns.get_default_class(reg) {
+                    Some(c) => c,
+                    None => continue,
+                },
             };
             let sig_started = std::time::Instant::now();
             let mtd = build_ark_method_signature_from_class(reg, ast, child, text, &mut default_cls, None);
             crate::common::build_counters::add("build.ns_fn_sig", sig_started.elapsed().as_nanos() as u64);
-            reg.register_class(default_cls.get_class_sig_id(), default_cls.clone());
+            cached_default = Some(default_cls);
             deferred_functions.push((child, mtd));
         } else if kind == 281 {
             let export_started = std::time::Instant::now();
@@ -279,6 +284,7 @@ fn build_namespace_members(
             }
             crate::common::build_counters::add("build.ns_export", export_started.elapsed().as_nanos() as u64);
         } else if kind == 244 {
+            flush_namespace_default_class(reg, &mut cached_default);
             let var_started = std::time::Instant::now();
             build_namespace_variable_fields(reg, ast, child, text, ns);
             crate::common::build_counters::add("build.ns_var", var_started.elapsed().as_nanos() as u64);
@@ -290,6 +296,7 @@ fn build_namespace_members(
         }
     }
     crate::common::build_counters::add("build.ns_loop", loop_started.elapsed().as_nanos() as u64);
+    flush_namespace_default_class(reg, &mut cached_default);
     if !deferred_functions.is_empty() {
         if let Some(mut default_cls) = ns.get_default_class(reg) {
             let bodies_started = std::time::Instant::now();
@@ -299,6 +306,12 @@ fn build_namespace_members(
             crate::common::build_counters::add("build.ns_fn_body", bodies_started.elapsed().as_nanos() as u64);
             reg.register_class(default_cls.get_class_sig_id(), default_cls.clone());
         }
+    }
+}
+
+fn flush_namespace_default_class(reg: &mut Registry, cached: &mut Option<ArkClass>) {
+    if let Some(class) = cached.take() {
+        reg.register_class(class.get_class_sig_id(), class);
     }
 }
 

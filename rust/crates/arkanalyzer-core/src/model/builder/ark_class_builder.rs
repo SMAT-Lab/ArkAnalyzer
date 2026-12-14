@@ -1,7 +1,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use crate::base::ir::{InvokeExprData, IrArena, StmtId, StmtKind, ValueData};
-use crate::base::position::{FullPosition, build_line_starts};
+use crate::base::position::{FullPosition, build_line_starts_shared};
 use crate::common::consts::{ANONYMOUS_CLASS_PREFIX, INSTANCE_INIT_METHOD_NAME, STATIC_INIT_METHOD_NAME};
 use crate::common::registry::Registry;
 use crate::common::value_transformer::{EnumFieldInfo, ValueTransformer};
@@ -51,7 +51,7 @@ fn build_parameter_property_fields(reg: &mut Registry, ast: &Arena, constructor:
         };
         let mut field = ArkField::new(cls.get_class_sig_id());
         field.set_category(field_category::PARAMETER_PROPERTY);
-        field.set_origin_full_position(full_position_from_node(ast, parameter, text, &build_line_starts(text)));
+        field.set_origin_full_position(full_position_from_node(ast, parameter, text, &build_line_starts_shared(text)));
         field.add_modifier(modifiers);
         if ast.get(parameter).node_field("questionToken").is_some() {
             field.set_question_token(true);
@@ -431,7 +431,7 @@ fn build_static_blocks_for_class(
     cls: &mut ArkClass,
     class_type_id: u32,
 ) -> Vec<u32> {
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     let mut sig_ids = Vec::new();
     for (block_id, &member) in static_block_nodes.iter().enumerate() {
         let method_name = format!("%statBlock{}", block_id);
@@ -445,7 +445,7 @@ fn build_static_blocks_for_class(
             let stmts = ast.get(body_node).nodes_field("statements");
             let mut cb = CfgBuilder::new();
             cb.declaring_method_sig_id = m.get_method_sig_id();
-            cb.line_starts = line_starts.clone();
+            cb.line_starts = (*line_starts).clone();
             cb.build_statement_graph(&stmts, ast, text);
             let (cfg, locals, _globals) = cb.build_cfg(ir_arena, reg, ast, text, &[], class_type_id);
             let cfg_id = cfgs.len() as u32;
@@ -591,7 +591,7 @@ pub fn build_class_expression_to_ark_class(
     let class_sig = ClassSignature::new(&class_name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     cls.set_signature(reg, &class_sig);
     cls.set_category(class_category::CLASS);
-    cls.set_origin_full_position(full_position_from_node(ast, cls_node, text, &build_line_starts(text)));
+    cls.set_origin_full_position(full_position_from_node(ast, cls_node, text, &build_line_starts_shared(text)));
     let type_params = ast.get(cls_node).nodes_field("typeParameters");
     if !type_params.is_empty() {
         let ctx = TypeBuildContext::class(&[]).with_declaring(cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
@@ -631,7 +631,7 @@ pub fn build_object_literal_to_ark_class(
     let class_sig = ClassSignature::new(&class_name, cls.get_declaring_file_id(), cls.get_declaring_namespace_sig_id());
     cls.set_signature(reg, &class_sig);
     cls.set_category(class_category::OBJECT);
-    cls.set_origin_full_position(full_position_from_node(ast, cls_node, text, &build_line_starts(text)));
+    cls.set_origin_full_position(full_position_from_node(ast, cls_node, text, &build_line_starts_shared(text)));
     init_instance_init_method(reg, cls);
     reg.register_class(cls.get_class_sig_id(), cls.clone());
     let anon_this_type_id = reg.class_type_id(&class_sig, None);

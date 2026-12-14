@@ -20,5 +20,13 @@ pub fn add(name: &'static str, nanos: u64) {
 }
 
 pub fn take() -> Vec<(&'static str, u64)> {
-    COUNTERS.with(|counters| counters.borrow_mut().drain(..).collect())
+    let samples = COUNTERS.with(|counters| counters.borrow_mut().drain(..).collect::<Vec<_>>());
+    let mut totals: Vec<(&'static str, u64)> = Vec::new();
+    for (name, nanos) in samples {
+        match totals.iter_mut().find(|(existing, _)| *existing == name) {
+            Some((_, total)) => *total += nanos,
+            None => totals.push((name, nanos)),
+        }
+    }
+    totals
 }

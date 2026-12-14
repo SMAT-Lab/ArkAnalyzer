@@ -104,7 +104,7 @@ impl Scene {
         crate::common::build_counters::set_enabled(config.options.enable_statistics);
         let result = self.build_scene_from_project_dir_finish(config, strict);
         for (name, nanos) in crate::common::build_counters::take() {
-            self.statistics.count(&format!("{name}_ms"), nanos / 1_000_000);
+            self.statistics.count(&format!("{name}_ms"), (nanos + 500_000) / 1_000_000);
         }
         crate::common::build_counters::set_enabled(false);
         result

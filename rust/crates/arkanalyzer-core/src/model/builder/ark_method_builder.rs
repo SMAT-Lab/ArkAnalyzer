@@ -1,7 +1,7 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::base::ir::{InvokeExprData, IrArena, LocalData, StmtKind, ValueData};
-use crate::base::position::{FullPosition, build_line_starts};
+use crate::base::position::{FullPosition, build_line_starts_shared};
 use crate::common::registry::Registry;
 use crate::common::ts_const::CONSTRUCTOR_NAME;
 use crate::graph::cfg::{BasicBlock, Cfg};
@@ -223,7 +223,7 @@ pub fn build_ark_method_from_class(
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
     let class_sig = cls.get_signature(reg).clone();
     let cid = cls.get_class_sig_id();
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     let mut anonymous_counter = cls.anonymous_method_number;
     let build = build_method_signature(
         reg,
@@ -284,7 +284,7 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
     let class_sig = cls.get_signature(reg).clone();
     let cid = cls.get_class_sig_id();
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     if let Some(reg_cls) = reg.class_sig_canonicalizer.get_model(cid as usize) {
         if reg_cls.anonymous_method_number > cls.anonymous_method_number {
             cls.anonymous_method_number = reg_cls.anonymous_method_number;

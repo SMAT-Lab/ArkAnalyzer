@@ -98,22 +98,23 @@ SDK 构建已经反超推断。
 
 ## 构建阶段细分（2026-12-14，viewtree）
 
-`cargo xtask profile tests/resources/viewtree 1` 现在直接输出构建阶段的细分计数器（无需额外开关）：
+`cargo xtask profile tests/resources/viewtree 1` 直接输出构建阶段计数器（statistics 开启时收集）。
+**注意**：计数器初版按样本做整数毫秒截断，把亚毫秒样本全部抹成 0，导致上一版结论严重低估；
+现在 `build_counters::take` 先按名字累加纳秒、再统一四舍五入为毫秒。
 
 | 计数器 | 耗时 | 说明 |
 |---|---|---|
-| `builderSdk` | 841 ms | SDK 构建总时长（273 个 d.ts） |
-| `build.ns_build` | 447 ms | 命名空间构建合计（约 53%） |
-| `build.ns_members` | 392 ms | 命名空间成员循环 |
-| `build.ns_loop` | 391 ms | 同上（含嵌套命名空间） |
-| `build.ns_class` | 90 ms | 命名空间内类构建（1412 个类） |
-| `build.ns_fn_sig` | 1 ms | 命名空间内函数签名（757 个） |
-| `build.ns_nested` | 36 ms | 嵌套命名空间递归 |
-| `build.ns_body` | 35 ms | 命名空间 default method body |
-| `build.class` | 19 ms | 文件级类构建 |
-| `build.members` | 104 ms | 类成员构建 |
-| `build.method_sig` | 95 ms | 类方法签名 |
+| `builderSdk` | ~890 ms | SDK 构建总时长（273 个 d.ts） |
+| `build.namespace` | 497 ms | 命名空间构建合计（约 56%） |
+| `build.ns_members` | 481 ms | 命名空间成员循环 |
+| `build.ns_class` | 287 ms | 命名空间内类构建（1412 个类） |
+| `build.ns_fn_sig` | 138 ms | 命名空间内函数签名（757 个，约 180 µs/个） |
+| `build.ns_body` | 59 ms | 命名空间 default method body |
+| `build.class`（文件级） | 72 ms | 文件级类构建 |
+| `build.members` | 338 ms | 类成员构建（文件级 + 命名空间） |
+| `build.method_sig` | 174 ms | 类方法签名 |
 
-结论：**SDK 构建的一半以上花在命名空间**；命名空间成员循环中类构建只占 90 ms，约 260 ms 尚未归因到
-类/函数/变量/导出/注册任一分支（per-kind 计数器已移除，避免噪声）。下一步用采样 profiler
-（或逐 kind 计时）定位该残差，再决定优化点；`build_line_starts_shared` 已避免每个类克隆整张行表。
+结论：命名空间构建占 SDK 构建一半以上，其中**类构建 287 ms、函数签名 138 ms** 是两个最大可优化项；
+`build.ns_attr` 逐 kind 归因显示循环开销已基本被类构建/函数签名覆盖，剩余不足 50 ms。
+下一步优先看 `build_ark_method_signature_from_class`（参数/返回类型解析、签名注册）与
+`build_ark_class_members`（member 签名 174 ms），而不是继续在命名空间容器层找开销。
