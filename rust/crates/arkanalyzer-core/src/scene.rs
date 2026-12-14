@@ -40,6 +40,7 @@ pub struct Scene {
     pub statistics: StageStatistics,
     pub class_name_index: std::collections::HashMap<String, Vec<i32>>,
     pub method_name_index: std::collections::HashMap<String, Vec<u32>>,
+    pub type_alias_index: std::collections::HashMap<String, u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -80,6 +81,7 @@ impl Scene {
             statistics: StageStatistics::new(false),
             class_name_index: std::collections::HashMap::new(),
             method_name_index: std::collections::HashMap::new(),
+            type_alias_index: std::collections::HashMap::new(),
         }
     }
 
@@ -1276,6 +1278,21 @@ impl Scene {
 
     pub fn method_ids_by_name(&self, name: &str) -> Option<&Vec<u32>> {
         self.method_name_index.get(name)
+    }
+
+    /// Rebuilds the alias-name to type-id index used during inference.
+    pub fn rebuild_type_alias_index(&mut self) -> usize {
+        self.type_alias_index = self.registry.type_alias_defs.clone();
+        for id in 0..self.registry.type_canonicalizer.size() as u32 {
+            if let Some(TypeData::AliasType { alias_name, .. }) = self.registry.type_canonicalizer.get(id) {
+                self.type_alias_index.entry(alias_name).or_insert(id);
+            }
+        }
+        self.type_alias_index.len()
+    }
+
+    pub fn type_alias_id(&self, name: &str) -> Option<u32> {
+        self.type_alias_index.get(name).copied()
     }
 
     pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<i32>> {

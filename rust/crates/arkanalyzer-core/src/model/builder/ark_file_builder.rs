@@ -106,9 +106,12 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
             for info in build_export_variable_statement(ast, child, text, &line_starts, ark_file.get_file_sig_id(), None) {
                 ark_file.add_export_info(info);
             }
-        } else if kind == 268 && is_exported(ast, child) {
-            for info in build_export_type_alias_declaration(ast, child, text, &line_starts, ark_file.get_file_sig_id()) {
-                ark_file.add_export_info(info);
+        } else if kind == 268 {
+            build_global_type_alias(reg, ast, child, text, ark_file.get_file_sig_id(), None);
+            if is_exported(ast, child) {
+                for info in build_export_type_alias_declaration(ast, child, text, &line_starts, ark_file.get_file_sig_id()) {
+                    ark_file.add_export_info(info);
+                }
             }
         } else if kind == 245 {
             if let Some(expr) = ast.get(child).node_field("expression") {
@@ -129,6 +132,68 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
         }
     }
     resolve_export_declaration_types(reg, ark_file);
+}
+
+fn build_global_type_alias(reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16], declaring_file_id: i32, declaring_namespace_sig_id: Option<i32>) -> Option<u32> {
+    let name = ast.get(node).node_field("name").map(|n| ast.get(n).str_field("escapedText").unwrap_or("").to_string())?;
+    if name.is_empty() {
+        return None;
+    }
+    let right_node = ast.get(node).node_field("type")?;
+    if contains_type_literal(ast, right_node, 0) {
+        return None;
+    }
+    let type_params = ast.get(node).nodes_field("typeParameters");
+    for type_param in &type_params {
+        for field in ["default", "constraint"] {
+            if let Some(child) = ast.get(*type_param).node_field(field) {
+                if contains_type_literal(ast, child, 0) {
+                    return None;
+                }
+            }
+        }
+    }
+    let base_ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&[], &[]).with_declaring(declaring_file_id, declaring_namespace_sig_id);
+    let generic_ids = crate::model::builder::ts_node2_type::build_type_parameters(reg, ast, &type_params, text, &base_ctx);
+    let mut ctx = crate::model::builder::ts_node2_type::TypeBuildContext::method(&generic_ids, &[])
+        .with_declaring(declaring_file_id, declaring_namespace_sig_id)
+        .with_object_as_unknown(true);
+    if ast.get(right_node).kind == 187 {
+        ctx = ctx.with_type_literal_generics(&generic_ids);
+    }
+    let original_type_id = crate::model::builder::ts_node2_type::ts_node2_type(reg, ast, right_node, text, &ctx, None);
+    let generic_opt = if generic_ids.is_empty() { None } else { Some(generic_ids) };
+    let alias_id = reg.alias_type_id(0, &name, original_type_id, generic_opt, None);
+    reg.type_alias_defs.entry(name).or_insert(alias_id);
+    Some(alias_id)
+}
+
+fn contains_type_literal(ast: &Arena, node: NodeId, depth: usize) -> bool {
+    if depth > 8 {
+        return true;
+    }
+    let current = ast.get(node);
+    if current.kind == 187 {
+        return true;
+    }
+    for (_, value) in &current.fields {
+        match value {
+            arkanalyzer_parser::ast::FieldValue::Node(Some(child)) => {
+                if contains_type_literal(ast, *child, depth + 1) {
+                    return true;
+                }
+            }
+            arkanalyzer_parser::ast::FieldValue::Nodes(children) => {
+                for child in children {
+                    if contains_type_literal(ast, *child, depth + 1) {
+                        return true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 fn default_class_sig_id(cls: &crate::model::ark_class::ArkClass) -> i32 {

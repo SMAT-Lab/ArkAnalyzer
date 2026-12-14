@@ -6,17 +6,17 @@
 
 口径统一为 `tests/resources` 下 **44 个资源目录**（含 callgraph/pta/viewtree/reachingDef 等子系统语料）。
 
-2026-12-14 实测：**31/44 逐字节一致，13 个仍有 diff**（`ifds` 通过条件表达式推断修复，`checker` 通过元素访问字段名与对象字面量动态字段修复）。
+2026-12-14 实测：**31/44 逐字节一致，13 个仍有 diff**；与上一轮相比 6 个资源的 diff 行数下降（无新增差异）。
 
-| 资源 | 增/删行 | 资源 | 增/删行 |
+| 资源 | 增/删行（本轮前 → 本轮后） | 资源 | 增/删行（本轮前 → 本轮后） |
 |---|---|---|---|
-| `Sdk` | 320 | `save` | 48 |
-| `callgraph` | 250/217 | `type` | 104/94 |
-| `viewtree` | 214/170 | `model` | 71/111 |
-| `pta` | 185/181 | `arkIRTransformer` | 72/73 |
-| `inferType` | 120/116 | `exports` | 29/24 |
-| `cfg` | 13 | `reachingDef` | 15 |
-| `classTransformer` | 13 | `checker` | 4 |
+| `Sdk` | 303 → 303 | `cfg` | 11 → **5** |
+| `callgraph` | 212/182 → **207/177** | `reachingDef` | 13 → **9** |
+| `viewtree` | 192/150 → **191/149** | `type` | 99/89 |
+| `pta` | 166/162 | `inferType` | 103/99 |
+| `model` | 56/102 → **54/100** | `arkIRTransformer` | 62/63 |
+| `save` | 38/35 → **36/33** | `exports` | 22/17 |
+| `classTransformer` | 11/9（TS 缺陷，不复刻） | | |
 
 工具链：OpenHarmony 6.0 Release `ohos-typescript-4.9.5-r4`（仓库 `script/npmInstall.js` 安装的 tarball 版本）。
 

@@ -31,6 +31,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
 
     scene.rebuild_class_name_index();
     scene.rebuild_method_name_index();
+    scene.rebuild_type_alias_index();
     timed(scene, "infer:hydrate", hydrate_invoke_signatures);
     let rounds = times.clamp(1, 5);
     for _ in 0..rounds {
@@ -52,12 +53,14 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:array-callback", resolve_array_callback_parameters);
     timed(scene, "infer:param-sync", sync_parameter_refs);
     timed(scene, "infer:class", infer_classes);
-    timed(scene, "infer:condition-expr", resolve_condition_exprs);
+    timed(scene, "infer:cast-expr", resolve_cast_exprs);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
     timed(scene, "infer:accessor-refs", resolve_accessor_refs);
     timed(scene, "infer:dynamic-import-members", resolve_dynamic_import_members);
     timed(scene, "infer:static-invokes", resolve_static_invokes);
+    timed(scene, "infer:cast-expr", resolve_cast_exprs);
+    timed(scene, "infer:condition-expr", resolve_condition_exprs);
     timed(scene, "infer:type-aliases", resolve_type_aliases);
     timed(scene, "infer:alias-type-defines", resolve_alias_type_defines);
     timed(scene, "infer:struct-ctor-params", finalize_struct_constructor_params);
@@ -718,6 +721,33 @@ fn propagate_local_types(scene: &mut Scene) {
     }
 }
 
+fn sdk_global_function(scene: &Scene, name: &str) -> Option<(i32, u32)> {
+    let ids = scene.method_ids_by_name(name)?;
+    for id in ids {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(*id as usize) else {
+            continue;
+        };
+        let class_sig_id = signature.declaring_class_sig_id;
+        if class_sig_id < 0 {
+            continue;
+        }
+        let Some(class) = scene.registry.class_sig_canonicalizer.get_ref(class_sig_id as usize) else {
+            continue;
+        };
+        if class.class_name != crate::common::consts::DEFAULT_ARK_CLASS_NAME {
+            continue;
+        }
+        let Some(file) = scene.registry.file_sig_canonicalizer.get_model(class.declaring_file_sig_id.max(0) as usize) else {
+            continue;
+        };
+        if file.project_file || file.get_project_name(&scene.registry) != crate::sdk::BUILT_IN_NAME {
+            continue;
+        }
+        return Some((class_sig_id, *id));
+    }
+    None
+}
+
 fn resolve_static_invokes(scene: &mut Scene) {
     let mut candidates: Vec<(usize, String)> = Vec::new();
     for (index, value) in scene.ir_arena.values.iter().enumerate() {
@@ -775,7 +805,11 @@ fn resolve_static_invokes(scene: &mut Scene) {
     }
 
     for (index, name) in candidates {
-        let Some((class_id, method_id)) = combined.get(&name).copied() else {
+        let resolved = match combined.get(&name).copied() {
+            Some(found) => Some(found),
+            None => sdk_global_function(scene, &name),
+        };
+        let Some((class_id, method_id)) = resolved else {
             continue;
         };
         let direct_signature = scene
@@ -907,6 +941,52 @@ fn union_is_class_null_undefined(reg: &Registry, type_id: u32) -> bool {
         }
     }
     classes == 1
+}
+
+fn resolve_cast_exprs(scene: &mut Scene) {
+    let unknown = scene.registry.unknown_type_id();
+    let mut updates: Vec<(usize, u32)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::CastExpr { op, type_id } = value else {
+            continue;
+        };
+        if !is_unclear(*type_id) && *type_id != unknown {
+            continue;
+        }
+        let op_type = value_type_id_with_reg(&scene.ir_arena, &scene.registry, *op);
+        if is_unclear(op_type) || op_type == unknown {
+            continue;
+        }
+        updates.push((index, op_type));
+    }
+    if updates.is_empty() {
+        return;
+    }
+    let mut receivers: std::collections::HashMap<usize, Vec<usize>> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = stmt.kind else {
+            continue;
+        };
+        if let ValueData::Local(local) = scene.ir_arena.value(left) {
+            if is_unclear(local.type_id) {
+                receivers.entry(right as usize).or_default().push(left as usize);
+            }
+        }
+    }
+    for (index, type_id) in updates {
+        if let ValueData::CastExpr { type_id: slot, .. } = &mut scene.ir_arena.values[index] {
+            *slot = type_id;
+        }
+        if let Some(locals) = receivers.get(&index) {
+            for &local_index in locals {
+                if let ValueData::Local(local) = &mut scene.ir_arena.values[local_index] {
+                    if is_unclear(local.type_id) {
+                        local.type_id = type_id;
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn resolve_condition_exprs(scene: &mut Scene) {
@@ -2157,23 +2237,95 @@ fn field_type(reg: &Registry, field: &FieldRefData) -> u32 {
     0
 }
 
+fn field_lookup_in_class(scene: &mut Scene, class: &ArkClass, name: &str) -> Option<(i32, u32)> {
+    if let Some(resolved) = class.get_field_with_name(&mut scene.registry, name) {
+        return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+    }
+    let mut super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, class);
+    while let Some(parent) = super_class {
+        if let Some(resolved) = parent.get_field_with_name(&mut scene.registry, name) {
+            return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+        }
+        super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &parent);
+    }
+    None
+}
+
+fn field_candidate_score(type_id: u32, any_type_id: u32) -> u8 {
+    if is_unclear(type_id) {
+        2
+    } else if type_id == any_type_id {
+        1
+    } else {
+        0
+    }
+}
+
+fn instantiate_field_type(scene: &mut Scene, member_type: u32, field_sig_id: i32, field_type: u32) -> u32 {
+    let Some(TypeData::Class {
+        class_sig_id,
+        real_generic_type_ids: Some(args),
+        ..
+    }) = scene.registry.type_canonicalizer.get(member_type)
+    else {
+        return field_type;
+    };
+    let Some(field_sig) = scene.registry.field_sig_canonicalizer.get(field_sig_id.max(0) as usize) else {
+        return field_type;
+    };
+    if field_sig.declaring_class_sig_id != Some(class_sig_id) {
+        return field_type;
+    }
+    let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_sig_id.max(0) as usize).cloned() else {
+        return field_type;
+    };
+    let mut map = std::collections::HashMap::new();
+    for (index, generic_id) in class.generic_type_ids.clone().unwrap_or_default().iter().enumerate() {
+        let Some(TypeData::Generic { name, default_type_id, .. }) = scene.registry.type_canonicalizer.get(*generic_id) else {
+            continue;
+        };
+        let arg = args.get(index).copied().or(default_type_id).unwrap_or_else(|| scene.registry.unknown_type_id());
+        map.insert(name.clone(), arg);
+    }
+    if map.is_empty() { field_type } else { substitute_type(scene, &map, field_type) }
+}
+
 fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefData, dynamic: bool) -> Option<(i32, u32)> {
-    let (class, _) = resolve_class(scene, base_type)?;
     let name = if field.field_sig_id >= 0 {
         scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize)?.field_name.clone()
     } else {
         scene.registry.temp_field_sig_canonicalizer.get(field.temp_field_sig_id? as usize)?.field_name.clone()
     };
-    if let Some(resolved) = class.get_field_with_name(&mut scene.registry, &name) {
-        return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
-    }
-    let mut super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &class);
-    while let Some(parent) = super_class {
-        if let Some(resolved) = parent.get_field_with_name(&mut scene.registry, &name) {
-            return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+    let member_types: Vec<u32> = match scene.registry.type_canonicalizer.get(base_type) {
+        Some(TypeData::Union { type_ids, .. }) => type_ids,
+        _ => vec![base_type],
+    };
+    let any_type_id = scene.registry.any_type_id();
+    let mut best: Option<(u8, i32, u32)> = None;
+    let mut primary_class: Option<ArkClass> = None;
+    for member in member_types {
+        let Some((class, _)) = resolve_class(scene, member) else {
+            continue;
+        };
+        if primary_class.is_none() {
+            primary_class = Some(class.clone());
         }
-        super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &parent);
+        let Some((field_sig_id, raw_type)) = field_lookup_in_class(scene, &class, &name) else {
+            continue;
+        };
+        let type_id = instantiate_field_type(scene, member, field_sig_id, raw_type);
+        let score = field_candidate_score(type_id, any_type_id);
+        if best.as_ref().map(|(best_score, _, _)| score < *best_score).unwrap_or(true) {
+            best = Some((score, field_sig_id, type_id));
+            if score == 0 {
+                break;
+            }
+        }
     }
+    if let Some((_, field_sig_id, type_id)) = best {
+        return Some((field_sig_id, type_id));
+    }
+    let class = primary_class?;
     let class_name = class.get_name(&scene.registry);
     if dynamic && class_name.starts_with(crate::common::consts::ANONYMOUS_CLASS_PREFIX)
         || (dynamic && (class.get_category() == crate::model::ark_class::class_category::OBJECT || class.get_category() == crate::model::ark_class::class_category::TYPE_LITERAL))
@@ -2197,7 +2349,6 @@ fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefDat
             .map(|file| !file.is_project_file())
             .unwrap_or(false);
         if is_sdk {
-            let class_name = class.get_name(&scene.registry);
             let candidate_ids: Vec<i32> = scene
                 .class_ids_by_name(&class_name)
                 .cloned()
@@ -2240,7 +2391,167 @@ fn resolve_builtin_constructor_method(scene: &mut Scene, class_name: &str, metho
     Some((signature_id, return_type))
 }
 
+fn class_generic_names(scene: &Scene, class_sig_id: i32) -> Vec<String> {
+    if class_sig_id < 0 {
+        return Vec::new();
+    }
+    let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_sig_id as usize) else {
+        return Vec::new();
+    };
+    class
+        .generic_type_ids
+        .as_ref()
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|id| match scene.registry.type_canonicalizer.get(*id) {
+                    Some(TypeData::Generic { name, .. }) => Some(name.clone()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn receiver_generic_args(scene: &mut Scene, base_type: u32) -> Vec<u32> {
+    match scene.registry.type_canonicalizer.get(base_type) {
+        Some(TypeData::Array { base_type_id, dimension, .. }) => {
+            let element = if dimension > 1 {
+                scene.registry.array_type_id(base_type_id, dimension - 1, None)
+            } else {
+                base_type_id
+            };
+            vec![element]
+        }
+        Some(TypeData::Class {
+            real_generic_type_ids: Some(args), ..
+        }) => args,
+        _ => Vec::new(),
+    }
+}
+
+fn substitute_type(scene: &mut Scene, map: &std::collections::HashMap<String, u32>, type_id: u32) -> u32 {
+    match scene.registry.type_canonicalizer.get(type_id) {
+        Some(TypeData::Generic { name, .. }) => map.get(&name).copied().unwrap_or(type_id),
+        Some(TypeData::Array {
+            base_type_id,
+            dimension,
+            readonly_flag,
+        }) => {
+            let base = substitute_type(scene, map, base_type_id);
+            if base == base_type_id {
+                type_id
+            } else {
+                scene.registry.array_type_id(base, dimension, readonly_flag)
+            }
+        }
+        Some(TypeData::Union { type_ids, curr_type_id }) => {
+            let substituted: Vec<u32> = type_ids.iter().map(|id| substitute_type(scene, map, *id)).collect();
+            if substituted == type_ids {
+                type_id
+            } else {
+                scene.registry.union_type_id(&substituted, curr_type_id)
+            }
+        }
+        Some(TypeData::Intersection { type_ids }) => {
+            let substituted: Vec<u32> = type_ids.iter().map(|id| substitute_type(scene, map, *id)).collect();
+            if substituted == type_ids { type_id } else { scene.registry.intersection_type_id(&substituted) }
+        }
+        Some(TypeData::Class {
+            class_sig_id,
+            temp_sig_id,
+            real_generic_type_ids: Some(args),
+            ..
+        }) => {
+            let substituted: Vec<u32> = args.iter().map(|id| substitute_type(scene, map, *id)).collect();
+            if substituted == args {
+                return type_id;
+            }
+            if class_sig_id > 0 {
+                if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class_sig_id as usize) {
+                    return scene.registry.class_type_id(&signature, Some(substituted));
+                }
+            }
+            if let Some(temp) = temp_sig_id {
+                if let Some(signature) = scene.registry.temp_class_sig_canonicalizer.get(temp as usize) {
+                    return scene.registry.class_type_id(&signature, Some(substituted));
+                }
+            }
+            type_id
+        }
+        Some(TypeData::UnclearReference {
+            name,
+            real_generic_type_ids: Some(args),
+        }) => {
+            let substituted: Vec<u32> = args.iter().map(|id| substitute_type(scene, map, *id)).collect();
+            if substituted == args {
+                return type_id;
+            }
+            if let Some(class) = find_class_by_name(scene, &name) {
+                if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+                    return scene.registry.class_type_id(&signature, Some(substituted));
+                }
+            }
+            if let Some(alias_id) = scene.type_alias_id(&name) {
+                if let Some(TypeData::AliasType { original_type_id, .. }) = scene.registry.type_canonicalizer.get(alias_id) {
+                    return substitute_type(scene, map, original_type_id);
+                }
+            }
+            scene.registry.unclear_reference_type_id(&name, Some(substituted))
+        }
+        Some(TypeData::AliasType { original_type_id, .. }) => {
+            let substituted = substitute_type(scene, map, original_type_id);
+            if substituted == original_type_id { type_id } else { substituted }
+        }
+        _ => type_id,
+    }
+}
+
+fn specialize_return_type(scene: &mut Scene, base_type: u32, method_sig_id: i32, return_type: u32) -> u32 {
+    if method_sig_id < 0 {
+        return return_type;
+    }
+    let Some(signature) = scene.registry.method_sig_canonicalizer.get(method_sig_id as usize) else {
+        return return_type;
+    };
+    let names = class_generic_names(scene, signature.declaring_class_sig_id);
+    if names.is_empty() {
+        return return_type;
+    }
+    let Some(class) = scene.registry.class_sig_canonicalizer.get_model(signature.declaring_class_sig_id.max(0) as usize).cloned() else {
+        return return_type;
+    };
+    let args = receiver_generic_args(scene, base_type);
+    if args.is_empty() {
+        return return_type;
+    }
+    let mut map = std::collections::HashMap::new();
+    for (index, name) in names.iter().enumerate() {
+        let arg = args.get(index).copied().unwrap_or_else(|| {
+            let default = class
+                .generic_type_ids
+                .as_ref()
+                .and_then(|ids| ids.get(index).copied())
+                .and_then(|id| match scene.registry.type_canonicalizer.get(id) {
+                    Some(TypeData::Generic { default_type_id, .. }) => default_type_id,
+                    _ => None,
+                });
+            default.unwrap_or_else(|| scene.registry.unknown_type_id())
+        });
+        map.insert(name.clone(), arg);
+    }
+    substitute_type(scene, &map, return_type)
+}
+
 fn resolve_invoke(scene: &mut Scene, base_type: Option<u32>, invoke: &InvokeExprData) -> Option<(i32, u32)> {
+    let (sig_id, return_type) = resolve_invoke_raw(scene, base_type, invoke)?;
+    let specialized = match base_type.filter(|type_id| !is_unclear(*type_id)) {
+        Some(base) => specialize_return_type(scene, base, sig_id, return_type),
+        None => return_type,
+    };
+    Some((sig_id, specialized))
+}
+
+fn resolve_invoke_raw(scene: &mut Scene, base_type: Option<u32>, invoke: &InvokeExprData) -> Option<(i32, u32)> {
     let signature = if invoke.method_sig_id >= 0 {
         scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id as usize)
     } else if let Some(temp_id) = invoke.temp_method_sig_id {
@@ -2283,6 +2594,20 @@ fn resolve_invoke(scene: &mut Scene, base_type: Option<u32>, invoke: &InvokeExpr
                     let (sig_id, _) = scene.registry.route_method_signature(&formal);
                     return Some((sig_id, method_return_type));
                 }
+            }
+            let mut parent = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &class);
+            while let Some(current) = parent {
+                if let Some(method) = current.get_method_with_name(&scene.registry, &name) {
+                    if let Some(signature) = method.get_signature(&scene.registry).cloned() {
+                        let return_type = signature.method_sub_signature.return_type_id;
+                        let mut formal = signature;
+                        formal.declaring_class_sig_id = current.get_class_sig_id();
+                        formal.declaring_class_temp_sig_id = None;
+                        let (sig_id, _) = scene.registry.route_method_signature(&formal);
+                        return Some((sig_id, return_type));
+                    }
+                }
+                parent = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &current);
             }
             if let Some((sig_id, return_type)) = find_method_signature(scene, &class.get_name(&scene.registry), &name) {
                 return Some((sig_id, return_type));
