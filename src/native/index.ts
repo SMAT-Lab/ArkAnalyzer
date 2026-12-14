@@ -19,6 +19,7 @@ import { ArkNativeError } from './errors';
 import { loadNativeAddon } from './loader';
 import { nativeCoreEnabled } from './protocol';
 
+export { decodeArkb, ArkbDecodeError } from './arkb';
 export { NativeSceneFacade } from './convert';
 export type { CallGraphSnapshot, ClassSnapshot, FileSnapshot, MethodSnapshot, PtaSnapshot } from './convert';
 export { ArkNativeError } from './errors';
