@@ -849,3 +849,19 @@ for _ in 0..3 {
 结果：`save` 32/29、`viewtree` 164/122、`inferType` 92/88、`exports` 22/17、`pta` 135/131 —— **与基线完全相同**，
 `numberRegexp`/`lettersRegexp` 的 `.test` 仍打印 `%unk`。说明默认类静态字段的 RHS 类型在收敛轮里仍是 0
 （字段签名未被写回），因此后两步根本没被触发。下次应先加读取端断言（字段类型非 0）再谈签名重写。
+
+### 新发现：同名 local 存在两个 ValueId
+
+用探针对 `save/namespaces.ts` 的 `numberRegexp` 检查：
+
+| 位置 | ValueId | type |
+|---|---|---|
+| 赋值语句左侧 | 968 | 临时类 `RegExp`（1073742290） |
+| `instanceinvoke` 的 base | 968? 否 —— 另一个 id | **0 / unknown** |
+
+即同一个名字在 IR 里出现两个 `Local`：赋值目标带类型，`invoke` 读取的副本仍是 0。
+本轮尝试「按名字在同一个 method/cfg 内同步 local 类型」，`save`/`viewtree`/`inferType`/`pta` 仍全部停在
+基线（32/29、164/122、92/88、135/131），说明副本不在同一个 cfg 内（或同步发生在类型写回之前）。
+
+下一步应先修**读取副本的创建处**（让读引用共用同一个 local id），而不是在推断尾部做名字同步；
+这样 `RegExp.test`/`Array.length` 一类问题会连同 `unclear_reference_name`、正式签名重写一起被触发。
