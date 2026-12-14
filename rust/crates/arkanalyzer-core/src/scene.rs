@@ -537,8 +537,9 @@ impl Scene {
                 let is_static = nested.is_static();
                 let index = if is_static { &mut cls.static_method_name_index } else { &mut cls.method_name_index };
                 if let Some(ids) = index.get_mut(&name) {
-                    if !ids.contains(&new_id) {
-                        *ids = vec![new_id];
+                    let typed = crate::base::ids::MethodId::new(new_id);
+                    if !ids.contains(&typed) {
+                        *ids = vec![typed];
                     }
                 }
                 self.registry.register_class(class_id, cls);

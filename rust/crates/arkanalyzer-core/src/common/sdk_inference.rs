@@ -64,7 +64,7 @@ fn collect_method_ids(reg: &Registry, class_id: u32) -> Vec<u32> {
         Some(c) => c,
         None => return Vec::new(),
     };
-    let mut ids: indexmap::IndexSet<u32> = indexmap::IndexSet::new();
+    let mut ids: indexmap::IndexSet<crate::base::ids::MethodId> = indexmap::IndexSet::new();
     for entry in cls.method_name_index.values() {
         for &id in entry {
             ids.insert(id);
@@ -76,9 +76,9 @@ fn collect_method_ids(reg: &Registry, class_id: u32) -> Vec<u32> {
         }
     }
     for id in [cls.default_method_sig_id, cls.instance_init_method_sig_id, cls.static_init_method_sig_id].into_iter().flatten() {
-        ids.insert(id);
+        ids.insert(crate::base::ids::MethodId::new(id));
     }
-    ids.into_iter().collect()
+    ids.into_iter().map(|id| id.get()).collect()
 }
 
 fn collect_signature_ids(reg: &Registry, method_id: u32) -> Vec<u32> {

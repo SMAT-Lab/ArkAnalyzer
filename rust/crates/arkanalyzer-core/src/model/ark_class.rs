@@ -40,8 +40,8 @@ pub struct ArkClass {
     pub heritage_classes: IndexMap<String, Option<HeritageClassWithInfo>>,
     pub generic_type_ids: Option<Vec<u32>>,
     pub real_type_ids: Option<Vec<u32>>,
-    pub method_name_index: IndexMap<String, Vec<u32>>,
-    pub static_method_name_index: IndexMap<String, Vec<u32>>,
+    pub method_name_index: IndexMap<String, Vec<crate::base::ids::MethodId>>,
+    pub static_method_name_index: IndexMap<String, Vec<crate::base::ids::MethodId>>,
     pub extended_class_sig_ids: Vec<u32>,
     pub top_field_sig_ids: Vec<u32>,
     pub top_static_field_sig_ids: Vec<u32>,
@@ -234,10 +234,11 @@ impl ArkClass {
             }
         }
         let name = method.get_name(reg);
+        let method_id = crate::base::ids::MethodId::new(id);
         if method.is_static() {
-            self.static_method_name_index.insert(name, vec![id]);
+            self.static_method_name_index.insert(name, vec![method_id]);
         } else {
-            self.method_name_index.insert(name, vec![id]);
+            self.method_name_index.insert(name, vec![method_id]);
         }
     }
 
@@ -250,7 +251,7 @@ impl ArkClass {
         let index = if method.is_static() { &mut self.static_method_name_index } else { &mut self.method_name_index };
         let mut removed = false;
         if let Some(ids) = index.get_mut(&name) {
-            if let Some(position) = ids.iter().position(|candidate| *candidate == id) {
+            if let Some(position) = ids.iter().position(|candidate| candidate.get() == id) {
                 ids.remove(position);
                 removed = true;
                 if ids.is_empty() {
@@ -296,7 +297,7 @@ impl ArkClass {
     pub fn get_method_with_name(&self, reg: &Registry, name: &str) -> Option<ArkMethod> {
         let ids = self.method_name_index.get(name)?;
         for &id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 return Some(m.clone());
             }
         }
@@ -306,7 +307,7 @@ impl ArkClass {
     pub fn get_static_method_with_name(&self, reg: &Registry, name: &str) -> Option<ArkMethod> {
         let ids = self.static_method_name_index.get(name)?;
         for &id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 return Some(m.clone());
             }
         }
@@ -370,7 +371,7 @@ impl ArkClass {
     }
 
     pub fn get_methods(&self, reg: &Registry, generated: bool) -> Vec<ArkMethod> {
-        let mut ids: indexmap::IndexSet<u32> = indexmap::IndexSet::new();
+        let mut ids: indexmap::IndexSet<crate::base::ids::MethodId> = indexmap::IndexSet::new();
         for entry in self.method_name_index.values() {
             for &id in entry {
                 ids.insert(id);
@@ -383,7 +384,7 @@ impl ArkClass {
         }
         let mut result = Vec::new();
         for id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 if generated || !m.is_generated() {
                     result.push(m.clone());
                 }

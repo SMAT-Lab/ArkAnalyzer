@@ -787,7 +787,7 @@ fn resolve_static_invokes(scene: &mut Scene) {
             let Some(&first) = ids.first() else {
                 continue;
             };
-            direct.entry(name.clone()).or_insert(first);
+            direct.entry(name.clone()).or_insert(first.get());
             if let Some(rest) = name.strip_prefix('%').and_then(|value| value.split_once('$')).map(|(_, rest)| rest) {
                 if rest.is_empty() {
                     continue;
@@ -795,7 +795,7 @@ fn resolve_static_invokes(scene: &mut Scene) {
                 let target_name = &name[1..name.len() - rest.len() - 1];
                 let target_exists = class.method_name_index.contains_key(rest) || class.static_method_name_index.contains_key(rest);
                 if target_exists {
-                    nested.entry(target_name.to_string()).or_insert(first);
+                    nested.entry(target_name.to_string()).or_insert(first.get());
                 }
             }
         }

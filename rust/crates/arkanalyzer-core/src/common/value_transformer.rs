@@ -1695,7 +1695,7 @@ impl ValueTransformer {
                     let candidate = reg
                         .class_sig_canonicalizer
                         .get_model(base_class_sig_id as usize)
-                        .and_then(|cls| cls.method_name_index.get(&method_name).and_then(|ids| if ids.len() == 1 { Some(ids[0]) } else { None }));
+                        .and_then(|cls| cls.method_name_index.get(&method_name).and_then(|ids| if ids.len() == 1 { Some(ids[0].get()) } else { None }));
                     if let Some(id) = candidate {
                         if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
                             if m.get_declare_sig_ids().is_none() && m.implement_sig_id.is_some() {

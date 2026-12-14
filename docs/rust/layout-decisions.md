@@ -72,7 +72,7 @@
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | M1.7-a | ✅ `base/ids.rs` 已落地（`TypeId/StmtId/ValueId/BlockId/MethodId/FileId/ClassId/FieldId/NamespaceId` + `From/Into`，`TypeId` 提供 `is_formal/is_temp/is_unclear`）；`Scene::get_type` 接受 `u32` 与 `TypeId` 两种形式 | 3 个单测通过；全量 797 通过 |
-| M1.7-b | 🟡 已落地四片：①`Cfg` 的 `TryRegion`/`SwitchRegion`（`BlockId`/`ValueId`）；②`Registry` 三张缓存表与 `Scene::type_alias_id`；③`Cfg.stmt_to_block`（`StmtId→BlockId`）；④`Cfg.block_remap`（`BlockId→BlockId`）与 `for_of_spliced`（`BlockId→usize`）；转换集中在容器边界，热路径仍用 `u32` 索引；剩余 `IrArena` 的 `starting_*`/`entry_block` 与 name→id 索引值类型 | 807 测试通过、`scene`/`cfg`/`typeInference` parity 不变 |
+| M1.7-b | 🟡 已落地五片：①Cfg try/switch 区域；②Registry 缓存与别名索引；③`Cfg.stmt_to_block`；④`Cfg.block_remap`/`for_of_spliced`；⑤`ArkClass.method_name_index`/`static_method_name_index`（`Vec<MethodId>`），消费者（推断、SDK 推断、同步、编辑）在边界转换；剩余 `Scene` 级 name→id 索引与 `Cfg.starting_*` | 815 测试通过、`scene`/`typeInference` parity 不变 |
 | M1.7-c | 公共 API 切换（M5 冻结之后） | API 基线 + 迁移指南更新 |
 
 每阶段都必须复跑 `cargo xtask check-all` 与 `cargo xtask parity`；IR 输出不得变化。
