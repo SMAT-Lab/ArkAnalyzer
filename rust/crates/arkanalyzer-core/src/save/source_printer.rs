@@ -476,22 +476,22 @@ impl<'a> BodyEmitter<'a> {
 
     fn emit_stmts(&mut self, block: u32, depth: usize) -> Option<String> {
         use crate::base::ir::StmtKind;
-        let mut condition: Option<String> = None;
+        let mut condition_expr: Option<u32> = None;
         let mut stmts: Vec<u32> = self.cfg.blocks[block as usize].stmts.clone();
         let last_is_if = stmts.last().map(|&id| matches!(self.scene.ir_arena.stmt(id).kind, StmtKind::If { .. })).unwrap_or(false);
         if last_is_if {
             let id = stmts.pop().expect("if statement");
-            if let StmtKind::If { condition_expr } = self.scene.ir_arena.stmt(id).kind {
-                let rendered = render_value_source(self.scene, condition_expr, &self.temps);
-                if !rendered.is_empty() {
-                    condition = Some(rendered);
-                }
+            if let StmtKind::If { condition_expr: expr } = self.scene.ir_arena.stmt(id).kind {
+                condition_expr = Some(expr);
             }
         }
         for stmt_id in stmts {
             self.emit_stmt(stmt_id, depth);
         }
-        condition
+        condition_expr.and_then(|expr| {
+            let rendered = render_value_source(self.scene, expr, &self.temps);
+            if rendered.is_empty() { None } else { Some(rendered) }
+        })
     }
 
     fn emit_stmt(&mut self, stmt_id: u32, depth: usize) {
@@ -561,6 +561,23 @@ impl<'a> BodyEmitter<'a> {
                     _ => (successors[0], successors[1]),
                 };
                 let merge = self.find_merge(next_t, next_f, stop);
+                if next_t != next_f {
+                    let loops_through_true = self.reaches(next_t, current, stop);
+                    let loops_through_false = self.reaches(next_f, current, stop);
+                    if loops_through_true != loops_through_false {
+                        let (body, exit, negate) = if loops_through_true { (next_t, next_f, false) } else { (next_f, next_t, true) };
+                        if !self.visited.contains(&body) {
+                            let mut loop_stop = stop.clone();
+                            loop_stop.insert(current);
+                            let condition = if negate { format!("!({condition})") } else { condition };
+                            self.push(depth, format!("while ({condition}) {{"));
+                            self.emit_region(body, &loop_stop, depth + 1);
+                            self.push(depth, "}".to_string());
+                            current = exit;
+                            continue;
+                        }
+                    }
+                }
                 let mut branch_stop = stop.clone();
                 if let Some(merge) = merge {
                     branch_stop.insert(merge);
@@ -608,6 +625,23 @@ impl<'a> BodyEmitter<'a> {
             }
         }
         None
+    }
+
+    fn reaches(&self, from: u32, target: u32, stop: &std::collections::HashSet<u32>) -> bool {
+        let mut stack = vec![from];
+        let mut seen: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        while let Some(block) = stack.pop() {
+            if block == target {
+                return true;
+            }
+            if !seen.insert(block) || stop.contains(&block) {
+                continue;
+            }
+            for successor in self.cfg.blocks[block as usize].successor_blocks.iter().copied() {
+                stack.push(successor);
+            }
+        }
+        false
     }
 
     fn reachable(&self, entry: u32, stop: &std::collections::HashSet<u32>) -> std::collections::HashSet<u32> {

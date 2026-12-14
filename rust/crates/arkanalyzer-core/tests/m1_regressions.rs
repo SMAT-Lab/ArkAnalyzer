@@ -202,3 +202,20 @@ fn source_printer_reconstructs_branches() {
     let if_count = source.matches("if (").count();
     assert!(if_count >= 2, "each branch must render once: {source}");
 }
+
+#[test]
+fn source_printer_reconstructs_loops() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "loops.ts").expect("loops.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("sumTo(limit: number): number {"), "{source}");
+    assert!(source.contains("while ("), "{source}");
+    assert!(source.contains("total = total + i;"), "{source}");
+    assert!(source.contains("i = i + 1;"), "{source}");
+    assert!(source.contains("return total;"), "{source}");
+    assert!(source.contains("return count;"), "{source}");
+    let while_count = source.matches("while (").count();
+    assert!(while_count >= 2, "each loop must render once: {source}");
+}
