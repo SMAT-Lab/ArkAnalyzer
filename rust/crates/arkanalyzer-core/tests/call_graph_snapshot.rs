@@ -1,6 +1,7 @@
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::graph::call_graph::build_call_graph;
-use arkanalyzer_core::save::snapshot::dump_call_graph_snapshot;
+use arkanalyzer_core::save::binary;
+use arkanalyzer_core::save::snapshot::{dump_call_graph_snapshot, dump_call_graph_snapshot_binary};
 use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
@@ -22,6 +23,9 @@ fn call_graph_snapshot_is_columnar_and_consistent() {
     let graph = build_call_graph(&scene);
     let raw = dump_call_graph_snapshot(&scene, &graph, false);
     let value: Value = serde_json::from_str(&raw).expect("valid json");
+    let binary_snapshot = dump_call_graph_snapshot_binary(&scene, &graph, false);
+    assert_eq!(&binary_snapshot[..4], b"ARKB");
+    assert_eq!(binary::decode(&binary_snapshot).expect("decodable"), value);
     let nodes = value["nodes"]["id"].as_array().expect("node ids");
     let signatures = value["nodes"]["signature"].as_array().expect("signatures");
     let names = value["nodes"]["name"].as_array().expect("names");

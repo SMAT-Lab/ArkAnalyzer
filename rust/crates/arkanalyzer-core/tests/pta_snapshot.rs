@@ -2,7 +2,8 @@ use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::graph::call_graph::build_call_graph;
 use arkanalyzer_core::graph::pta::config::PointerAnalysisConfig;
 use arkanalyzer_core::graph::pta::glue::pointer_analysis_for_method;
-use arkanalyzer_core::save::snapshot::dump_pta_snapshot;
+use arkanalyzer_core::save::binary;
+use arkanalyzer_core::save::snapshot::{dump_pta_snapshot, dump_pta_snapshot_binary};
 use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
@@ -36,6 +37,9 @@ fn pta_snapshot_is_columnar_and_csr_consistent() {
     let outcome = pointer_analysis_for_method(&scene, &build_call_graph(&scene), signature, &config).expect("analysis");
     let raw = dump_pta_snapshot(&scene, &outcome.analysis, false);
     let value: Value = serde_json::from_str(&raw).expect("valid json");
+    let binary_snapshot = dump_pta_snapshot_binary(&scene, &outcome.analysis, false);
+    assert_eq!(&binary_snapshot[..4], b"ARKB");
+    assert_eq!(binary::decode(&binary_snapshot).expect("decodable"), value);
 
     let method_ids = value["methods"]["id"].as_array().expect("method ids");
     let method_names = value["methods"]["name"].as_array().expect("method names");

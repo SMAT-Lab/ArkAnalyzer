@@ -244,7 +244,7 @@ fn call_graph_node_details(scene: &Scene, sig_id: i32) -> (String, String, Strin
 ///
 /// Consumers can join `nodes.id` with `edges.caller`/`edges.callee` without
 /// re-walking the model; counts are precomputed for quick sanity checks.
-pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: bool) -> String {
+pub fn call_graph_snapshot_value(scene: &Scene, graph: &CallGraph, include_sdk: bool) -> Value {
     let mut node_columns: [Vec<Value>; 8] = Default::default();
     let mut included: std::collections::HashSet<i32> = std::collections::HashSet::new();
     for node in graph.get_nodes().values() {
@@ -299,7 +299,16 @@ pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: b
             "project_nodes": project_nodes,
         },
     });
-    json_value.to_string()
+    json_value
+}
+
+/// Serialises a call graph snapshot with the self-describing binary encoding.
+pub fn dump_call_graph_snapshot_binary(scene: &Scene, graph: &CallGraph, include_sdk: bool) -> Vec<u8> {
+    crate::save::binary::encode(&call_graph_snapshot_value(scene, graph, include_sdk))
+}
+
+pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: bool) -> String {
+    call_graph_snapshot_value(scene, graph, include_sdk).to_string()
 }
 
 /// Serialises pointer-analysis results as columnar arrays.
@@ -307,7 +316,7 @@ pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: b
 /// `methods` lists every method that owns at least one non-empty points-to
 /// set, `locals` indexes those sets, and `points_to` stores the sets in CSR
 /// form (`offsets[i]..offsets[i + 1]` slices of `nodes`).
-pub fn dump_pta_snapshot(scene: &Scene, analysis: &PointerAnalysis, include_sdk: bool) -> String {
+pub fn pta_snapshot_value(scene: &Scene, analysis: &PointerAnalysis, include_sdk: bool) -> Value {
     let reg = &scene.registry;
     let pag = analysis.pag();
     let mut nodes_by_value: std::collections::HashMap<u32, Vec<usize>> = std::collections::HashMap::new();
@@ -398,5 +407,14 @@ pub fn dump_pta_snapshot(scene: &Scene, analysis: &PointerAnalysis, include_sdk:
             "iterations": analysis.stat().iter_times,
         },
     });
-    json_value.to_string()
+    json_value
+}
+
+/// Serialises a pointer-analysis snapshot with the self-describing binary encoding.
+pub fn dump_pta_snapshot_binary(scene: &Scene, analysis: &PointerAnalysis, include_sdk: bool) -> Vec<u8> {
+    crate::save::binary::encode(&pta_snapshot_value(scene, analysis, include_sdk))
+}
+
+pub fn dump_pta_snapshot(scene: &Scene, analysis: &PointerAnalysis, include_sdk: bool) -> String {
+    pta_snapshot_value(scene, analysis, include_sdk).to_string()
 }

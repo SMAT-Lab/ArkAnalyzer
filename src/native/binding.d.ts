@@ -300,6 +300,7 @@ export interface NativeScene {
     buildCallGraph(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
     buildCallGraphDot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
     getCallGraphSnapshot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null, includeSdk?: boolean | null): string;
+    getCallGraphSnapshotBinary(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null, includeSdk?: boolean | null): Uint8Array;
     pointerAnalysis(
         methodId?: number | null,
         k?: number | null,
@@ -308,6 +309,7 @@ export interface NativeScene {
         outputDirectory?: string | null
     ): string;
     getPtaSnapshot(methodId?: number | null, k?: number | null, context?: string | null, includeSdk?: boolean | null): string;
+    getPtaSnapshotBinary(methodId?: number | null, k?: number | null, context?: string | null, includeSdk?: boolean | null): Uint8Array;
     setStatisticsEnabled(enabled: boolean): void;
     getStatisticsReport(): string | null;
     removeFile(fileId: number): boolean;

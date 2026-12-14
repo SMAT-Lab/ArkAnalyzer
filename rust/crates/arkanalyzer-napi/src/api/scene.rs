@@ -336,6 +336,21 @@ impl NativeScene {
         })
     }
 
+    #[napi(js_name = "getCallGraphSnapshotBinary")]
+    pub fn get_call_graph_snapshot_binary(
+        &self,
+        algorithm: Option<String>,
+        whole_project: Option<bool>,
+        entries: Option<Vec<u32>>,
+        include_sdk: Option<bool>,
+    ) -> napi::Result<napi::bindgen_prelude::Buffer> {
+        let include_sdk = include_sdk.unwrap_or(false);
+        with_scene_ref(&self.inner, |scene| {
+            let graph = build_graph(scene, algorithm, whole_project, entries)?;
+            Ok(napi::bindgen_prelude::Buffer::from(arkanalyzer::dump_call_graph_snapshot_binary(scene, &graph, include_sdk)))
+        })
+    }
+
     #[napi(js_name = "buildCallGraphDot")]
     pub fn build_call_graph_dot(&self, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| Ok(build_graph(scene, algorithm, whole_project, entries)?.dump_dot()))
@@ -439,6 +454,24 @@ impl NativeScene {
                     .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, "no pointer analysis entries".to_string()))?,
             };
             Ok(arkanalyzer::dump_pta_snapshot(scene, &analysis, include_sdk))
+        })
+    }
+
+    #[napi(js_name = "getPtaSnapshotBinary")]
+    pub fn get_pta_snapshot_binary(&self, method_id: Option<i32>, k: Option<u32>, context: Option<String>, include_sdk: Option<bool>) -> napi::Result<napi::bindgen_prelude::Buffer> {
+        let config = build_pta_config(k, context)?;
+        let include_sdk = include_sdk.unwrap_or(false);
+        with_scene_ref(&self.inner, |scene| {
+            let call_graph = arkanalyzer::build_call_graph(scene);
+            let analysis = match method_id {
+                Some(method_id) => pointer_analysis_for_method(scene, &call_graph, method_id, &config)
+                    .map(|outcome| outcome.analysis)
+                    .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, format!("pointer analysis failed for method {method_id}")))?,
+                None => pointer_analysis_for_whole_project(scene, &call_graph, &config)
+                    .map(|outcome| outcome.analysis)
+                    .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, "no pointer analysis entries".to_string()))?,
+            };
+            Ok(napi::bindgen_prelude::Buffer::from(arkanalyzer::dump_pta_snapshot_binary(scene, &analysis, include_sdk)))
         })
     }
 

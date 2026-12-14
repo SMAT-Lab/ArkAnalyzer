@@ -9,7 +9,8 @@
   返回 `dump_json()` 字符串（`{ entries, nodes, edges }`）；`buildCallGraphDot(...)` 返回 DOT；
   `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
-  `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
+  `counts`：nodes/edges/entries/sdk_nodes/project_nodes）；`getCallGraphSnapshotBinary(...)` 返回同一内容的
+  `ARKB` 二进制 buffer。
 - 运行开关：`ARKANALYZER_NATIVE_MODE=off|auto|on`（默认 `auto`）；未设置 mode 时兼容旧变量
   `ARKANALYZER_NATIVE=1`（等价 `on`）。`ARKANALYZER_LEGACY_TS=1` 强制回滚到纯 TS，
   且**优先于**所有 native 开关（两个入口 `protocol.nativeCoreEnabled` 与 `scene-proxy.nativeCoreEnabled` 行为一致）。
@@ -26,7 +27,8 @@
   适合增量消费与按文件缓存。
 - 指针分析（附加能力，不改变 ABI 版本）：`NativeScene.getPtaSnapshot(methodId?, k?, context?, includeSdk?)`
   返回列式 PTA 快照（`methods`、`locals`，以及 CSR 形式的 `points_to.offsets/nodes`；
-  `counts` 含 methods/locals/points_to/pag_nodes/pag_edges/iterations）。
+  `counts` 含 methods/locals/points_to/pag_nodes/pag_edges/iterations）；`getPtaSnapshotBinary(...)`
+  返回同一内容的 `ARKB` 二进制 buffer。
   `algorithm` 取 `cha` / `rta`，默认 `rta`；未知算法返回 `ARK_E_CONFIG`。
 - 输出与模块（附加能力，不改变 ABI 版本）：
   - `dumpFileToSource(id)` / `dumpProjectSource()`：源码回写文本。

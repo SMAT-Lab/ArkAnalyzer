@@ -117,6 +117,20 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(typeof report.nodes).toBe('number');
     });
 
+    it.skipIf(!available)('returns binary call graph and PTA snapshots with the documented header', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        facade.inferTypes(1);
+        const callGraphBytes = facade.callGraphSnapshotBinary('cha', true, [], false);
+        expect(callGraphBytes.length).toBeGreaterThan(8);
+        expect(Array.from(callGraphBytes.slice(0, 4))).toEqual([65, 82, 75, 66]);
+        expect(callGraphBytes[4]).toBe(1);
+        const ptaBytes = facade.ptaSnapshotBinary(null, { context: 'func' }, false);
+        expect(ptaBytes.length).toBeGreaterThan(8);
+        expect(Array.from(ptaBytes.slice(0, 4))).toEqual([65, 82, 75, 66]);
+        expect(ptaBytes[4]).toBe(1);
+    });
+
     it.skipIf(!available)('returns a binary scene snapshot with the documented header', () => {
         const facade = createNativeScene();
         facade.build(projectDir);

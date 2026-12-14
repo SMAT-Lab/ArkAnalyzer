@@ -251,6 +251,19 @@ export class NativeSceneFacade {
         return JSON.parse(callNative(() => this.scene.getCallGraphSnapshot(algorithm, wholeProject, entries, includeSdk))) as CallGraphSnapshot;
     }
 
+    public callGraphSnapshotBinary(
+        algorithm: 'cha' | 'rta' = 'rta',
+        wholeProject: boolean = true,
+        entries: number[] = [],
+        includeSdk: boolean = false
+    ): Uint8Array {
+        return callNative(() => this.scene.getCallGraphSnapshotBinary(algorithm, wholeProject, entries, includeSdk));
+    }
+
+    public ptaSnapshotBinary(methodId: number | null = null, options: PointerAnalysisOptions = {}, includeSdk: boolean = false): Uint8Array {
+        return callNative(() => this.scene.getPtaSnapshotBinary(methodId, options.k ?? null, options.context ?? null, includeSdk));
+    }
+
     public ptaSnapshot(methodId: number | null = null, options: PointerAnalysisOptions = {}, includeSdk: boolean = false): PtaSnapshot {
         const raw = callNative(() => this.scene.getPtaSnapshot(methodId, options.k ?? null, options.context ?? null, includeSdk));
         return JSON.parse(raw) as PtaSnapshot;
