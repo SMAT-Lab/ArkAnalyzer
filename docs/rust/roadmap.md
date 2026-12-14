@@ -278,7 +278,7 @@ Exit gate：
 | M1.4 Scene 查询 | ✅ A1–A6 已关闭：按签名/路径/名称查询、声明者反查、`get_type`、`ArkMethod::get_cfg`、四个模型的 `get_code`、构建后起始块缓存 |
 | M1.5 parser 诊断 | ✅ `ParseResult` + `ParseDiagnostic` + `parse_*_result` |
 | M1.6 文档与示例 | 🟡 已加 dump_dot/dump_json/infer_types；TS/Rust IR 对比脚本已加 |
-| M1.7 内存布局 | 🟡 P0 profiling 已落地；源码默认懒读（峰值 RSS −10~13%）；决策见 [layout-decisions.md](layout-decisions.md)；M1.7-b 已落地六片（Cfg 区域、Registry 缓存、stmt/block 映射、block_remap/for_of_spliced、ArkClass 方法索引、Scene 类/方法名索引） |
+| M1.7 内存布局 | 🟡 P0 profiling 已落地；源码默认懒读（峰值 RSS −10~13%）；决策见 [layout-decisions.md](layout-decisions.md)；M1.7-b ✅ 已完成（Cfg 区域、Registry 缓存、stmt/block 映射、block_remap/for_of_spliced、ArkClass 与 Scene 名索引、`Cfg.starting_*`/`entry_block`） |
 
 #### M1.1 公共 API 与错误模型
 

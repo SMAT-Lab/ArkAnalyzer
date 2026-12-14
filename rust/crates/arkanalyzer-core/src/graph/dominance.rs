@@ -10,7 +10,7 @@ pub struct DominanceFinder {
 impl DominanceFinder {
     pub fn new(cfg: &Cfg) -> Self {
         let mut dominators: HashMap<u32, HashSet<u32>> = HashMap::new();
-        let entry = cfg.entry_block;
+        let entry = cfg.entry_block.get();
         for block in 0..cfg.blocks.len() as u32 {
             let mut set: HashSet<u32> = HashSet::new();
             if block == entry {
@@ -126,7 +126,7 @@ impl DominanceTree {
             }
         }
         let mut preorder = Vec::new();
-        let mut stack = vec![cfg.entry_block];
+        let mut stack = vec![cfg.entry_block.get()];
         while let Some(block) = stack.pop() {
             preorder.push(block);
             if let Some(kids) = children.get(&block) {

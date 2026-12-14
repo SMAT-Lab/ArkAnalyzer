@@ -141,11 +141,11 @@ pub struct Cfg {
     pub blocks: Vec<BasicBlock>,
     pub block_order: Vec<BlockId>,
     pub stmt_to_block: HashMap<crate::base::ids::StmtId, crate::base::ids::BlockId>,
-    pub starting_stmt: Option<StmtId>,
-    pub starting_block: Option<BlockId>,
+    pub starting_stmt: Option<crate::base::ids::StmtId>,
+    pub starting_block: Option<crate::base::ids::BlockId>,
     pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
-    pub entry_block: u32,
+    pub entry_block: crate::base::ids::BlockId,
     pub block_remap: std::collections::HashMap<crate::base::ids::BlockId, crate::base::ids::BlockId>,
     pub for_of_spliced: std::collections::HashMap<crate::base::ids::BlockId, usize>,
     pub traps: Vec<crate::base::trap::Trap>,
@@ -209,10 +209,10 @@ impl Cfg {
     }
 
     pub fn get_starting_block(&self) -> Option<BlockId> {
-        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&crate::base::ids::StmtId::new(s)).map(|block| block.get())) {
+        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).map(|block| block.get())) {
             return Some(block);
         }
-        if let Some(block) = self.starting_block {
+        if let Some(block) = self.starting_block.map(|block| block.get()) {
             if !self.removed_blocks.contains(&block) {
                 return Some(block);
             }
@@ -220,8 +220,8 @@ impl Cfg {
         if self.blocks.is_empty() {
             return None;
         }
-        if !self.removed_blocks.contains(&self.entry_block) {
-            return Some(self.entry_block);
+        if !self.removed_blocks.contains(&self.entry_block.get()) {
+            return Some(self.entry_block.get());
         }
         self.block_order.iter().copied().find(|block| !self.removed_blocks.contains(block))
     }
@@ -229,7 +229,7 @@ impl Cfg {
     /// Caches the starting block before the build-phase statement index is released.
     pub fn cache_starting_block(&mut self) {
         if self.starting_block.is_none() {
-            self.starting_block = self.get_starting_block();
+            self.starting_block = self.get_starting_block().map(crate::base::ids::BlockId::new);
         }
     }
 
@@ -245,10 +245,10 @@ impl Cfg {
                 self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(id));
             }
         }
-        self.starting_block = self.get_starting_block();
+        self.starting_block = self.get_starting_block().map(crate::base::ids::BlockId::new);
     }
     pub fn set_starting_stmt(&mut self, stmt: StmtId) {
-        self.starting_stmt = Some(stmt);
+        self.starting_stmt = Some(crate::base::ids::StmtId::new(stmt));
     }
 
     pub fn update_stmt_to_block(&mut self, block: BlockId, changed: &[StmtId]) {

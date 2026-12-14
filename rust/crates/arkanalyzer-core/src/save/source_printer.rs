@@ -459,7 +459,7 @@ fn render_method_body(scene: &Scene, method: &ArkMethod) -> Vec<String> {
         last_block: None,
         lines: Vec::new(),
     };
-    let start = cfg.get_starting_block().unwrap_or(cfg.entry_block);
+    let start = cfg.get_starting_block().unwrap_or(cfg.entry_block.get());
     emitter.emit_region(start, &std::collections::HashSet::new(), 0);
     emitter.lines
 }

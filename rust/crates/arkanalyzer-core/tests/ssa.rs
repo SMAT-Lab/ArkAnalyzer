@@ -27,10 +27,10 @@ fn dominance_tree_is_rooted_at_the_entry_block() {
             let tree = DominanceTree::new(&finder, cfg);
             let preorder = tree.get_preorder();
             assert!(!preorder.is_empty());
-            assert_eq!(preorder[0], cfg.entry_block);
+            assert_eq!(preorder[0], cfg.entry_block.get());
             for &block in preorder.iter().skip(1) {
                 assert!(finder.get_idom(block).is_some(), "every non-entry block has an immediate dominator");
-                assert!(finder.is_dominated(block, cfg.entry_block));
+                assert!(finder.is_dominated(block, cfg.entry_block.get()));
             }
             checked += 1;
         }

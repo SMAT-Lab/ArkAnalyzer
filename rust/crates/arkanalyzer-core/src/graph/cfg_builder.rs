@@ -1145,7 +1145,7 @@ impl CfgBuilder {
         self.rebuild_if_blocks(&mut cfg, arena);
         self.rebuild_try_blocks(&mut cfg, arena, reg, &mut it, &try_cfg_blocks, &stable_to_cfg, ast);
         self.merge_loop_initial_blocks(&mut cfg, arena);
-        if let Some(head) = cfg.block(cfg.entry_block).get_head() {
+        if let Some(head) = cfg.block(cfg.entry_block.get()).get_head() {
             cfg.set_starting_stmt(head);
         }
         let empty_blocks: Vec<u32> = (1..cfg.blocks.len() as u32).filter(|&i| !cfg.removed_blocks.contains(&i) && cfg.block(i).stmts.is_empty()).collect();
@@ -1581,7 +1581,7 @@ impl CfgBuilder {
                 None => continue,
             };
             if let Some(try_block_cfg) = self.stmts[try_sb as usize].block.and_then(|b| stable_to_cfg.get(&b).copied()) {
-                if try_block_cfg != cfg.entry_block
+                if try_block_cfg != cfg.entry_block.get()
                     && !cfg.removed_blocks.contains(&try_block_cfg)
                     && cfg.block(try_block_cfg).stmts.len() == cfg.for_of_spliced.get(&crate::base::ids::BlockId::new(try_block_cfg)).copied().unwrap_or(0)
                     && cfg.block(try_block_cfg).successor_blocks.len() == 1
@@ -2332,8 +2332,8 @@ impl CfgBuilder {
         top_block.id = top_idx as i32;
         top_block.stmts = top_stmts.clone();
         cfg.add_block(top_block);
-        if cfg.entry_block == block_idx {
-            cfg.entry_block = top_idx;
+        if cfg.entry_block.get() == block_idx {
+            cfg.entry_block = crate::base::ids::BlockId::new(top_idx);
         }
         for &p in &orig_preds {
             let mut succs = cfg.block(p).successor_blocks.clone();
