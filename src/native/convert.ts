@@ -213,6 +213,10 @@ export class NativeSceneFacade {
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
     }
 
+    public moduleSnapshotBinary(moduleId: number, includeSdk: boolean = false): Uint8Array | null {
+        return callNative(() => this.scene.getModuleSnapshotBinary(moduleId, includeSdk));
+    }
+
     public moduleSnapshot(moduleId: number, includeSdk: boolean = false): SceneSnapshot | null {
         const raw = callNative(() => this.scene.getModuleSnapshot(moduleId, includeSdk));
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);

@@ -7,8 +7,8 @@ use crate::error::Result;
 
 pub use arkanalyzer_core::save::graph_printer::{dump_file_dep_graph_dot, dump_module_dep_graph_dot};
 pub use arkanalyzer_core::save::snapshot::{
-    dump_call_graph_snapshot, dump_call_graph_snapshot_binary, dump_class_snapshot, dump_class_snapshot_binary, dump_file_snapshot, dump_file_snapshot_binary, dump_module_snapshot, dump_pta_snapshot,
-    dump_pta_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary, dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary,
+    dump_call_graph_snapshot, dump_call_graph_snapshot_binary, dump_class_snapshot, dump_class_snapshot_binary, dump_file_snapshot, dump_file_snapshot_binary, dump_module_snapshot,
+    dump_module_snapshot_binary, dump_pta_snapshot, dump_pta_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary, dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary,
 };
 pub use arkanalyzer_core::save::source_printer::{dump_file_to_source, dump_project_source};
 pub use arkanalyzer_core::save::view_tree_printer::{dump_view_tree_to_dot, dump_view_tree_to_json};

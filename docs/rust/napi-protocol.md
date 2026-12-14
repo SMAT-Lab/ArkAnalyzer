@@ -28,6 +28,8 @@
   （解码结果与 `getClassSnapshot` 的 JSON 一致）。
 - 类列式快照：`NativeScene.getClassSnapshot(classId)` 返回该类一行的同一列式布局（文件收窄到该类的文件、
   方法与字段限定在该类），未知类返回 `null`；TS facade 为 `classSceneSnapshot`。
+- 模块二进制快照：`NativeScene.getModuleSnapshotBinary(moduleId, includeSdk?)` 返回模块快照的 `ARKB` v1
+  编码（解码结果与 `getModuleSnapshot` 的 JSON 一致），未知模块返回 `null`。
 - 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局
   （等价于 `getSceneSnapshot` 传入模块的 file ids），未知模块返回 `null`。
 - 场景二进制快照：`getSceneSnapshotBinary(includeSdk?, fileIds?, classIds?)` 与文本版共用过滤语义，

@@ -59,6 +59,11 @@ describe('native facade: module snapshots', () => {
         expect(classBytes!.length).toBeGreaterThan(8);
         expect(facade.classSceneSnapshotBinary(999999)).toBeNull();
         expect(facade.classSceneSnapshot(999999)).toBeNull();
+        const moduleBytes = facade.moduleSnapshotBinary(modules[0].id);
+        expect(moduleBytes).not.toBeNull();
+        expect(Array.from(moduleBytes!.slice(0, 4))).toEqual([65, 82, 75, 66]);
+        expect(moduleBytes!.length).toBeGreaterThan(8);
+        expect(facade.moduleSnapshotBinary(999999)).toBeNull();
         expect(facade.moduleSnapshot(999999)).toBeNull();
         expect(facade.moduleSnapshot(-1)).toBeNull();
     });

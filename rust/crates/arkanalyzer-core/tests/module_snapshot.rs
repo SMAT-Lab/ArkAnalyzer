@@ -1,5 +1,6 @@
 use arkanalyzer_core::config::SceneConfig;
-use arkanalyzer_core::save::snapshot::dump_module_snapshot;
+use arkanalyzer_core::save::binary;
+use arkanalyzer_core::save::snapshot::{dump_module_snapshot, dump_module_snapshot_binary};
 use arkanalyzer_core::scene::{ModuleBuildOptions, Scene};
 use serde_json::Value;
 
@@ -39,4 +40,22 @@ fn unknown_module_yields_none() {
     scene.build_scene_by_module(&config, &ModuleBuildOptions::default());
     assert!(dump_module_snapshot(&scene, i32::MAX, false).is_none());
     assert!(dump_module_snapshot(&scene, -1, false).is_none());
+}
+
+#[test]
+fn module_binary_snapshot_round_trips_to_the_module_json() {
+    let mut config = SceneConfig::new(None);
+    config.build_from_project_dir(PROJECT, &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_by_module(&config, &ModuleBuildOptions::default());
+    let module_id = scene
+        .get_module_id_by_path(&format!("{PROJECT}/entry"))
+        .or_else(|| scene.get_module_id_by_path(&format!("{PROJECT}/library")));
+    let module_id = module_id.expect("a module id");
+    let json: Value = serde_json::from_str(&dump_module_snapshot(&scene, module_id, false).expect("module json")).expect("valid");
+    let bytes = dump_module_snapshot_binary(&scene, module_id, false).expect("module binary");
+    assert_eq!(&bytes[..4], b"ARKB");
+    let decoded = binary::decode(&bytes).expect("decodable module snapshot");
+    assert_eq!(decoded, json);
+    assert!(dump_module_snapshot_binary(&scene, -1, false).is_none());
 }

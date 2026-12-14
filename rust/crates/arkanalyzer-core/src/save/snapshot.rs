@@ -77,11 +77,19 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
 }
 
 /// Serialises the files owned by one module with the scene snapshot layout.
-pub fn dump_module_snapshot(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<String> {
+pub fn module_snapshot_value(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<Value> {
     let module = scene.get_module(module_id)?;
     let file_ids: Vec<i32> = module.get_file_sig_ids().to_vec();
     let filter = if file_ids.is_empty() { None } else { Some(file_ids.as_slice()) };
-    Some(scene_snapshot_value_filtered(scene, include_sdk, filter, None).to_string())
+    Some(scene_snapshot_value_filtered(scene, include_sdk, filter, None))
+}
+
+pub fn dump_module_snapshot(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<String> {
+    module_snapshot_value(scene, module_id, include_sdk).map(|value| value.to_string())
+}
+
+pub fn dump_module_snapshot_binary(scene: &Scene, module_id: i32, include_sdk: bool) -> Option<Vec<u8>> {
+    module_snapshot_value(scene, module_id, include_sdk).map(|value| crate::save::binary::encode(&value))
 }
 
 /// Serialises the scene restricted to `file_ids` (empty means no filtering).
