@@ -63,6 +63,13 @@ npx vitest run --exclude tests/unit/cppCore
 3. `auto` 默认是当前唯一安全选择；`on` 需要先补齐模型深层镜像，或在 `Scene` 层做**按 API 回退**
    （native 拿不到的对象回落到 TS 构建），否则 619 个用例无法收敛。
 
+## 关键进展：IR JSON 已与 TS 一致（2026-12-14）
+
+`save::json::dump_file_to_json` 与 TS `JsonPrinter` 在 `defUseChain` 上**逐字节一致**
+（12590 字节、0 处结构化差异），并已通过新增的 `getFileJson` + native 测试固化为门禁。
+因此「镜像」路线不需要协议/序列化改造，可直接进入「JSON → TS 模型」反序列化；
+详见 [m3-ir-json-feasibility.md](m3-ir-json-feasibility.md)。
+
 ## 达到 `on` 的前置清单
 
 | 优先级 | 缺口 | 验收 |

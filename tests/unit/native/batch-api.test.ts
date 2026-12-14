@@ -15,7 +15,9 @@
 
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import { buildSceneConfigFromProject, JsonPrinter, Scene } from '../../../src';
 import { createNativeScene, loadNativeAddon, NativeLoadError } from '../../../src/native';
+import { LEGACY_TS_ENV } from '../../../src/native/protocol';
 
 const resourcesDir = path.resolve(__dirname, '..', '..', 'resources');
 const projectDir = path.join(resourcesDir, 'defUseChain');
@@ -83,6 +85,34 @@ describe('native facade: batch, analysis and editing entries', () => {
         }
         for (const callee of snapshot.edges.callee) {
             expect(ids.has(callee)).toBe(true);
+        }
+    });
+
+    it.skipIf(!available)('returns the same JSON IR as the TypeScript JsonPrinter', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const scene = facade.sceneSnapshot(false);
+        const fileId = scene.files.id[0] as number;
+        const fileName = scene.files.name[0] as string;
+        const nativeJson = facade.fileJson(fileId);
+        expect(nativeJson).not.toBeNull();
+
+        const saved = process.env.LEGACY_TS_ENV;
+        process.env[LEGACY_TS_ENV] = '1';
+        try {
+            const tsConfig = buildSceneConfigFromProject(projectDir, undefined);
+            const tsScene = new Scene();
+            tsScene.buildSceneFromProjectDir(tsConfig);
+            tsScene.inferTypes(1);
+            const file = tsScene.getFiles().find(candidate => candidate.getName() === fileName);
+            expect(file).toBeDefined();
+            expect(nativeJson).toBe(new JsonPrinter(file!).dump());
+        } finally {
+            if (saved === undefined) {
+                delete process.env[LEGACY_TS_ENV];
+            } else {
+                process.env[LEGACY_TS_ENV] = saved;
+            }
         }
     });
 

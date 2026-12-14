@@ -317,6 +317,16 @@ impl NativeScene {
         })
     }
 
+    #[napi(js_name = "getFileJson")]
+    pub fn get_file_json(&self, id: i32) -> napi::Result<Option<String>> {
+        with_scene(&self.inner, |scene| {
+            let Some(file) = scene.registry.file_sig_canonicalizer.get_model(id.max(0) as usize).cloned() else {
+                return Ok(None);
+            };
+            Ok(Some(arkanalyzer_core::save::json::dump_file_to_json(scene, &file)))
+        })
+    }
+
     #[napi(js_name = "dumpProjectText")]
     pub fn dump_project_text(&self) -> napi::Result<String> {
         with_scene(&self.inner, |scene| Ok(arkanalyzer::dump_project_text(scene)))

@@ -209,6 +209,10 @@ export class NativeSceneFacade {
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
     }
 
+    public fileJson(fileId: number): string | null {
+        return callNative(() => this.scene.getFileJson(fileId));
+    }
+
     public fileSnapshot(fileId: number): SceneSnapshot | null {
         const raw = callNative(() => this.scene.getFileSnapshot(fileId));
         return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);

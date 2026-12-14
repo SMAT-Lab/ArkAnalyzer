@@ -487,6 +487,9 @@ Exit gate：
 - 强制 `on` 的覆盖缺口已实测并归档到 [m3-native-gaps.md](m3-native-gaps.md)：全量套件
   619/1667 失败（64 个文件）；镜像默认类后复查为 657/1669（63 个文件，浅层镜像移动失败面而非消除）。
   根因是 native 只镜像模型骨架、缺 body/CFG/IR/AST/行表/类型结果；`on` 之前必须先补深层镜像或按 API 回退。
+- 可行性已验证：Rust JSON IR 与 TS `JsonPrinter` **逐字节一致**（见
+  [m3-ir-json-feasibility.md](m3-ir-json-feasibility.md)），并由 `getFileJson` + native 门禁固化；
+  因此镜像路线只需实现「JSON → TS 模型」反序列化与惰性注入。
 
 Exit gate：
 

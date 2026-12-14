@@ -1,0 +1,57 @@
+# M3 镜像路线可行性：IR JSON 已与 TS 完全一致
+
+> 目的：在决定「native 深层 API 镜像 vs 按 API 回退」之前，先验证**镜像的数据源是否已经可用**。
+> 结论：可用。Rust 的 JSON IR 与 TS `JsonPrinter` 输出逐字节一致，这意味着不必先对齐 schema，
+> 可以直接实现「JSON → TS 模型」的反序列化，把 body/CFG/Stmt/Value 注入 native 场景的 TS 镜像。
+
+## 证据
+
+对 `tests/resources/defUseChain/test.ts`（含默认类、方法、locals、字段、初始化方法）：
+
+```bash
+# Rust
+cargo run -p arkanalyzer-cli -- --project tests/resources/defUseChain --infer 1 --format json --output /tmp/rs
+
+# TypeScript
+node rust/scripts/ts-dump.js --project tests/resources/defUseChain --infer 1 --format json --output /tmp/ts
+```
+
+| 项 | 结果 |
+|---|---|
+| 文件大小 | 双方均 12590 字节 |
+| 结构化 diff（递归比较 JSON 路径/值） | **0 处差异** |
+| 文本 diff | 相同 |
+
+并且已把该结论固化成门禁：`getFileJson(fileId)`（新增 napi 方法）返回 native JSON，
+`tests/unit/native/batch-api.test.ts` 断言它**等于** TS `new JsonPrinter(file).dump()`，
+避免后续任何一侧漂移。
+
+## 可行性判断
+
+`src/save/json/JsonDto.ts` 已定义完整的 DTO（文件/类/方法/字段/body/语句/值/局部变量/位置），
+Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像」路线不需要新的协议设计，
+工作量集中在：
+
+1. **反序列化器**：DTO → TS `ArkFile`/`ArkClass`/`ArkMethod`/`ArkBody`/`CFG`/`Stmt`/`Value`，
+   含 locals、位置（行表从源码重建）、嵌套类/命名空间；
+2. **注入点**：native 场景的 `ArkMethod.getBody()` / `getCFG()` 缺失时，按文件惰性调用
+   `getFileJson` 并反序列化，随后缓存；
+3. **一致性**：反序列化后的对象要能参与现有分析（def-use、reaching-def、SSA、source printer），
+   而不只是“看起来像”。
+
+## 风险与验收
+
+| 风险 | 说明 | 验收 |
+|---|---|---|
+| DTO 覆盖不全 | 现有 DTO 来自 TS 序列化器，逐字节一致意味着字段覆盖相同；但反序列化需要处理所有分支 | 反序列化后再 `JsonPrinter` 序列化应回到原 JSON（round-trip） |
+| 位置/行表 | DTO 只带位置，行表需从源码重建 | `getFirstLine`、`getDeclareLineCols` 相关测试转绿 |
+| 分析参与度 | def-use/SSA 依赖对象身份与 CFG 结构 | `Stmt`、`Cfg`、`ArkIRTransformer` 三个测试文件在 `mode=on` 下归零 |
+| 性能 | 每次 hydrate 一个文件要解析 JSON + 构建对象 | 首字节/单文件 hydrate 时间纳入 profile |
+
+## 下一步（建议实施顺序）
+
+1. 先实现 `JsonDto → ArkBody/CFG` 的最小反序列化（只覆盖一个方法：locals、语句、块、位置），
+   用 round-trip 测试守住；
+2. 接入 `NativeSceneFacade.fileBody(file)` 的惰性 hydrate，`getBody()` 缺失时触发；
+3. 以 `ArkBodyTest`/`Stmt`/`Cfg` 三个文件在 `ARKANALYZER_NATIVE_MODE=on` 下归零作为阶段目标；
+4. 再扩到类/命名空间/字段与导入导出，逐步把 `m3-native-gaps.md` 的 619/657 失败压到 0。
