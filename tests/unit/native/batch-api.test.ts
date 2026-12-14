@@ -47,6 +47,8 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(snapshot.classes.id.length).toBe(snapshot.counts.classes);
         expect(snapshot.methods.signature.length).toBe(snapshot.counts.methods);
         expect(snapshot.fields.id.length).toBe(snapshot.counts.fields);
+        expect(snapshot.imports.fileId.length).toBe(snapshot.counts.imports);
+        expect(snapshot.exports.fileId.length).toBe(snapshot.counts.exports);
         expect(snapshot.counts.files).toBe(facade.projectFiles().length);
     });
 

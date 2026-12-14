@@ -102,6 +102,29 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
         field_columns[5].push(Value::Array(decorator_names(&field.get_decorators())));
     }
 
+    let mut import_columns: [Vec<Value>; 6] = Default::default();
+    for file in &files {
+        for info in file.import_infos.values() {
+            import_columns[0].push(json!(file.file_sig_id));
+            import_columns[1].push(json!(info.get_import_clause_name()));
+            import_columns[2].push(json!(info.get_origin_name()));
+            import_columns[3].push(json!(info.get_from()));
+            import_columns[4].push(json!(info.get_import_type()));
+            import_columns[5].push(json!(info.get_import_type_tag()));
+        }
+    }
+
+    let mut export_columns: [Vec<Value>; 5] = Default::default();
+    for file in &files {
+        for info in file.export_infos.values() {
+            export_columns[0].push(json!(file.file_sig_id));
+            export_columns[1].push(json!(info.get_export_clause_name()));
+            export_columns[2].push(json!(info.get_origin_name()));
+            export_columns[3].push(json!(info.get_from()));
+            export_columns[4].push(json!(info.get_export_clause_type()));
+        }
+    }
+
     let snapshot = json!({
         "version": 1,
         "includeSdk": include_sdk,
@@ -110,6 +133,8 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
             "classes": classes.len(),
             "methods": methods.len(),
             "fields": fields.len(),
+            "imports": import_columns[0].len(),
+            "exports": export_columns[0].len(),
         },
         "files": {
             "id": file_columns[0],
@@ -150,6 +175,21 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
             "type": field_columns[3],
             "static": field_columns[4],
             "decorators": field_columns[5],
+        },
+        "imports": {
+            "fileId": import_columns[0],
+            "name": import_columns[1],
+            "originName": import_columns[2],
+            "from": import_columns[3],
+            "kind": import_columns[4],
+            "kindTag": import_columns[5],
+        },
+        "exports": {
+            "fileId": export_columns[0],
+            "name": export_columns[1],
+            "originName": export_columns[2],
+            "from": export_columns[3],
+            "clauseType": export_columns[4],
         },
     });
     snapshot.to_string()

@@ -58,11 +58,13 @@ export interface ClassSnapshot {
 export interface SceneSnapshot {
     version: number;
     includeSdk: boolean;
-    counts: { files: number; classes: number; methods: number; fields: number };
+    counts: { files: number; classes: number; methods: number; fields: number; imports: number; exports: number };
     files: Record<string, unknown[]>;
     classes: Record<string, unknown[]>;
     methods: Record<string, unknown[]>;
     fields: Record<string, unknown[]>;
+    imports: Record<string, unknown[]>;
+    exports: Record<string, unknown[]>;
 }
 
 export interface ViewTreeSnapshot {

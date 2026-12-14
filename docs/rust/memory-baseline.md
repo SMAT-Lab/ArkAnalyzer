@@ -51,7 +51,20 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
 IR 输出与优化前逐字节一致：`scene` 0 diff，`viewtree` 91 hunks / 192+150 行，`Sdk` 120 hunks / 303+303 行（与基线完全相同）。
 
 剩余热点已不明显：`infer:class` 每趟约 180 ms（三次 540 ms），其余 pass 均 < 50 ms；当前总耗时里
-SDK 构建（~900 ms）已经反超推断。
+SDK 构建已经反超推断。
+
+构建阶段（第三轮测量，viewtree）：
+
+| 项 | 耗时 |
+|---|---|
+| `builderSdk` | 818 ms |
+| 其中 `sdk.parse_ms`（271 个 SDK 文件解析） | 129 ms |
+| 其中 `sdk.build_ms`（模型/IR 构建） | 418 ms |
+| `builderFiles` | 199 ms |
+| `builderBodies` | 14 ms |
+
+已落地的构建优化：SDK 文件只做一次 UTF-16 转换并复用给行表与构建；不保留源码时不再写入/克隆
+`source_code`（SDK 总数 271 个文件的字符串克隆被省掉）。
 
 ## 观察
 

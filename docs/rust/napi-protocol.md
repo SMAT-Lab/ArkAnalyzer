@@ -22,7 +22,7 @@
   - `removeFile` / `removeClass` / `removeMethod` / `removeField` / `compactOccupiedMemory`：模型编辑入口，
     删除返回 `boolean`（不存在时为 `false`）。
   - `getSceneSnapshot(includeSdk?)`：列式模型快照，一次调用返回一个 JSON buffer（files / classes /
-    methods / fields 平行数组，列与 `counts` 对齐）。
+    methods / fields / imports / exports 平行数组，列与 `counts` 对齐）。
   - `setCommentOptions(leading, trailing, jsdoc)`：构建前开启注释采集；模型的 `getComments()` 与方法的
     `getJsDoc()` 返回 DTO（position / description / params / returns / throws）。
 - 每个 worker 线程使用独立 Scene。

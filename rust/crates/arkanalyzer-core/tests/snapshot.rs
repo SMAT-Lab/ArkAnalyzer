@@ -28,8 +28,12 @@ fn snapshot_columns_align_with_the_model() {
     assert_eq!(snapshot["counts"]["classes"], scene.get_classes().len());
     assert_eq!(snapshot["counts"]["methods"], scene.get_methods().len());
     assert_eq!(snapshot["counts"]["fields"], scene.get_fields().len());
+    let imports: usize = scene.get_files().iter().map(|file| file.import_infos.len()).sum();
+    let exports: usize = scene.get_files().iter().map(|file| file.export_infos.len()).sum();
+    assert_eq!(snapshot["counts"]["imports"], imports);
+    assert_eq!(snapshot["counts"]["exports"], exports);
 
-    let entities: [(&str, usize, &[&str]); 4] = [
+    let entities: [(&str, usize, &[&str]); 6] = [
         ("files", scene.get_files().len(), &["id", "name", "path", "language", "project", "classCount"]),
         (
             "classes",
@@ -55,6 +59,8 @@ fn snapshot_columns_align_with_the_model() {
             ],
         ),
         ("fields", scene.get_fields().len(), &["id", "classId", "name", "type", "static", "decorators"]),
+        ("imports", imports, &["fileId", "name", "originName", "from", "kind", "kindTag"]),
+        ("exports", exports, &["fileId", "name", "originName", "from", "clauseType"]),
     ];
     for (entity, count, names) in entities {
         for name in names {
@@ -98,4 +104,18 @@ fn snapshot_can_include_sdk_declarations() {
     assert!(with_sdk["counts"]["classes"].as_u64().unwrap() > project_only["counts"]["classes"].as_u64().unwrap());
     let project_flags = column(&with_sdk, "files", "project");
     assert!(project_flags.iter().any(|flag| flag == &Value::Bool(false)));
+}
+
+#[test]
+fn snapshot_carries_import_and_export_edges() {
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/resources/exports");
+    let mut config = SceneConfig::new(None);
+    config.build_from_project_dir(project, &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    let snapshot: Value = serde_json::from_str(&dump_scene_snapshot(&scene, false)).expect("json");
+    assert!(snapshot["counts"]["imports"].as_u64().unwrap() > 0, "{snapshot}");
+    assert!(snapshot["counts"]["exports"].as_u64().unwrap() > 0, "{snapshot}");
+    let names = column(&snapshot, "imports", "name");
+    assert!(names.iter().any(|name| name.as_str().is_some()), "{names:?}");
 }

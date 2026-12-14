@@ -662,7 +662,11 @@ impl Scene {
         self.statistics.start_stage(STAGE_BUILDER_SDK);
         self.parse_project_configs();
         self.build_sdk_stage(config);
+        let infer_started = self.statistics.is_enabled().then(std::time::Instant::now);
         crate::common::sdk_inference::infer_sdk_signature_parameters(&mut self.registry);
+        if let Some(infer_started) = infer_started {
+            self.statistics.count("sdk.infer_params_ms", infer_started.elapsed().as_millis() as u64);
+        }
         self.registry.mark_project_file_boundary();
         self.statistics.end_stage();
     }
@@ -741,14 +745,24 @@ impl Scene {
                 let mut ark_file = ArkFile::new(get_file_language(&name));
                 ark_file.set_file_signature(&mut self.registry, &FileSignature::new(crate::sdk::BUILT_IN_NAME, &name));
                 ark_file.set_project_file(false);
-                ark_file.set_source_code(content);
-                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
-                let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
-                crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
+                if self.options.save_source_code_by_default {
+                    ark_file.set_source_code(content);
+                }
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
+                let parse_started = self.statistics.is_enabled().then(std::time::Instant::now);
+                let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+                if let Some(parse_started) = parse_started {
+                    self.statistics.count("sdk.builtin_parse_ms", parse_started.elapsed().as_millis() as u64);
+                }
+                crate::base::position::clear_line_starts_cache();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                let build_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(build_started) = build_started {
+                    self.statistics.count("sdk.build_ms", build_started.elapsed().as_millis() as u64);
+                }
                 if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
                     for &id in reg_file.get_top_class_sig_ids() {
                         ark_file.top_class_sig_ids.insert(id);
@@ -758,7 +772,11 @@ impl Scene {
                     ark_file.clear_source_code();
                 }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
+                let global_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 crate::sdk::load_global_api(&mut self.registry, &ark_file);
+                if let Some(global_started) = global_started {
+                    self.statistics.count("sdk.global_ms", global_started.elapsed().as_millis() as u64);
+                }
             }
         }
         for sdk in &config.sdks_obj {
@@ -786,20 +804,30 @@ impl Scene {
             let is_ets = relative.ends_with(".ets");
             let is_common = relative == "component/common.d.ts";
             if let Ok(content) = std::fs::read_to_string(&file) {
-                ark_file.set_source_code(&content);
-                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
+                let utf16: Vec<u16> = content.encode_utf16().collect();
+                if self.options.save_source_code_by_default {
+                    ark_file.set_source_code(&content);
+                }
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
                 let script_kind = if is_ets { 8 } else { 3 };
                 let components: Vec<String> = if is_ets {
                     crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
                 } else {
                     Vec::new()
                 };
+                let parse_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&file, &content, 99, script_kind, components, String::new(), String::new(), Vec::new());
+                if let Some(parse_started) = parse_started {
+                    self.statistics.count("sdk.parse_ms", parse_started.elapsed().as_millis() as u64);
+                }
                 crate::base::position::clear_line_starts_cache();
-                let utf16: Vec<u16> = content.encode_utf16().collect();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                let build_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(build_started) = build_started {
+                    self.statistics.count("sdk.build_ms", build_started.elapsed().as_millis() as u64);
+                }
                 if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
                     for &id in reg_file.get_top_class_sig_ids() {
                         ark_file.top_class_sig_ids.insert(id);
@@ -810,7 +838,11 @@ impl Scene {
                 }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
                 if crate::sdk::is_global_path(&file, &self.options.sdk_global_folders) {
+                    let global_started = self.statistics.is_enabled().then(std::time::Instant::now);
                     crate::sdk::load_global_api(&mut self.registry, &ark_file);
+                    if let Some(global_started) = global_started {
+                        self.statistics.count("sdk.global_ms", global_started.elapsed().as_millis() as u64);
+                    }
                 }
                 if is_common {
                     if let Some(crate::common::registry::SdkGlobal::Class(common_cid)) = crate::sdk::get_sdk_global(&self.registry, "CommonMethod") {
