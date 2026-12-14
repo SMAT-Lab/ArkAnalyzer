@@ -1017,6 +1017,20 @@ base 解析出 class、类上无同名字段但有同名**静态方法**时，�
 可修好参数个数，但会让全量资源大幅退化（`arkIRTransformer` 44→61、`pta` 119→148），说明 TS 确实把嵌套函数
 类型注册在声明类里，不能改类。
 
-下一步：在 `build_parameters` 处理 executor 参数时打印 `build_type_from_function_type` 的中间签名与
-`reg.route_method_signature` 前后的参数个数，确认是「参数被覆盖」还是「签名规范化命中了 resolve 的实例」。
+插桩结果（真实构建，`ctxclass=172`）：
+
+```
+node 21 (resolve) name=%AM0 params=1
+node 29 (reject)  name=%AM1 params=1
+node 32 (executor) name=%AM0 params=1   ← 与 resolve 同名且参数被覆盖
+anon-name class=172 name=%AM1 counter=2 prev=1
+```
+
+即同一次构建里 executor 与 resolve 抢到同一个匿名名 `%AM0`：函数类型递归时各自从 registry 取**类副本**，
+计数器的回写只在其后发生一次，递归路径上看不到对方已占用的编号，最终签名规范化把 resolve 的参数
+合并到 executor 上。
+
+已加入一个 `#[ignore]` 的回归用例 `promise_construct_signature_executor_keeps_both_parameters`
+（默认跳过，`cargo test -p arkanalyzer-core --test promise_construct_signature -- --ignored` 可复现失败），
+修复后去掉 ignore 即可作为门禁。
 修正候选选择本身无差异行收益（44/45 不变），已回退以保持零风险。
