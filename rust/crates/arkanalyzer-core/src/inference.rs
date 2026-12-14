@@ -65,6 +65,14 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
     timed(scene, "infer:cast-expr", resolve_cast_exprs);
     timed(scene, "infer:condition-expr", resolve_condition_exprs);
+    for _ in 0..3 {
+        timed(scene, "infer:converge:source", propagate_assigned_source_types);
+        timed(scene, "infer:converge:invokes", resolve_instance_invokes);
+        timed(scene, "infer:converge:fields", resolve_instance_field_refs);
+        timed(scene, "infer:converge:static", resolve_static_invokes);
+        timed(scene, "infer:converge:cast", resolve_cast_exprs);
+        timed(scene, "infer:converge:condition", resolve_condition_exprs);
+    }
     timed(scene, "infer:type-aliases", resolve_type_aliases);
     timed(scene, "infer:alias-type-defines", resolve_alias_type_defines);
     timed(scene, "infer:struct-ctor-params", finalize_struct_constructor_params);
@@ -1080,6 +1088,37 @@ fn resolve_condition_exprs(scene: &mut Scene) {
                 binop.op1 = op1;
             }
             binop.operator = operator;
+        }
+    }
+}
+
+fn propagate_assigned_source_types(scene: &mut Scene) {
+    let unknown = scene.registry.unknown_type_id();
+    let mut updates: Vec<(u32, u32)> = Vec::new();
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = stmt.kind else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(left) else {
+            continue;
+        };
+        if !is_unclear(local.type_id) && local.type_id != unknown {
+            continue;
+        }
+        let source_type = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
+        if source_type == 0 || source_type == unknown {
+            continue;
+        }
+        if matches!(scene.registry.type_canonicalizer.get(source_type), Some(TypeData::Unknown) | None) {
+            continue;
+        }
+        updates.push((left, source_type));
+    }
+    for (left, source_type) in updates {
+        if let ValueData::Local(local) = &mut scene.ir_arena.values[left as usize] {
+            if is_unclear(local.type_id) || local.type_id == unknown {
+                local.type_id = source_type;
+            }
         }
     }
 }

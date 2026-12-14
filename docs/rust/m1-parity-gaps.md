@@ -10,10 +10,10 @@
 
 | 资源 | 增/删行（两轮前 → 当前） | 资源 | 增/删行（两轮前 → 当前） |
 |---|---|---|---|
-| `Sdk` | 302 → **269** | `callgraph` | 207/177 → **169/139** |
-| `pta` | 157/153 → **136/132** | `viewtree` | 178/136 → **164/122** |
+| `Sdk` | 302 → **269** | `callgraph` | 207/177 → **168/138** |
+| `pta` | 157/153 → **135/131** | `viewtree` | 178/136 → **164/122** |
 | `cfg` | 5/5 | `inference` | `inferType` 94/90 → **92/88** |
-| `save` | 35/32 → **33/30** | `model` | 50/96 → **49/95** |
+| `save` | 35/32 → **32/29** | `model` | 50/96 → **49/95** |
 | `type` | 97/87 | `arkIRTransformer` | 62/63 |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
@@ -782,3 +782,21 @@ Rust 用例           新增 8（cfg_blocks 2 + basic_block 6）
 结论：需要把「局部变量类型推断」与「invoke/字段解析」的**轮次顺序**一起调整（TS 的 LocalInference 与
 ValueInference 在同一轮内互相驱动），单点修一处不会生效。建议后续把 `assign` 的源类型写回、invoke/字段解析、
 条件表达式回写放进同一轮迭代直至收敛，再评估 `RegExp.test` 等差异。
+
+## 推断收敛轮（已落地）
+
+按上一轮的根因结论，在推断尾部加入 3 轮收敛循环：
+
+```
+for _ in 0..3 {
+    赋值源类型写回（temp/unclear 源也允许）→ 实例 invoke → 字段 → 静态 invoke → cast → 条件表达式
+}
+```
+
+- `propagate_assigned_source_types` 只在 local 为 unclear/Unknown 时写回，跳过源类型为 `Unknown` 的情况；
+- 3 轮后停止（当前语料 2 轮即可稳定）；
+- 效果：`save` 33/30 → **32/29**、`callgraph` 169/139 → **168/138**、`pta` 136/132 → **135/131**，
+  通过集合保持 31/44，815 测试全绿；release 下收敛轮耗时 ~2 ms（`converge:fields`），可忽略。
+
+仍未解决：`numberRegexp`（正则**字面量**）的接收者类型最终是临时类且 `find_member_across_named_classes`
+返回的签名带临时声明类，导致 `RegExp.test` 仍打印 `%unk`；`Array.length`/`Number.MAX_VALUE` 同类。
