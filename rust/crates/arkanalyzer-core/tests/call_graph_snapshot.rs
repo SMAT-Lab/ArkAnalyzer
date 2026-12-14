@@ -6,7 +6,9 @@ use arkanalyzer_core::scene::Scene;
 use serde_json::Value;
 
 fn build_scene() -> (Scene, std::path::PathBuf) {
-    let root = std::env::temp_dir().join(format!("aa_cg_snapshot_{}", std::process::id()));
+    static NEXT_ID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let id = NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("aa_cg_snapshot_{}_{id}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("main.ts"), "function callee(): void {\n}\nfunction caller(): void {\n  callee();\n}\ncaller();\n").unwrap();

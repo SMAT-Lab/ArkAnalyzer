@@ -145,7 +145,8 @@ pub fn build_export_variable_statement(ast: &Arena, node: NodeId, text: &[u16], 
             None => continue,
         };
         let mut info = ExportInfo::default();
-        info.export_clause_name = name;
+        info.export_clause_name = name.clone();
+        info.ark_export = Some(ExportRef::Local(name));
         info.set_export_clause_type(export_type::LOCAL);
         info.base.set_modifiers(modifiers);
         info.origin_full_position = origin;

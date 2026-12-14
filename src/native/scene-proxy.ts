@@ -47,6 +47,8 @@ import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
+import { ExportInfo } from '../core/model/ArkExport';
+import { ImportInfo, ImportType } from '../core/model/ArkImport';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
 import { callNative } from './errors';
 import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
@@ -271,6 +273,8 @@ function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): voi
     }
 }
 
+const pendingExportLocalsByFile = new WeakMap<ArkFile, Array<{ info: ExportInfo; name: string }>>();
+
 function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false, positions: StmtPositionDto[] = []): number {
     if (rawJson === null) {
         return 0;
@@ -319,6 +323,12 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBo
             hydrated += 1;
         }
     }
+    for (const pending of pendingExportLocalsByFile.get(arkFile) ?? []) {
+        const local = arkFile.getDefaultClass().getMethodWithName('%dflt')?.getBody()?.getLocals().get(pending.name);
+        if (local !== undefined) {
+            pending.info.setArkExport(local);
+        }
+    }
     applyStmtPositions(arkFile, positions);
     return hydrated;
 }
@@ -338,6 +348,34 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     arkFile.setProjectFile(file.isProjectFile());
     const fileProject = filePath.includes(builtInPath) ? SdkUtils.BUILT_IN_NAME : projectName;
     arkFile.setFileSignature(new FileSignature(fileProject, file.name));
+    const pendingExportLocals: Array<{ info: ExportInfo; name: string }> = [];
+    pendingExportLocalsByFile.set(arkFile, pendingExportLocals);
+    for (const dto of callNative(() => file.getExports())) {
+        const builder = new ExportInfo.Builder()
+            .exportClauseName(dto.name)
+            .exportClauseType(dto.exportType as never)
+            .modifiers(dto.modifiers)
+            .originFullPosition(new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol))
+            .declaringArkFile(arkFile);
+        if (dto.originName !== dto.name) {
+            builder.nameBeforeAs(dto.originName);
+        }
+        if (dto.from !== undefined) {
+            builder.exportFrom(dto.from);
+        }
+        const info = builder.build();
+        arkFile.addExportInfo(info);
+        if (dto.arkExportKind === 'local' && dto.arkExportName !== '') {
+            pendingExportLocals.push({ info, name: dto.arkExportName });
+        }
+    }
+    for (const dto of callNative(() => file.getImports())) {
+        const importType = dto.isNamespace ? ImportType.NAMESPACE_IMPORT : dto.isDefault ? ImportType.IDENTIFIER_IMPORT : ImportType.NAMED_IMPORTS_IMPORT;
+        const info = new ImportInfo();
+        info.build(dto.name, importType, dto.from ?? '', new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol), 0, dto.isDefault ? 'default' : dto.originName);
+        info.setDeclaringArkFile(arkFile);
+        arkFile.addImportInfo(info);
+    }
     const builtClasses = new Map<number, ArkClass>();
     for (const cls of callNative(() => file.getClassesDirectly())) {
         builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));

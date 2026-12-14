@@ -127,7 +127,7 @@ impl NativeNamespace {
                     .namespace_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
-                Ok(namespace.get_export_infos().iter().map(export_dto).collect())
+                Ok(namespace.get_export_infos().iter().map(|info| export_dto(info, &scene.registry)).collect())
             })
         })
     }

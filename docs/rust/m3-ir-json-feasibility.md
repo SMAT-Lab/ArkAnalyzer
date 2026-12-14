@@ -380,3 +380,18 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 - `exports` fixture parity 回到 **22 / 17**（第 112 轮引入的 +2 已消除）；
 - Rust `photos_equivalence` 的 `export_default_as_expression_preserves_name_before_as` 继续通过；
 - 强制 `on` 维持 **31 失败 / 1653 通过**。
+
+## 导入/导出信息镜像（已落地）
+
+镜像此前完全没有 `ImportInfo`/`ExportInfo`，`PagBuilder.getExportSourceValue` 依赖
+`impInfo.getLazyExportInfo().getArkExport()` 返回 **Local** 才能建立跨文件 `InterProceduralCopy` 边。
+
+实现：
+
+- Rust `ExportDto` 增加 `arkExportKind/arkExportName`（local/class/namespace），`export let x` 也记录
+  `ExportRef::Local(x)`；
+- `buildFile` 按 DTO 构造 `ExportInfo`（Builder）与 `ImportInfo`（默认导入的 `nameBeforeAs` 用 `default`），
+  并在 hydrate 之后把默认导出/导出变量指回的 **Local** 对象 `setArkExport` 到镜像里。
+
+效果：`pta/Export` **4/4 全绿**（PTA 的导出变量 PAG 边打通）；强制 `on` **31 → 27 失败
+（1657 通过，14/132 文件）**；`exports` parity 维持 22/17，`pta` parity 113/109。

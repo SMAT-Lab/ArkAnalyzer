@@ -80,6 +80,8 @@ export interface ExportDto {
     exportType: number;
     isDefault: boolean;
     modifiers: number;
+    arkExportKind: string;
+    arkExportName: string;
     position: PositionDto;
 }
 

@@ -22,6 +22,8 @@ pub struct ExportDto {
     pub export_type: u32,
     pub is_default: bool,
     pub modifiers: u32,
+    pub ark_export_kind: String,
+    pub ark_export_name: String,
     pub position: PositionDto,
 }
 
@@ -47,7 +49,21 @@ pub fn import_dto(reg: &arkanalyzer::common::registry::Registry, info: &arkanaly
     }
 }
 
-pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo) -> ExportDto {
+pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo, reg: &arkanalyzer_core::common::registry::Registry) -> ExportDto {
+    use arkanalyzer::model::ark_export::ExportRef;
+    let (kind, name) = match info.ark_export.as_ref() {
+        Some(ExportRef::Local(name)) => ("local".to_string(), name.clone()),
+        Some(ExportRef::Class(id)) => (
+            "class".to_string(),
+            reg.class_sig_canonicalizer.get_model(*id as usize).map(|class| class.get_name(reg)).unwrap_or_default(),
+        ),
+        Some(ExportRef::Namespace(id)) => (
+            "namespace".to_string(),
+            reg.namespace_sig_canonicalizer.get_model(*id as usize).map(|namespace| namespace.get_name(reg)).unwrap_or_default(),
+        ),
+        Some(ExportRef::Method(_)) => ("method".to_string(), String::new()),
+        None => (String::new(), String::new()),
+    };
     ExportDto {
         name: info.get_export_clause_name().to_string(),
         origin_name: info.get_origin_name(),
@@ -55,6 +71,8 @@ pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo) -> ExportDt
         export_type: info.get_export_clause_type(),
         is_default: info.is_default(),
         modifiers: info.base.get_modifiers(),
+        ark_export_kind: kind,
+        ark_export_name: name,
         position: full_position_to_dto(Some(&info.get_origin_full_position())),
     }
 }

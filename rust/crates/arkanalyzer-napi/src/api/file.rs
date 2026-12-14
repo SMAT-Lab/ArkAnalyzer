@@ -268,7 +268,7 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_export_infos().iter().map(export_dto).collect())
+                Ok(file.get_export_infos().iter().map(|info| export_dto(info, &scene.registry)).collect())
             })
         })
     }
@@ -304,7 +304,11 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_export_infos().iter().find(|info| info.get_export_clause_name() == name).map(export_dto))
+                Ok(file
+                    .get_export_infos()
+                    .iter()
+                    .find(|info| info.get_export_clause_name() == name)
+                    .map(|info| export_dto(info, &scene.registry)))
             })
         })
     }
