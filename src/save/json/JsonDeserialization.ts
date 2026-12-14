@@ -165,10 +165,10 @@ export function deserializeFieldSignature(dto: FieldSignatureDto): FieldSignatur
         declaringKind === 'NamespaceSignature'
             ? new FieldSignature(dto.name, internNamespaceSignature(declaring), typeId, false, true)
             : new FieldSignature(dto.name, internClassSignature(declaring), typeId);
-    const signatureId = canonicalizer.getOrCreateId(fieldSignature);
-    const resolved = signatureId >= 0 ? canonicalizer.get(signatureId) : undefined;
+    const existingId = canonicalizer.getExistingId(fieldSignature);
+    const resolved = typeof existingId === 'number' && existingId >= 0 ? canonicalizer.get(existingId) : undefined;
     if (resolved === undefined) {
-        throw new JsonDeserializeError('field signature could not be interned');
+        throw new JsonDeserializeError('field signature is not interned');
     }
     return resolved;
 }

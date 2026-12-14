@@ -162,7 +162,10 @@ native 失败**，因此本轮两处修复均未保留，`on` 维持 307。
 
 ### 错误信息改进
 
-`deserializeFieldSignature` 现在显式检查 `getOrCreateId` 的结果：id 为负或取不到实例时抛
-`JsonDeserializeError("field signature could not be interned")`，替代此前把 undefined 传给
+`deserializeFieldSignature` 保持「只复用已 intern 的签名」（`getExistingId`），但会显式检查结果并在
+取不到实例时抛 `JsonDeserializeError("field signature is not interned")`，替代此前把 undefined 传给
 `ArkInstanceFieldRef` 后产生的 `Cannot read properties of undefined (reading 'isUnclear')`。
-行为不变（仍然触发整场景回退），但回退日志可直接定位原因。
+
+**重要**：若改成 `getOrCreateId`（顺带把签名 intern 进去），会让更多场景从「整场景回退到 TS」变成
+native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceViewTree` 等暴露差异）。因此保持
+`getExistingId` 语义直到剩余 IR 差异收敛。
