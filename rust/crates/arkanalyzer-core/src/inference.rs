@@ -2070,9 +2070,48 @@ fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u3
                             *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef { field: static_field };
                         }
                     }
+                    if let Some(method) = class.get_static_method_with_name(&scene.registry, &field_name) {
+                        if let Some(method_signature) = method.get_signature(&scene.registry).cloned() {
+                            let function_type = scene.registry.function_type_id(&method_signature, None);
+                            let field_signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class.get_class_sig_id(), function_type, true, None);
+                            let mut model = crate::model::ark_field::ArkField::new(class.get_class_sig_id());
+                            model.set_signature(&mut scene.registry, &field_signature);
+                            let method_ref_id = model.get_field_sig_id();
+                            *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef {
+                                field: FieldRefData {
+                                    field_sig_id: method_ref_id,
+                                    temp_field_sig_id: None,
+                                    real_generic_type_ids: None,
+                                    instantiated_type_id: Some(function_type),
+                                },
+                            };
+                            return function_type;
+                        }
+                    }
                 }
                 type_id
             } else {
+                if let Some((class, _)) = resolve_class(scene, base_type) {
+                    let field_name = field_name_for_ref(scene, &field);
+                    if let Some(method) = class.get_static_method_with_name(&scene.registry, &field_name) {
+                        if let Some(method_signature) = method.get_signature(&scene.registry).cloned() {
+                            let function_type = scene.registry.function_type_id(&method_signature, None);
+                            let field_signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class.get_class_sig_id(), function_type, true, None);
+                            let mut model = crate::model::ark_field::ArkField::new(class.get_class_sig_id());
+                            model.set_signature(&mut scene.registry, &field_signature);
+                            let method_ref_id = model.get_field_sig_id();
+                            *scene.ir_arena.value_mut(id) = ValueData::StaticFieldRef {
+                                field: FieldRefData {
+                                    field_sig_id: method_ref_id,
+                                    temp_field_sig_id: None,
+                                    real_generic_type_ids: None,
+                                    instantiated_type_id: Some(function_type),
+                                },
+                            };
+                            return function_type;
+                        }
+                    }
+                }
                 field_type(&scene.registry, &field)
             }
         }

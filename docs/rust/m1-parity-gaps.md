@@ -10,11 +10,11 @@
 
 | 资源 | 增/删行（两轮前 → 当前） | 资源 | 增/删行（两轮前 → 当前） |
 |---|---|---|---|
-| `Sdk` | 302 → **269** | `callgraph` | 207/177 → **168/138** |
-| `pta` | 157/153 → **135/131** | `viewtree` | 178/136 → **164/122** |
+| `Sdk` | 302 → **269** | `callgraph` | 207/177 → **167/137** |
+| `pta` | 157/153 → **125/121** | `viewtree` | 178/136 → **164/122** |
 | `cfg` | 5/5 | `inference` | `inferType` 94/90 → **90/86** |
 | `save` | 35/32 → **28/25** | `model` | 50/96 → **45/91** |
-| `type` | 97/87 | `arkIRTransformer` | 62/63 |
+| `type` | 97/87 | `arkIRTransformer` | 61/62 → **57/58** |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
 补充（2026-12-14 第二批）：
@@ -953,3 +953,13 @@ interface/派生类（含 `Array` 基类字段 `length` 的父类链），并对
 结论：`ArkIRTransformer` 的差异是**多个独立 lowering/推断问题**的集合，不是单点可批量修复；这解释了为何
 「减少回退」的实验会净负（fixture 一旦走 native 就会暴露这些差异）。后续按表逐类修，优先第一类（`%unk` 成员，
 约 14 行）与 Promise 构造签名（4 行）。
+
+### 静态方法引用解析（已落地）
+
+`ContainsMethods.unboundStatic`（源码是 `static unboundStatic?(): void`，即**方法引用**而非字段）此前被当成
+实例字段解析，class 上找不到字段 → 保持 `%unk`。现在在 `infer_value` 的 `InstanceFieldRef` 兜底分支中：
+base 解析出 class、类上无同名字段但有同名**静态方法**时，构造 `FieldSignature`（类型为该方法签名对应的
+`FunctionType`，static=true）并改写为 `StaticFieldRef`。
+
+效果：`arkIRTransformer` 61/62 → **57/58**、`pta` 135/131 → **125/121**、`callgraph` 168/138 → **167/137**；
+通过集合与其余资源不变，822 测试全绿。
