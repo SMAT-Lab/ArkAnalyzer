@@ -301,6 +301,8 @@ export class Scene {
                 }
                 this.nativeScene = undefined;
                 this.nativeFallbackReason = error instanceof Error ? error.message : String(error);
+                SignatureCanonicalizerRegistry.dispose();
+                this.builtFileOrder = [];
                 if (mode === 'on') {
                     process.emitWarning(`[arkanalyzer] native scene unavailable, falling back to the TypeScript core: ${this.nativeFallbackReason}`);
                 }
@@ -326,7 +328,8 @@ export class Scene {
         this.includeDirs = sceneConfig.getIncludeDirs();
         this.ccjsonPath = sceneConfig.getCcjsonPath();
         this.cppAstPath = sceneConfig.getCppAstPath();
-        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir);
+        const sdks = sceneConfig.getSdksObj().map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName }));
+        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir, undefined, sdks);
     }
 
     public getNativeFallbackReason(): string | undefined {

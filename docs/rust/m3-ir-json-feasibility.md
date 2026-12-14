@@ -169,3 +169,17 @@ native 失败**，因此本轮两处修复均未保留，`on` 维持 307。
 **重要**：若改成 `getOrCreateId`（顺带把签名 intern 进去），会让更多场景从「整场景回退到 TS」变成
 native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceViewTree` 等暴露差异）。因此保持
 `getExistingId` 语义直到剩余 IR 差异收敛。
+
+## 回退清理与 SDK 透传（关键修复）
+
+强制 `on` 的失败从 **307 → 54**（文件 49 → 20）来自两处：
+
+1. **回退前清理**：native 构建失败时，失败尝试已经把文件/签名注册进 `SignatureCanonicalizerRegistry`；
+   回退到 TS 构建后这些残留会让 `getClassWithName`/`getSignature` 命中 null。现在 catch 分支先
+   `SignatureCanonicalizerRegistry.dispose()` 并清空 `builtFileOrder` 再走 TS 构建。
+2. **SDK 透传**：`buildSceneFromProjectDir` 新增 `sdks` 参数（name/path/moduleName），Scene 把
+   `SceneConfig.getSdksObj()` 传给 native，ViewTree 依赖的 `tests/resources/Sdk` 不再缺失，相关 24+5 个
+   用例恢复。
+
+剩余 54 个失败集中在 IR 差异与少量 DTO 覆盖（`field signature is not interned`、`PtrCallExpr`、
+`UnhandledStmt`、`TupleType`、`CaughtExceptionRef` 与 5 个 native panic）。

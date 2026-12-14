@@ -253,10 +253,17 @@ export function nativeCoreEnabled(): boolean {
     return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
 }
 
-export function buildSceneFromNative(scene: Scene, projectName: string, projectDir: string, ohosSdkHome?: string): NativeScene {
+export function buildSceneFromNative(
+    scene: Scene,
+    projectName: string,
+    projectDir: string,
+    ohosSdkHome?: string,
+    sdks?: Array<{ moduleName?: string; name: string; path: string }>,
+): NativeScene {
     const addon = loadNativeAddon();
     const nativeScene = new addon.NativeScene();
-    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null));
+    const sdkInputs = sdks?.map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName ?? null }));
+    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null));
     for (const sdkFile of callNative(() => nativeScene.getSdkFiles())) {
         const arkFile = buildFile(projectName, scene, sdkFile);
         scene.addSdkArkFile(arkFile);

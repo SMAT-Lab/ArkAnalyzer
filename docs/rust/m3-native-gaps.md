@@ -21,7 +21,12 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-14 复查（支持 FunctionType 之后）：**48 文件 / 307 用例失败**（此前 52 文件 / 311）。
+> 2026-12-14 复查（回退清理 + SDK 透传之后）：**20 文件 / 54 用例失败**（通过 1628）。
+> 根因：native 构建失败后回退 TS 时，registry 里残留了失败尝试注册的 signature/model，导致回退后的
+> TS 场景查询到 null 类；现在回退前 `SignatureCanonicalizerRegistry.dispose()` 并清空 `builtFileOrder`，
+> 同时把 `SceneConfig.sdks_obj` 透传给 native（ViewTree 等依赖自定义 etsSdk 的用例不再缺失类）。
+
+> 更早复查（支持 FunctionType 之后）：48 文件 / 307 用例失败（此前 52 文件 / 311）。
 > GenericType/LexicalEnvType 已支持；回退集中在 `isUnclear`（字段签名 -1 哨兵，保留回退为当前最优）、
 > `PtrCallExpr`、`UnhandledStmt`、`TupleType`、`CaughtExceptionRef` 与 5 次 native panic。
 > `isUnclear` 回退根因已定位（字段签名 -1 哨兵），但修复会让 native 场景提前启用并暴露 IR 差异

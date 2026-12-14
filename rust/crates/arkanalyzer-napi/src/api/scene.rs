@@ -4,7 +4,7 @@ use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAna
 use arkanalyzer::graph::pta::glue::{pointer_analysis_for_method, pointer_analysis_for_whole_project};
 use arkanalyzer::graph::pta::pts_ds::PtsCollectionType;
 use arkanalyzer::graph::pta::report::{pta_report_json, pta_report_text};
-use arkanalyzer::{Scene, SceneConfig, build_scene_config_from_project, dump_file_to_ir};
+use arkanalyzer::{Scene, SceneConfig, Sdk, build_scene_config_from_project, dump_file_to_ir};
 use napi::bindgen_prelude::AsyncTask;
 use napi_derive::napi;
 
@@ -74,6 +74,13 @@ pub struct ModuleDto {
 }
 
 #[napi(object)]
+pub struct SdkInput {
+    pub name: String,
+    pub path: String,
+    pub module_name: Option<String>,
+}
+
+#[napi(object)]
 pub struct ModuleBuildStatsDto {
     pub module_id: i32,
     pub module_name: String,
@@ -98,12 +105,19 @@ impl NativeScene {
     }
 
     #[napi(js_name = "buildSceneFromProjectDir")]
-    pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>) -> napi::Result<()> {
+    pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>, sdks: Option<Vec<SdkInput>>) -> napi::Result<()> {
         let scene = self.inner.clone();
         let flags = *self.flags.lock().map_err(|_| crate::error::lock_poisoned())?;
         let label = format!("buildSceneFromProjectDir({project})");
         guard(&label, move || {
             let mut config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
+            for sdk in sdks.unwrap_or_default() {
+                config.sdks_obj.push(Sdk {
+                    name: sdk.name,
+                    path: sdk.path,
+                    module_name: sdk.module_name.unwrap_or_default(),
+                });
+            }
             flags.apply(&mut config);
             with_scene(&scene, |scene| {
                 scene.build_scene_from_project_dir(&config);
