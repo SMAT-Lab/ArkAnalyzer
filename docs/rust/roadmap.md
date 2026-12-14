@@ -113,7 +113,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A7 | 注释 / JSDoc | ✅ 三个开关落地：class/method/field/namespace 挂 leading/trailing comments 与 JSDoc（`get_comments`/`get_jsdoc`）；SDK 与语句级注释未覆盖 | M1.2 |
 | A8 | def-use 构建器 | ✅ `Cfg::build_def_use_chains`（opt-in），4 个单测 | M4.6 前置 |
 | A9 | 模型编辑 API | ✅ `remove_file/class/method/field` + `compact_occupied_memory`（同步维护文件/类索引与 registry）；写模型仍显式传 `&mut Registry` | M1.1 |
-| A10 | 输出家族 | 🟡 text/DOT/JSON + source（声明层 + if/else + while/for）+ Graph + ViewTree；try/catch 的 **trap 已记录**（`Cfg.traps` → `ArkBody.get_traps`），回写未做；switch/Phi 未做 | M4.1 / M4.5 |
+| A10 | 输出家族 | 🟡 text/DOT/JSON + source（声明层 + if/else + while/for + **try/catch**，catch 形参取自 `caughtexception` 赋值）+ Graph + ViewTree；switch/Phi、finally 结构未做 | M4.1 / M4.5 |
 | A11 | 统计与内存观测 | ✅ `Scene` 接入 builder/builderSdk/builderFiles/builderBodies/inferTypes 打点与签名快照，facade/napi 可导出报告（V8 heap 两列仍为 0） | M4.8 |
 | A12 | 工具与 AST | 🟡 `int_map` / `packed_sparse_map` / `sparse_bit_vector` 在 core，facade 未导出；无 Logger；AST 未迁移 | 待决策（第 11 节） |
 | A13 | 分析子系统 | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧、C++ 缺 | M4 |
@@ -180,7 +180,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A7 注释 / JSDoc | ✅ 已关闭（模型级；语句级与 SDK 未覆盖） | M1.2 |
 | A8 def-use 构建器 | ✅ 已关闭（opt-in） | M4.6 |
 | A9 模型编辑 API | ✅ 已关闭（删除 + compact；写模型签名待 M5 收敛） | M1.1 |
-| A10 输出家族 | 🟡 部分（trap 已记录；回写缺 switch/try/Phi） | M4.1 / M4.5 |
+| A10 输出家族 | 🟡 部分（try/catch 已回写，finally 仍线性展开；缺 switch/Phi） | M4.1 / M4.5 |
 | A11 统计与内存观测 | ✅ 已关闭（阶段打点 + 报告；V8 heap 列为 0） | M4.8 |
 | A12 工具与 AST | 🟡 部分（core 有，facade 未导出；AST 未迁移） | 第 11 节 → M5 |
 | A13 分析子系统 | 🟡 基本落地、成熟度分层 | M4.3–M4.7 |
@@ -655,7 +655,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
 2. **napi 批量 / 列式 ABI**（3.5）：模型列式快照（`getSceneSnapshot`）已落地；剩余是分析结果快照、增量/过滤参数与二进制编码。
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
-4. **A10 语句级源码回写**：while/for 已补齐；try/catch 的 trap 信息已记录（可直接用于回写），剩余 switch/try 打印与 Phi。
+4. **A10 语句级源码回写**：while/for/try-catch 已补齐；剩余 switch 打印、finally 结构化与 Phi。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)；`cargo xtask parity` 可直接复跑。
 6. **M1.7 布局不变量**：决策已定稿（[layout-decisions.md](layout-decisions.md)）；下一步按 M1.7-a（`base/ids.rs` + 新 API 使用）→ b（内部结构）→ c（公共 API，M5 后）推进。
 7. **发布**：`0.1.0-beta.3`（Rust）与对应 npm 版本需要 registry 凭证；发布前复跑 `cargo xtask check-all` 与 `cargo xtask native-smoke`。

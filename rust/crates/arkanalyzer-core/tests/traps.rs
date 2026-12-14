@@ -47,3 +47,21 @@ fn nested_try_regions_are_kept_separately() {
     let traps = body.get_traps().expect("traps");
     assert!(traps.len() >= 2, "nested try must record its inner region too: {}", traps.len());
 }
+
+#[test]
+fn source_printer_renders_try_and_catch_blocks() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    let file = scene.get_file_by_name("project.ts").expect("file");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("try {"), "{source}");
+    assert!(source.contains("} catch (e) {"), "{source}");
+    assert!(source.contains("console.log('a');"), "{source}");
+    assert!(source.contains("console.log(e);"), "{source}");
+    assert!(source.contains("console.log('done');"), "{source}");
+    assert!(source.matches("try {").count() >= 2, "nested try must stay nested: {source}");
+    assert!(source.contains("} catch (inner) {"), "{source}");
+    assert!(source.contains("} catch (outer) {"), "{source}");
+    assert!(source.contains("console.log(inner);"), "{source}");
+    assert!(source.contains("console.log(outer);"), "{source}");
+}

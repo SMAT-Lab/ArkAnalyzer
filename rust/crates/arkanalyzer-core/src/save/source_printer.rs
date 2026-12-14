@@ -454,6 +454,7 @@ fn render_method_body(scene: &Scene, method: &ArkMethod) -> Vec<String> {
         cfg,
         temps: std::collections::HashMap::new(),
         visited: std::collections::HashSet::new(),
+        handled_traps: std::collections::HashSet::new(),
         lines: Vec::new(),
     };
     let start = cfg.get_starting_block().unwrap_or(cfg.entry_block);
@@ -466,6 +467,7 @@ struct BodyEmitter<'a> {
     cfg: &'a crate::graph::cfg::Cfg,
     temps: std::collections::HashMap<u32, String>,
     visited: std::collections::HashSet<u32>,
+    handled_traps: std::collections::HashSet<usize>,
     lines: Vec<String>,
 }
 
@@ -545,11 +547,103 @@ impl<'a> BodyEmitter<'a> {
         }
     }
 
+    fn region_head(&self, blocks: &[u32]) -> Option<u32> {
+        let inside: std::collections::HashSet<u32> = blocks.iter().copied().collect();
+        blocks
+            .iter()
+            .copied()
+            .find(|block| self.cfg.blocks[*block as usize].predecessor_blocks.iter().all(|predecessor| !inside.contains(predecessor)))
+            .or_else(|| blocks.iter().copied().min())
+    }
+
+    fn region_exit(&self, blocks: &[u32]) -> Option<u32> {
+        let inside: std::collections::HashSet<u32> = blocks.iter().copied().collect();
+        let mut exits: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        for &block in blocks {
+            for &successor in &self.cfg.blocks[block as usize].successor_blocks {
+                if !inside.contains(&successor) {
+                    exits.insert(successor);
+                }
+            }
+        }
+        if exits.len() == 1 {
+            return exits.into_iter().next();
+        }
+        let empty = std::collections::HashSet::new();
+        exits.iter().copied().find(|candidate| exits.iter().all(|other| self.reaches(*other, *candidate, &empty)))
+    }
+
+    fn catch_variable(&self, blocks: &[u32]) -> Option<String> {
+        for &block in blocks {
+            for &stmt in &self.cfg.blocks[block as usize].stmts {
+                if let crate::base::ir::StmtKind::Assign { left, right } = self.scene.ir_arena.stmt(stmt).kind {
+                    if matches!(self.scene.ir_arena.value(right), crate::base::ir::ValueData::CaughtExceptionRef { .. }) {
+                        if let crate::base::ir::ValueData::Local(local) = self.scene.ir_arena.value(left) {
+                            return Some(local.name.clone());
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn emit_trap_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
+        let index = self
+            .cfg
+            .traps
+            .iter()
+            .enumerate()
+            .filter(|(index, trap)| !self.handled_traps.contains(index) && trap.get_try_blocks().contains(&block))
+            .max_by_key(|(_, trap)| trap.get_try_blocks().len())
+            .map(|(index, _)| index)?;
+        if self.handled_traps.contains(&index) {
+            return None;
+        }
+        let try_blocks = self.cfg.traps[index].get_try_blocks().to_vec();
+        if self.region_head(&try_blocks) != Some(block) {
+            return None;
+        }
+        let catch_blocks = self.cfg.traps[index].get_catch_blocks().to_vec();
+        let catch_head = self.region_head(&catch_blocks)?;
+        let mut region: Vec<u32> = try_blocks.clone();
+        region.extend(catch_blocks.iter().copied());
+        let exit = self.region_exit(&region);
+        let mut try_stop = std::collections::HashSet::new();
+        if let Some(exit) = exit {
+            try_stop.insert(exit);
+        }
+        try_stop.insert(catch_head);
+        let mut catch_stop = std::collections::HashSet::new();
+        if let Some(exit) = exit {
+            catch_stop.insert(exit);
+        }
+        self.handled_traps.insert(index);
+        self.push(depth, "try {".to_string());
+        self.emit_region(block, &try_stop, depth + 1);
+        match self.catch_variable(&catch_blocks) {
+            Some(variable) => self.push(depth, format!("}} catch ({variable}) {{")),
+            None => self.push(depth, "} catch {".to_string()),
+        }
+        self.emit_region(catch_head, &catch_stop, depth + 1);
+        self.push(depth, "}".to_string());
+        Some(exit)
+    }
+
     fn emit_region(&mut self, entry: u32, stop: &std::collections::HashSet<u32>, depth: usize) {
         let mut current = entry;
         loop {
             if self.visited.contains(&current) || stop.contains(&current) {
                 return;
+            }
+            if let Some(exit) = self.emit_trap_at(current, depth) {
+                match exit {
+                    Some(exit) => {
+                        current = exit;
+                        continue;
+                    }
+                    None => return,
+                }
             }
             self.visited.insert(current);
             let condition = self.emit_stmts(current, depth);
