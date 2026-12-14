@@ -923,3 +923,17 @@ for _ in 0..3 {
 `save` 里 `numberRegexp.test` / `lettersRegexp.test` 的 `@%unk` 差异**全部消失**；剩余是
 `Array.length`/`RegExpMatchArray.j`/`Number.MAX_VALUE` 等**字段**访问与闭包泛型参数，
 属于下一条链路（字段接收者与泛型替换）。
+
+### 字段接收者现状（`Array.length` / `RegExpMatchArray.j` / `Number.MAX_VALUE`）
+
+探针显示 `lineTime` 的 local 类型是 `Union(RegExpMatchArray|null)`，`resolve_instance_field` 本身支持 union，
+但失败在两处：
+
+1. union 成员 `RegExpMatchArray` 是 **临时类**，`resolve_class` 走临时签名 -> `find_class_by_signature`
+   找不到正式类（SDK 里可能没有同名 class，只有 interface 的派生）；
+2. `null` 成员不是类，直接跳过；
+3. `Number.MAX_VALUE` 是 `NumberConstructor` 的**静态字段**，走的是另一条解析路径（静态字段引用）。
+
+尝试移除 `resolve_instance_field_refs` 对 unclear base 的提前过滤：无任何输出变化（save 仍 28/25），
+说明瓶颈在 `resolve_class(temp RegExpMatchArray)` 而不是候选过滤。下一实验：在临时类回退中按名字查
+interface/派生类（含 `Array` 基类字段 `length` 的父类链），并对静态字段引用单独解析 `NumberConstructor`。
