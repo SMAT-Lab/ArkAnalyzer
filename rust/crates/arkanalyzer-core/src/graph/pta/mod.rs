@@ -13,6 +13,7 @@ pub mod pag_builder;
 pub mod plugins;
 pub mod pointer_analysis;
 pub mod pts_ds;
+pub mod report;
 pub mod stat;
 pub mod utils;
 
@@ -25,5 +26,6 @@ pub use pag_builder::*;
 pub use plugins::*;
 pub use pointer_analysis::*;
 pub use pts_ds::*;
+pub use report::*;
 pub use stat::*;
 pub use utils::*;

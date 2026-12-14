@@ -15,4 +15,6 @@
   - `getModules()`：模块 DTO 列表（path/name/package/loadState/moduleType/fileCount）。
   - `dumpModuleDepGraphDot()`、`disposeModule(id)`、`disposeAllModules()`。
   - `buildSceneByModule(project, ohosSdkHome?, disposeModules?)`：按模块构建，返回每个模块的构建/释放计数。
+  - `pointerAnalysis(methodId?, k?, context?, format?, outputDirectory?)`：一次调用返回整份指针分析报告
+    （`format=text` 或默认 JSON）；`methodId` 缺省为 whole-project，未知 `context` 返回 `ARK_E_CONFIG`。
 - 每个 worker 线程使用独立 Scene。

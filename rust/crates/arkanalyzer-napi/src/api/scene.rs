@@ -1,5 +1,9 @@
 //! Scene lifecycle and query bindings.
 
+use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale};
+use arkanalyzer::graph::pta::glue::{pointer_analysis_for_method, pointer_analysis_for_whole_project};
+use arkanalyzer::graph::pta::pts_ds::PtsCollectionType;
+use arkanalyzer::graph::pta::report::{pta_report_json, pta_report_text};
 use arkanalyzer::{Scene, SceneConfig, build_scene_config_from_project, dump_file_to_ir};
 use napi::bindgen_prelude::AsyncTask;
 use napi_derive::napi;
@@ -319,6 +323,48 @@ impl NativeScene {
         with_scene(&self.inner, |scene| {
             scene.clear();
             Ok(())
+        })
+    }
+
+    #[napi(js_name = "pointerAnalysis")]
+    pub fn pointer_analysis(&self, method_id: Option<i32>, k: Option<u32>, context: Option<String>, format: Option<String>, output_directory: Option<String>) -> napi::Result<String> {
+        let context = match context.as_deref().unwrap_or("func") {
+            "callsite" => ContextType::CallSite,
+            "obj" => ContextType::Obj,
+            "func" => ContextType::Func,
+            other => return Err(crate::error::coded_error(crate::error::CODE_CONFIG, format!("unsupported context type: {other}"))),
+        };
+        let output_directory = output_directory.unwrap_or_else(|| std::env::temp_dir().join("arkanalyzer-pta").to_string_lossy().to_string());
+        let config = PointerAnalysisConfig::new(
+            k.unwrap_or(2) as usize,
+            context,
+            &output_directory,
+            false,
+            false,
+            false,
+            PtaAnalysisScale::WholeProgram,
+            PtsCollectionType::Set,
+        )
+        .map_err(|error| crate::error::coded_error(crate::error::CODE_CONFIG, error.to_string()))?;
+        with_scene_ref(&self.inner, |scene| {
+            let call_graph = arkanalyzer::build_call_graph(scene);
+            let (analysis, mode) = match method_id {
+                Some(method_id) => {
+                    let outcome = pointer_analysis_for_method(scene, &call_graph, method_id, &config)
+                        .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, format!("pointer analysis failed for method {method_id}")))?;
+                    (outcome.analysis, format!("method:{method_id}"))
+                }
+                None => {
+                    let outcome = pointer_analysis_for_whole_project(scene, &call_graph, &config)
+                        .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, "no pointer analysis entries".to_string()))?;
+                    (outcome.analysis, "whole-project".to_string())
+                }
+            };
+            Ok(if format.as_deref() == Some("text") {
+                pta_report_text(scene, &analysis, &mode)
+            } else {
+                pta_report_json(scene, &analysis, &mode)
+            })
         })
     }
 

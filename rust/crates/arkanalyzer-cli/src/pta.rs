@@ -4,10 +4,8 @@ use std::process::ExitCode;
 use arkanalyzer::graph::call_graph::build_call_graph;
 use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale};
 use arkanalyzer::graph::pta::glue::{pointer_analysis_for_method, pointer_analysis_for_whole_project};
-use arkanalyzer::graph::pta::pag::Pag;
-use arkanalyzer::graph::pta::pointer_analysis::PointerAnalysis;
+use arkanalyzer::graph::pta::report::{pta_report_json, pta_report_text};
 use arkanalyzer::{Scene, build_scene_config_from_project};
-use serde_json::json;
 
 use crate::cli::PtaOpts;
 
@@ -18,31 +16,6 @@ fn context_type(name: &str) -> Option<ContextType> {
         "func" => Some(ContextType::Func),
         _ => None,
     }
-}
-
-fn method_pts(analysis: &PointerAnalysis, scene: &Scene) -> Vec<serde_json::Value> {
-    let mut rows = Vec::new();
-    for method in scene.get_all_methods() {
-        let Some(body) = method.body.as_ref() else {
-            continue;
-        };
-        let mut locals: Vec<serde_json::Value> = Vec::new();
-        for (local, local_id) in body.get_locals() {
-            let count: usize = analysis
-                .pag()
-                .nodes_by_value_id(*local_id)
-                .into_iter()
-                .map(|node| analysis.pag().get_node(node).map(|node| node.get_point_to().count()).unwrap_or(0))
-                .sum();
-            if count > 0 {
-                locals.push(json!({ "local": local, "pts": count }));
-            }
-        }
-        if !locals.is_empty() {
-            rows.push(json!({ "func": method.get_name(&scene.registry), "locals": locals }));
-        }
-    }
-    rows
 }
 
 pub fn run(opts: PtaOpts) -> ExitCode {
@@ -108,34 +81,10 @@ pub fn run(opts: PtaOpts) -> ExitCode {
         },
     };
 
-    let stat = analysis.stat();
-    let result = json!({
-        "mode": mode,
-        "nodes": analysis.pag().node_count(),
-        "edges": analysis.pag().edges().len(),
-        "stats": {
-            "processedAddr": stat.processed_addr,
-            "processedCopy": stat.processed_copy,
-            "processedThis": stat.processed_this,
-            "processedLoad": stat.processed_load,
-            "processedWrite": stat.processed_write,
-            "iterations": stat.iter_times,
-        },
-        "locals": method_pts(&analysis, &scene),
-    });
     let content = if opts.format == "text" {
-        let mut lines = vec![format!("mode: {mode}"), format!("nodes: {}, edges: {}", analysis.pag().node_count(), analysis.pag().edges().len())];
-        for row in method_pts(&analysis, &scene) {
-            lines.push(format!("{}:", row["func"].as_str().unwrap_or("")));
-            if let Some(locals) = row["locals"].as_array() {
-                for local in locals {
-                    lines.push(format!("  {} -> {}", local["local"].as_str().unwrap_or(""), local["pts"]));
-                }
-            }
-        }
-        lines.join("\n")
+        pta_report_text(&scene, &analysis, &mode)
     } else {
-        result.to_string()
+        pta_report_json(&scene, &analysis, &mode)
     };
 
     if opts.output == "stdout" {
@@ -149,6 +98,5 @@ pub fn run(opts: PtaOpts) -> ExitCode {
         eprintln!("cannot write {}", opts.output);
         return ExitCode::from(1);
     }
-    let _ = Pag::new(arkanalyzer::graph::pta::pts_ds::PtsCollectionType::Set);
     ExitCode::SUCCESS
 }
