@@ -211,6 +211,27 @@ impl NativeMethod {
         })
     }
 
+    #[napi(js_name = "getDeclareOriginFullPositions")]
+    pub fn get_declare_origin_full_positions(&self) -> napi::Result<Vec<crate::convert::position::PositionDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getDeclareOriginFullPositions", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                let positions: Vec<crate::convert::position::PositionDto> = method
+                    .get_declare_origin_full_positions()
+                    .map(|positions| positions.iter().map(crate::convert::position::position_to_dto).collect())
+                    .or_else(|| method.get_impl_origin_full_position().map(|position| vec![crate::convert::position::position_to_dto(&position)]))
+                    .unwrap_or_default();
+                Ok(positions)
+            })
+        })
+    }
+
     #[napi(js_name = "getBody")]
     pub fn get_body(&self) -> napi::Result<Option<crate::api::body::NativeBody>> {
         let scene_handle = self.scene.clone();

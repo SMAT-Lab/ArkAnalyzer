@@ -358,3 +358,14 @@ hydrate 出的 `Local` 之前没有 `declaringStmt`（`getDeclaringStmt()` 为 n
 
 镜像 `TopSource.foo` 的 `getDeclareSignatures().length` 已是 1；`MergeIdempotency` 仍因 `copyMembers`
 之后的合并语义失败（6 个），`on` 维持 **36 失败 / 1648 通过**。
+
+### 方法位置回填（declare / impl）
+
+`ArkMethod.validate()` 要求声明签名与声明位置成对、实现签名与实现位置成对：
+
+- Rust `NativeMethod.getDeclareOriginFullPositions()` 在缺失时回退到实现位置；
+- `buildMethod` 用 `method.getPosition()` 设置 `setImplOriginFullPosition(...)`，声明位置则通过
+  `setDeclareOriginFullPositions` 写入。
+
+效果：`MergeIdempotency` **6 → 1** 失败（仅剩命名空间用例），强制 `on` **36 → 31 失败
+（1653 通过，15/131 文件）**。

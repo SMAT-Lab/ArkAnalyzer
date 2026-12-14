@@ -163,6 +163,7 @@ export interface NativeMethod {
     hasBody(): boolean;
     getPosition(): PositionDto;
     getDeclareSignatures(): SignatureDto[];
+    getDeclareOriginFullPositions(): PositionDto[];
     getBody(): NativeBody | null;
     getCfg(): NativeCfg | null;
     getLocals(): NativeValue[];

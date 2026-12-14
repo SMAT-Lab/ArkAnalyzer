@@ -161,7 +161,13 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
         return new MethodSignature(classSigId, declareSub);
     });
     const arkMethod = new ArkMethod(classSigId, signature, declareSignatures);
+    const declarePositions = callNative(() => method.getDeclareOriginFullPositions());
+    if (declarePositions.length > 0) {
+        arkMethod.setDeclareOriginFullPositions(declarePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol)));
+    }
     arkMethod.setModifiers(callNative(() => method.getModifiers()));
+    const position = callNative(() => method.getPosition());
+    arkMethod.setImplOriginFullPosition(new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol));
     if (callNative(() => method.isGenerated())) {
         arkMethod.setIsGeneratedFlag(true);
     }
