@@ -51,6 +51,36 @@ impl ArkMethod {
     pub fn get_declaring_class_id(&self) -> i32 {
         self.declaring_class_id
     }
+
+    pub fn get_declaring_ark_class(&self, reg: &Registry) -> Option<crate::model::ark_class::ArkClass> {
+        reg.class_sig_canonicalizer.get_model(self.declaring_class_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        self.get_declaring_ark_class(reg)?.get_declaring_ark_file(reg)
+    }
+
+    pub fn get_code(&self, reg: &Registry) -> Option<String> {
+        if let Some(code) = &self.source_code {
+            return Some(code.clone());
+        }
+        let position = self
+            .impl_origin_full_position
+            .as_ref()
+            .or_else(|| self.declare_origin_full_positions.as_ref().and_then(|positions| positions.first()))?;
+        let file = self.get_declaring_ark_file(reg)?;
+        crate::model::ark_file::slice_file_source(&file, position)
+    }
+
+    /// Returns the CFG index owned by this method's body.
+    pub fn get_cfg_id(&self) -> Option<u32> {
+        self.body.as_ref().and_then(|body| body.get_cfg())
+    }
+
+    /// Resolves this method's CFG through the scene that owns it.
+    pub fn get_cfg<'a>(&self, scene: &'a crate::scene::Scene) -> Option<&'a crate::graph::cfg::Cfg> {
+        self.get_cfg_id().and_then(|id| scene.cfgs.get(id as usize))
+    }
     pub fn get_implement_sig_id(&self) -> Option<u32> {
         self.implement_sig_id
     }

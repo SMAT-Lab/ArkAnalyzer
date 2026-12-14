@@ -142,6 +142,7 @@ pub struct Cfg {
     pub block_order: Vec<BlockId>,
     pub stmt_to_block: HashMap<StmtId, BlockId>,
     pub starting_stmt: Option<StmtId>,
+    pub starting_block: Option<BlockId>,
     pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
     pub entry_block: u32,
@@ -186,6 +187,11 @@ impl Cfg {
         if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).copied()) {
             return Some(block);
         }
+        if let Some(block) = self.starting_block {
+            if !self.removed_blocks.contains(&block) {
+                return Some(block);
+            }
+        }
         if self.blocks.is_empty() {
             return None;
         }
@@ -193,6 +199,28 @@ impl Cfg {
             return Some(self.entry_block);
         }
         self.block_order.iter().copied().find(|block| !self.removed_blocks.contains(block))
+    }
+
+    /// Caches the starting block before the build-phase statement index is released.
+    pub fn cache_starting_block(&mut self) {
+        if self.starting_block.is_none() {
+            self.starting_block = self.get_starting_block();
+        }
+    }
+
+    /// Rebuilds `stmt_to_block` from the block layout after the build-phase index has been released.
+    pub fn rebuild_stmt_maps(&mut self) {
+        self.stmt_to_block.clear();
+        for (index, block) in self.blocks.iter().enumerate() {
+            let id = index as BlockId;
+            if self.removed_blocks.contains(&id) {
+                continue;
+            }
+            for &stmt in &block.stmts {
+                self.stmt_to_block.insert(stmt, id);
+            }
+        }
+        self.starting_block = self.get_starting_block();
     }
     pub fn set_starting_stmt(&mut self, stmt: StmtId) {
         self.starting_stmt = Some(stmt);

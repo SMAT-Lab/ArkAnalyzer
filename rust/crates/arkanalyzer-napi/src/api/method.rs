@@ -205,10 +205,7 @@ impl NativeMethod {
                     .method_sig_canonicalizer
                     .get_model(id as usize)
                     .ok_or_else(|| not_found(format!("method not found: {id}")))?;
-                Ok(method
-                    .get_body()
-                    .and_then(|body| body.get_cfg())
-                    .map(|cfg_id| crate::api::cfg::NativeCfg { scene: scene_handle.clone(), cfg_id }))
+                Ok(method.get_cfg_id().map(|cfg_id| crate::api::cfg::NativeCfg { scene: scene_handle.clone(), cfg_id }))
             })
         })
     }

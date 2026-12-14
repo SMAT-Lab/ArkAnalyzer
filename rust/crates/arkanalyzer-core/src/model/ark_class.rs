@@ -123,6 +123,23 @@ impl ArkClass {
         self.get_signature(reg).class_name.clone()
     }
 
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        reg.file_sig_canonicalizer.get_model(self.declaring_file_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_declaring_ark_namespace(&self, reg: &Registry) -> Option<crate::model::ark_namespace::ArkNamespace> {
+        let id = self.declaring_namespace_sig_id?;
+        reg.namespace_sig_canonicalizer.get_model(id.max(0) as usize).cloned()
+    }
+
+    pub fn get_code(&self, reg: &Registry) -> Option<String> {
+        if let Some(code) = &self.source_code {
+            return Some(code.clone());
+        }
+        let file = self.get_declaring_ark_file(reg)?;
+        crate::model::ark_file::slice_file_source(&file, self.origin_full_position.as_ref()?)
+    }
+
     pub fn get_language(&self, reg: &Registry) -> i32 {
         reg.file_sig_canonicalizer
             .get_model(self.declaring_file_id.max(0) as usize)

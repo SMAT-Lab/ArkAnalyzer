@@ -82,6 +82,14 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         self.get_existing_number_key_id(key, item)
     }
 
+    /// Read-only variant of [`Canonicalizer::get_existing_id`] for lookups through a shared reference.
+    pub fn find_existing_id(&self, item: &T) -> i64 {
+        if self.strategy == Strategy::Uninitialized {
+            return -1;
+        }
+        self.get_existing_number_key_id(item.get_hash_code() as i32, item)
+    }
+
     pub fn get(&self, id: usize) -> Option<T> {
         self.list.get(id).cloned().flatten()
     }

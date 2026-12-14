@@ -163,41 +163,20 @@ impl NativeScene {
     #[napi(js_name = "getFileByPath")]
     pub fn get_file_by_path(&self, path: String) -> napi::Result<Option<crate::api::file::NativeFile>> {
         with_scene_ref(&self.inner, |scene| {
-            let mut target = path.replace('\\', "/");
-            if let Ok(canonical) = std::fs::canonicalize(&path) {
-                target = canonical.to_string_lossy().to_string().replace('\\', "/");
-            }
-            for id in 0..scene.registry.file_sig_canonicalizer.size() {
-                let Some(file) = scene.registry.file_sig_canonicalizer.get_model(id) else {
-                    continue;
-                };
-                let file_path = file.get_absolute_file_path().replace('\\', "/");
-                if file_path == target || file_path.ends_with(&target) {
-                    return Ok(Some(crate::api::file::NativeFile {
-                        scene: self.inner.clone(),
-                        id: id as i32,
-                    }));
-                }
-            }
-            Ok(None)
+            Ok(scene.get_file_by_path(&path).map(|file| crate::api::file::NativeFile {
+                scene: self.inner.clone(),
+                id: file.get_file_sig_id(),
+            }))
         })
     }
 
     #[napi(js_name = "getFileByName")]
     pub fn get_file_by_name(&self, name: String) -> napi::Result<Option<crate::api::file::NativeFile>> {
         with_scene_ref(&self.inner, |scene| {
-            for id in 0..scene.registry.file_sig_canonicalizer.size() {
-                let Some(file) = scene.registry.file_sig_canonicalizer.get_model(id) else {
-                    continue;
-                };
-                if file.get_name(&scene.registry) == name {
-                    return Ok(Some(crate::api::file::NativeFile {
-                        scene: self.inner.clone(),
-                        id: id as i32,
-                    }));
-                }
-            }
-            Ok(None)
+            Ok(scene.get_file_by_name(&name).map(|file| crate::api::file::NativeFile {
+                scene: self.inner.clone(),
+                id: file.get_file_sig_id(),
+            }))
         })
     }
 
@@ -235,35 +214,32 @@ impl NativeScene {
 
     #[napi(js_name = "getClassWithName")]
     pub fn get_class_with_name(&self, name: String) -> napi::Result<Option<crate::api::class::NativeClass>> {
-        let classes = self.get_classes()?;
-        for class in classes {
-            if class.name()? == name {
-                return Ok(Some(class));
-            }
-        }
-        Ok(None)
+        with_scene_ref(&self.inner, |scene| {
+            Ok(scene.get_class_with_name(&name).map(|class| crate::api::class::NativeClass {
+                scene: self.inner.clone(),
+                id: class.get_class_sig_id(),
+            }))
+        })
     }
 
     #[napi(js_name = "getNamespaceWithName")]
     pub fn get_namespace_with_name(&self, name: String) -> napi::Result<Option<crate::api::namespace::NativeNamespace>> {
-        let namespaces = self.get_namespaces()?;
-        for namespace in namespaces {
-            if namespace.name()? == name {
-                return Ok(Some(namespace));
-            }
-        }
-        Ok(None)
+        with_scene_ref(&self.inner, |scene| {
+            Ok(scene.get_namespace_with_name(&name).map(|namespace| crate::api::namespace::NativeNamespace {
+                scene: self.inner.clone(),
+                id: namespace.get_namespace_sig_id(),
+            }))
+        })
     }
 
     #[napi(js_name = "getMethodWithName")]
     pub fn get_method_with_name(&self, name: String) -> napi::Result<Option<crate::api::method::NativeMethod>> {
-        let classes = self.get_classes()?;
-        for class in classes {
-            if let Some(method) = class.get_method_with_name(name.clone())? {
-                return Ok(Some(method));
-            }
-        }
-        Ok(None)
+        with_scene_ref(&self.inner, |scene| {
+            Ok(scene
+                .get_method_with_name(&name)
+                .and_then(|method| method.get_method_sig_id())
+                .map(|id| crate::api::method::NativeMethod { scene: self.inner.clone(), id }))
+        })
     }
 
     #[napi(js_name = "getType")]

@@ -1,6 +1,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use crate::base::ir::IrArena;
+use crate::base::r#type::TypeData;
 use crate::common::consts::DEFAULT_ARK_CLASS_NAME;
 use crate::common::registry::Registry;
 use crate::config::{SceneConfig, SceneOptions};
@@ -105,6 +106,7 @@ impl Scene {
         self.lower_closures();
         self.update_or_add_default_constructors();
         for cfg in &mut self.cfgs {
+            cfg.cache_starting_block();
             cfg.stmt_to_block.clear();
             cfg.stmt_to_block.shrink_to_fit();
             cfg.block_remap.clear();
@@ -1007,6 +1009,35 @@ impl Scene {
         self.registry.file_sig_canonicalizer.get_model(id as usize).cloned()
     }
 
+    /// Returns the file registered under `sig`, mirroring `Scene.getFile(FileSignature)`.
+    pub fn get_file_by_sig(&self, sig: &FileSignature) -> Option<ArkFile> {
+        let id = self.registry.file_sig_canonicalizer.find_existing_id(sig);
+        if id < 0 {
+            return None;
+        }
+        self.get_file(id as i32)
+    }
+
+    /// Returns the file whose absolute path equals `path`, or the first file it is a suffix of.
+    pub fn get_file_by_path(&self, path: &str) -> Option<ArkFile> {
+        let target = absolute_lookup_path(path);
+        let mut suffix_match: Option<ArkFile> = None;
+        for file in self.get_files().into_iter().chain(self.get_sdk_files()) {
+            let file_path = absolute_lookup_path(file.get_absolute_file_path());
+            if file_path == target {
+                return Some(file);
+            }
+            if suffix_match.is_none() && file_path.ends_with(&target) {
+                suffix_match = Some(file);
+            }
+        }
+        suffix_match
+    }
+
+    pub fn get_file_by_name(&self, name: &str) -> Option<ArkFile> {
+        self.get_files().into_iter().chain(self.get_sdk_files()).find(|file| file.get_name(&self.registry) == name)
+    }
+
     pub fn get_files(&self) -> Vec<ArkFile> {
         let start = self.registry.first_project_file_sig_id();
         if start < 0 {
@@ -1088,6 +1119,28 @@ impl Scene {
             result.extend(class.get_methods(&self.registry, true));
         }
         result
+    }
+
+    pub fn get_class_with_name(&self, name: &str) -> Option<ArkClass> {
+        self.get_classes().into_iter().find(|class| class.get_name(&self.registry) == name)
+    }
+
+    pub fn get_method_with_name(&self, name: &str) -> Option<ArkMethod> {
+        for class in self.get_classes() {
+            if let Some(method) = class.get_method_with_name(&self.registry, name) {
+                return Some(method);
+            }
+        }
+        None
+    }
+
+    pub fn get_namespace_with_name(&self, name: &str) -> Option<ArkNamespace> {
+        self.get_namespaces().into_iter().find(|namespace| namespace.get_name(&self.registry) == name)
+    }
+
+    /// Resolves a type id into its canonical type data.
+    pub fn get_type(&self, type_id: u32) -> Option<TypeData> {
+        self.registry.type_canonicalizer.get(type_id)
     }
 
     pub fn get_fields(&self) -> Vec<ArkField> {
@@ -1309,6 +1362,7 @@ impl Scene {
         self.lower_closures();
         self.update_or_add_default_constructors();
         for cfg in &mut self.cfgs {
+            cfg.cache_starting_block();
             cfg.stmt_to_block.clear();
             cfg.stmt_to_block.shrink_to_fit();
             cfg.block_remap.clear();
@@ -1356,6 +1410,13 @@ impl Scene {
         }
         owner
     }
+}
+
+fn absolute_lookup_path(path: &str) -> String {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return canonical.to_string_lossy().replace('\\', "/");
+    }
+    path.replace('\\', "/")
 }
 
 fn path_relative(from: &str, to: &str) -> String {

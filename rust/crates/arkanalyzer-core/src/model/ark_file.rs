@@ -138,6 +138,11 @@ impl ArkFile {
     pub fn get_source_code(&self) -> Option<&str> {
         self.source_code.as_deref()
     }
+
+    /// Mirrors `ArkFile.getCode()`; source text is retained during the build.
+    pub fn get_code(&self) -> Option<&str> {
+        self.get_source_code()
+    }
     pub fn set_line_starts(&mut self, starts: Vec<u32>) {
         self.line_starts = Some(starts);
     }
@@ -180,4 +185,12 @@ impl ArkFile {
             .filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned())
             .collect()
     }
+}
+
+/// Slices the retained source text of `file` using a model's origin position.
+pub fn slice_file_source(file: &ArkFile, position: &crate::base::position::FullPosition) -> Option<String> {
+    let source = file.get_source_code()?;
+    let line_starts = file.get_line_starts()?;
+    let text: Vec<u16> = source.encode_utf16().collect();
+    crate::base::position::slice_source_by_full_position(&text, line_starts, position)
 }

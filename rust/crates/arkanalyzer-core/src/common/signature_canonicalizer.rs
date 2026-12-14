@@ -14,6 +14,9 @@ impl<S: CanonKey + Clone> SignatureCanonicalizer<S> {
     pub fn get_existing_id(&mut self, sig: &S) -> i64 {
         self.canonicalizer.get_existing_id(sig)
     }
+    pub fn find_existing_id(&self, sig: &S) -> i64 {
+        self.canonicalizer.find_existing_id(sig)
+    }
     pub fn get(&self, id: usize) -> Option<S> {
         self.canonicalizer.get(id)
     }
@@ -57,6 +60,9 @@ impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
     }
     pub fn get_existing_id(&mut self, sig: &S) -> i64 {
         self.sig.get_existing_id(sig)
+    }
+    pub fn find_existing_id(&self, sig: &S) -> i64 {
+        self.sig.find_existing_id(sig)
     }
     pub fn get(&self, id: usize) -> Option<S> {
         self.sig.get(id)

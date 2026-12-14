@@ -67,6 +67,14 @@ impl ArkField {
         self.declaring_class_id
     }
 
+    pub fn get_declaring_ark_class(&self, reg: &Registry) -> Option<crate::model::ark_class::ArkClass> {
+        reg.class_sig_canonicalizer.get_model(self.declaring_class_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        self.get_declaring_ark_class(reg)?.get_declaring_ark_file(reg)
+    }
+
     pub fn get_signature<'a>(&self, reg: &'a Registry) -> &'a crate::model::ark_signature::FieldSignature {
         if self.field_sig_id >= 0 {
             if let Some(sig) = reg.field_sig_canonicalizer.get_ref(self.field_sig_id as usize) {

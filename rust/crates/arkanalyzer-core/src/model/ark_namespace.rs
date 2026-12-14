@@ -79,6 +79,22 @@ impl ArkNamespace {
         self.get_signature(reg).namespace_name.clone()
     }
 
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        reg.file_sig_canonicalizer.get_model(self.declaring_file_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_codes(&self) -> &[String] {
+        self.source_codes.as_deref().unwrap_or(&[])
+    }
+
+    pub fn get_code(&self, reg: &Registry) -> Option<String> {
+        if let Some(code) = self.get_codes().first() {
+            return Some(code.clone());
+        }
+        let file = self.get_declaring_ark_file(reg)?;
+        crate::model::ark_file::slice_file_source(&file, self.origin_full_positions.first()?)
+    }
+
     pub fn get_top_class_sig_ids(&self) -> &[u32] {
         &self.top_class_sig_ids
     }
