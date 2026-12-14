@@ -719,7 +719,10 @@ impl ValueTransformer {
         let value = if name == "undefined" {
             arena.add_value(ValueData::Constant(Constant::new("undefined", reg.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false))))
         } else if variable_def_flag {
-            self.add_new_local(arena, name, reg.unknown_type_id())
+            match self.locals.get(name) {
+                Some(&local) => local,
+                None => self.add_new_local(arena, name, reg.unknown_type_id()),
+            }
         } else {
             self.get_or_create_local(arena, name, reg.unknown_type_id())
         };

@@ -863,5 +863,17 @@ for _ in 0..3 {
 本轮尝试「按名字在同一个 method/cfg 内同步 local 类型」，`save`/`viewtree`/`inferType`/`pta` 仍全部停在
 基线（32/29、164/122、92/88、135/131），说明副本不在同一个 cfg 内（或同步发生在类型写回之前）。
 
-下一步应先修**读取副本的创建处**（让读引用共用同一个 local id），而不是在推断尾部做名字同步；
-这样 `RegExp.test`/`Array.length` 一类问题会连同 `unclear_reference_name`、正式签名重写一起被触发。
+进一步探针（按方法名区分）显示副本并非同一方法内的重复：
+
+| 出现位置 | 方法 | type |
+|---|---|---|
+| 赋值语句左侧 | `%dflt` | 临时类 `RegExp`（1073742290） |
+| `numberRegexp.test(s)` 的 base | **`isAcceptable`** | **0 / unknown** |
+
+`isAcceptable` 是外层 `%dflt` 作用域里的 `const numberRegexp` 的**跨方法引用**：构建器在
+`isAcceptable` 里为这个名字新建了一个 local，类型未知；TS 的值推断能跨作用域拿到它的类型。
+
+因此正确的修法在**构建期的标识符解析**：当标识符不在当前方法 locals 里时，应解析为外层绑定
+（字段/GlobalRef 或复制同文件字段/外层 local 的类型），而不是新建一个 type 0 的 local。
+本轮已让「声明被重复访问」不再额外建 local（`variable_def_flag` 命中已有名字即复用），
+但跨方法绑定的解析尚未实现，`RegExp.test` 仍为 `%unk`。
