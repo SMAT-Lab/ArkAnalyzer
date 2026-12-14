@@ -35,10 +35,54 @@ pub fn capture_memory() -> MemorySnapshot {
 }
 
 fn current_rss_bytes() -> Option<u64> {
-    if let Ok(text) = std::fs::read_to_string("/proc/self/statm") {
-        let rss_pages: u64 = text.split_whitespace().nth(1)?.parse().ok()?;
-        return Some(rss_pages * 4096);
+    platform_rss_bytes()
+}
+
+#[cfg(target_os = "linux")]
+fn platform_rss_bytes() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/self/statm").ok()?;
+    let rss_pages: u64 = text.split_whitespace().nth(1)?.parse().ok()?;
+    Some(rss_pages * 4096)
+}
+
+#[cfg(target_os = "macos")]
+fn platform_rss_bytes() -> Option<u64> {
+    #[repr(C)]
+    struct MachTaskBasicInfo {
+        virtual_size: u64,
+        resident_size: u64,
+        resident_size_max: u64,
+        user_time: [i32; 2],
+        system_time: [i32; 2],
+        policy: i32,
+        suspend_count: i32,
     }
+
+    unsafe extern "C" {
+        static mach_task_self_: u32;
+        fn task_info(task: u32, flavor: u32, info: *mut i32, count: *mut u32) -> i32;
+    }
+
+    const MACH_TASK_BASIC_INFO: u32 = 20;
+    let mut info = MachTaskBasicInfo {
+        virtual_size: 0,
+        resident_size: 0,
+        resident_size_max: 0,
+        user_time: [0; 2],
+        system_time: [0; 2],
+        policy: 0,
+        suspend_count: 0,
+    };
+    let mut count = (std::mem::size_of::<MachTaskBasicInfo>() / std::mem::size_of::<u32>()) as u32;
+    let result = unsafe { task_info(mach_task_self_, MACH_TASK_BASIC_INFO, &mut info as *mut MachTaskBasicInfo as *mut i32, &mut count) };
+    if result != 0 {
+        return None;
+    }
+    Some(info.resident_size)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn platform_rss_bytes() -> Option<u64> {
     None
 }
 

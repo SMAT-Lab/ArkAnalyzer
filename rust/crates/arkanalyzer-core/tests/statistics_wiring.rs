@@ -1,5 +1,6 @@
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::scene::Scene;
+use arkanalyzer_core::statistics::capture_memory;
 
 const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/query");
 
@@ -42,4 +43,11 @@ fn statistics_can_be_rebuilt_from_scratch() {
 
     scene.clear();
     assert!(scene.statistics_report().is_none());
+}
+
+#[test]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn rss_snapshots_are_available_on_this_platform() {
+    let snapshot = capture_memory();
+    assert!(snapshot.rss_mb > 0.0, "rss must be readable: {snapshot:?}");
 }

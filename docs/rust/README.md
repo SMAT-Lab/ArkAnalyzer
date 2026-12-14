@@ -9,6 +9,7 @@
 - [release.md](release.md) — 发布顺序
 - [roadmap.md](roadmap.md) — Rust 化路线图、里程碑，以及合并后的 API × HomeGraph 缺口清单
 - [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md) — 内存布局与 Rust/TS 双实现方案
+- [memory-baseline.md](memory-baseline.md) — P0 profiling：各阶段耗时与 RSS 基线
 - [rust-api.md](rust-api.md) — Rust 公共 API 概览与示例
 - [api-reference.md](api-reference.md) — 对外 API 参考：逐类型的字段、方法签名、语义与已知限制
 - [ts-vs-rust-api.md](ts-vs-rust-api.md) — TS API 与 Rust API 的领域对照、逐类方法对照与形态差异

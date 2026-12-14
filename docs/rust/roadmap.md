@@ -278,7 +278,7 @@ Exit gate：
 | M1.4 Scene 查询 | ✅ A1–A6 已关闭：按签名/路径/名称查询、声明者反查、`get_type`、`ArkMethod::get_cfg`、四个模型的 `get_code`、构建后起始块缓存 |
 | M1.5 parser 诊断 | ✅ `ParseResult` + `ParseDiagnostic` + `parse_*_result` |
 | M1.6 文档与示例 | 🟡 已加 dump_dot/dump_json/infer_types；TS/Rust IR 对比脚本已加 |
-| M1.7 内存布局 | 🔴 未开始 |
+| M1.7 内存布局 | 🟡 P0 profiling 已落地（macOS RSS + `profile_scene` + [memory-baseline.md](memory-baseline.md)）；布局不变量未定 |
 
 #### M1.1 公共 API 与错误模型
 
@@ -657,6 +657,6 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for 已补齐；剩余 switch/try/Phi。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 47 个目录为口径（当前 32 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
-6. **M1.7 布局不变量**：`Idx<T>` / newtype ID、Arena 生命周期边界、`TypeId`/`TempTypeId` 两段与 Symbol 策略，先定不可逆决策再谈 SoA/CSR。
+6. **M1.7 布局不变量**：P0 profiling 已完成（见 [memory-baseline.md](memory-baseline.md)）；下一步是 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略的不可逆决策。
 7. **发布**：`0.1.0-beta.3`（Rust）与对应 npm 版本需要 registry 凭证；发布前复跑 `cargo xtask check-all` 与 `cargo xtask native-smoke`。
 8. **文档同步**：本表每次落地后更新；[supported-syntax.md](supported-syntax.md)、[rust-api.md](rust-api.md) 已按 2026-12-14 状态刷新，[api-reference.md](api-reference.md) 的版本号仍待更新。
