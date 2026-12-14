@@ -1136,8 +1136,8 @@ impl CfgBuilder {
         if !cfg.block_remap.is_empty() {
             for v in stable_to_cfg.values_mut() {
                 let mut cur = *v;
-                while let Some(&next) = cfg.block_remap.get(&cur) {
-                    cur = next;
+                while let Some(next) = cfg.block_remap.get(&crate::base::ids::BlockId::new(cur)) {
+                    cur = next.get();
                 }
                 *v = cur;
             }
@@ -1394,7 +1394,7 @@ impl CfgBuilder {
                 new_stmts.extend(cfg.block(after_block).stmts.iter().copied());
                 cfg.block_mut(after_block).stmts = new_stmts;
                 cfg.update_stmt_to_block(after_block, &stmts_after);
-                *cfg.for_of_spliced.entry(after_block).or_insert(0) += stmts_after.len();
+                *cfg.for_of_spliced.entry(crate::base::ids::BlockId::new(after_block)).or_insert(0) += stmts_after.len();
             }
         }
     }
@@ -1583,7 +1583,7 @@ impl CfgBuilder {
             if let Some(try_block_cfg) = self.stmts[try_sb as usize].block.and_then(|b| stable_to_cfg.get(&b).copied()) {
                 if try_block_cfg != cfg.entry_block
                     && !cfg.removed_blocks.contains(&try_block_cfg)
-                    && cfg.block(try_block_cfg).stmts.len() == cfg.for_of_spliced.get(&try_block_cfg).copied().unwrap_or(0)
+                    && cfg.block(try_block_cfg).stmts.len() == cfg.for_of_spliced.get(&crate::base::ids::BlockId::new(try_block_cfg)).copied().unwrap_or(0)
                     && cfg.block(try_block_cfg).successor_blocks.len() == 1
                     && cfg.block(try_block_cfg).successor_blocks[0] == try_head
                 {
@@ -2352,7 +2352,7 @@ impl CfgBuilder {
         }
         cfg.block_mut(block_idx).stmts.clear();
         cfg.removed_blocks.insert(block_idx);
-        cfg.block_remap.insert(block_idx, top_idx);
+        cfg.block_remap.insert(crate::base::ids::BlockId::new(block_idx), crate::base::ids::BlockId::new(top_idx));
         for &s in &orig_succs {
             cfg.block_mut(block_idx).remove_successor_block(s);
             cfg.block_mut(s).remove_predecessor_block(block_idx);

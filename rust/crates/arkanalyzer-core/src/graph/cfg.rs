@@ -140,14 +140,14 @@ impl BasicBlock {
 pub struct Cfg {
     pub blocks: Vec<BasicBlock>,
     pub block_order: Vec<BlockId>,
-    pub stmt_to_block: HashMap<StmtId, BlockId>,
+    pub stmt_to_block: HashMap<crate::base::ids::StmtId, crate::base::ids::BlockId>,
     pub starting_stmt: Option<StmtId>,
     pub starting_block: Option<BlockId>,
     pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
     pub entry_block: u32,
-    pub block_remap: std::collections::HashMap<BlockId, BlockId>,
-    pub for_of_spliced: std::collections::HashMap<BlockId, usize>,
+    pub block_remap: std::collections::HashMap<crate::base::ids::BlockId, crate::base::ids::BlockId>,
+    pub for_of_spliced: std::collections::HashMap<crate::base::ids::BlockId, usize>,
     pub traps: Vec<crate::base::trap::Trap>,
     pub switches: Vec<SwitchRegion>,
     pub try_regions: Vec<TryRegion>,
@@ -183,7 +183,7 @@ impl Cfg {
     pub fn add_block(&mut self, block: BasicBlock) -> BlockId {
         let id = self.blocks.len() as BlockId;
         for &stmt in &block.stmts {
-            self.stmt_to_block.insert(stmt, id);
+            self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(id));
         }
         self.blocks.push(block);
         self.block_order.push(id);
@@ -209,7 +209,7 @@ impl Cfg {
     }
 
     pub fn get_starting_block(&self) -> Option<BlockId> {
-        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).copied()) {
+        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&crate::base::ids::StmtId::new(s)).map(|block| block.get())) {
             return Some(block);
         }
         if let Some(block) = self.starting_block {
@@ -242,7 +242,7 @@ impl Cfg {
                 continue;
             }
             for &stmt in &block.stmts {
-                self.stmt_to_block.insert(stmt, id);
+                self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(id));
             }
         }
         self.starting_block = self.get_starting_block();
@@ -253,12 +253,12 @@ impl Cfg {
 
     pub fn update_stmt_to_block(&mut self, block: BlockId, changed: &[StmtId]) {
         for &stmt in changed {
-            self.stmt_to_block.insert(stmt, block);
+            self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(block));
         }
     }
 
     pub fn insert_after(&mut self, to_insert: &[StmtId], point: StmtId) -> usize {
-        let block = match self.stmt_to_block.get(&point).copied() {
+        let block = match self.stmt_to_block.get(&crate::base::ids::StmtId::new(point)).map(|block| block.get()) {
             Some(b) => b,
             None => return 0,
         };
@@ -266,7 +266,7 @@ impl Cfg {
         self.blocks[block as usize].insert_after(to_insert, point)
     }
     pub fn insert_before(&mut self, to_insert: &[StmtId], point: StmtId) -> usize {
-        let block = match self.stmt_to_block.get(&point).copied() {
+        let block = match self.stmt_to_block.get(&crate::base::ids::StmtId::new(point)).map(|block| block.get()) {
             Some(b) => b,
             None => return 0,
         };
@@ -274,8 +274,8 @@ impl Cfg {
         self.blocks[block as usize].insert_before(to_insert, point)
     }
     pub fn remove(&mut self, stmt: StmtId) {
-        if let Some(block) = self.stmt_to_block.remove(&stmt) {
-            self.blocks[block as usize].remove(stmt);
+        if let Some(block) = self.stmt_to_block.remove(&crate::base::ids::StmtId::new(stmt)) {
+            self.blocks[block.get() as usize].remove(stmt);
         }
     }
 

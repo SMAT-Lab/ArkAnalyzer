@@ -55,7 +55,7 @@ fn cfg_insert_and_remove() {
     assert_eq!(cfg.block(id).stmts, vec![s[0], s[1], s[2]]);
     cfg.remove(s[1]);
     assert_eq!(cfg.block(id).stmts, vec![s[0], s[2]]);
-    assert!(!cfg.stmt_to_block.contains_key(&s[1]));
+    assert!(!cfg.stmt_to_block.contains_key(&arkanalyzer_core::base::ids::StmtId::new(s[1])));
 }
 
 #[test]

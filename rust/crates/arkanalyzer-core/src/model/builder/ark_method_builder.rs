@@ -89,7 +89,7 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
         }
     }
     cfg.blocks[starting_block as usize].stmts.insert(index, init_stmt);
-    cfg.stmt_to_block.insert(init_stmt, starting_block);
+    cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(init_stmt), crate::base::ids::BlockId::new(starting_block));
     let mut offset = 1usize;
     for field in cls.get_fields(reg) {
         if field.get_category() != crate::model::ark_field::field_category::PARAMETER_PROPERTY {
@@ -113,7 +113,7 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
         });
         let assign = ir_arena.add_stmt(StmtKind::Assign { left: field_ref, right: parameter });
         cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
-        cfg.stmt_to_block.insert(assign, starting_block);
+        cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(starting_block));
         offset += 1;
     }
 }

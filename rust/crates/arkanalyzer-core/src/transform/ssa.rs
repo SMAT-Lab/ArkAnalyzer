@@ -59,7 +59,7 @@ pub fn transform_to_ssa(cfg: &mut Cfg, arena: &mut IrArena) -> SsaResult {
             let phi_id = arena.add_value(ValueData::PhiExpr { args, arg_to_block });
             let stmt_id = arena.add_stmt(StmtKind::Assign { left: local_id, right: phi_id });
             cfg.block_mut(*block).stmts.insert(0, stmt_id);
-            cfg.stmt_to_block.insert(stmt_id, *block);
+            cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt_id), crate::base::ids::BlockId::new(*block));
         }
     }
     let mut renamed_locals = 0;
