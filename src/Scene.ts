@@ -17,7 +17,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
-import { buildSceneFromNative, refreshHydratedBodies } from './native/scene-proxy';
+import { buildSceneFromNative, refreshHydratedBodies, refreshMirrorSignatures } from './native/scene-proxy';
 import { NativeScene } from './native/binding';
 import { nativeMode, nativeStrictEnabled } from './native/protocol';
 import { ModelUtils } from './core/common/ModelUtils';
@@ -976,6 +976,7 @@ export class Scene {
         }
         if (this.nativeScene !== undefined) {
             this.nativeScene.inferTypes(times);
+            refreshMirrorSignatures(this, this.nativeScene);
             refreshHydratedBodies(this, this.nativeScene);
             return;
         }

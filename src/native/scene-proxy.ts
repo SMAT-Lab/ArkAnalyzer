@@ -43,7 +43,7 @@ import {
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
-import { hydrateMethodBody } from '../save/json/JsonDeserialization';
+import { deserializeMethodSignature, hydrateMethodBody } from '../save/json/JsonDeserialization';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
 import { callNative } from './errors';
 import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
@@ -288,6 +288,56 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
         arkFile.setDefaultClass(defaultClass);
     }
     return arkFile;
+}
+
+export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null }): number {
+    let refreshed = 0;
+    for (const file of callNative(() => nativeScene.getFiles())) {
+        const raw = callNative(() => nativeScene.getFileJson(file.id));
+        if (raw === null) {
+            continue;
+        }
+        const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
+        if (arkFile === undefined) {
+            continue;
+        }
+        const dto = JSON.parse(raw) as ArkFileDto;
+        const visit = (classDto: ClassDto): void => {
+            const arkClass = arkFile.getClassWithName(classDto.signature.name);
+            if (arkClass === null) {
+                return;
+            }
+            const used = new Set<string>();
+            for (const methodDto of classDto.methods) {
+                const key = `${methodDto.signature.name}#${methodDto.signature.parameters.length}`;
+                if (used.has(key)) {
+                    continue;
+                }
+                const method = arkClass.getMethods().find(candidate =>
+                    candidate.getName() === methodDto.signature.name && candidate.getParameters().length === methodDto.signature.parameters.length && !used.has(`${candidate.getName()}#${candidate.getParameters().length}`)
+                );
+                if (method === undefined) {
+                    continue;
+                }
+                if (method.getSignature().isUnclear() === false) {
+                    continue;
+                }
+                used.add(key);
+                method.setImplementationSignature(deserializeMethodSignature(methodDto.signature));
+                arkClass.addMethod(method);
+                refreshed += 1;
+            }
+        };
+        for (const classDto of dto.classes) {
+            visit(classDto);
+        }
+        for (const namespaceDto of dto.namespaces) {
+            for (const classDto of namespaceDto.classes) {
+                visit(classDto);
+            }
+        }
+    }
+    return refreshed;
 }
 
 export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null }): number {

@@ -219,3 +219,14 @@ native 构建，实测强制 `on` 失败数 307 → 338（`ViewTree`/`SourceView
 强制 `on`：**17 文件 / 50 用例失败**（通过 1634）。`rta.test.ts` 仍 15 失败：定位到镜像方法签名的参数
 类型仍是 temp id（`1073743xxx`），而推断后 body 内 invoke 用的是 formal id，导致
 `scene.getMethod(invokeSig)` 命中不到，调用图边无法建立；下一步需要在推断后同步刷新镜像方法签名。
+
+## 镜像方法签名刷新（已落地，带 gate）
+
+推断后除刷新 body 外，还按文件 DTO 重建 canonical `MethodSignature`（`deserializeMethodSignature`）并
+`setImplementationSignature` + `ArkClass.addMethod` 注册；为避免干扰已正确的镜像，只对
+`signature.isUnclear()` 为真的方法执行。
+
+效果：`makeSound` 的镜像签名参数类型从 temp id 变为 formal（823），`scene.getMethod(invokeSig)` 命中。
+强制 `on` 维持 **17 文件 / 50 失败（1634 通过）**；`rta.test.ts` 仍 15 失败——探针显示
+`CHA makeSound edges = 1` 但边目标的方法为空（blank node），即调用图对 `Animal.sound` 的节点签名与
+scene 中的方法签名仍不相等，下一步需对齐 `CallGraph` 节点键与镜像方法签名。
