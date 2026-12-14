@@ -464,6 +464,10 @@ fn render_method_body(scene: &Scene, method: &ArkMethod) -> Vec<String> {
     emitter.lines
 }
 
+fn block_ids(blocks: &[crate::base::ids::BlockId]) -> Vec<u32> {
+    blocks.iter().map(|block| block.get()).collect()
+}
+
 struct BodyEmitter<'a> {
     scene: &'a Scene,
     cfg: &'a crate::graph::cfg::Cfg,
@@ -599,17 +603,21 @@ impl<'a> BodyEmitter<'a> {
             .iter()
             .enumerate()
             .filter(|(index, region)| !self.handled_try_regions.contains(index) && !region.finally_blocks.is_empty())
-            .find(|(_, region)| self.region_head(&region.try_blocks) == Some(block))
+            .find(|(_, region)| self.region_head(&block_ids(&region.try_blocks)) == Some(block))
             .map(|(index, _)| index)?;
         let region = self.cfg.try_regions[index].clone();
-        let catch_head = if region.catch_blocks.is_empty() { None } else { self.region_head(&region.catch_blocks) };
-        let finally_head = self.region_head(&region.finally_blocks);
-        if let Some(trap_index) = self.cfg.traps.iter().position(|trap| trap.get_try_blocks() == region.try_blocks.as_slice()) {
+        let try_blocks = block_ids(&region.try_blocks);
+        let catch_blocks = block_ids(&region.catch_blocks);
+        let finally_blocks = block_ids(&region.finally_blocks);
+        let exit = region.exit.map(|exit| exit.get());
+        let catch_head = if catch_blocks.is_empty() { None } else { self.region_head(&catch_blocks) };
+        let finally_head = self.region_head(&finally_blocks);
+        if let Some(trap_index) = self.cfg.traps.iter().position(|trap| trap.get_try_blocks() == try_blocks.as_slice()) {
             self.handled_traps.insert(trap_index);
         }
         self.handled_try_regions.insert(index);
         let mut exit_stop = std::collections::HashSet::new();
-        if let Some(exit) = region.exit {
+        if let Some(exit) = exit {
             exit_stop.insert(exit);
         }
         let mut try_stop = exit_stop.clone();
@@ -622,7 +630,7 @@ impl<'a> BodyEmitter<'a> {
         self.push(depth, "try {".to_string());
         self.emit_region(block, &try_stop, depth + 1);
         if let Some(catch) = catch_head {
-            match self.catch_variable(&region.catch_blocks) {
+            match self.catch_variable(&catch_blocks) {
                 Some(variable) => self.push(depth, format!("}} catch ({variable}) {{")),
                 None => self.push(depth, "} catch {".to_string()),
             }
@@ -637,22 +645,25 @@ impl<'a> BodyEmitter<'a> {
             self.emit_region(finally, &exit_stop, depth + 1);
         }
         self.push(depth, "}".to_string());
-        Some(region.exit)
+        Some(exit)
     }
 
     fn emit_switch_at(&mut self, block: u32, depth: usize) -> Option<Option<u32>> {
-        let index = self.cfg.switches.iter().position(|region| region.head == block)?;
+        let index = self.cfg.switches.iter().position(|region| region.head.get() == block)?;
         let region = self.cfg.switches[index].clone();
-        let expression = render_value_source(self.scene, region.expression, &self.temps);
+        let expression = render_value_source(self.scene, region.expression.get(), &self.temps);
+        let exit = region.exit.map(|exit| exit.get());
+        let default = region.default.map(|default| default.get());
+        let cases: Vec<(String, u32)> = region.cases.iter().map(|(label, case)| (label.clone(), case.get())).collect();
         self.push(depth, format!("switch ({expression}) {{"));
-        let mut stop: std::collections::HashSet<u32> = region.cases.iter().map(|(_, case)| *case).collect();
-        if let Some(default) = region.default {
+        let mut stop: std::collections::HashSet<u32> = cases.iter().map(|(_, case)| *case).collect();
+        if let Some(default) = default {
             stop.insert(default);
         }
-        if let Some(exit) = region.exit {
+        if let Some(exit) = exit {
             stop.insert(exit);
         }
-        for (label, case_block) in &region.cases {
+        for (label, case_block) in &cases {
             if self.visited.contains(case_block) {
                 continue;
             }
@@ -660,9 +671,9 @@ impl<'a> BodyEmitter<'a> {
             let mut case_stop = stop.clone();
             case_stop.remove(case_block);
             self.emit_region(*case_block, &case_stop, depth + 2);
-            self.emit_break_for(depth + 2, region.exit);
+            self.emit_break_for(depth + 2, exit);
         }
-        if let Some(default) = region.default {
+        if let Some(default) = default {
             if !self.visited.contains(&default) {
                 self.push(depth + 1, "default:".to_string());
                 let mut default_stop = stop.clone();
@@ -671,7 +682,7 @@ impl<'a> BodyEmitter<'a> {
             }
         }
         self.push(depth, "}".to_string());
-        Some(region.exit)
+        Some(exit)
     }
 
     fn emit_break_for(&mut self, depth: usize, exit: Option<u32>) {

@@ -1476,11 +1476,11 @@ impl CfgBuilder {
                     .and_then(|a| self.stmts[a as usize].block)
                     .and_then(|b| stable_to_cfg.get(&b).copied());
                 cfg.switches.push(crate::graph::cfg::SwitchRegion {
-                    head: cfg_idx,
-                    expression: switch_value,
-                    cases: case_blocks,
-                    default: default_block,
-                    exit,
+                    head: crate::base::ids::BlockId::new(cfg_idx),
+                    expression: crate::base::ids::ValueId::new(switch_value),
+                    cases: case_blocks.into_iter().map(|(label, block)| (label, crate::base::ids::BlockId::new(block))).collect(),
+                    default: default_block.map(crate::base::ids::BlockId::new),
+                    exit: exit.map(crate::base::ids::BlockId::new),
                 });
             }
         }
@@ -1644,10 +1644,10 @@ impl CfgBuilder {
                 );
                 if !finally_bfs.is_empty() {
                     cfg.try_regions.push(crate::graph::cfg::TryRegion {
-                        try_blocks: try_bfs.clone(),
-                        catch_blocks: catch_bfs.clone(),
-                        finally_blocks: finally_bfs,
-                        exit: after_finally_block,
+                        try_blocks: try_bfs.iter().copied().map(crate::base::ids::BlockId::new).collect(),
+                        catch_blocks: catch_bfs.iter().copied().map(crate::base::ids::BlockId::new).collect(),
+                        finally_blocks: finally_bfs.into_iter().map(crate::base::ids::BlockId::new).collect(),
+                        exit: after_finally_block.map(crate::base::ids::BlockId::new),
                     });
                 }
             }

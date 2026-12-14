@@ -155,19 +155,19 @@ pub struct Cfg {
 
 #[derive(Clone, Debug, Default)]
 pub struct TryRegion {
-    pub try_blocks: Vec<u32>,
-    pub catch_blocks: Vec<u32>,
-    pub finally_blocks: Vec<u32>,
-    pub exit: Option<u32>,
+    pub try_blocks: Vec<crate::base::ids::BlockId>,
+    pub catch_blocks: Vec<crate::base::ids::BlockId>,
+    pub finally_blocks: Vec<crate::base::ids::BlockId>,
+    pub exit: Option<crate::base::ids::BlockId>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct SwitchRegion {
-    pub head: u32,
-    pub expression: u32,
-    pub cases: Vec<(String, u32)>,
-    pub default: Option<u32>,
-    pub exit: Option<u32>,
+    pub head: crate::base::ids::BlockId,
+    pub expression: crate::base::ids::ValueId,
+    pub cases: Vec<(String, crate::base::ids::BlockId)>,
+    pub default: Option<crate::base::ids::BlockId>,
+    pub exit: Option<crate::base::ids::BlockId>,
 }
 
 impl Cfg {
