@@ -5,7 +5,6 @@ use arkanalyzer_core::scene::Scene;
 const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/resources/arkIRTransformer");
 
 #[test]
-#[ignore = "known gap: the executor nested function type loses its second parameter"]
 fn promise_construct_signature_executor_keeps_both_parameters() {
     let mut config = SceneConfig::new(None);
     config.build_from_project_dir(PROJECT, &[]);

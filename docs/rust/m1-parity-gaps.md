@@ -14,7 +14,7 @@
 | `pta` | 157/153 → **119/115** | `viewtree` | 178/136 → **164/122** |
 | `cfg` | 5/5 | `inference` | `inferType` 94/90 → **87/83** |
 | `save` | 35/32 → **28/25** | `model` | 50/96 → **45/91** |
-| `type` | 97/87 | `arkIRTransformer` | 61/62 → **44/45** |
+| `type` | 97/87 | `arkIRTransformer` | 61/62 → **40/41** |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
 补充（2026-12-14 第二批）：
@@ -1030,7 +1030,13 @@ anon-name class=172 name=%AM1 counter=2 prev=1
 计数器的回写只在其后发生一次，递归路径上看不到对方已占用的编号，最终签名规范化把 resolve 的参数
 合并到 executor 上。
 
-已加入一个 `#[ignore]` 的回归用例 `promise_construct_signature_executor_keeps_both_parameters`
-（默认跳过，`cargo test -p arkanalyzer-core --test promise_construct_signature -- --ignored` 可复现失败），
-修复后去掉 ignore 即可作为门禁。
+**修复（已落地）**：
+
+1. `build_type_from_function_type` 在 `declaring_class_sig_id > 0` 但 registry 里**还没有该类模型**时
+   （正在构建该类的签名阶段），会先创建类、设置签名并 **`register_class`**，再递归构建嵌套函数类型；
+   这样 executor 与 resolve 共享同一个计数器，不再抢同一个 `%AM0`；
+2. 构造签名选择改为优先 `construct-signature`，并在同名类中挑选真正带该方法的类。
+
+`promise_construct_signature_executor_keeps_both_parameters` 已去掉 `#[ignore]`，作为门禁常驻。
+效果：`arkIRTransformer` 44/45 → **40/41**（Promise 4 行消失），其余资源与通过集合不变，824 测试全绿。
 修正候选选择本身无差异行收益（44/45 不变），已回退以保持零风险。

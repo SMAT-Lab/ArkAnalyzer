@@ -2567,10 +2567,21 @@ impl ValueTransformer {
         };
         let ctor_sub = ArkSignatureBuilder::build_method_sub_signature_from_method_name(CONSTRUCTOR_NAME, false);
         let declared_ctor_sig = if ctor_class_sig_id >= 0 {
-            reg.class_sig_canonicalizer
+            let direct = reg
+                .class_sig_canonicalizer
                 .get_model(ctor_class_sig_id as usize)
-                .and_then(|class| class.get_method_with_name(reg, "constructor").or_else(|| class.get_method_with_name(reg, "construct-signature")))
-                .and_then(|method| method.get_signature(reg).cloned())
+                .and_then(|class| class.get_method_with_name(reg, "construct-signature").or_else(|| class.get_method_with_name(reg, "constructor")))
+                .and_then(|method| method.get_signature(reg).cloned());
+            direct.or_else(|| {
+                let ctor_class_name = reg.class_sig_canonicalizer.get_model(ctor_class_sig_id as usize)?.get_name(reg);
+                (0..reg.class_sig_canonicalizer.size()).find_map(|id| {
+                    let class = reg.class_sig_canonicalizer.get_model(id)?;
+                    if class.get_name(reg) != ctor_class_name {
+                        return None;
+                    }
+                    class.get_method_with_name(reg, "construct-signature").and_then(|method| method.get_signature(reg).cloned())
+                })
+            })
         } else {
             None
         };

@@ -454,6 +454,7 @@ fn build_type_from_function_type(reg: &mut Registry, arena: &Arena, node: NodeId
                 let mut c = crate::model::ark_class::ArkClass::new(ctx.declaring_file_id, ctx.declaring_namespace_sig_id);
                 if let Some(sig) = reg.class_sig_canonicalizer.get_ref(class_sig_id as usize).cloned() {
                     c.set_signature(reg, &sig);
+                    reg.register_class(class_sig_id, c.clone());
                 }
                 c
             }
