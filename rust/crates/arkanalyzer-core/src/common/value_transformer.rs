@@ -662,10 +662,16 @@ impl ValueTransformer {
         local
     }
 
-    pub fn get_or_create_local(&mut self, arena: &mut IrArena, name: &str, type_id: u32) -> ValueId {
+    pub fn get_or_create_local(&mut self, arena: &mut IrArena, reg: &mut crate::common::registry::Registry, name: &str, type_id: u32) -> ValueId {
         if let Some(&local) = self.locals.get(name) {
             return local;
         }
+        let type_id = self
+            .declaring_class
+            .as_ref()
+            .and_then(|class| reg.file_scope_types.get(&class.declaring_file_id))
+            .and_then(|types| types.get(name).copied())
+            .unwrap_or(type_id);
         let local = self.add_new_local(arena, name, type_id);
         self.globals.get_or_insert_with(IndexMap::new).insert(name.to_string(), local);
         local
@@ -724,7 +730,7 @@ impl ValueTransformer {
                 None => self.add_new_local(arena, name, reg.unknown_type_id()),
             }
         } else {
-            self.get_or_create_local(arena, name, reg.unknown_type_id())
+            self.get_or_create_local(arena, reg, name, reg.unknown_type_id())
         };
         ValueAndStmts::new(value, vec![self.node_position(ast, node, text)])
     }
@@ -2633,7 +2639,7 @@ impl ValueTransformer {
                     target_local = if ek == 208 {
                         self.add_new_local(arena, &element_name, reg.unknown_type_id())
                     } else {
-                        self.get_or_create_local(arena, &element_name, reg.unknown_type_id())
+                        self.get_or_create_local(arena, reg, &element_name, reg.unknown_type_id())
                     };
                 }
                 let array_sig = crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_ARRAY);
@@ -2669,7 +2675,7 @@ impl ValueTransformer {
                     }
                     l
                 } else {
-                    self.get_or_create_local(arena, &item_name, reg.unknown_type_id())
+                    self.get_or_create_local(arena, reg, &item_name, reg.unknown_type_id())
                 };
                 stmts.push(arena.add_stmt(StmtKind::Assign { left: target_local, right: array_ref }));
             }
@@ -2732,7 +2738,7 @@ impl ValueTransformer {
                 }
                 l
             } else {
-                self.get_or_create_local(arena, &target_name, reg.unknown_type_id())
+                self.get_or_create_local(arena, reg, &target_name, reg.unknown_type_id())
             };
             stmts.push(arena.add_stmt(StmtKind::Assign { left: target_local, right: field_ref }));
         }
@@ -2798,6 +2804,18 @@ impl ValueTransformer {
             if unified != left_type_id {
                 if let ValueData::Local(l) = arena.value_mut(left_result.value) {
                     l.type_id = unified;
+                }
+            }
+            if self.declaring_method_name.as_deref() == Some(crate::common::consts::DEFAULT_ARK_METHOD_NAME) {
+                let unknown_id = reg.unknown_type_id();
+                let name = match arena.value(left_result.value) {
+                    ValueData::Local(l) => Some(l.name.clone()),
+                    _ => None,
+                };
+                if let (Some(file_id), Some(name)) = (self.declaring_class.as_ref().map(|class| class.declaring_file_id), name) {
+                    if unified != unknown_id && unified != 0 {
+                        reg.file_scope_types.entry(file_id).or_default().insert(name, unified);
+                    }
                 }
             }
         }
@@ -3220,7 +3238,7 @@ impl ValueTransformer {
                     return vs;
                 }
                 let name = get_text(ast, node, text);
-                let value = self.get_or_create_local(arena, &name, reg.unknown_type_id());
+                let value = self.get_or_create_local(arena, reg, &name, reg.unknown_type_id());
                 ValueAndStmts::new(value, vec![self.node_position(ast, node, text)])
             }
         }

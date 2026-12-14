@@ -12,8 +12,8 @@
 |---|---|---|---|
 | `Sdk` | 302 → **269** | `callgraph` | 207/177 → **168/138** |
 | `pta` | 157/153 → **135/131** | `viewtree` | 178/136 → **164/122** |
-| `cfg` | 5/5 | `inference` | `inferType` 94/90 → **92/88** |
-| `save` | 35/32 → **32/29** | `model` | 50/96 → **49/95** |
+| `cfg` | 5/5 | `inference` | `inferType` 94/90 → **90/86** |
+| `save` | 35/32 → **28/25** | `model` | 50/96 → **45/91** |
 | `type` | 97/87 | `arkIRTransformer` | 62/63 |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
@@ -905,3 +905,21 @@ for _ in 0..3 {
 建议实现：为每个 ArkFile（或 namespace 默认类）在构建前收集「顶层变量名 → 类型」表，构建方法时传给
 `ValueTransformer` 作为 fallback（`get_or_create_local` 的新建路径优先取表中类型）。这样 `isAcceptable`
 的 local 一开始就是 `RegExp`，后续 invoke/字段解析无需再兜底。
+
+### 文件/命名空间作用域类型表（已落地）
+
+按上一节结论实现：`Registry` 新增 `file_scope_types: HashMap<file_id, HashMap<name, type_id>>`，
+在构建「顶层变量声明」（`declaring_method_name == %dflt`）时把 unify 后的类型记录进去；
+`get_or_create_local` 新建 local 时优先取该表中的类型，再回退到调用方给的 `unknown`。
+
+效果（全量 sweep，通过集合 31/44 不变，无回退）：
+
+| 资源 | 前 | 后 |
+|---|---|---|
+| `save` | 32/29 | **28/25** |
+| `inferType` | 92/88 | **90/86** |
+| `model` | 49/95 | **45/91** |
+
+`save` 里 `numberRegexp.test` / `lettersRegexp.test` 的 `@%unk` 差异**全部消失**；剩余是
+`Array.length`/`RegExpMatchArray.j`/`Number.MAX_VALUE` 等**字段**访问与闭包泛型参数，
+属于下一条链路（字段接收者与泛型替换）。
