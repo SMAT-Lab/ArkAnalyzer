@@ -5,6 +5,10 @@ use arkanalyzer_core::scene::Scene;
 
 use crate::error::Result;
 
+pub use arkanalyzer_core::save::graph_printer::{dump_file_dep_graph_dot, dump_module_dep_graph_dot};
+pub use arkanalyzer_core::save::source_printer::{dump_file_to_source, dump_project_source};
+pub use arkanalyzer_core::save::view_tree_printer::{dump_view_tree_to_dot, dump_view_tree_to_json};
+
 /// IR dump format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DumpFormat {

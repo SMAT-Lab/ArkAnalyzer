@@ -38,6 +38,25 @@ pub struct NativeScene {
     pub(crate) inner: SharedScene,
 }
 
+#[napi(object)]
+pub struct ModuleDto {
+    pub id: i32,
+    pub module_path: String,
+    pub module_name: String,
+    pub package_name: String,
+    pub load_state: u32,
+    pub module_type: u32,
+    pub file_count: u32,
+}
+
+#[napi(object)]
+pub struct ModuleBuildStatsDto {
+    pub module_id: i32,
+    pub module_name: String,
+    pub files_built: u32,
+    pub files_disposed: u32,
+}
+
 impl Default for NativeScene {
     fn default() -> Self {
         Self::new()
@@ -300,6 +319,97 @@ impl NativeScene {
         with_scene(&self.inner, |scene| {
             scene.clear();
             Ok(())
+        })
+    }
+
+    #[napi(js_name = "dumpFileToSource")]
+    pub fn dump_file_to_source(&self, id: i32) -> napi::Result<String> {
+        with_scene(&self.inner, |scene| {
+            let file = scene.get_file(id).ok_or_else(|| not_found(format!("file not found: {id}")))?;
+            Ok(arkanalyzer::save::source_printer::dump_file_to_source(scene, &file))
+        })
+    }
+
+    #[napi(js_name = "dumpProjectSource")]
+    pub fn dump_project_source(&self) -> napi::Result<String> {
+        with_scene(&self.inner, |scene| Ok(arkanalyzer::save::source_printer::dump_project_source(scene)))
+    }
+
+    #[napi(js_name = "buildViewTree")]
+    pub fn build_view_tree(&self, class_id: i32) -> napi::Result<String> {
+        with_scene_ref(&self.inner, |scene| {
+            let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
+            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_json(&tree))
+        })
+    }
+
+    #[napi(js_name = "dumpViewTreeDot")]
+    pub fn dump_view_tree_dot(&self, class_id: i32) -> napi::Result<String> {
+        with_scene_ref(&self.inner, |scene| {
+            let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
+            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_dot(&tree))
+        })
+    }
+
+    #[napi(js_name = "getModules")]
+    pub fn get_modules(&self) -> napi::Result<Vec<ModuleDto>> {
+        with_scene_ref(&self.inner, |scene| {
+            let mut modules = Vec::new();
+            for id in 0..scene.get_module_count() as i32 {
+                let Some(module) = scene.get_module(id) else {
+                    continue;
+                };
+                modules.push(ModuleDto {
+                    id,
+                    module_path: module.get_module_path().to_string(),
+                    module_name: module.get_module_name().to_string(),
+                    package_name: module.get_package_name().to_string(),
+                    load_state: module.get_load_state(),
+                    module_type: module.get_module_type(),
+                    file_count: module.get_file_sig_ids().len() as u32,
+                });
+            }
+            Ok(modules)
+        })
+    }
+
+    #[napi(js_name = "dumpModuleDepGraphDot")]
+    pub fn dump_module_dep_graph_dot(&self) -> napi::Result<String> {
+        with_scene(&self.inner, |scene| {
+            scene.build_module_dep_graph();
+            Ok(arkanalyzer::save::graph_printer::dump_module_dep_graph_dot(scene))
+        })
+    }
+
+    #[napi(js_name = "disposeModule")]
+    pub fn dispose_module(&self, module_id: i32) -> napi::Result<u32> {
+        with_scene(&self.inner, |scene| Ok(scene.dispose_module(module_id) as u32))
+    }
+
+    #[napi(js_name = "disposeAllModules")]
+    pub fn dispose_all_modules(&self) -> napi::Result<u32> {
+        with_scene(&self.inner, |scene| Ok(scene.dispose_all_modules() as u32))
+    }
+
+    #[napi(js_name = "buildSceneByModule")]
+    pub fn build_scene_by_module(&self, project: String, ohos_sdk_home: Option<String>, dispose_modules: Option<bool>) -> napi::Result<Vec<ModuleBuildStatsDto>> {
+        let config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
+        with_scene(&self.inner, move |scene| {
+            let options = arkanalyzer_core::scene::ModuleBuildOptions {
+                dispose_modules: dispose_modules.unwrap_or(false),
+            };
+            Ok(scene
+                .build_scene_by_module(&config, &options)
+                .into_iter()
+                .map(|stats| ModuleBuildStatsDto {
+                    module_id: stats.module_id,
+                    module_name: stats.module_name,
+                    files_built: stats.files_built as u32,
+                    files_disposed: stats.files_disposed as u32,
+                })
+                .collect())
         })
     }
 }

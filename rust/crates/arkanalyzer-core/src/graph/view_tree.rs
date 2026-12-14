@@ -18,6 +18,17 @@ pub enum ViewTreeNodeType {
     BuilderParam,
 }
 
+impl ViewTreeNodeType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ViewTreeNodeType::SystemComponent => "SystemComponent",
+            ViewTreeNodeType::CustomComponent => "CustomComponent",
+            ViewTreeNodeType::Builder => "Builder",
+            ViewTreeNodeType::BuilderParam => "BuilderParam",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransferValue {
     Field(String),

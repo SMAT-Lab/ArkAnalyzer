@@ -8,4 +8,11 @@
 - 调用图（附加能力，不改变 ABI 版本）：`NativeScene.buildCallGraph(algorithm?, wholeProject?, entries?)`
   返回 `dump_json()` 字符串（`{ entries, nodes, edges }`）；`buildCallGraphDot(...)` 返回 DOT。
   `algorithm` 取 `cha` / `rta`，默认 `rta`；未知算法返回 `ARK_E_CONFIG`。
+- 输出与模块（附加能力，不改变 ABI 版本）：
+  - `dumpFileToSource(id)` / `dumpProjectSource()`：源码回写文本。
+  - `buildViewTree(classId)`：返回 ViewTree JSON（`root` / `stateValues` / `containsBuilderParam`）；
+    `dumpViewTreeDot(classId)` 返回 DOT。
+  - `getModules()`：模块 DTO 列表（path/name/package/loadState/moduleType/fileCount）。
+  - `dumpModuleDepGraphDot()`、`disposeModule(id)`、`disposeAllModules()`。
+  - `buildSceneByModule(project, ohosSdkHome?, disposeModules?)`：按模块构建，返回每个模块的构建/释放计数。
 - 每个 worker 线程使用独立 Scene。

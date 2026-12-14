@@ -1,5 +1,5 @@
 use arkanalyzer_core::graph::view_tree::{ViewTree, append_child, new_node, walk_node};
-use arkanalyzer_core::save::view_tree_printer::dump_view_tree_to_dot;
+use arkanalyzer_core::save::view_tree_printer::{dump_view_tree_to_dot, dump_view_tree_to_json};
 
 fn sample_tree() -> ViewTree {
     let root = new_node("Column");
@@ -143,4 +143,23 @@ fn view_tree_expands_builder_methods() {
     let builder = root.borrow().children.iter().find(|child| child.borrow().name == "Builder").cloned().expect("Builder node");
     let nested: Vec<String> = builder.borrow().children.iter().map(|child| child.borrow().name.clone()).collect();
     assert_eq!(nested, vec!["Text"], "@Builder components must hang under the Builder node");
+}
+
+#[test]
+fn view_tree_prints_a_json_snapshot_for_out_of_process_consumers() {
+    let mut tree = sample_tree();
+    tree.add_state_value("count", "Text");
+    {
+        let root = tree.get_root().expect("root");
+        root.borrow_mut().attributes.push(("columnsTemplate".to_string(), vec![7]));
+    }
+    let json: serde_json::Value = serde_json::from_str(&dump_view_tree_to_json(&tree)).expect("json");
+    assert_eq!(json["root"]["name"], "Column");
+    assert_eq!(json["root"]["type"], "SystemComponent");
+    assert_eq!(json["root"]["attributes"][0]["name"], "columnsTemplate");
+    assert_eq!(json["root"]["attributes"][0]["values"][0], 7);
+    assert_eq!(json["root"]["children"][0]["name"], "Text");
+    assert_eq!(json["root"]["children"][1]["name"], "Button");
+    assert_eq!(json["stateValues"]["count"][0], "Text");
+    assert_eq!(json["containsBuilderParam"], false);
 }

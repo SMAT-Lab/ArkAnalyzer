@@ -32,6 +32,29 @@ for name in arkanalyzer::project_file_names(&scene) {
 | `FileSignature` / `ClassSignature` / `MethodSignature` | 签名 |
 | `ArkError` / `Result` | 错误模型 |
 
+## 查询、反向引用与源码
+
+```rust
+let file = scene.get_file_by_path("src/main.ts").expect("file");
+let class = scene.get_class_with_name("Foo").expect("class");
+let method = scene.get_method_with_name("bar").expect("method");
+
+let declaring_file = class.get_declaring_ark_file(&scene.registry).expect("file");
+let declaring_class = method.get_declaring_ark_class(&scene.registry).expect("class");
+let code = method.get_code(&scene.registry).expect("source");
+
+let cfg = method.get_cfg(&scene).expect("cfg");
+let start = cfg.get_starting_block().expect("starting block");
+```
+
+- 文件：`get_file_by_sig` / `get_file_by_path` / `get_file_by_name`。
+- 类/方法/命名空间：`get_class_with_name` / `get_method_with_name` / `get_namespace_with_name`。
+- 类型：`Scene::get_type(id)` 返回 `Option<TypeData>`。
+- 反向引用：`get_declaring_ark_file` / `get_declaring_ark_class` / `get_declaring_ark_namespace`。
+- 源码：`ArkFile::get_code` / `ArkClass::get_code` / `ArkMethod::get_code` / `ArkNamespace::get_code`，行表用 `ArkFile::get_line_starts`。
+- CFG：`ArkMethod::get_cfg(&scene)` 直达；构建收尾会释放 `stmt_to_block`，`get_starting_block`
+  依赖缓存的起始块继续可用，需要按语句查询时调用 `Cfg::rebuild_stmt_maps()`。
+
 ## Scene 辅助函数
 
 ```rust
@@ -50,7 +73,8 @@ let text = arkanalyzer::dump_project_text(&mut scene);
 
 - `Scene::infer_types` 已有初版 pass（局部/字段/参数/invoke/return），但尚未与 TS 推理链逐 IR 对齐。
 - JSON 输出为初版实现，尚未与 TS golden 对齐。
-- callgraph/VFG/dataflow/SSA/C++ 不在当前 Rust 路径。
+- callgraph/RTA、PTA、VFG、dataflow、SSA、statistics 已有 Rust 实现，但成熟度不一（PTA 为部分对拍、VFG/dataflow 为首片）。
+- C++ frontend / ABC 不在当前 Rust 路径。
 - 不支持的能力会返回 `ArkError::Unsupported`，不会静默降级。
 
 ## 示例

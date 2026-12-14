@@ -135,3 +135,53 @@ fn walk(node: &Rc<std::cell::RefCell<ViewTreeNode>>, parent: Option<usize>, prin
         walk(&child, Some(key), printer);
     }
 }
+
+pub fn dump_view_tree_to_json(tree: &ViewTree) -> String {
+    let mut object = serde_json::Map::new();
+    object.insert("root".to_string(), tree.get_root().map(|root| node_to_json(&root)).unwrap_or(serde_json::Value::Null));
+    let mut state_values = serde_json::Map::new();
+    for (field, nodes) in tree.get_state_values() {
+        let mut names: Vec<&String> = nodes.iter().collect();
+        names.sort();
+        state_values.insert(field.clone(), serde_json::Value::Array(names.into_iter().map(|name| serde_json::Value::String(name.clone())).collect()));
+    }
+    object.insert("stateValues".to_string(), serde_json::Value::Object(state_values));
+    object.insert("containsBuilderParam".to_string(), serde_json::Value::Bool(tree.contains_builder_param()));
+    serde_json::Value::Object(object).to_string()
+}
+
+fn node_to_json(node: &Rc<std::cell::RefCell<ViewTreeNode>>) -> serde_json::Value {
+    let node = node.borrow();
+    let mut object = serde_json::Map::new();
+    object.insert("name".to_string(), serde_json::Value::String(node.name.clone()));
+    object.insert("type".to_string(), serde_json::Value::String(node.node_type.as_str().to_string()));
+    object.insert(
+        "attributes".to_string(),
+        serde_json::Value::Array(
+            node.attributes
+                .iter()
+                .map(|(name, values)| {
+                    let mut attribute = serde_json::Map::new();
+                    attribute.insert("name".to_string(), serde_json::Value::String(name.clone()));
+                    attribute.insert(
+                        "values".to_string(),
+                        serde_json::Value::Array(values.iter().map(|value| serde_json::Value::Number((*value).into())).collect()),
+                    );
+                    serde_json::Value::Object(attribute)
+                })
+                .collect(),
+        ),
+    );
+    object.insert(
+        "stateValues".to_string(),
+        serde_json::Value::Array(node.state_value_names.iter().cloned().map(serde_json::Value::String).collect()),
+    );
+    if let Some(signature) = &node.signature_text {
+        object.insert("signature".to_string(), serde_json::Value::String(signature.clone()));
+    }
+    if let Some(builder_param) = &node.builder_param {
+        object.insert("builderParam".to_string(), serde_json::Value::String(builder_param.clone()));
+    }
+    object.insert("children".to_string(), serde_json::Value::Array(node.children.iter().map(node_to_json).collect()));
+    serde_json::Value::Object(object)
+}

@@ -1,6 +1,6 @@
 //! Scene construction, query helpers and project dumps.
 
-pub use arkanalyzer_core::scene::Scene;
+pub use arkanalyzer_core::scene::{ModuleBuildOptions, ModuleBuildStats, Scene};
 
 /// Returns the number of files known to the scene, including SDK declarations.
 pub fn file_count(scene: &Scene) -> usize {
