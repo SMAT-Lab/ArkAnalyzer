@@ -26,7 +26,7 @@ import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonica
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
 import { callNative } from './errors';
-import { NATIVE_ENABLE_ENV } from './protocol';
+import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
 import { loadNativeAddon } from './loader';
 
 function languageOf(value: number): Language {
@@ -193,7 +193,7 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
 }
 
 export function nativeCoreEnabled(): boolean {
-    return process.env[NATIVE_ENABLE_ENV] === '1';
+    return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
 }
 
 export function buildSceneFromNative(scene: Scene, projectName: string, projectDir: string, ohosSdkHome?: string): NativeScene {

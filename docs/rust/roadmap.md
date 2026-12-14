@@ -85,7 +85,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 
 当前最大缺口：
 
-1. TS 门面已恢复（M2.3–M2.5），但默认路径仍是纯 TS；M3（默认切 native + 回滚开关）未开始。
+1. TS 门面已恢复（M2.3–M2.5），默认路径仍是纯 TS；M3 的回滚开关 `ARKANALYZER_LEGACY_TS=1` 已落地，默认切换与双跑门禁未做。
 2. napi 的模型枚举已有列式快照，但分析与增量查询仍是逐次调用（3.5 的硬约束未完全满足）。
 3. A7（注释）、A9（模型编辑）、A11（统计接线）、A10（语句级源码回写）未收口。
 4. `inferTypes` 决定 15 个资源目录的 IR diff（`Sdk` 320 行、`inferType`/`type`/`model`/`save`/`exports`）。
@@ -454,7 +454,9 @@ Exit gate：
 
 ### M3：TS 默认切到 native core
 
-状态：未开始。`src/` 无 native 引用，`package.json` 的 `main` 仍指向纯 TS 的 `lib/index.js`；前置的 M2 TS 门面需先恢复。
+状态：🟡 进行中。M2 TS 门面已恢复，`Scene` 通过 `ARKANALYZER_NATIVE=1` opt-in；
+回滚开关 `ARKANALYZER_LEGACY_TS=1` 已落地并优先生效（`src/native/protocol.ts` +
+`scene-proxy.ts`）。默认切换与双跑门禁未做，`package.json` 的 `main` 仍指向纯 TS 的 `lib/index.js`。
 
 目标：核心路径默认走 Rust，TS 旧实现保留回滚开关。
 

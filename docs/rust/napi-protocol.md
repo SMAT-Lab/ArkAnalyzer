@@ -10,6 +10,8 @@
   `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
+- 运行开关：`ARKANALYZER_NATIVE=1` 启用 native 路径；`ARKANALYZER_LEGACY_TS=1` 强制回滚到纯 TS，
+  且**优先于** native 开关（两个入口 `protocol.nativeCoreEnabled` 与 `scene-proxy.nativeCoreEnabled` 行为一致）。
 - 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的
   单文件切片（classes/methods/fields/imports/exports 均限定在该文件），不存在时返回 `null`；
   适合增量消费与按文件缓存。

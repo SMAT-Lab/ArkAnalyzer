@@ -19,6 +19,8 @@ export const NATIVE_PATH_ENV = 'ARKANALYZER_NATIVE_PATH';
 
 export const NATIVE_ENABLE_ENV = 'ARKANALYZER_NATIVE';
 
+export const LEGACY_TS_ENV = 'ARKANALYZER_LEGACY_TS';
+
 export enum NativeErrorCode {
     NOT_FOUND = 'ARK_E_NOT_FOUND',
     INVALID_ARGUMENT = 'ARK_E_INVALID_ARGUMENT',
@@ -42,6 +44,10 @@ export enum HandleKind {
     BLOCK = 9,
 }
 
+export function legacyTsForced(): boolean {
+    return process.env[LEGACY_TS_ENV] === '1';
+}
+
 export function nativeCoreEnabled(): boolean {
-    return process.env[NATIVE_ENABLE_ENV] === '1';
+    return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
 }

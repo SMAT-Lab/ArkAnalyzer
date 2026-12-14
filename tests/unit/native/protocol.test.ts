@@ -16,7 +16,17 @@
 import { describe, expect, it } from 'vitest';
 import { ArkNativeError, callNative, toArkNativeError } from '../../../src/native/errors';
 import { Handle, HandleStore, HandleOwner } from '../../../src/native/handles';
-import { HandleKind, NATIVE_API_VERSION, NATIVE_ENABLE_ENV, NATIVE_PATH_ENV, NativeErrorCode, nativeCoreEnabled } from '../../../src/native/protocol';
+import {
+    HandleKind,
+    LEGACY_TS_ENV,
+    NATIVE_API_VERSION,
+    NATIVE_ENABLE_ENV,
+    NATIVE_PATH_ENV,
+    NativeErrorCode,
+    legacyTsForced,
+    nativeCoreEnabled,
+} from '../../../src/native/protocol';
+import { nativeCoreEnabled as sceneProxyNativeCoreEnabled } from '../../../src/native/scene-proxy';
 
 describe('native protocol', () => {
     it('exposes the ABI version and environment keys', () => {
@@ -35,6 +45,49 @@ describe('native protocol', () => {
             delete process.env[NATIVE_ENABLE_ENV];
         } else {
             process.env[NATIVE_ENABLE_ENV] = saved;
+        }
+    });
+
+    it('applies the legacy switch to the scene proxy as well', () => {
+        const savedNative = process.env[NATIVE_ENABLE_ENV];
+        const savedLegacy = process.env[LEGACY_TS_ENV];
+        process.env[NATIVE_ENABLE_ENV] = '1';
+        process.env[LEGACY_TS_ENV] = '1';
+        expect(sceneProxyNativeCoreEnabled()).toBe(false);
+        delete process.env[LEGACY_TS_ENV];
+        expect(sceneProxyNativeCoreEnabled()).toBe(true);
+        if (savedNative === undefined) {
+            delete process.env[NATIVE_ENABLE_ENV];
+        } else {
+            process.env[NATIVE_ENABLE_ENV] = savedNative;
+        }
+        if (savedLegacy === undefined) {
+            delete process.env[LEGACY_TS_ENV];
+        } else {
+            process.env[LEGACY_TS_ENV] = savedLegacy;
+        }
+    });
+
+    it('lets the legacy TS switch win over the native flag', () => {
+        const savedNative = process.env[NATIVE_ENABLE_ENV];
+        const savedLegacy = process.env[LEGACY_TS_ENV];
+        process.env[NATIVE_ENABLE_ENV] = '1';
+        delete process.env[LEGACY_TS_ENV];
+        expect(LEGACY_TS_ENV).toBe('ARKANALYZER_LEGACY_TS');
+        expect(legacyTsForced()).toBe(false);
+        expect(nativeCoreEnabled()).toBe(true);
+        process.env[LEGACY_TS_ENV] = '1';
+        expect(legacyTsForced()).toBe(true);
+        expect(nativeCoreEnabled()).toBe(false);
+        if (savedNative === undefined) {
+            delete process.env[NATIVE_ENABLE_ENV];
+        } else {
+            process.env[NATIVE_ENABLE_ENV] = savedNative;
+        }
+        if (savedLegacy === undefined) {
+            delete process.env[LEGACY_TS_ENV];
+        } else {
+            process.env[LEGACY_TS_ENV] = savedLegacy;
         }
     });
 
