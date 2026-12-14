@@ -261,3 +261,23 @@ constructor 方法签名返回 `Dog`，两者 `equals=false`，`scene.getMethod(
 
 强制 `on`：**48 failed / 1636 passed（16/129 文件）**，`Stmt.test.ts` 47/47 全绿。
 metadata/JSDoc 仍无通道（`ArkMetadata.test.ts` 5 个失败）。
+
+## 命名空间镜像与 metadata 通道（已试，回退）
+
+本轮尝试两件事：
+
+1. **镜像 ArkNamespace**：`buildFile` 之前只把命名空间里的类挂到文件上，没有 ArkNamespace 对象，导致
+   `file.getNamespaceWithName` 为 null（ArkMetadata 等用例直接失败）。改为递归 `buildNamespace`、
+   把类同时挂到命名空间与文件、类签名带 declaring namespace。
+2. **JSDoc/metadata 通道**：新增 `getFileJsDoc(fileId)`（Rust 侧从 `ArkMetadata` 序列化
+   namespace/class/method 的 JsDocBlock），并在 hydrate 后把 `JSDocMetadata` 写回模型；同时把
+   `enableLeadingComments/enableTrailingComments/enableJSDoc` 透传给 native（否则 Rust 不 attach）。
+
+实测：
+
+- Rust 侧通道本身正确（`JSDocMetadata.ts` 输出 3802 字节，class/method 能读到 JSDOC）；
+- 但**命名空间镜像**让强制 `on` 失败从 **48 → 57**（19/127 文件）：新建的类签名带 namespace id 与
+  native DTO/registry 里的类签名不一致，产生重复/分裂的类身份，波及 PTA、调用图与模型计数。
+
+因此整体回退，保持 48 基线。下一步若要继续：先用 `NativeClass` 的**原始签名**（含 namespace）构类，
+并在 polyspace 里确认 `classSigCanonicalizer` 只注册一份，再重开命名空间镜像与 metadata 回填。

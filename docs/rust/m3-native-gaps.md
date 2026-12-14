@@ -120,6 +120,7 @@ npx vitest run --exclude tests/unit/cppCore
 | `core/model/ArkMetadata.test.ts` | 5 | **JSON IR 不携带 metadata/JSDoc**（`JsonPrinter` 本身不序列化），hydrate 后 `getMetadata` 为空/null |
 | `pta/Export.test.ts` 等 | 4+3+3 | PTA/任务池/闭包相关 |
 | `core/base/Stmt.test.ts` | 0 | 已由 `getFileStmtPositions` 通道修复（switch if 语句继承 case 位置） |
+| 命名空间镜像实验 | （回退） | 镜像 ArkNamespace 后 `on` 48 → 57，类签名身份分裂；需先用原生类签名再重开 |
 | 其它 | 14 | `DummyStmtInitializer`、`ReachingDefinition`、`InferArray`、`Cfg`、`Promise` 等 IR 差异 |
 
 因此「JSON hydrate」路线存在两个**结构性上限**：位置（`FullPosition`）与元数据（comments/JSDoc）不在
