@@ -33,13 +33,24 @@ cargo run -p arkanalyzer --example profile_scene -- tests/resources/Sdk 1
    明显高于纯 TS 语料。后续 S2（SoA）/S7（并行）应优先针对推断热路径，而不是构建。
 3. **构建内存增量主要来自 SDK**：`builderSdk` 一次抬高约 27 MB；`builderFiles`/`builderBodies` 增量与项目规模相关
    （`viewtree` +5.7 MB / 33 文件，`callgraph` +3.6 MB / 49 文件）。
-4. **源码保留尚未量化**：当前所有文件（含 SDK）的 `source_code` 都常驻，`save_source_code_by_default` 仍是空转开关。
-   下一步用该开关做“保留 vs 懒读”的 A/B，再决定是否默认懒读。
+4. **源码保留已量化**（见下节）：默认改为不保留、`load_code()` 懒读，峰值 RSS 下降 4–4.4 MB（约 10–13%），耗时不变。
 5. **缺万级语料**：仓库内最大语料仅 49 个文件，3.5 的 `scene_board_ext` 11,663 文件 / 3,067.6 MB 门禁
    仍需要 HomeGraph 侧数据才能验证。
 
+## 源码保留 A/B（2026-12-14）
+
+`SceneOptions.save_source_code_by_default` 现在真正生效：关闭（默认）时构建结束即释放 `source_code`，
+`ArkFile::load_code` / 模型 `get_code` 在需要时从磁盘重读；行表（`line_starts`）保留，用于定位。
+
+| 语料 | 保留源码峰值 RSS | 默认（懒读）峰值 RSS | 差值 |
+|---|---|---|---|
+| `scene` | 33.0 MB | 28.6 MB | −4.4 MB（−13.3%） |
+| `viewtree` | 38.2 MB | 34.2 MB | −4.0 MB（−10.5%） |
+
+耗时无可测差异；`inferTypes` 仍是绝对主项。结论：默认懒读成立，SDK 与项目源码都不再常驻。
+
 ## 下一步
 
-1. 用 `save_source_code_by_default` 做源码保留 A/B（关闭后 `get_code` 走磁盘懒读），量化 RSS 收益。
-2. 对 `inferTypes` 做 profile（逐 pass 计时），确认 S2/S7 的收益点。
-3. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
+1. 对 `inferTypes` 做 profile（逐 pass 计时），确认 S2/S7 的收益点。
+2. 把 `profile_scene` 接入 `cargo xtask`（例如 `cargo xtask profile --project ...`），作为回归基线。
+3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。

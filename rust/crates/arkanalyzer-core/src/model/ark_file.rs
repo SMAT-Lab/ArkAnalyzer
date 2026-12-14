@@ -143,6 +143,21 @@ impl ArkFile {
     pub fn get_code(&self) -> Option<&str> {
         self.get_source_code()
     }
+
+    /// Returns the source text, re-reading it from disk when the build did not retain it.
+    pub fn load_code(&self) -> Option<String> {
+        if let Some(code) = &self.source_code {
+            return Some(code.clone());
+        }
+        if self.absolute_file_path.is_empty() {
+            return None;
+        }
+        std::fs::read_to_string(&self.absolute_file_path).ok()
+    }
+
+    pub fn clear_source_code(&mut self) {
+        self.source_code = None;
+    }
     pub fn set_line_starts(&mut self, starts: Vec<u32>) {
         self.line_starts = Some(starts);
     }
@@ -194,7 +209,7 @@ impl ArkFile {
 
 /// Slices the retained source text of `file` using a model's origin position.
 pub fn slice_file_source(file: &ArkFile, position: &crate::base::position::FullPosition) -> Option<String> {
-    let source = file.get_source_code()?;
+    let source = file.load_code()?;
     let line_starts = file.get_line_starts()?;
     let text: Vec<u16> = source.encode_utf16().collect();
     crate::base::position::slice_source_by_full_position(&text, line_starts, position)

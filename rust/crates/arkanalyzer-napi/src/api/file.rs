@@ -110,7 +110,7 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_source_code().unwrap_or("").to_string())
+                Ok(file.load_code().unwrap_or_default())
             })
         })
     }

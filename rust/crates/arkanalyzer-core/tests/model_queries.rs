@@ -52,7 +52,8 @@ fn scene_resolves_type_ids() {
 fn models_expose_source_text_from_the_declaring_file() {
     let scene = build_scene();
     let file = scene.get_file_by_name("project.ts").expect("file");
-    let code = file.get_code().expect("file code");
+    assert!(file.get_source_code().is_none(), "source is dropped when not retained");
+    let code = file.load_code().expect("file code");
     assert!(code.contains("class Foo"));
 
     let class = scene.get_class_with_name("Foo").expect("class");

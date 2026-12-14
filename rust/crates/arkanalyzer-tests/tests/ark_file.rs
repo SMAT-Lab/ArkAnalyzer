@@ -78,7 +78,7 @@ fn arkts_and_typescript_files_get_distinct_languages() {
 fn file_source_code_keeps_the_license_header_and_tail() {
     let scene = build("model/method");
     let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "method.ts").expect("method.ts");
-    let code = file.get_source_code().expect("source code").replace("\r\n", "\n");
+    let code = file.load_code().expect("source code").replace("\r\n", "\n");
     assert!(code.starts_with("/*\n * Copyright (c) 2024-2025 Huawei Device Co., Ltd."), "{:?}", &code[..80.min(code.len())]);
     assert!(code.contains("Licensed under the Apache License, Version 2.0"), "license text must be present");
     assert!(

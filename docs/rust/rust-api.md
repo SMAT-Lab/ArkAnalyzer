@@ -68,6 +68,12 @@ scene.compact_occupied_memory();
 删除会同步维护类的方法/字段索引与 canonicalizer；返回值表示模型是否存在（重复删除返回 `false`）。
 `compact_occupied_memory` 在场景不再变动后收缩 IR、CFG 与模型索引的容量。
 
+## 源码保留与懒读
+
+构建默认不保留各文件的 `source_code`（`SceneOptions.save_source_code_by_default = false`），
+`ArkFile::load_code()` 在需要时从磁盘重读；类/方法/命名空间的 `get_code` 走同一路径。
+保留行表用于定位，因此位置与源码切片仍然可用。需要常驻源码时把该选项设为 `true`。
+
 ## 注释与 JSDoc
 
 `SceneOptions` 的 `enable_leading_comments` / `enable_trailing_comments` / `enable_jsdoc` 打开后，构建会为

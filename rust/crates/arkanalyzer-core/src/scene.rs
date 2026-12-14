@@ -750,6 +750,9 @@ impl Scene {
                         ark_file.top_class_sig_ids.insert(id);
                     }
                 }
+                if !self.options.save_source_code_by_default {
+                    ark_file.clear_source_code();
+                }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
                 crate::sdk::load_global_api(&mut self.registry, &ark_file);
             }
@@ -797,6 +800,9 @@ impl Scene {
                     for &id in reg_file.get_top_class_sig_ids() {
                         ark_file.top_class_sig_ids.insert(id);
                     }
+                }
+                if !self.options.save_source_code_by_default {
+                    ark_file.clear_source_code();
                 }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
                 if crate::sdk::is_global_path(&file, &self.options.sdk_global_folders) {
@@ -971,6 +977,9 @@ impl Scene {
             }
         }
         crate::model::builder::metadata_builder::attach_file_metadata(&mut self.registry, &ark_file, &source_text, &self.options);
+        if !self.options.save_source_code_by_default {
+            ark_file.clear_source_code();
+        }
         self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
         self.built_file_order.push(ark_file.get_file_sig_id());
         Ok(())
