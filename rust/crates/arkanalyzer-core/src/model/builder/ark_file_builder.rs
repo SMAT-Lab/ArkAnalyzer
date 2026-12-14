@@ -96,7 +96,12 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
                 ark_file.add_export_info(info);
             }
         } else if kind == 280 {
+            let is_export_equals = ast.get(child).bool_field("isExportEquals");
+            let plain_identifier = ast.get(child).node_field("expression").map(|expr| ast.get(expr).kind == 79).unwrap_or(false);
             for mut info in build_export_assignment(ast, child, text, &line_starts, ark_file.get_file_sig_id()) {
+                if !is_export_equals && plain_identifier {
+                    info.set_export_clause_type(crate::model::ark_export::export_type::LOCAL);
+                }
                 if let Some(crate::model::ark_export::ExportRef::Local(name)) = info.ark_export.clone() {
                     if let Some(import) = ark_file.get_import_infos().into_iter().find(|import| import.get_import_clause_name() == name) {
                         info.name_before_as = Some(import.get_origin_name());

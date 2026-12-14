@@ -369,3 +369,14 @@ hydrate 出的 `Local` 之前没有 `declaringStmt`（`getDeclaringStmt()` 为 n
 
 效果：`MergeIdempotency` **6 → 1** 失败（仅剩命名空间用例），强制 `on` **36 → 31 失败
 （1653 通过，15/131 文件）**。
+
+### 默认导出打印对齐
+
+`export default <identifier>` 的 ExportInfo 现在带 `ExportRef::Local`（推断可用），但 IR 打印要与 TS 一致：
+TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` 的 LOCAL 跳过规则）。因此在文件构建时对
+`!isExportEquals && 表达式是标识符` 的默认导出设置 `export_type::LOCAL`；`export default a as T`
+（as 表达式）与 `export = x` 保持可打印。
+
+- `exports` fixture parity 回到 **22 / 17**（第 112 轮引入的 +2 已消除）；
+- Rust `photos_equivalence` 的 `export_default_as_expression_preserves_name_before_as` 继续通过；
+- 强制 `on` 维持 **31 失败 / 1653 通过**。
