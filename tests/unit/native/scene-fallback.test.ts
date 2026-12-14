@@ -16,11 +16,23 @@
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSceneConfigFromProject, Scene } from '../../../src';
-import { resetNativeAddonCache } from '../../../src/native';
-import { LEGACY_TS_ENV, NATIVE_ENABLE_ENV, NATIVE_PATH_ENV, NATIVE_STRICT_ENV } from '../../../src/native/protocol';
+import { loadNativeAddon, NativeLoadError, resetNativeAddonCache } from '../../../src/native';
+import { LEGACY_TS_ENV, NATIVE_ENABLE_ENV, NATIVE_MODE_ENV, NATIVE_PATH_ENV, NATIVE_STRICT_ENV } from '../../../src/native/protocol';
 
 const projectDir = path.resolve(__dirname, '..', '..', 'resources', 'defUseChain');
-const envKeys = [NATIVE_ENABLE_ENV, NATIVE_PATH_ENV, NATIVE_STRICT_ENV, LEGACY_TS_ENV];
+
+function addonAvailable(): boolean {
+    try {
+        loadNativeAddon();
+        return true;
+    } catch (error) {
+        if (error instanceof NativeLoadError) {
+            return false;
+        }
+        throw error;
+    }
+}
+const envKeys = [NATIVE_ENABLE_ENV, NATIVE_MODE_ENV, NATIVE_PATH_ENV, NATIVE_STRICT_ENV, LEGACY_TS_ENV];
 
 describe('native scene fallback', () => {
     const saved = new Map<string, string | undefined>();
@@ -59,6 +71,38 @@ describe('native scene fallback', () => {
         expect(scene.getFiles().length).toBeGreaterThan(0);
         expect(warning).toHaveBeenCalled();
         warning.mockRestore();
+    });
+
+    it('falls back silently in auto mode', () => {
+        delete process.env[NATIVE_ENABLE_ENV];
+        process.env[NATIVE_MODE_ENV] = 'auto';
+        process.env[NATIVE_PATH_ENV] = path.join(projectDir, 'missing-addon.node');
+        delete process.env[NATIVE_STRICT_ENV];
+        delete process.env[LEGACY_TS_ENV];
+        resetNativeAddonCache();
+        const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+
+        const scene = new Scene();
+        scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
+
+        expect(scene.getNativeFallbackReason()).toBeDefined();
+        expect(scene.getFiles().length).toBeGreaterThan(0);
+        expect(warning).not.toHaveBeenCalled();
+        warning.mockRestore();
+    });
+
+    it.skipIf(!addonAvailable())('uses the native core in auto mode when the addon loads', () => {
+        delete process.env[NATIVE_ENABLE_ENV];
+        process.env[NATIVE_MODE_ENV] = 'auto';
+        delete process.env[NATIVE_STRICT_ENV];
+        delete process.env[LEGACY_TS_ENV];
+        resetNativeAddonCache();
+
+        const scene = new Scene();
+        scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
+
+        expect(scene.getNativeFallbackReason()).toBeUndefined();
+        expect(scene.getFiles().length).toBeGreaterThan(0);
     });
 
     it('rethrows the native error in strict mode', () => {

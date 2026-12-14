@@ -25,6 +25,8 @@ export { ArkNativeError } from './errors';
 export { HandleStore } from './handles';
 export type { Handle, HandleOwner } from './handles';
 export { loadNativeAddon, resetNativeAddonCache, NativeLoadError } from './loader';
+import { nativeMode } from './protocol';
+export { nativeMode } from './protocol';
 export * from './protocol';
 
 export function createNativeScene(): NativeSceneFacade {
@@ -36,7 +38,14 @@ export function createNativeSceneIfEnabled(): NativeSceneFacade | undefined {
     if (!nativeCoreEnabled()) {
         return undefined;
     }
-    return createNativeScene();
+    try {
+        return createNativeScene();
+    } catch (error) {
+        if (nativeMode() === 'auto') {
+            return undefined;
+        }
+        throw error;
+    }
 }
 
 export function nativeAddonAvailable(): boolean {

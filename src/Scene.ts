@@ -17,8 +17,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
-import { buildSceneFromNative, nativeCoreEnabled } from './native/scene-proxy';
-import { nativeStrictEnabled } from './native/protocol';
+import { buildSceneFromNative } from './native/scene-proxy';
+import { nativeMode, nativeStrictEnabled } from './native/protocol';
 import { ModelUtils } from './core/common/ModelUtils';
 import { TypeInference } from './core/common/TypeInference';
 import { VisibleValue } from './core/common/VisibleValue';
@@ -290,17 +290,20 @@ export class Scene {
      */
     public buildSceneFromProjectDir(sceneConfig: SceneConfig): void {
         this.nativeFallbackReason = undefined;
-        if (nativeCoreEnabled()) {
+        const mode = nativeMode();
+        if (mode !== 'off') {
             try {
                 this.buildSceneFromNativeCore(sceneConfig);
                 return;
             } catch (error) {
-                if (nativeStrictEnabled()) {
+                if (mode === 'on' && nativeStrictEnabled()) {
                     throw error;
                 }
                 this.nativeScene = undefined;
                 this.nativeFallbackReason = error instanceof Error ? error.message : String(error);
-                process.emitWarning(`[arkanalyzer] native scene unavailable, falling back to the TypeScript core: ${this.nativeFallbackReason}`);
+                if (mode === 'on') {
+                    process.emitWarning(`[arkanalyzer] native scene unavailable, falling back to the TypeScript core: ${this.nativeFallbackReason}`);
+                }
             }
         }
         this.config(sceneConfig);

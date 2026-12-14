@@ -21,10 +21,12 @@ import {
     LEGACY_TS_ENV,
     NATIVE_API_VERSION,
     NATIVE_ENABLE_ENV,
+    NATIVE_MODE_ENV,
     NATIVE_PATH_ENV,
     NativeErrorCode,
     legacyTsForced,
     nativeCoreEnabled,
+    nativeMode,
 } from '../../../src/native/protocol';
 import { nativeCoreEnabled as sceneProxyNativeCoreEnabled } from '../../../src/native/scene-proxy';
 
@@ -45,6 +47,34 @@ describe('native protocol', () => {
             delete process.env[NATIVE_ENABLE_ENV];
         } else {
             process.env[NATIVE_ENABLE_ENV] = saved;
+        }
+    });
+
+    it('resolves the native mode from the mode and legacy switches', () => {
+        const keys = [NATIVE_MODE_ENV, NATIVE_ENABLE_ENV, LEGACY_TS_ENV];
+        const saved = keys.map(key => [key, process.env[key]] as const);
+        for (const key of keys) {
+            delete process.env[key];
+        }
+        expect(nativeMode()).toBe('off');
+        expect(nativeCoreEnabled()).toBe(false);
+        process.env[NATIVE_ENABLE_ENV] = '1';
+        expect(nativeMode()).toBe('on');
+        process.env[NATIVE_MODE_ENV] = 'auto';
+        expect(nativeMode()).toBe('auto');
+        expect(nativeCoreEnabled()).toBe(true);
+        process.env[NATIVE_MODE_ENV] = 'off';
+        expect(nativeMode()).toBe('off');
+        expect(nativeCoreEnabled()).toBe(false);
+        process.env[NATIVE_MODE_ENV] = 'auto';
+        process.env[LEGACY_TS_ENV] = '1';
+        expect(nativeMode()).toBe('off');
+        for (const [key, value] of saved) {
+            if (value === undefined) {
+                delete process.env[key];
+            } else {
+                process.env[key] = value;
+            }
         }
     });
 
