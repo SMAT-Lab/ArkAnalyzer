@@ -409,3 +409,13 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 
 效果：`DummyMain` **18 → 19 通过（21 例，剩 2 个 First Block 顺序断言）**；强制 `on` **27 → 26 失败
 （1658 通过）**。
+
+### 生成方法不参与静态兜底
+
+`%statInit` 是生成方法，Rust 侧带 STATIC 修饰符而 TS 打印为非静态。静态兜底现在跳过生成方法
+（`!method.isGenerated()`），`DummyMain` 的 `%statInit` invoke 与 TS 一致。
+
+另试过「只给类签名加命名空间链」（不创建 ArkNamespace 对象）：`param` fixture 的 `A.C` 仍打印为
+`%unk.C`，且 DummyMain 又多 1 个失败，因此回退；命名空间支持仍需完整方案。
+
+强制 `on`：**26 → 25 失败（1659 通过）**，`DummyMain` **20/21**。

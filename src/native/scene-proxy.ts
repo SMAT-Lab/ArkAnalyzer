@@ -150,7 +150,8 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
     const dto = callNative(() => method.getSignature());
     const modifiers = callNative(() => method.getModifiers());
     const returnTypeId = typeIdFromDto(projectName, dto.returnType);
-    const staticFlag = dto.staticFlag || (modifiers & ModifierType.STATIC) === ModifierType.STATIC;
+    const generated = callNative(() => method.isGenerated());
+    const staticFlag = dto.staticFlag || (!generated && (modifiers & ModifierType.STATIC) === ModifierType.STATIC);
     const subSignature = new MethodSubSignature(dto.name, methodParametersOf(projectName, method), returnTypeId, staticFlag);
     const signature = new MethodSignature(classSigId, subSignature);
     const declareSignatures = callNative(() => method.getDeclareSignatures()).map(declare => {
@@ -173,7 +174,7 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
     arkMethod.setModifiers(modifiers);
     const position = callNative(() => method.getPosition());
     arkMethod.setImplOriginFullPosition(new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol));
-    if (callNative(() => method.isGenerated())) {
+    if (generated) {
         arkMethod.setIsGeneratedFlag(true);
     }
     return arkMethod;
