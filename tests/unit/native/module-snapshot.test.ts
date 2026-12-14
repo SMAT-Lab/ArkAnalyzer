@@ -64,6 +64,8 @@ describe('native facade: module snapshots', () => {
         expect(Array.from(moduleBytes!.slice(0, 4))).toEqual([65, 82, 75, 66]);
         expect(moduleBytes!.length).toBeGreaterThan(8);
         expect(facade.moduleSnapshotBinary(999999)).toBeNull();
+        const namespaceSnapshot = facade.namespaceSceneSnapshot(999999);
+        expect(namespaceSnapshot).toBeNull();
         const methodId = facade.sceneSnapshot(false).methods.id[0] as number;
         const methodSnapshot = facade.methodSceneSnapshot(methodId);
         expect(methodSnapshot).not.toBeNull();

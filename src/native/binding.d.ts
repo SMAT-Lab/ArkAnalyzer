@@ -301,6 +301,8 @@ export interface NativeScene {
     getModuleSnapshot(moduleId: number, includeSdk?: boolean | null): string | null;
     getModuleSnapshotBinary(moduleId: number, includeSdk?: boolean | null): Uint8Array | null;
     getClassSnapshot(classId: number): string | null;
+    getNamespaceSnapshot(namespaceId: number): string | null;
+    getNamespaceSnapshotBinary(namespaceId: number): Uint8Array | null;
     getMethodSnapshot(methodId: number): string | null;
     getMethodSnapshotBinary(methodId: number): Uint8Array | null;
     getClassSnapshotBinary(classId: number): Uint8Array | null;

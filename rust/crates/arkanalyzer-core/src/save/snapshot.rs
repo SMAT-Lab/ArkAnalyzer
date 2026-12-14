@@ -174,6 +174,27 @@ pub fn dump_method_snapshot_binary(scene: &Scene, method_sig_id: i32) -> Option<
     method_snapshot_value(scene, method_sig_id).map(|value| crate::save::binary::encode(&value))
 }
 
+pub fn namespace_snapshot_value(scene: &Scene, namespace_sig_id: i32) -> Option<Value> {
+    let namespace = scene.registry.namespace_sig_canonicalizer.get_model(namespace_sig_id.max(0) as usize)?;
+    let class_ids: Vec<i32> = namespace.get_classes(&scene.registry).iter().map(|class| class.get_class_sig_id()).collect();
+    let include_sdk = !scene
+        .registry
+        .file_sig_canonicalizer
+        .get_model(namespace.declaring_file_id.max(0) as usize)
+        .map(|file| file.project_file)
+        .unwrap_or(true);
+    let filter = if class_ids.is_empty() { None } else { Some(class_ids.as_slice()) };
+    Some(scene_snapshot_value_filtered(scene, include_sdk, None, filter))
+}
+
+pub fn dump_namespace_snapshot(scene: &Scene, namespace_sig_id: i32) -> Option<String> {
+    namespace_snapshot_value(scene, namespace_sig_id).map(|value| value.to_string())
+}
+
+pub fn dump_namespace_snapshot_binary(scene: &Scene, namespace_sig_id: i32) -> Option<Vec<u8>> {
+    namespace_snapshot_value(scene, namespace_sig_id).map(|value| crate::save::binary::encode(&value))
+}
+
 pub fn dump_class_snapshot(scene: &Scene, class_sig_id: i32) -> Option<String> {
     class_snapshot_value(scene, class_sig_id).map(|value| value.to_string())
 }

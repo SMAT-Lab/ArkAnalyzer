@@ -441,6 +441,18 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids, &class_ids)))
     }
 
+    #[napi(js_name = "getNamespaceSnapshot")]
+    pub fn get_namespace_snapshot(&self, namespace_id: i32) -> napi::Result<Option<String>> {
+        with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_namespace_snapshot(scene, namespace_id)))
+    }
+
+    #[napi(js_name = "getNamespaceSnapshotBinary")]
+    pub fn get_namespace_snapshot_binary(&self, namespace_id: i32) -> napi::Result<Option<napi::bindgen_prelude::Buffer>> {
+        with_scene_ref(&self.inner, |scene| {
+            Ok(arkanalyzer::dump_namespace_snapshot_binary(scene, namespace_id).map(napi::bindgen_prelude::Buffer::from))
+        })
+    }
+
     #[napi(js_name = "getMethodSnapshot")]
     pub fn get_method_snapshot(&self, method_id: i32) -> napi::Result<Option<String>> {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_method_snapshot(scene, method_id)))
