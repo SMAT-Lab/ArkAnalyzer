@@ -291,3 +291,18 @@ RTA 探针显示 `getClassHierarchy(Animal)` 只返回 Animal：镜像类只记�
 
 效果：`rta.test.ts` 从 **13 失败 / 6 通过 → 5 失败 / 14 通过**；强制 `on` 从 **48 → 39 失败**
 （15 文件，1645 通过）。
+
+## 命名空间类身份探针（2026-12-15）
+
+对 `tests/resources/callgraph/rta_namespace`：
+
+| 视图 | 结果 |
+|---|---|
+| native 快照 | **7** 个类（含 `A.*`/`B.*` 的命名空间类） |
+| 当前 TS 镜像 | **3** 个类（同名类被合并，命名空间丢失） |
+| TS off 构建 | 7 个类，签名形如 `@file: A.Base`，`file.getClasses()` 只含 `%dflt`，命名空间类经 `getNamespaces()` 访问 |
+
+即镜像把不同命名空间的同名类**合并**了，这是 RTA 命名空间隔离、metadata、MergeIdempotency 失败的共同根因。
+但重新启用「命名空间镜像 v2」后：`core` 子集 +2（嵌套方法 `outerMethod` 解析），全量 `on` 39 → **82**；
+`pta` 子集 36 → 35。说明还需要同步修 `ArkMethod` 的嵌套/outerMethod 处理与命名空间类的注册路径，
+不能只改 `buildFile`。v2 已回退。

@@ -215,6 +215,8 @@ cargo xtask native-on --filter tests/unit/cg/rta
 # native-on: 5 failed / 14 passed tests
 ```
 
+`--json` 报告同时包含 `failures` 数组（`FILE > describe > it` 全名），便于跨改动做失败集合 diff。
+
 `native-on` 会自动设置 `ARKANALYZER_NATIVE_MODE=on`、`ARKANALYZER_NATIVE_PATH`（默认
 `/tmp/ark-native-test.node`）与 `NO_COLOR`，解析 vitest 摘要并写
 `{testsFailed,testsPassed,filesFailed,filesPassed}`。

@@ -178,7 +178,14 @@ fn native_on(flags: &[String]) -> ExitCode {
     };
     let files = parse_counts(&text, "Test Files").unwrap_or((0, 0));
     println!("native-on: {failed} failed / {passed} passed tests, {} failed / {} passed files", files.0, files.1);
-    let report = format!("{{\"testsFailed\":{failed},\"testsPassed\":{passed},\"filesFailed\":{},\"filesPassed\":{}}}", files.0, files.1);
+    let failures: Vec<String> = text.lines().filter_map(|line| line.trim().strip_prefix("FAIL ")).map(|line| line.trim().replace('"', "\\\"")).collect();
+    let failures_json: Vec<String> = failures.iter().map(|name| format!("\"{name}\"")).collect();
+    let report = format!(
+        "{{\"testsFailed\":{failed},\"testsPassed\":{passed},\"filesFailed\":{},\"filesPassed\":{},\"failures\":[{}]}}",
+        files.0,
+        files.1,
+        failures_json.join(",")
+    );
     if let Some(path) = &json_path {
         if let Err(error) = std::fs::write(path, &report) {
             eprintln!("cannot write {path}: {error}");
