@@ -471,7 +471,8 @@ Exit gate：
 - 性能/内存基线：build、infer、dump 的 wall time 与 RSS。
 - 增加回滚文档和一键切换。
 - 双跑门禁（已起步）：`tests/unit/native/native-parity.test.ts` 对普通项目与 ArkUI 项目逐实体比较
-  列式快照（文件/类/方法/字段）与 text IR；`npm run test:native` 见 [local-checks.md](local-checks.md)。
+  场景列式快照与**单文件列式快照**（文件/类/方法/字段），并与 text IR 对比；
+  `npm run test:native` 见 [local-checks.md](local-checks.md)。
 
 Exit gate：
 

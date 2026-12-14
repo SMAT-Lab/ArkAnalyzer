@@ -109,16 +109,25 @@ function expectSnapshotParity(projectDirPath: string): void {
     const tsClasses: string[] = [];
     const tsMethods: string[] = [];
     const tsFields: string[] = [];
+    const tsByFile = new Map<string, { classes: string[]; methods: string[]; fields: string[] }>();
     for (const file of tsScene.getFiles()) {
-        tsFiles.push(file.getName());
+        const fileName = file.getName();
+        tsFiles.push(fileName);
+        const fileEntry = { classes: [] as string[], methods: [] as string[], fields: [] as string[] };
+        tsByFile.set(fileName, fileEntry);
         for (const cls of file.getClasses()) {
-            const classKey = `${file.getName()}::${cls.getName()}`;
+            const classKey = `${fileName}::${cls.getName()}`;
             tsClasses.push(classKey);
+            fileEntry.classes.push(classKey);
             for (const method of cls.getMethods(true)) {
-                tsMethods.push(`${classKey}::${method.getName()}`);
+                const methodKey = `${classKey}::${method.getName()}`;
+                tsMethods.push(methodKey);
+                fileEntry.methods.push(methodKey);
             }
             for (const field of cls.getFields()) {
-                tsFields.push(`${classKey}::${field.getName()}`);
+                const fieldKey = `${classKey}::${field.getName()}`;
+                tsFields.push(fieldKey);
+                fileEntry.fields.push(fieldKey);
             }
         }
     }
@@ -149,4 +158,34 @@ function expectSnapshotParity(projectDirPath: string): void {
     expect(nativeClasses.sort()).toEqual([...tsClasses].sort());
     expect(nativeMethods.sort()).toEqual([...tsMethods].sort());
     expect(nativeFields.sort()).toEqual([...tsFields].sort());
+
+    for (let index = 0; index < (snapshot.files.id as number[]).length; index++) {
+        const fileId = (snapshot.files.id as number[])[index];
+        const fileName = snapshot.files.name[index] as string;
+        const expected = tsByFile.get(fileName);
+        if (expected === undefined) {
+            continue;
+        }
+        const fileSnapshot = facade.fileSnapshot(fileId);
+        expect(fileSnapshot).not.toBeNull();
+        expect(fileSnapshot!.files.id).toEqual([fileId]);
+        expect(fileSnapshot!.counts.files).toBe(1);
+        const fileFileNames = new Map<number, string>([[fileId, fileName]]);
+        const fileClassNames = new Map<number, string>();
+        (fileSnapshot!.classes.id as number[]).forEach((id, classIndex) => {
+            fileClassNames.set(id, `${fileFileNames.get(fileSnapshot!.classes.fileId[classIndex] as number)}::${fileSnapshot!.classes.name[classIndex]}`);
+        });
+        const fileClasses = (fileSnapshot!.classes.id as number[]).map(id => fileClassNames.get(id)!).sort();
+        const fileMethods = (fileSnapshot!.methods.id as number[]).map((_, methodIndex) =>
+            `${fileClassNames.get(fileSnapshot!.methods.classId[methodIndex] as number)}::${fileSnapshot!.methods.name[methodIndex]}`
+        ).sort();
+        expect(fileClasses).toEqual([...expected.classes].sort());
+        expect(fileMethods).toEqual([...expected.methods].sort());
+        if (expected.fields.length > 0) {
+            const fileFields = (fileSnapshot!.fields.id as number[]).map((_, fieldIndex) =>
+                `${fileClassNames.get(fileSnapshot!.fields.classId[fieldIndex] as number)}::${fileSnapshot!.fields.name[fieldIndex]}`
+            ).sort();
+            expect(fileFields).toEqual([...expected.fields].sort());
+        }
+    }
 }
