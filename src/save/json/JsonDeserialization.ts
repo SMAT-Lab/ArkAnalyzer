@@ -383,6 +383,15 @@ export function deserializeMethodSignature(dto: MethodSignatureDto): MethodSigna
     return canonicalizer.get(id)!;
 }
 
+export function hydrateMethodBodyIfParsable(method: import('../../core/model/ArkMethod').ArkMethod, dto: MethodBodyDto): boolean {
+    try {
+        hydrateMethodBody(method, dto);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function hydrateMethodBody(method: import('../../core/model/ArkMethod').ArkMethod, dto: MethodBodyDto): ArkBody {
     const body = deserializeMethodBody(dto);
     method.setBody(body);

@@ -329,3 +329,12 @@ built-in SDK 目录），再据它判断项目名——路径位于 built-in SDK
 
 效果：`SdkUtils.getSdkGlobal('Array')` → `@built-in/lib.es5.d.ts: Array`；`rta.test.ts` 5 → **3** 失败
 （16 通过）；强制 `on` **38 → 36 失败（1648 通过）**。
+
+### 推断后刷新韧性
+
+`refreshHydratedBodies` 之前遇到无法反序列化的值（例如推断后出现的 `PtrCallExpr`）会抛错并中断
+`inferTypes`。现在逐方法用 `hydrateMethodBodyIfParsable`：解析失败时保留推断前的 body，刷新继续。
+
+- 强制 `on` 维持 **36 失败 / 1648 通过**（15/131 文件）；
+- 单独实现 `PtrCallExpr` 反序列化仍会使 `on` 36 → **40**（与既有 IR 差异叠加），因此保持跳过策略；
+- `rta.test.ts` 剩余 3：命名空间隔离（2 个断言同文件）、字段回调（`%AM0$usePromise` 形态）

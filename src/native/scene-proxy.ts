@@ -45,7 +45,7 @@ import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonica
 import { SdkUtils } from '../core/common/SdkUtils';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
-import { deserializeMethodSignature, hydrateMethodBody } from '../save/json/JsonDeserialization';
+import { deserializeMethodSignature, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
 import { callNative } from './errors';
@@ -291,7 +291,13 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBo
             if (bodyDto === undefined) {
                 continue;
             }
-            hydrateMethodBody(method, bodyDto);
+            if (overwriteBodies) {
+                if (!hydrateMethodBodyIfParsable(method, bodyDto)) {
+                    continue;
+                }
+            } else {
+                hydrateMethodBody(method, bodyDto);
+            }
             hydrated += 1;
         }
     }
