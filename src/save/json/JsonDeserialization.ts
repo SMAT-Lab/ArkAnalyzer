@@ -20,8 +20,10 @@ import {
     ClassType,
     BooleanType,
     FunctionType,
+    GenericType,
     getExistingID,
     internChild,
+    LexicalEnvType,
     NeverType,
     NullType,
     NumberType,
@@ -134,6 +136,16 @@ export function deserializeType(dto: TypeDto): Type {
             const methodSignature = deserializeMethodSignature(dto.signature);
             const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
             return resolveChild(FunctionType.getOrCreate(methodSignature, genericIds));
+        }
+        case 'GenericType': {
+            const defaultId = dto.defaultType === undefined ? undefined : internType(deserializeType(dto.defaultType));
+            const constraintId = dto.constraint === undefined ? undefined : internType(deserializeType(dto.constraint));
+            return resolveChild(GenericType.getOrCreate(dto.name, defaultId, constraintId));
+        }
+        case 'LexicalEnvType': {
+            const nested = deserializeMethodSignature(dto.method);
+            const closures = dto.closures.map(localDto => new Local(localDto.name, internType(deserializeType(localDto.type))));
+            return resolveChild(LexicalEnvType.getOrCreate(nested, closures));
         }
         case 'UnclearReferenceType': {
             const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));

@@ -116,6 +116,13 @@ primitive/array/union/unclear/generic 中的前四类，并有 round-trip 单测
 3. round-trip 测试：构造若干模型 → `serializeArkFile` → `deserialize` → 再次 `serialize`，断言两次 JSON 相等；
 4. 再扩展 ClassType/FunctionType/闭包与位置信息。
 
+## GenericType 与 LexicalEnvType（已落地）
+
+`deserializeType` 现支持 `GenericType`（constraint/default 递归 intern）与 `LexicalEnvType`（嵌套方法签名 +
+closure locals），这两类此前共占 69 次场景回退。复测后回退原因只剩：`isUnclear` 79（字段签名 -1 哨兵，
+保留回退是当前最优）、`PtrCallExpr` 18、`UnhandledStmt` 11、`TupleType` 7、`CaughtExceptionRef` 6、panic 5；
+强制 `on` 失败用例维持 **307**。
+
 ## 回退粒度与 isUnclear 根因（本轮实验结论）
 
 `Cannot read properties of undefined (reading 'isUnclear')` 的根因已定位：`deserializeFieldSignature` 用

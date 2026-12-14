@@ -16,7 +16,7 @@
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import '../../../src';
-import { ArrayType, ClassType, FunctionType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
+import { ArrayType, ClassType, FunctionType, GenericType, LexicalEnvType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
 import {
     JsonDeserializeError,
     deserializeClassSignature,
@@ -81,6 +81,12 @@ describe('JSON type deserialization', () => {
         const methodSignature = new MethodSignature(classId, new MethodSubSignature('call', [], NumberType.getInstanceID()));
         const functionType = new FunctionType(methodSignature);
         expect(roundTrip(functionType)).toEqual(serializeType(functionType));
+
+        const genericType = new GenericType('T', NumberType.getInstance(), StringType.getInstance());
+        expect(roundTrip(genericType)).toEqual(serializeType(genericType));
+
+        const lexicalEnvType = new LexicalEnvType(methodSignature, [new Local('x', NumberType.getInstance())]);
+        expect(roundTrip(lexicalEnvType)).toEqual(serializeType(lexicalEnvType));
     });
 
     it('round-trips a body with locals, assignments and a void return', () => {
