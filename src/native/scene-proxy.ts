@@ -42,8 +42,9 @@ import {
 } from '../core/base/Type';
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { Scene } from '../Scene';
-import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
+import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, hydrateMethodBody } from '../save/json/JsonDeserialization';
+import { FullPosition } from '../core/base/Position';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
 import { callNative } from './errors';
 import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
@@ -216,7 +217,41 @@ class NativeArkFile extends ArkFile {
     }
 }
 
-function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false): number {
+function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): void {
+    if (positions.length === 0) {
+        return;
+    }
+    const byMethod = new Map<string, StmtPositionDto[]>();
+    for (const position of positions) {
+        const key = methodKey(position.className, position.methodName, position.parameterCount);
+        const group = byMethod.get(key);
+        if (group === undefined) {
+            byMethod.set(key, [position]);
+        } else {
+            group.push(position);
+        }
+    }
+    for (const arkClass of arkFile.getClasses()) {
+        for (const method of arkClass.getMethods()) {
+            const entries = byMethod.get(methodKey(arkClass.getName(), method.getName(), method.getParameters().length));
+            const cfg = method.getCfg();
+            if (entries === undefined || cfg === undefined) {
+                continue;
+            }
+            const blocks = Array.from(cfg.getBlocks());
+            for (const entry of entries) {
+                const block = blocks[entry.blockIndex];
+                const stmt = block?.getStmts()[entry.stmtIndex];
+                if (stmt === undefined) {
+                    continue;
+                }
+                stmt.setOriginFullPosition(new FullPosition(entry.firstLine, entry.firstCol, entry.lastLine, entry.lastCol));
+            }
+        }
+    }
+}
+
+function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false, positions: StmtPositionDto[] = []): number {
     if (rawJson === null) {
         return 0;
     }
@@ -258,6 +293,7 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBo
             hydrated += 1;
         }
     }
+    applyStmtPositions(arkFile, positions);
     return hydrated;
 }
 
@@ -290,7 +326,7 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     return arkFile;
 }
 
-export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null }): number {
+export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null; getFileStmtPositions(id: number): StmtPositionDto[] }): number {
     let refreshed = 0;
     for (const file of callNative(() => nativeScene.getFiles())) {
         const raw = callNative(() => nativeScene.getFileJson(file.id));
@@ -341,14 +377,15 @@ export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles():
     return refreshed;
 }
 
-export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null }): number {
+export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null; getFileStmtPositions(id: number): StmtPositionDto[] }): number {
     let hydrated = 0;
     for (const file of callNative(() => nativeScene.getFiles())) {
         const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
         if (arkFile === undefined) {
             continue;
         }
-        hydrated += hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(file.id)), true);
+        const positions = callNative(() => nativeScene.getFileStmtPositions(file.id));
+        hydrated += hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(file.id)), true, positions);
     }
     return hydrated;
 }
@@ -375,7 +412,8 @@ export function buildSceneFromNative(
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
     for (const projectFile of callNative(() => nativeScene.getFiles())) {
         const arkFile = buildFile(projectName, scene, projectFile);
-        hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)));
+        const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
+        hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)), false, positions);
         scene.setFile(arkFile);
     }
     return nativeScene;

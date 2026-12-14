@@ -74,6 +74,19 @@ pub struct ModuleDto {
 }
 
 #[napi(object)]
+pub struct StmtPositionDto {
+    pub class_name: String,
+    pub method_name: String,
+    pub parameter_count: u32,
+    pub block_index: u32,
+    pub stmt_index: u32,
+    pub first_line: u32,
+    pub first_col: u32,
+    pub last_line: u32,
+    pub last_col: u32,
+}
+
+#[napi(object)]
 pub struct SdkInput {
     pub name: String,
     pub path: String,
@@ -439,6 +452,26 @@ impl NativeScene {
         let file_ids = file_ids.unwrap_or_default();
         let class_ids = class_ids.unwrap_or_default();
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids, &class_ids)))
+    }
+
+    #[napi(js_name = "getFileStmtPositions")]
+    pub fn get_file_stmt_positions(&self, file_id: i32) -> napi::Result<Vec<StmtPositionDto>> {
+        with_scene_ref(&self.inner, |scene| {
+            Ok(arkanalyzer::file_stmt_positions(scene, file_id)
+                .into_iter()
+                .map(|entry| StmtPositionDto {
+                    class_name: entry.class_name,
+                    method_name: entry.method_name,
+                    parameter_count: entry.parameter_count,
+                    block_index: entry.block_index,
+                    stmt_index: entry.stmt_index,
+                    first_line: entry.first_line,
+                    first_col: entry.first_col,
+                    last_line: entry.last_line,
+                    last_col: entry.last_col,
+                })
+                .collect())
+        })
     }
 
     #[napi(js_name = "getNamespaceSnapshot")]

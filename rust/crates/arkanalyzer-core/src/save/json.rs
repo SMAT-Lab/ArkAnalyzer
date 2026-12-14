@@ -606,3 +606,62 @@ fn serialize_export(info: &ExportInfo) -> Value {
     map.insert("modifiers".to_string(), json!(info.base.get_modifiers()));
     Value::Object(map)
 }
+
+#[derive(Clone, Debug)]
+pub struct StmtPositionEntry {
+    pub class_name: String,
+    pub method_name: String,
+    pub parameter_count: u32,
+    pub block_index: u32,
+    pub stmt_index: u32,
+    pub first_line: u32,
+    pub first_col: u32,
+    pub last_line: u32,
+    pub last_col: u32,
+}
+
+pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<StmtPositionEntry> {
+    let reg = &scene.registry;
+    let mut entries = Vec::new();
+    for class_id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+            continue;
+        };
+        if class.declaring_file_id != file_sig_id {
+            continue;
+        }
+        let class_name = class.get_name(reg);
+        for method in class.get_methods(reg, true) {
+            let Some(cfg_id) = method.get_cfg_id() else {
+                continue;
+            };
+            let Some(cfg) = scene.cfgs.get(cfg_id as usize) else {
+                continue;
+            };
+            let Some(signature) = method.get_signature(reg) else {
+                continue;
+            };
+            let method_name = signature.method_sub_signature.method_name.clone();
+            let parameter_count = signature.method_sub_signature.parameters.len() as u32;
+            for (block_index, block) in cfg.blocks.iter().enumerate() {
+                for (stmt_index, stmt_id) in block.stmts.iter().enumerate() {
+                    let Some(position) = scene.ir_arena.stmt(*stmt_id).common.origin_full_position.as_ref() else {
+                        continue;
+                    };
+                    entries.push(StmtPositionEntry {
+                        class_name: class_name.clone(),
+                        method_name: method_name.clone(),
+                        parameter_count,
+                        block_index: block_index as u32,
+                        stmt_index: stmt_index as u32,
+                        first_line: position.get_first_line().max(0) as u32,
+                        first_col: position.get_first_col().max(0) as u32,
+                        last_line: position.get_last_line().max(0) as u32,
+                        last_col: position.get_last_col().max(0) as u32,
+                    });
+                }
+            }
+        }
+    }
+    entries
+}

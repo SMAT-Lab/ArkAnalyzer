@@ -34,6 +34,18 @@ export interface TypeDto {
     readonly?: boolean | null;
 }
 
+export interface StmtPositionDto {
+    className: string;
+    methodName: string;
+    parameterCount: number;
+    blockIndex: number;
+    stmtIndex: number;
+    firstLine: number;
+    firstCol: number;
+    lastLine: number;
+    lastCol: number;
+}
+
 export interface ParameterDto {
     name: string;
     type: TypeDto;
@@ -301,6 +313,7 @@ export interface NativeScene {
     getModuleSnapshot(moduleId: number, includeSdk?: boolean | null): string | null;
     getModuleSnapshotBinary(moduleId: number, includeSdk?: boolean | null): Uint8Array | null;
     getClassSnapshot(classId: number): string | null;
+    getFileStmtPositions(fileId: number): StmtPositionDto[];
     getNamespaceSnapshot(namespaceId: number): string | null;
     getNamespaceSnapshotBinary(namespaceId: number): Uint8Array | null;
     getMethodSnapshot(methodId: number): string | null;

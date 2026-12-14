@@ -36,6 +36,8 @@
   编码（解码结果与 `getModuleSnapshot` 的 JSON 一致），未知模块返回 `null`。
 - 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局
   （等价于 `getSceneSnapshot` 传入模块的 file ids），未知模块返回 `null`。
+- 语句位置：`NativeScene.getFileStmtPositions(fileId)` 返回每个方法每条语句的
+  `FullPosition`（类名/方法名/参数个数 + 块序号/语句序号），用于 hydrate 后回填位置。
 - 场景增量快照：`getSceneSnapshotDelta(includeSdk?, knownFileIds?, knownClassIds?)` 只返回调用方
   尚未持有的文件与类（已知文件里的类也被排除），用于把首次全量 + 后续增量拼成完整场景。
 - 增量二进制快照：`NativeScene.getSceneSnapshotDeltaBinary(...)` 把增量快照按 `ARKB` v1 编码，

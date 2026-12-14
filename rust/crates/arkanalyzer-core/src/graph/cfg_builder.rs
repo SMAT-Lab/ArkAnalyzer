@@ -37,6 +37,7 @@ pub struct StmtBuilder {
     pub after_final: Option<SBId>,
     pub do_statement: Option<SBId>,
     pub switch_cases: Vec<SBId>,
+    pub switch_case_positions: Vec<crate::base::position::FullPosition>,
     pub switch_case_labels: Vec<String>,
     pub switch_default: Option<SBId>,
     pub ast_is_case: bool,
@@ -69,6 +70,7 @@ impl StmtBuilder {
             after_final: None,
             do_statement: None,
             switch_cases: Vec::new(),
+            switch_case_positions: Vec::new(),
             switch_case_labels: Vec::new(),
             switch_default: None,
             ast_is_case: false,
@@ -390,6 +392,13 @@ impl CfgBuilder {
             self.walk_ast(casestm, case_exit, &clause_stmts, ast, text);
             let casestm_next = self.stmts[casestm as usize].next;
             if is_case {
+                let case_expr = ast.get(clause).node_field("expression").unwrap();
+                let case_position = if self.line_starts.is_empty() {
+                    crate::base::position::FullPosition::DEFAULT
+                } else {
+                    crate::model::builder::method_builder::full_position_from_node(ast, case_expr, text, &self.line_starts)
+                };
+                self.stmts[switchstm as usize].switch_case_positions.push(case_position);
                 self.stmts[switchstm as usize].switch_case_labels.push(casestm_code.clone());
                 if let Some(cn) = casestm_next {
                     self.stmts[switchstm as usize].switch_cases.push(cn);
@@ -1449,7 +1458,17 @@ impl CfgBuilder {
                     cfg.update_stmt_to_block(case_if_block, &case_stmts);
                     let case_value = value_and_stmts[j + 1].value;
                     let if_stmts = it.generate_if_stmt_for_values(arena, reg, switch_value, case_value);
+                    let case_position = self.stmts[switch_sb as usize]
+                        .switch_case_positions
+                        .get(j)
+                        .copied()
+                        .or_else(|| switch_stmts.last().and_then(|stmt| arena.stmt(*stmt).common.origin_full_position));
                     for &stmt in &if_stmts {
+                        if arena.stmt(stmt).common.origin_full_position.is_none() {
+                            if let Some(position) = case_position {
+                                arena.stmt_mut(stmt).common.origin_full_position = Some(position);
+                            }
+                        }
                         cfg.block_mut(case_if_block).add_stmt(stmt);
                     }
                     cfg.update_stmt_to_block(case_if_block, &if_stmts);

@@ -51,7 +51,7 @@ pub use api::save::{
     DumpFormat, dump_call_graph_snapshot, dump_call_graph_snapshot_binary, dump_class_snapshot, dump_class_snapshot_binary, dump_file, dump_file_dep_graph_dot, dump_file_snapshot,
     dump_file_snapshot_binary, dump_file_to_source, dump_method_snapshot, dump_method_snapshot_binary, dump_module_dep_graph_dot, dump_module_snapshot, dump_module_snapshot_binary,
     dump_namespace_snapshot, dump_namespace_snapshot_binary, dump_project, dump_project_source, dump_pta_snapshot, dump_pta_snapshot_binary, dump_scene_snapshot, dump_scene_snapshot_binary,
-    dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary, dump_view_tree_to_dot, dump_view_tree_to_json, scene_snapshot_delta_binary, scene_snapshot_delta_value,
+    dump_scene_snapshot_filtered, dump_scene_snapshot_filtered_binary, dump_view_tree_to_dot, dump_view_tree_to_json, file_stmt_positions, scene_snapshot_delta_binary, scene_snapshot_delta_value,
 };
 pub use api::scene::{
     ModuleBuildOptions, ModuleBuildStats, Scene, dump_project_dot, dump_project_text, file_count, load_scene_config, project_file_names, statistics_report, try_build_scene_from_project_dir,

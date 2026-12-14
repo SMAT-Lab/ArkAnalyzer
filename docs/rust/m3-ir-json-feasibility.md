@@ -246,3 +246,18 @@ constructor 方法签名返回 `Dog`，两者 `equals=false`，`scene.getMethod(
    覆盖返回类型差异（此前 ctor 未被刷新）。
 
 `rta.test.ts`：15 失败 → **13 失败 / 6 通过**；强制 `on` 维持 **17 文件 / 50 失败（1634 通过）**。
+
+## stmt 位置通道（已落地）
+
+`JsonPrinter` 的 DTO 不含 `FullPosition`，hydrate 出来的语句位置全是默认值。现在新增独立通道：
+
+- Rust `save::json::file_stmt_positions(scene, file_id)` 输出
+  `{className, methodName, parameterCount, blockIndex, stmtIndex, firstLine, firstCol, lastLine, lastCol}`；
+- napi `getFileStmtPositions(fileId)` 暴露给 TS；
+- `scene-proxy` 在 hydrate **之后**按 `类名#方法名#参数个数` + 块/语句序号回填
+  `stmt.setOriginFullPosition(new FullPosition(...))`；
+- 同时修复 Rust 侧 switch 降级：生成的 `if a == N` 语句现在继承 **case 表达式**的位置
+  （`switch_case_positions`，空行表时回退 DEFAULT，避免下溢 panic）。
+
+强制 `on`：**48 failed / 1636 passed（16/129 文件）**，`Stmt.test.ts` 47/47 全绿。
+metadata/JSDoc 仍无通道（`ArkMetadata.test.ts` 5 个失败）。

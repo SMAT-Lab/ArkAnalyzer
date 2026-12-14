@@ -42,3 +42,8 @@ pub fn dump_project(scene: &mut Scene, format: DumpFormat) -> Result<String> {
         DumpFormat::Json => Ok(arkanalyzer_core::save::json::dump_scene_to_json(scene)),
     }
 }
+
+/// Returns the source positions of every statement in a file, keyed by method.
+pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<arkanalyzer_core::save::json::StmtPositionEntry> {
+    arkanalyzer_core::save::json::file_stmt_positions(scene, file_sig_id)
+}
