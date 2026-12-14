@@ -289,7 +289,7 @@ export interface NativeScene {
     dumpProjectSource(): string;
     buildViewTree(classId: number): string;
     dumpViewTreeDot(classId: number): string;
-    getSceneSnapshot(includeSdk?: boolean | null): string;
+    getSceneSnapshot(includeSdk?: boolean | null, fileIds?: number[] | null): string;
     getSceneSnapshotBinary(includeSdk?: boolean | null): Uint8Array;
     getFileSnapshot(fileId: number): string | null;
     getModules(): ModuleDto[];

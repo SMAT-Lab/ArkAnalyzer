@@ -36,17 +36,26 @@ fn is_project_file(scene: &Scene, file_id: i32) -> bool {
 /// `include_sdk` extends the snapshot to SDK declarations; otherwise only
 /// project files, classes, methods and fields are emitted.
 pub fn scene_snapshot_value(scene: &Scene, include_sdk: bool) -> Value {
+    scene_snapshot_value_filtered(scene, include_sdk, None)
+}
+
+/// Serialises the scene, optionally restricted to the given file ids.
+pub fn scene_snapshot_value_filtered(scene: &Scene, include_sdk: bool, file_ids: Option<&[i32]>) -> Value {
     let reg = &scene.registry;
+    let selected: Option<std::collections::HashSet<i32>> = file_ids.map(|ids| ids.iter().copied().collect());
+    let keep_file = |file_id: i32| selected.as_ref().map(|ids| ids.contains(&file_id)).unwrap_or(true);
     let files: Vec<ArkFile> = if include_sdk {
         (0..reg.file_sig_canonicalizer.size()).filter_map(|id| reg.file_sig_canonicalizer.get_model(id).cloned()).collect()
     } else {
         scene.get_files()
     };
+    let files: Vec<ArkFile> = files.into_iter().filter(|file| keep_file(file.file_sig_id)).collect();
     let classes: Vec<ArkClass> = if include_sdk {
         (0..reg.class_sig_canonicalizer.size()).filter_map(|id| reg.class_sig_canonicalizer.get_model(id).cloned()).collect()
     } else {
         scene.get_classes()
     };
+    let classes: Vec<ArkClass> = classes.into_iter().filter(|class| keep_file(class.declaring_file_id)).collect();
     snapshot_from_entities(scene, &files, &classes, include_sdk)
 }
 
@@ -54,6 +63,12 @@ pub fn scene_snapshot_value(scene: &Scene, include_sdk: bool) -> Value {
 /// as the same columnar layout as [`dump_scene_snapshot`].
 pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     scene_snapshot_value(scene, include_sdk).to_string()
+}
+
+/// Serialises the scene restricted to `file_ids` (empty means no filtering).
+pub fn dump_scene_snapshot_filtered(scene: &Scene, include_sdk: bool, file_ids: &[i32]) -> String {
+    let filter = if file_ids.is_empty() { None } else { Some(file_ids) };
+    scene_snapshot_value_filtered(scene, include_sdk, filter).to_string()
 }
 
 pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {

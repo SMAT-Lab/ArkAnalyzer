@@ -43,7 +43,9 @@
     报告为文本；未开启返回 `null`。
   - `removeFile` / `removeClass` / `removeMethod` / `removeField` / `compactOccupiedMemory`：模型编辑入口，
     删除返回 `boolean`（不存在时为 `false`）。
-  - `getSceneSnapshot(includeSdk?)`：列式模型快照，一次调用返回一个 JSON buffer（files / classes /
+  - `getSceneSnapshot(includeSdk?, fileIds?)`：列式模型快照，一次调用返回一个 JSON buffer；传入 `fileIds`
+    时只保留这些文件及其类/方法/字段/导入导出（结果与对每个文件调用 `getFileSnapshot` 合并一致；空数组表示不过滤）。
+    列式模型快照（files / classes /
     methods / fields / imports / exports 平行数组，列与 `counts` 对齐）。
   - `setCommentOptions(leading, trailing, jsdoc)`：构建前开启注释采集；模型的 `getComments()` 与方法的
     `getJsDoc()` 返回 DTO（position / description / params / returns / throws）。

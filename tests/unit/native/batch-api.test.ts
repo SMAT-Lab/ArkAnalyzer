@@ -35,6 +35,19 @@ function nativeAvailable(): boolean {
 describe('native facade: batch, analysis and editing entries', () => {
     const available = nativeAvailable();
 
+    it.skipIf(!available)('filters the scene snapshot by file ids', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        const scene = facade.sceneSnapshot(false);
+        const fileId = scene.files.id[0] as number;
+        const filtered = facade.sceneSnapshot(false, [fileId]);
+        expect(filtered).toEqual(facade.fileSnapshot(fileId));
+        expect(filtered.counts.files).toBe(1);
+        const empty = facade.sceneSnapshot(false, [999999]);
+        expect(empty.counts.files).toBe(0);
+        expect(empty.counts.classes).toBe(0);
+    });
+
     it.skipIf(!available)('returns a columnar call graph snapshot whose edges reference its nodes', () => {
         const facade = createNativeScene();
         facade.build(projectDir);
