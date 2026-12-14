@@ -104,6 +104,11 @@ npx vitest run --exclude tests/unit/cppCore
 
 退出标准：在 `ARKANALYZER_NATIVE_MODE=on` 下全量套件 0 失败，且四条双跑门禁保持通过。
 
+## 可复跑的 native-on 门禁（2026-12-14）
+
+`cargo xtask native-on --json <path>` 会以 `ARKANALYZER_NATIVE_MODE=on` 跑 TS 全量并解析 vitest 摘要，
+`--baseline <json>` 在失败数增加时退出非 0；当前基线 **50 failed / 1634 passed（17/129 文件）**。
+
 ## 剩余 50 个失败的结构性分类（2026-12-14）
 
 | 文件 | 失败数 | 性质 |

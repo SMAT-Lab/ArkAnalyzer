@@ -127,6 +127,113 @@ fn profile(flags: &[String]) -> ExitCode {
     }
 }
 
+fn native_on(flags: &[String]) -> ExitCode {
+    let root = workspace_root();
+    let option_index = |name: &str| flags.iter().position(|flag| flag == name);
+    let value_after = |index: usize| flags.get(index + 1).cloned();
+    let json_path = option_index("--json").and_then(value_after);
+    let baseline_path = option_index("--baseline").and_then(value_after);
+    let node = std::env::var("NODE_BIN").unwrap_or_else(|_| "node".to_string());
+    let addon = std::env::var("ARKANALYZER_NATIVE_PATH").unwrap_or_else(|_| "/tmp/ark-native-test.node".to_string());
+    let node_dir = Path::new(&node).parent().map(|dir| dir.to_string_lossy().to_string()).unwrap_or_default();
+    let path_env = match std::env::var("PATH") {
+        Ok(existing) if !node_dir.is_empty() => format!("{node_dir}:{existing}"),
+        Ok(existing) => existing,
+        Err(_) => node_dir.clone(),
+    };
+    let npx = Path::new(&node)
+        .parent()
+        .map(|dir| dir.join("npx"))
+        .filter(|path| path.exists())
+        .unwrap_or_else(|| PathBuf::from("npx"));
+    let output = Command::new(npx)
+        .arg("vitest")
+        .arg("run")
+        .arg("--exclude")
+        .arg("tests/unit/cppCore")
+        .current_dir(&root)
+        .env("ARKANALYZER_NATIVE_MODE", "on")
+        .env("ARKANALYZER_NATIVE_PATH", &addon)
+        .env("NODE_BIN", &node)
+        .env("PATH", &path_env)
+        .env("NO_COLOR", "1")
+        .env("FORCE_COLOR", "0")
+        .output();
+    let output = match output {
+        Ok(output) => output,
+        Err(error) => {
+            eprintln!("cannot run vitest: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    let Some((failed, passed)) = parse_counts(&text, "Tests") else {
+        eprintln!("cannot parse the vitest summary");
+        for line in text.lines().rev().take(20) {
+            eprintln!("| {line}");
+        }
+        return ExitCode::FAILURE;
+    };
+    let files = parse_counts(&text, "Test Files").unwrap_or((0, 0));
+    println!("native-on: {failed} failed / {passed} passed tests, {} failed / {} passed files", files.0, files.1);
+    let report = format!("{{\"testsFailed\":{failed},\"testsPassed\":{passed},\"filesFailed\":{},\"filesPassed\":{}}}", files.0, files.1);
+    if let Some(path) = &json_path {
+        if let Err(error) = std::fs::write(path, &report) {
+            eprintln!("cannot write {path}: {error}");
+            return ExitCode::FAILURE;
+        }
+        println!("json: {path}");
+    }
+    if let Some(path) = &baseline_path {
+        let raw = match std::fs::read_to_string(path) {
+            Ok(raw) => raw,
+            Err(error) => {
+                eprintln!("cannot read {path}: {error}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let previous = parse_json_number(&raw, "testsFailed").unwrap_or(0);
+        if failed > previous {
+            eprintln!("native-on regressed: {failed} > {previous} failing tests");
+            return ExitCode::FAILURE;
+        }
+        println!("baseline: {failed} <= {previous} failing tests");
+    }
+    ExitCode::SUCCESS
+}
+
+fn parse_counts(text: &str, prefix: &str) -> Option<(usize, usize)> {
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if !trimmed.starts_with(prefix) {
+            continue;
+        }
+        let rest = trimmed[prefix.len()..].trim();
+        let mut failed = 0usize;
+        let mut passed = 0usize;
+        for part in rest.split('|') {
+            let part = part.trim();
+            let number = part.split_whitespace().next().and_then(|value| value.parse::<usize>().ok()).unwrap_or(0);
+            if part.contains("failed") {
+                failed = number;
+            } else if part.contains("passed") {
+                passed = number;
+            }
+        }
+        return Some((failed, passed));
+    }
+    None
+}
+
+fn parse_json_number(text: &str, key: &str) -> Option<usize> {
+    let marker = format!("\"{key}\"");
+    let start = text.find(&marker)? + marker.len();
+    let rest = &text[start..];
+    let colon = rest.find(':')? + 1;
+    let digits: String = rest[colon..].trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
 fn parity(flags: &[String]) -> ExitCode {
     let root = workspace_root();
     let resources = root.join("tests").join("resources");
@@ -255,6 +362,7 @@ fn main() -> ExitCode {
     let command = args.next().unwrap_or_else(|| "help".to_string());
     let flags: Vec<String> = args.collect();
     match command.as_str() {
+        "native-on" => native_on(&flags),
         "check" => check(false),
         "check-all" => check(true),
         "fix" => fix(),
@@ -274,6 +382,7 @@ fn main() -> ExitCode {
             println!("  doc         public API docs for arkanalyzer (flags: --workspace, --open)");
             println!("  native-smoke  build the napi addon and run script/native/smoke.js");
             println!("  profile     build a project with statistics and print the stage report (args pass to profile_scene)");
+            println!("  native-on   run the TypeScript suite with ARKANALYZER_NATIVE_MODE=on (flags: --json <path>, --baseline <json>)");
             println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>, --max-diff <n>, --baseline <json>)");
             println!("  version     print the workspace version");
             ExitCode::SUCCESS

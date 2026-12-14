@@ -197,3 +197,15 @@ Sdk 606 · cfg 940 · model 265 · inferType 214 · type 188
 arkIRTransformer 131 · save 79 · exports 39 · classTransformer 20
 ```
 
+## native-on 门禁
+
+```bash
+# 以 ARKANALYZER_NATIVE_MODE=on 跑 TS 全量，输出机器可读报告
+NODE_BIN=$(command -v node) cargo xtask native-on --json /tmp/native-on.json
+# 与基线比较：失败数增加则退出非 0（当前基线 50 failed / 1634 passed）
+cargo xtask native-on --baseline /tmp/native-on.json
+```
+
+`native-on` 会自动设置 `ARKANALYZER_NATIVE_MODE=on`、`ARKANALYZER_NATIVE_PATH`（默认
+`/tmp/ark-native-test.node`）与 `NO_COLOR`，解析 vitest 摘要并写
+`{testsFailed,testsPassed,filesFailed,filesPassed}`。
