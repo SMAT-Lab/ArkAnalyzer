@@ -17,6 +17,7 @@ import {
     AnyType,
     ArrayType,
     BigIntType,
+    ClassType,
     BooleanType,
     getExistingID,
     internChild,
@@ -36,6 +37,7 @@ import { ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidSt
 import {
     ArkConditionExpr,
     ArkInstanceInvokeExpr,
+    ArkNewExpr,
     ArkNormalBinopExpr,
     ArkStaticInvokeExpr,
     ArkUnopExpr,
@@ -43,16 +45,18 @@ import {
     RelationalBinaryOperator,
     UnaryOperator,
 } from '../../core/base/Expr';
+import { ArkInstanceFieldRef, ArkParameterRef, ArkStaticFieldRef, ArkThisRef } from '../../core/base/Ref';
 import { Constant } from '../../core/base/Constant';
 import { Local } from '../../core/base/Local';
 import { Value } from '../../core/base/Value';
 import { BasicBlock } from '../../core/graph/BasicBlock';
 import { Cfg } from '../../core/graph/Cfg';
-import { ClassSignature, FileSignature, MethodSignature, MethodSubSignature, NamespaceSignature } from '../../core/model/ArkSignature';
+import { ClassSignature, FieldSignature, FileSignature, MethodSignature, MethodSubSignature, NamespaceSignature } from '../../core/model/ArkSignature';
 import { MethodParameter } from '../../core/model/builder/ArkMethodBuilder';
 import { SignatureCanonicalizerRegistry } from '../../core/common/SignatureCanonicalizerRegistry';
 import {
     ClassSignatureDto,
+    FieldSignatureDto,
     FileSignatureDto,
     MethodBodyDto,
     MethodSignatureDto,
@@ -104,6 +108,11 @@ export function deserializeType(dto: TypeDto): Type {
             const typeIds = dto.types.map(member => internType(deserializeType(member)));
             return resolveChild(UnionType.getOrCreate(typeIds));
         }
+        case 'ClassType': {
+            const classSignature = deserializeClassSignature(dto.signature);
+            const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
+            return resolveChild(ClassType.getOrCreate(classSignature, genericIds));
+        }
         case 'UnclearReferenceType': {
             const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
             return resolveChild(UnclearReferenceType.getOrCreate(dto.name, genericIds));
@@ -111,6 +120,22 @@ export function deserializeType(dto: TypeDto): Type {
         default:
             throw new JsonDeserializeError(`unsupported type dto ${dto._ ?? dto.kind}`);
     }
+}
+
+export function deserializeFieldSignature(dto: FieldSignatureDto): FieldSignature {
+    const canonicalizer = SignatureCanonicalizerRegistry.getInstance().fieldSigCanonicalizer;
+    const typeId = internType(deserializeType(dto.type));
+    const declaring = dto.declaringClass;
+    const declaringKind = (declaring as { _?: string })._;
+    const fieldSignature =
+        declaringKind === 'NamespaceSignature'
+            ? new FieldSignature(dto.name, internNamespaceSignature(declaring), typeId, false, true)
+            : new FieldSignature(dto.name, internClassSignature(declaring), typeId);
+    const existingId = canonicalizer.getExistingId(fieldSignature);
+    if (existingId !== undefined && existingId !== null) {
+        return canonicalizer.get(existingId)!;
+    }
+    return canonicalizer.get(canonicalizer.getOrCreateId(fieldSignature))!;
 }
 
 function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
@@ -132,6 +157,21 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
             return new ArkConditionExpr(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals), dto.op as RelationalBinaryOperator);
         case 'UnopExpr':
             return new ArkUnopExpr(deserializeValue(dto.arg, locals), dto.op as UnaryOperator);
+        case 'ThisRef':
+            return new ArkThisRef(internType(deserializeType(dto.type)));
+        case 'ParameterRef':
+            return new ArkParameterRef(dto.index, internType(deserializeType(dto.type)));
+        case 'NewExpr':
+            return new ArkNewExpr(internType(deserializeType(dto.classType)));
+        case 'InstanceFieldRef': {
+            const base = deserializeValue(dto.instance, locals);
+            if (!(base instanceof Local)) {
+                throw new JsonDeserializeError('instance field ref base must be a Local');
+            }
+            return new ArkInstanceFieldRef(base, deserializeFieldSignature(dto.field));
+        }
+        case 'StaticFieldRef':
+            return new ArkStaticFieldRef(deserializeFieldSignature(dto.field));
         case 'StaticCallExpr':
             return new ArkStaticInvokeExpr(deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
         case 'InstanceCallExpr': {

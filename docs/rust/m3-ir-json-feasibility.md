@@ -66,6 +66,10 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第六步已落地：`deserializeValue` 支持 `ThisRef`/`ParameterRef`/`NewExpr`/`InstanceFieldRef`/`StaticFieldRef`，
+`deserializeType` 支持 `ClassType`（class signature + 泛型经 registry intern），并新增 `deserializeFieldSignature`；
+测试覆盖 this/parameter/new/字段引用（实例与静态）往返。
+
 第五步已落地：`deserializeValue` 支持 `StaticCallExpr`/`InstanceCallExpr`（签名经 registry 重建，实例调用要求
 Local base），`deserializeStmt` 支持 `CallStmt`（`ArkInvokeStmt`），并有静态/实例调用往返单测。
 
