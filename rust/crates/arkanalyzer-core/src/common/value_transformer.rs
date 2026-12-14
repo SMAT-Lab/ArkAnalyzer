@@ -3139,7 +3139,10 @@ impl ValueTransformer {
             })
         } else {
             let str_id = reg.string_type_id();
-            let field_name = arena.value_to_string(reg, argument_value, str_id);
+            let field_name = match arena.value(argument_value) {
+                ValueData::Constant(constant) if matches!(reg.type_canonicalizer.get(constant.get_type_id()), Some(TypeData::String)) => constant.get_value().to_string(),
+                _ => arena.value_to_string(reg, argument_value, str_id),
+            };
             let field_sig = ArkSignatureBuilder::build_field_signature_from_field_name(&field_name, false);
             let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(&field_sig);
             let field = FieldRefData {

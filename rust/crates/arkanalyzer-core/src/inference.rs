@@ -4,6 +4,7 @@ use crate::base::ir::{FieldRefData, InvokeExprData, StmtKind, ValueData, ValueId
 use crate::base::r#type::TypeData;
 use crate::common::registry::Registry;
 use crate::common::registry::SdkGlobal;
+use crate::common::value_transformer::value_type_id_with_reg;
 use crate::model::ark_class::ArkClass;
 use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
@@ -51,6 +52,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:array-callback", resolve_array_callback_parameters);
     timed(scene, "infer:param-sync", sync_parameter_refs);
     timed(scene, "infer:class", infer_classes);
+    timed(scene, "infer:condition-expr", resolve_condition_exprs);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
     timed(scene, "infer:accessor-refs", resolve_accessor_refs);
@@ -805,21 +807,22 @@ fn resolve_static_invokes(scene: &mut Scene) {
 }
 
 fn resolve_instance_field_refs(scene: &mut Scene) {
-    let mut candidates: Vec<(usize, u32, FieldRefData)> = Vec::new();
+    let mut candidates: Vec<(usize, u32, FieldRefData, bool)> = Vec::new();
     for (index, value) in scene.ir_arena.values.iter().enumerate() {
-        if let ValueData::InstanceFieldRef { base, field, .. } = value {
-            let base_type = match scene.ir_arena.value(*base) {
-                ValueData::Local(local) => local.type_id,
-                _ => continue,
-            };
-            if is_unclear(base_type) {
-                continue;
-            }
-            candidates.push((index, base_type, field.clone()));
+        let ValueData::InstanceFieldRef { base, field, dynamic } = value else {
+            continue;
+        };
+        let base_type = match scene.ir_arena.value(*base) {
+            ValueData::Local(local) => local.type_id,
+            _ => continue,
+        };
+        if is_unclear(base_type) {
+            continue;
         }
+        candidates.push((index, base_type, field.clone(), *dynamic));
     }
-    for (index, base_type, field) in candidates {
-        let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field) else {
+    for (index, base_type, field, dynamic) in candidates {
+        let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field, dynamic) else {
             continue;
         };
         if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[index] {
@@ -883,6 +886,90 @@ fn resolve_accessor_refs(scene: &mut Scene) {
         };
         *scene.ir_arena.value_mut(index as u32) = ValueData::InstanceInvokeExpr { base, invoke };
         let _ = return_type;
+    }
+}
+
+fn union_is_class_null_undefined(reg: &Registry, type_id: u32) -> bool {
+    let Some(TypeData::Union { type_ids, .. }) = reg.type_canonicalizer.get(type_id) else {
+        return false;
+    };
+    let mut classes = 0;
+    for member in type_ids {
+        match reg.type_canonicalizer.get(member) {
+            Some(TypeData::Null) | Some(TypeData::Undefined) => continue,
+            Some(TypeData::Class { .. }) => {
+                classes += 1;
+                if classes > 1 {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    classes == 1
+}
+
+fn resolve_condition_exprs(scene: &mut Scene) {
+    let mut updates: Vec<(usize, crate::base::constant::Constant, Option<u32>, String)> = Vec::new();
+    for index in 0..scene.ir_arena.values.len() {
+        let ValueData::ConditionExpr { binop } = &scene.ir_arena.values[index] else {
+            continue;
+        };
+        if binop.operator != crate::base::operators::relational_binary_operator::INEQUALITY {
+            continue;
+        }
+        let is_zero = matches!(
+            scene.ir_arena.value(binop.op2),
+            ValueData::Constant(constant) if constant.get_value() == "0" && constant.get_type_id() == scene.registry.number_type_id()
+        );
+        if !is_zero {
+            continue;
+        }
+        let op1 = binop.op1;
+        let op1_type = value_type_id_with_reg(&scene.ir_arena, &scene.registry, op1);
+        let replacement = match scene.registry.type_canonicalizer.get(op1_type) {
+            Some(TypeData::String) => Some(crate::base::constant::Constant::string("", scene.registry.string_type_id())),
+            Some(TypeData::Boolean) => Some(crate::base::constant::Constant::boolean(false, scene.registry.boolean_type_id())),
+            Some(TypeData::Class { .. }) | Some(TypeData::Unknown) | Some(TypeData::UnclearReference { .. }) => Some(crate::base::constant::Constant::new(
+                "undefined",
+                scene.registry.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false),
+            )),
+            Some(TypeData::Union { .. }) if union_is_class_null_undefined(&scene.registry, op1_type) => Some(crate::base::constant::Constant::new(
+                "undefined",
+                scene.registry.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false),
+            )),
+            _ => None,
+        };
+        let Some(replacement) = replacement else {
+            continue;
+        };
+        let mut new_op1 = None;
+        let mut operator = crate::base::operators::relational_binary_operator::INEQUALITY.to_string();
+        if let ValueData::Local(local) = scene.ir_arena.value(op1) {
+            if let Some(stmt_id) = local.declaring_stmt {
+                if let StmtKind::Assign { left, right } = scene.ir_arena.stmt(stmt_id).kind.clone() {
+                    if left == op1 {
+                        if let ValueData::UnopExpr { op, operator: unop, .. } = scene.ir_arena.value(right) {
+                            if unop == crate::base::operators::unary_operator::LOGICAL_NOT {
+                                new_op1 = Some(*op);
+                                operator = crate::base::operators::relational_binary_operator::EQUALITY.to_string();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        updates.push((index, replacement, new_op1, operator));
+    }
+    for (index, constant, new_op1, operator) in updates {
+        let op2 = scene.ir_arena.add_value(ValueData::Constant(constant));
+        if let ValueData::ConditionExpr { binop } = &mut scene.ir_arena.values[index] {
+            binop.op2 = op2;
+            if let Some(op1) = new_op1 {
+                binop.op1 = op1;
+            }
+            binop.operator = operator;
+        }
     }
 }
 
@@ -1622,13 +1709,13 @@ fn infer_stmt(scene: &mut Scene, method: Option<&ArkMethod>, stmt_id: u32, visit
             assign_type(scene, left, right_type, visited);
             let _ = infer_value(scene, left, visited);
             let instance_field = match &scene.ir_arena.values[left as usize] {
-                ValueData::InstanceFieldRef { base, field, .. } => Some((*base, field.clone())),
+                ValueData::InstanceFieldRef { base, field, dynamic } => Some((*base, field.clone(), *dynamic)),
                 _ => None,
             };
-            if let Some((base, field)) = instance_field {
+            if let Some((base, field, dynamic)) = instance_field {
                 if !is_unclear(right_type) {
                     let base_type = infer_value(scene, base, visited);
-                    if let Some((field_sig_id, _)) = resolve_instance_field(scene, base_type, &field) {
+                    if let Some((field_sig_id, _)) = resolve_instance_field(scene, base_type, &field, dynamic) {
                         if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[left as usize] {
                             value_field.field_sig_id = field_sig_id;
                         }
@@ -1752,7 +1839,7 @@ fn infer_value(scene: &mut Scene, id: u32, visited: &mut HashSet<ValueId>) -> u3
                     return field_type_id;
                 }
             }
-            if let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field) {
+            if let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field, dynamic) {
                 if let ValueData::InstanceFieldRef { field: value_field, .. } = scene.ir_arena.value_mut(id) {
                     value_field.field_sig_id = field_sig_id;
                     value_field.temp_field_sig_id = None;
@@ -2070,7 +2157,7 @@ fn field_type(reg: &Registry, field: &FieldRefData) -> u32 {
     0
 }
 
-fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefData) -> Option<(i32, u32)> {
+fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefData, dynamic: bool) -> Option<(i32, u32)> {
     let (class, _) = resolve_class(scene, base_type)?;
     let name = if field.field_sig_id >= 0 {
         scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize)?.field_name.clone()
@@ -2086,6 +2173,21 @@ fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefDat
             return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
         }
         super_class = crate::model::builder::ark_method_builder::resolve_super_class(&scene.registry, &parent);
+    }
+    let class_name = class.get_name(&scene.registry);
+    if dynamic && class_name.starts_with(crate::common::consts::ANONYMOUS_CLASS_PREFIX)
+        || (dynamic && (class.get_category() == crate::model::ark_class::class_category::OBJECT || class.get_category() == crate::model::ark_class::class_category::TYPE_LITERAL))
+    {
+        let signature = crate::model::ark_signature::FieldSignature::new_class(
+            &name,
+            class.get_class_sig_id(),
+            scene.registry.unknown_type_id(),
+            false,
+            class.get_declaring_namespace_sig_id().map(|_| 0),
+        );
+        let mut model = crate::model::ark_field::ArkField::new(class.get_class_sig_id());
+        model.set_signature(&mut scene.registry, &signature);
+        return Some((model.get_field_sig_id(), model.get_type_id(&scene.registry)));
     }
     if class.get_declaring_file_id() > 0 {
         let is_sdk = scene

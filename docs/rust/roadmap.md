@@ -75,7 +75,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | Rust workspace | 7 个 crate，版本 `0.1.0-beta.3` |
 | 测试与构建 | `cargo test --workspace --locked`：770 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过 |
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
-| 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 47 个目录中 32 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），15 个有 diff |
+| 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 44 个资源目录中 31 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），13 个有 diff |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
 | napi 适配器 | 193 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
@@ -136,7 +136,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
 3. **M1.7 布局不变量**——M1 收口。
 4. **A10 source printer 语句回写**（switch/try/Phi；loop 已完成）。
-5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 32/47 目录一致；类名/方法名索引已把 viewtree 推断从 15.9 s 降到 0.62 s，IR 不变）。
+5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 31/44 目录一致；类名/方法名索引已把 viewtree 推断从 15.9 s 降到 0.62 s）。
 6. **M1.7 布局不变量**（`Idx<T>` / newtype、Arena 边界、Symbol 策略）。
 7. 其余子系统深化（PTA 对拍、VFG/dataflow、C++）。
 
@@ -273,7 +273,7 @@ Exit gate：
 | 子项 | 状态 |
 |---|---|
 | M1.1 公共 API / 错误模型 | 🟡 `ArkError`/`Result` 已下沉到 core，`try_build_*` 已传播配置/项目读取错误；解析诊断尚未作为构建错误 |
-| M1.2 类型推导 | 🟡 初版 pass；`tests/resources` 47 个目录 32 个一致，剩余差异集中在 Sdk/inferType/type/model |
+| M1.2 类型推导 | 🟡 初版 pass；`tests/resources` 44 个目录 31 个一致（ifds/checker 本轮修复），剩余差异集中在 Sdk/inferType/type/model |
 | M1.3 输出面 | 🟡 text/DOT/JSON + source/Graph/ViewTree printer；JSON 尚未与 TS golden 对齐 |
 | M1.4 Scene 查询 | ✅ A1–A6 已关闭：按签名/路径/名称查询、声明者反查、`get_type`、`ArkMethod::get_cfg`、四个模型的 `get_code`、构建后起始块缓存 |
 | M1.5 parser 诊断 | ✅ `ParseResult` + `ParseDiagnostic` + `parse_*_result` |
@@ -656,7 +656,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 2. **napi 批量 / 列式 ABI**（3.5）：模型列式快照（`getSceneSnapshot`）已落地；剩余是分析结果快照、增量/过滤参数与二进制编码。
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for 已补齐；剩余 switch/try/Phi。
-5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 47 个目录为口径（当前 32 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
+5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
 6. **M1.7 布局不变量**：P0 profiling 已完成（见 [memory-baseline.md](memory-baseline.md)）；下一步是 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略的不可逆决策。
 7. **发布**：`0.1.0-beta.3`（Rust）与对应 npm 版本需要 registry 凭证；发布前复跑 `cargo xtask check-all` 与 `cargo xtask native-smoke`。
 8. **文档同步**：本表每次落地后更新；[supported-syntax.md](supported-syntax.md)、[rust-api.md](rust-api.md) 已按 2026-12-14 状态刷新，[api-reference.md](api-reference.md) 的版本号仍待更新。

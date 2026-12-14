@@ -4,9 +4,9 @@
 
 ## 当前结果
 
-口径统一为 `tests/resources` 下 **47 个资源目录**（含 callgraph/pta/viewtree/reachingDef 等子系统语料）。
+口径统一为 `tests/resources` 下 **44 个资源目录**（含 callgraph/pta/viewtree/reachingDef 等子系统语料）。
 
-2026-12-14 实测：**32/47 逐字节一致，15 个仍有 diff**。
+2026-12-14 实测：**31/44 逐字节一致，13 个仍有 diff**（`ifds` 通过条件表达式推断修复，`checker` 通过元素访问字段名与对象字面量动态字段修复）。
 
 | 资源 | 增/删行 | 资源 | 增/删行 |
 |---|---|---|---|
@@ -17,7 +17,6 @@
 | `inferType` | 120/116 | `exports` | 29/24 |
 | `cfg` | 13 | `reachingDef` | 15 |
 | `classTransformer` | 13 | `checker` | 4 |
-| `ifds` | 2 | | |
 
 工具链：OpenHarmony 6.0 Release `ohos-typescript-4.9.5-r4`（仓库 `script/npmInstall.js` 安装的 tarball 版本）。
 
