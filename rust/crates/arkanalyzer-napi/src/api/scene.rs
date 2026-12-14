@@ -412,6 +412,24 @@ impl NativeScene {
         })
     }
 
+    #[napi(js_name = "getPtaSnapshot")]
+    pub fn get_pta_snapshot(&self, method_id: Option<i32>, k: Option<u32>, context: Option<String>, include_sdk: Option<bool>) -> napi::Result<String> {
+        let config = build_pta_config(k, context)?;
+        let include_sdk = include_sdk.unwrap_or(false);
+        with_scene_ref(&self.inner, |scene| {
+            let call_graph = arkanalyzer::build_call_graph(scene);
+            let analysis = match method_id {
+                Some(method_id) => pointer_analysis_for_method(scene, &call_graph, method_id, &config)
+                    .map(|outcome| outcome.analysis)
+                    .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, format!("pointer analysis failed for method {method_id}")))?,
+                None => pointer_analysis_for_whole_project(scene, &call_graph, &config)
+                    .map(|outcome| outcome.analysis)
+                    .ok_or_else(|| crate::error::coded_error(crate::error::CODE_NOT_FOUND, "no pointer analysis entries".to_string()))?,
+            };
+            Ok(arkanalyzer::dump_pta_snapshot(scene, &analysis, include_sdk))
+        })
+    }
+
     #[napi(js_name = "pointerAnalysis")]
     pub fn pointer_analysis(&self, method_id: Option<i32>, k: Option<u32>, context: Option<String>, format: Option<String>, output_directory: Option<String>) -> napi::Result<String> {
         let context = match context.as_deref().unwrap_or("func") {
@@ -566,6 +584,27 @@ pub(crate) fn collect_namespaces(scene_handle: &SharedScene, scene: &Scene, name
     for child in namespace.get_namespaces(&scene.registry) {
         collect_namespaces(scene_handle, scene, &child, out);
     }
+}
+
+fn build_pta_config(k: Option<u32>, context: Option<String>) -> napi::Result<PointerAnalysisConfig> {
+    let context = match context.as_deref().unwrap_or("func") {
+        "callsite" => ContextType::CallSite,
+        "obj" => ContextType::Obj,
+        "func" => ContextType::Func,
+        other => return Err(crate::error::coded_error(crate::error::CODE_CONFIG, format!("unsupported context type: {other}"))),
+    };
+    let output_directory = std::env::temp_dir().join("arkanalyzer-pta").to_string_lossy().to_string();
+    PointerAnalysisConfig::new(
+        k.unwrap_or(2) as usize,
+        context,
+        &output_directory,
+        false,
+        false,
+        false,
+        PtaAnalysisScale::WholeProgram,
+        PtsCollectionType::Set,
+    )
+    .map_err(|error| crate::error::coded_error(crate::error::CODE_CONFIG, error.to_string()))
 }
 
 fn build_graph(scene: &Scene, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<arkanalyzer::CallGraph> {

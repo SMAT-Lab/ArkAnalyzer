@@ -73,6 +73,13 @@ export interface CallGraphSnapshot {
     counts: { nodes: number; edges: number; entries: number; sdk_nodes: number; project_nodes: number };
 }
 
+export interface PtaSnapshot {
+    methods: { id: number[]; name: string[]; class: string[]; file: string[]; is_project: boolean[] };
+    locals: { method: number[]; name: string[]; id: number[]; pts_count: number[] };
+    points_to: { offsets: number[]; nodes: number[] };
+    counts: { methods: number; locals: number; points_to: number; pag_nodes: number; pag_edges: number; iterations: number };
+}
+
 export interface ViewTreeSnapshot {
     root: unknown;
     stateValues: Record<string, string[]>;
@@ -233,6 +240,11 @@ export class NativeSceneFacade {
         includeSdk: boolean = false
     ): CallGraphSnapshot {
         return JSON.parse(callNative(() => this.scene.getCallGraphSnapshot(algorithm, wholeProject, entries, includeSdk))) as CallGraphSnapshot;
+    }
+
+    public ptaSnapshot(methodId: number | null = null, options: PointerAnalysisOptions = {}, includeSdk: boolean = false): PtaSnapshot {
+        const raw = callNative(() => this.scene.getPtaSnapshot(methodId, options.k ?? null, options.context ?? null, includeSdk));
+        return JSON.parse(raw) as PtaSnapshot;
     }
 
     public pointerAnalysis(methodId: number | null = null, options: PointerAnalysisOptions = {}): string {

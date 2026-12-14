@@ -305,6 +305,7 @@ export interface NativeScene {
         format?: string | null,
         outputDirectory?: string | null
     ): string;
+    getPtaSnapshot(methodId?: number | null, k?: number | null, context?: string | null, includeSdk?: boolean | null): string;
     setStatisticsEnabled(enabled: boolean): void;
     getStatisticsReport(): string | null;
     removeFile(fileId: number): boolean;

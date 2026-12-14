@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::graph::call_graph::CallGraph;
+use crate::graph::pta::pointer_analysis::PointerAnalysis;
 use crate::model::ark_class::ArkClass;
 use crate::model::ark_field::ArkField;
 use crate::model::ark_file::ArkFile;
@@ -270,6 +271,105 @@ pub fn dump_call_graph_snapshot(scene: &Scene, graph: &CallGraph, include_sdk: b
             "entries": entry_count,
             "sdk_nodes": graph.sdk_node_count(),
             "project_nodes": project_nodes,
+        },
+    });
+    json_value.to_string()
+}
+
+/// Serialises pointer-analysis results as columnar arrays.
+///
+/// `methods` lists every method that owns at least one non-empty points-to
+/// set, `locals` indexes those sets, and `points_to` stores the sets in CSR
+/// form (`offsets[i]..offsets[i + 1]` slices of `nodes`).
+pub fn dump_pta_snapshot(scene: &Scene, analysis: &PointerAnalysis, include_sdk: bool) -> String {
+    let reg = &scene.registry;
+    let pag = analysis.pag();
+    let mut nodes_by_value: std::collections::HashMap<u32, Vec<usize>> = std::collections::HashMap::new();
+    for node in pag.nodes() {
+        if let Some(value_id) = node.value.value_id() {
+            nodes_by_value.entry(value_id).or_default().push(node.id);
+        }
+    }
+    let mut method_columns: [Vec<Value>; 5] = Default::default();
+    let mut method_seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut local_columns: [Vec<Value>; 4] = Default::default();
+    let mut offsets: Vec<Value> = vec![json!(0u64)];
+    let mut points_to_nodes: Vec<Value> = Vec::new();
+    for method in scene.get_all_methods() {
+        let Some(sig_id) = method.get_method_sig_id() else {
+            continue;
+        };
+        let Some(body) = method.body.as_ref() else {
+            continue;
+        };
+        let class_id = method.get_declaring_class_id();
+        let class = reg.class_sig_canonicalizer.get_model(class_id.max(0) as usize);
+        let file = class.and_then(|class| reg.file_sig_canonicalizer.get_model(class.declaring_file_id.max(0) as usize));
+        let is_project = file.map(|file| file.project_file).unwrap_or(false);
+        if !include_sdk && !is_project {
+            continue;
+        }
+        let mut pending: Vec<(String, u32, Vec<i32>)> = Vec::new();
+        for (local_name, local_id) in body.get_locals() {
+            let mut targets: Vec<i32> = Vec::new();
+            for node_id in nodes_by_value.get(local_id).map(Vec::as_slice).unwrap_or_default() {
+                if let Some(node) = pag.get_node(*node_id) {
+                    targets.extend(node.get_point_to().iter_items());
+                }
+            }
+            if targets.is_empty() {
+                continue;
+            }
+            targets.sort_unstable();
+            targets.dedup();
+            pending.push((local_name.clone(), *local_id, targets));
+        }
+        if pending.is_empty() {
+            continue;
+        }
+        if method_seen.insert(sig_id as i32) {
+            method_columns[0].push(json!(sig_id as i32));
+            method_columns[1].push(json!(method.get_name(reg)));
+            method_columns[2].push(json!(class.map(|class| class.get_name(reg)).unwrap_or_default()));
+            method_columns[3].push(json!(file.map(|file| file.get_name(reg)).unwrap_or_default()));
+            method_columns[4].push(json!(is_project));
+        }
+        let mut cursor = offsets.last().and_then(|value| value.as_u64()).unwrap_or(0);
+        for (local_name, local_id, targets) in pending {
+            local_columns[0].push(json!(sig_id as i32));
+            local_columns[1].push(json!(local_name));
+            local_columns[2].push(json!(local_id));
+            local_columns[3].push(json!(targets.len() as u64));
+            cursor += targets.len() as u64;
+            offsets.push(json!(cursor));
+            points_to_nodes.extend(targets.into_iter().map(|node| json!(node as i64)));
+        }
+    }
+    let json_value = json!({
+        "methods": {
+            "id": method_columns[0],
+            "name": method_columns[1],
+            "class": method_columns[2],
+            "file": method_columns[3],
+            "is_project": method_columns[4],
+        },
+        "locals": {
+            "method": local_columns[0],
+            "name": local_columns[1],
+            "id": local_columns[2],
+            "pts_count": local_columns[3],
+        },
+        "points_to": {
+            "offsets": offsets,
+            "nodes": points_to_nodes,
+        },
+        "counts": {
+            "methods": method_columns[0].len(),
+            "locals": local_columns[0].len(),
+            "points_to": points_to_nodes.len(),
+            "pag_nodes": pag.node_count(),
+            "pag_edges": pag.edges().len(),
+            "iterations": analysis.stat().iter_times,
         },
     });
     json_value.to_string()

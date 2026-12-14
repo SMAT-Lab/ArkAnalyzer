@@ -117,6 +117,26 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(typeof report.nodes).toBe('number');
     });
 
+    it.skipIf(!available)('returns a CSR-consistent PTA snapshot', () => {
+        const facade = createNativeScene();
+        facade.build(projectDir);
+        facade.inferTypes(1);
+        const snapshot = facade.ptaSnapshot(null, { context: 'func' }, false);
+        expect(snapshot.methods.id.length).toBe(snapshot.methods.name.length);
+        expect(snapshot.locals.method.length).toBe(snapshot.locals.pts_count.length);
+        expect(snapshot.points_to.offsets.length).toBe(snapshot.locals.method.length + 1);
+        expect(snapshot.points_to.offsets[0]).toBe(0);
+        const lastOffset = snapshot.points_to.offsets[snapshot.points_to.offsets.length - 1];
+        expect(lastOffset).toBe(snapshot.points_to.nodes.length);
+        const total = snapshot.locals.pts_count.reduce((sum, count) => sum + count, 0);
+        expect(total).toBe(snapshot.points_to.nodes.length);
+        expect(snapshot.counts.points_to).toBe(snapshot.points_to.nodes.length);
+        const methodIds = new Set(snapshot.methods.id);
+        for (const method of snapshot.locals.method) {
+            expect(methodIds.has(method)).toBe(true);
+        }
+    });
+
     it.skipIf(!available)('reads comments and JSDoc when enabled', () => {
         const commentsProject = path.resolve(__dirname, '..', '..', '..', 'rust', 'crates', 'arkanalyzer-core', 'tests', 'fixtures', 'comments', 'project');
         const facade = createNativeScene();

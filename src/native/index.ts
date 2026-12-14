@@ -20,7 +20,7 @@ import { loadNativeAddon } from './loader';
 import { nativeCoreEnabled } from './protocol';
 
 export { NativeSceneFacade } from './convert';
-export type { CallGraphSnapshot, ClassSnapshot, FileSnapshot, MethodSnapshot } from './convert';
+export type { CallGraphSnapshot, ClassSnapshot, FileSnapshot, MethodSnapshot, PtaSnapshot } from './convert';
 export { ArkNativeError } from './errors';
 export { HandleStore } from './handles';
 export type { Handle, HandleOwner } from './handles';

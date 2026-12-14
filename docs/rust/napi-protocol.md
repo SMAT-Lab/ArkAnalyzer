@@ -10,6 +10,9 @@
   `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
+- 指针分析（附加能力，不改变 ABI 版本）：`NativeScene.getPtaSnapshot(methodId?, k?, context?, includeSdk?)`
+  返回列式 PTA 快照（`methods`、`locals`，以及 CSR 形式的 `points_to.offsets/nodes`；
+  `counts` 含 methods/locals/points_to/pag_nodes/pag_edges/iterations）。
   `algorithm` 取 `cha` / `rta`，默认 `rta`；未知算法返回 `ARK_E_CONFIG`。
 - 输出与模块（附加能力，不改变 ABI 版本）：
   - `dumpFileToSource(id)` / `dumpProjectSource()`：源码回写文本。
