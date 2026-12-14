@@ -50,6 +50,18 @@ describe('native parity', () => {
         }
     });
 
+    it.skipIf(!nativeAvailable())('builds the same CHA node signature set for plain and ArkUI projects', () => {
+        for (const project of [projectDir, arkUiProjectDir]) {
+            const parity = buildChaParity(project);
+            expect([...parity.tsNodes].sort()).toEqual([...parity.nativeNodes].sort());
+        }
+    });
+
+    it.skipIf(!nativeAvailable())('builds the same CHA edge set for a plain project', () => {
+        const parity = buildChaParity(projectDir);
+        expect([...parity.tsEdges].sort()).toEqual([...parity.nativeEdges].sort());
+    });
+
     it.skipIf(!nativeAvailable())('returns identical text IR for a plain project and an ArkUI struct project', () => {
         for (const project of [projectDir, arkUiProjectDir]) {
             compareTextIr(project);
@@ -188,4 +200,68 @@ function expectSnapshotParity(projectDirPath: string): void {
             expect(fileFields).toEqual([...expected.fields].sort());
         }
     }
+}
+
+
+interface CGNodeLike {
+    getID(): number;
+    getMethod(): { toString(): string };
+    isSdkMethod(): boolean;
+}
+
+
+interface ChaParity {
+    tsNodes: Set<string>;
+    tsEdges: Set<string>;
+    nativeNodes: Set<string>;
+    nativeEdges: Set<string>;
+}
+
+function buildChaParity(projectDirPath: string): ChaParity {
+    const config = buildSceneConfigFromProject(projectDirPath, undefined);
+    const tsScene = new Scene();
+    tsScene.buildSceneFromProjectDir(config);
+    tsScene.inferTypes(1);
+    const entries = tsScene
+        .getFiles()
+        .flatMap(file => file.getClasses())
+        .flatMap(cls => cls.getMethods(true))
+        .map(method => method.getSignature());
+    const callGraph = tsScene.makeCallGraphCHA(entries);
+    const tsSignatures = new Map<number, string>();
+    for (const node of callGraph.getNodesIter() as Iterable<CGNodeLike>) {
+        tsSignatures.set(node.getID(), node.getMethod().toString());
+    }
+    const tsNodes = new Set<string>();
+    for (const node of callGraph.getNodesIter() as Iterable<CGNodeLike>) {
+        const signature = node.getMethod().toString();
+        if (!node.isSdkMethod() && !signature.includes('%unk')) {
+            tsNodes.add(signature);
+        }
+    }
+    const tsEdges = new Set<string>();
+    for (const edge of callGraph.getCallEdges()) {
+        const src = tsSignatures.get(edge.getSrcID());
+        const dst = tsSignatures.get(edge.getDstID());
+        if (src !== undefined && dst !== undefined && tsNodes.has(src) && tsNodes.has(dst)) {
+            tsEdges.add(`${src} -> ${dst}`);
+        }
+    }
+
+    const facade = createNativeScene();
+    facade.build(projectDirPath);
+    facade.inferTypes(1);
+    const snapshot = facade.callGraphSnapshot('cha', true, [], false);
+    const nativeSignatures = new Map<number, string>();
+    (snapshot.nodes.id as number[]).forEach((id, index) => nativeSignatures.set(id, snapshot.nodes.signature[index] as string));
+    const nativeNodes = new Set<string>((snapshot.nodes.signature as string[]).filter(signature => !signature.includes('%unk')));
+    const nativeEdges = new Set<string>();
+    (snapshot.edges.caller as number[]).forEach((caller, index) => {
+        const src = nativeSignatures.get(caller);
+        const dst = nativeSignatures.get(snapshot.edges.callee[index] as number);
+        if (src !== undefined && dst !== undefined && nativeNodes.has(src) && nativeNodes.has(dst)) {
+            nativeEdges.add(`${src} -> ${dst}`);
+        }
+    });
+    return { tsNodes, tsEdges, nativeNodes, nativeEdges };
 }

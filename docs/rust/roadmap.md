@@ -472,7 +472,10 @@ Exit gate：
 - 增加回滚文档和一键切换。
 - 双跑门禁（已起步）：`tests/unit/native/native-parity.test.ts` 对普通项目与 ArkUI 项目逐实体比较
   场景列式快照与**单文件列式快照**（文件/类/方法/字段），并与 text IR 对比；
+  CHA 侧已覆盖**节点签名集合（两个项目）**与**边集合（普通项目）**；
   `npm run test:native` 见 [local-checks.md](local-checks.md)。
+- 已知双跑差异：ArkUI 项目的 builder 闭包调用，Rust CHA 记为直接边（`build() -> %AM0$build(...)`），
+  TS CHA 走 dynamic call site 表达，因此边集合门禁暂只覆盖普通项目；节点集合两边一致。
 
 Exit gate：
 
