@@ -986,3 +986,25 @@ base 解析出 class、类上无同名字段但有同名**静态方法**时，�
    `toString` 正确解析为 `Number.toString(number)`。
 
 效果：`arkIRTransformer` 50/51 → **44/45**、`inferType` 90/86 → **87/83**；其余资源与通过集合不变，822 测试全绿。
+
+### Promise 构造签名（已定位，未修）
+
+`new Promise((resolve, reject) => ...)` 在 TS 走 `@built-in/lib.es2015.promise.d.ts` 的
+`PromiseConstructor.construct-signature(executor: (resolve, reject) => void)`；Rust 此前解析到
+`lib.es2015.iterable.d.ts` 的 `PromiseConstructor.constructor()`。
+
+本轮修了**候选选择**（优先 `construct-signature`，并在同名类中挑选真正带该方法的类），正确落到
+`lib.es2015.promise.d.ts`；但 executor 的内层函数类型参数只建出 **1 个**：
+
+```
+实际: construct-signature(executor: %AM0(T|PromiseLike<T>))
+期望: construct-signature(executor: %AM0(%AM1(T|PromiseLike<T>), %AM2(any)))
+```
+
+即 `executor: (resolve: (value: T|PromiseLike<T>) => void, reject: (reason?: any) => void) => void`
+被建成了「一个参数、类型是 resolve 的参数类型」的函数类型——像是**嵌套 FunctionTypeNode 的参数列表**
+在 parser AST 序列化时被取成了内层函数的参数。该问题位于 parser/AST 层，改动面大，本轮未落地；
+修正候选选择本身无差异行收益（44/45 不变），已回退以保持零风险。
+
+下一步：先用 parser 层最小用例（`type F = (a: (x: number) => void, b: (y: string) => void) => void`）
+确认嵌套 FunctionTypeNode 的 `parameters` 字段是否被内层覆盖，再修 AST 序列化。
