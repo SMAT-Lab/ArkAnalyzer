@@ -24,6 +24,8 @@
   Rust 侧 `save::binary::decode` 可还原为 JSON 值。
 - 文件 JSON IR：`NativeScene.getFileJson(fileId)` 返回与 TS `JsonPrinter` 一致的 JSON（或 `null`），
   用于镜像路线与序列化回归门禁。
+- 类二进制快照：`NativeScene.getClassSnapshotBinary(classId)` 返回该类快照的 `ARKB` v1 编码
+  （解码结果与 `getClassSnapshot` 的 JSON 一致）。
 - 类列式快照：`NativeScene.getClassSnapshot(classId)` 返回该类一行的同一列式布局（文件收窄到该类的文件、
   方法与字段限定在该类），未知类返回 `null`；TS facade 为 `classSceneSnapshot`。
 - 模块列式快照：`NativeScene.getModuleSnapshot(moduleId, includeSdk?)` 返回该模块文件子集的同一列式布局

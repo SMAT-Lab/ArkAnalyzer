@@ -401,6 +401,13 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_scene_snapshot_filtered(scene, include_sdk, &file_ids, &class_ids)))
     }
 
+    #[napi(js_name = "getClassSnapshotBinary")]
+    pub fn get_class_snapshot_binary(&self, class_id: i32) -> napi::Result<Option<napi::bindgen_prelude::Buffer>> {
+        with_scene_ref(&self.inner, |scene| {
+            Ok(arkanalyzer::dump_class_snapshot_binary(scene, class_id).map(napi::bindgen_prelude::Buffer::from))
+        })
+    }
+
     #[napi(js_name = "getClassSnapshot")]
     pub fn get_class_snapshot(&self, class_id: i32) -> napi::Result<Option<String>> {
         with_scene_ref(&self.inner, |scene| Ok(arkanalyzer::dump_class_snapshot(scene, class_id)))

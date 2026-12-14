@@ -101,7 +101,7 @@ pub fn file_snapshot_value(scene: &Scene, file_sig_id: i32) -> Option<Value> {
     Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file))
 }
 
-pub fn dump_class_snapshot(scene: &Scene, class_sig_id: i32) -> Option<String> {
+pub fn class_snapshot_value(scene: &Scene, class_sig_id: i32) -> Option<Value> {
     let class = scene.registry.class_sig_canonicalizer.get_model(class_sig_id.max(0) as usize)?;
     let include_sdk = !scene
         .registry
@@ -109,7 +109,15 @@ pub fn dump_class_snapshot(scene: &Scene, class_sig_id: i32) -> Option<String> {
         .get_model(class.declaring_file_id.max(0) as usize)
         .map(|file| file.project_file)
         .unwrap_or(true);
-    Some(scene_snapshot_value_filtered(scene, include_sdk, None, Some(&[class_sig_id])).to_string())
+    Some(scene_snapshot_value_filtered(scene, include_sdk, None, Some(&[class_sig_id])))
+}
+
+pub fn dump_class_snapshot(scene: &Scene, class_sig_id: i32) -> Option<String> {
+    class_snapshot_value(scene, class_sig_id).map(|value| value.to_string())
+}
+
+pub fn dump_class_snapshot_binary(scene: &Scene, class_sig_id: i32) -> Option<Vec<u8>> {
+    class_snapshot_value(scene, class_sig_id).map(|value| crate::save::binary::encode(&value))
 }
 
 pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
