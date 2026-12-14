@@ -728,7 +728,7 @@ fn propagate_local_types(scene: &mut Scene) {
 fn sdk_global_function(scene: &Scene, name: &str) -> Option<(i32, u32)> {
     let ids = scene.method_ids_by_name(name)?;
     for id in ids {
-        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(*id as usize) else {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(id.get() as usize) else {
             continue;
         };
         let class_sig_id = signature.declaring_class_sig_id;
@@ -747,7 +747,7 @@ fn sdk_global_function(scene: &Scene, name: &str) -> Option<(i32, u32)> {
         if file.project_file || file.get_project_name(&scene.registry) != crate::sdk::BUILT_IN_NAME {
             continue;
         }
-        return Some((class_sig_id, *id));
+        return Some((class_sig_id, id.get()));
     }
     None
 }
@@ -2217,7 +2217,7 @@ fn find_qualified_class(scene: &Scene, name: &str) -> Option<ArkClass> {
 
 fn find_class_by_name(scene: &Scene, name: &str) -> Option<ArkClass> {
     if let Some(ids) = scene.class_ids_by_name(name) {
-        return ids.iter().find_map(|id| scene.registry.class_sig_canonicalizer.get_model(*id as usize).cloned());
+        return ids.iter().find_map(|id| scene.registry.class_sig_canonicalizer.get_model(id.get() as usize).cloned());
     }
     let size = scene.registry.class_sig_canonicalizer.size();
     (0..size).find_map(|id| {
@@ -2380,12 +2380,12 @@ fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefDat
             .map(|file| !file.is_project_file())
             .unwrap_or(false);
         if is_sdk {
-            let candidate_ids: Vec<i32> = scene
+            let candidate_ids: Vec<crate::base::ids::ClassId> = scene
                 .class_ids_by_name(&class_name)
                 .cloned()
-                .unwrap_or_else(|| (0..scene.registry.class_sig_canonicalizer.size() as i32).collect());
+                .unwrap_or_else(|| (0..scene.registry.class_sig_canonicalizer.size() as i32).map(crate::base::ids::ClassId::new).collect());
             for id in candidate_ids {
-                let Some(candidate) = scene.registry.class_sig_canonicalizer.get_model(id.max(0) as usize).cloned() else {
+                let Some(candidate) = scene.registry.class_sig_canonicalizer.get_model(id.get().max(0) as usize).cloned() else {
                     continue;
                 };
                 if candidate.get_class_sig_id() == class.get_class_sig_id() || candidate.get_name(&scene.registry) != class_name {
@@ -2710,12 +2710,12 @@ fn invoke_name(scene: &Scene, invoke: &InvokeExprData) -> String {
 }
 
 fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> Option<(i32, u32)> {
-    let ids: Vec<u32> = match scene.method_ids_by_name(method_name) {
+    let ids: Vec<crate::base::ids::MethodId> = match scene.method_ids_by_name(method_name) {
         Some(ids) => ids.clone(),
-        None => (0..scene.registry.method_sig_canonicalizer.size() as u32).collect(),
+        None => (0..scene.registry.method_sig_canonicalizer.size() as u32).map(crate::base::ids::MethodId::new).collect(),
     };
     for id in ids {
-        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(id as usize) else {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(id.get() as usize) else {
             continue;
         };
         if signature.method_sub_signature.method_name != method_name {
@@ -2729,17 +2729,17 @@ fn find_method_signature(scene: &Scene, class_name: &str, method_name: &str) -> 
             continue;
         };
         if class_sig.class_name == class_name {
-            return Some((id as i32, signature.method_sub_signature.return_type_id));
+            return Some((id.get() as i32, signature.method_sub_signature.return_type_id));
         }
     }
     None
 }
 
 fn find_method_by_name(scene: &Scene, name: &str) -> Option<ArkMethod> {
-    let ids: Vec<u32> = scene.method_ids_by_name(name).cloned().unwrap_or_default();
+    let ids: Vec<crate::base::ids::MethodId> = scene.method_ids_by_name(name).cloned().unwrap_or_default();
     let mut found = None;
     for id in ids {
-        let Some(method) = scene.registry.method_sig_canonicalizer.get_model(id as usize) else {
+        let Some(method) = scene.registry.method_sig_canonicalizer.get_model(id.get() as usize) else {
             continue;
         };
         let declaring_file = scene

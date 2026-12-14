@@ -38,8 +38,8 @@ pub struct Scene {
     pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
     pub unhandled_file_paths: Vec<String>,
     pub statistics: StageStatistics,
-    pub class_name_index: std::collections::HashMap<String, Vec<i32>>,
-    pub method_name_index: std::collections::HashMap<String, Vec<u32>>,
+    pub class_name_index: std::collections::HashMap<String, Vec<crate::base::ids::ClassId>>,
+    pub method_name_index: std::collections::HashMap<String, Vec<crate::base::ids::MethodId>>,
     pub type_alias_index: std::collections::HashMap<String, crate::base::ids::TypeId>,
 }
 
@@ -1286,7 +1286,7 @@ impl Scene {
                 continue;
             };
             let name = class.get_signature(&self.registry).class_name.clone();
-            self.class_name_index.entry(name).or_default().push(id as i32);
+            self.class_name_index.entry(name).or_default().push(crate::base::ids::ClassId::new(id as i32));
         }
         self.class_name_index.len()
     }
@@ -1298,12 +1298,15 @@ impl Scene {
             let Some(signature) = self.registry.method_sig_canonicalizer.get_ref(id) else {
                 continue;
             };
-            self.method_name_index.entry(signature.method_sub_signature.method_name.clone()).or_default().push(id as u32);
+            self.method_name_index
+                .entry(signature.method_sub_signature.method_name.clone())
+                .or_default()
+                .push(crate::base::ids::MethodId::new(id as u32));
         }
         self.method_name_index.len()
     }
 
-    pub fn method_ids_by_name(&self, name: &str) -> Option<&Vec<u32>> {
+    pub fn method_ids_by_name(&self, name: &str) -> Option<&Vec<crate::base::ids::MethodId>> {
         self.method_name_index.get(name)
     }
 
@@ -1322,7 +1325,7 @@ impl Scene {
         self.type_alias_index.get(name).copied()
     }
 
-    pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<i32>> {
+    pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<crate::base::ids::ClassId>> {
         self.class_name_index.get(name)
     }
 
