@@ -840,3 +840,12 @@ for _ in 0..3 {
 即**没有任何净收益**。结论：当前唯一可能有收益的是「模块级 `%dflt` 静态字段 + 正则字面量」，
 但它依赖临时类名字解析与正式签名重写（此前单独引入会让 `lettersRegexp.test` 回退），需要与字段类型、签名重写一起收敛。
 本轮未保留代码，仅记录该结论。
+
+### 联合收敛尝试（临时类名 + 正式签名 + 默认类静态字段）
+
+把三件事一次改动：`unclear_reference_name` 识别临时类、`find_member_across_named_classes` 优先正式类并重写
+`declaring_class_sig_id`、默认类 `%dflt` 静态字段从初始化写回类型（跳过 `Null`/`Undefined`/`Unknown`）。
+
+结果：`save` 32/29、`viewtree` 164/122、`inferType` 92/88、`exports` 22/17、`pta` 135/131 —— **与基线完全相同**，
+`numberRegexp`/`lettersRegexp` 的 `.test` 仍打印 `%unk`。说明默认类静态字段的 RHS 类型在收敛轮里仍是 0
+（字段签名未被写回），因此后两步根本没被触发。下次应先加读取端断言（字段类型非 0）再谈签名重写。
