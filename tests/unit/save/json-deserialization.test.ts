@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import '../../../src';
 import { ArrayType, ClassType, NumberType, StringType, UnclearReferenceType, UnionType, UnknownType } from '../../../src/core/base/Type';
@@ -23,7 +24,9 @@ import {
     deserializeMethodBody,
     deserializeMethodSignature,
     deserializeType,
+    hydrateMethodBody,
 } from '../../../src/save/json/JsonDeserialization';
+import { buildScene } from '../common';
 import { serializeClassSignature, serializeFileSignature, serializeMethodBody, serializeMethodSignature, serializeType } from '../../../src/save/json/JsonSerialization';
 import { ClassSignature, FileSignature, MethodSignature, MethodSubSignature } from '../../../src/core/model/ArkSignature';
 import { MethodParameter } from '../../../src/core/model/builder/ArkMethodBuilder';
@@ -226,6 +229,20 @@ describe('JSON type deserialization', () => {
         const restored = deserializeMethodBody(dto);
         expect(serializeMethodBody(restored)).toEqual(dto);
         expect(restored.getCfg().getStmts()).toHaveLength(10);
+    });
+
+    it('hydrates an existing method body from its DTO', () => {
+        const scene = buildScene(path.resolve(__dirname, '..', '..', 'resources', 'defUseChain'), false);
+        const method = scene
+            .getClasses()
+            .flatMap(arkClass => arkClass.getMethods())
+            .find(candidate => (candidate.getBody()?.getCfg().getStmts().length ?? 0) > 0);
+        expect(method).toBeDefined();
+        const dto = serializeMethodBody(method!.getBody()!);
+        const expectedStmts = method!.getBody()!.getCfg().getStmts().length;
+        const hydrated = hydrateMethodBody(method!, dto);
+        expect(hydrated.getCfg().getStmts()).toHaveLength(expectedStmts);
+        expect(serializeMethodBody(hydrated)).toEqual(dto);
     });
 
     it('rejects unsupported type kinds', () => {

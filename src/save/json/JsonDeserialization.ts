@@ -358,3 +358,10 @@ export function deserializeMethodSignature(dto: MethodSignatureDto): MethodSigna
     const id = canonicalizer.getOrCreateId(new MethodSignature(classId, new MethodSubSignature(dto.name, parameters, returnTypeId)));
     return canonicalizer.get(id)!;
 }
+
+export function hydrateMethodBody(method: import('../../core/model/ArkMethod').ArkMethod, dto: MethodBodyDto): ArkBody {
+    const body = deserializeMethodBody(dto);
+    method.setBody(body);
+    body.getCfg().setDeclaringMethod(method);
+    return body;
+}

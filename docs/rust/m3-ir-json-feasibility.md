@@ -66,6 +66,10 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第八步已落地（端到端首次验证）：`hydrateMethodBody(method, dto)` 把反序列化出的 `ArkBody` 挂回**现有 TS 方法**
+（并设置 `Cfg.declaringMethod`）；测试用 `defUseChain` 真实 Scene 取一个有 body 的方法，序列化 → hydrate →
+再序列化，语句数与 JSON 均保持不变。
+
 第七步已落地：补齐剩余值类型——`ArrayRef`（base 须 Local）、`ClosureFieldRef`（base 从 locals 查）、`GlobalRef`、
 `NewArrayExpr`、`AwaitExpr`、`YieldExpr`、`TypeOfExpr`、`InstanceOfExpr`、`CastExpr`；`DeleteExpr` 要求字段引用。
 
