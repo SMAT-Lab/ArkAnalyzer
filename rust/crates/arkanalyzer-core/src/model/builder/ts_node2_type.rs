@@ -588,9 +588,13 @@ fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name
     if namespace_id < 0 {
         return None;
     }
-    let candidates = reg.class_ns_name_index.get(&(namespace_id, name.to_string())).cloned().unwrap_or_default();
+    let candidates = reg
+        .class_ns_name_index
+        .get(&(crate::base::ids::NamespaceId::new(namespace_id), name.to_string()))
+        .cloned()
+        .unwrap_or_default();
     for id in candidates {
-        let Some(signature) = reg.class_sig_canonicalizer.get(id.max(0) as usize) else {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id.get().max(0) as usize) else {
             continue;
         };
         let signature = signature.clone();

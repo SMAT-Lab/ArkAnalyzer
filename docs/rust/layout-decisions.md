@@ -72,7 +72,7 @@
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | M1.7-a | ✅ `base/ids.rs` 已落地（`TypeId/StmtId/ValueId/BlockId/MethodId/FileId/ClassId/FieldId/NamespaceId` + `From/Into`，`TypeId` 提供 `is_formal/is_temp/is_unclear`）；`Scene::get_type` 接受 `u32` 与 `TypeId` 两种形式 | 3 个单测通过；全量 797 通过 |
-| M1.7-b | 🟡 已落地第一片：`Cfg` 的 `TryRegion`/`SwitchRegion` 改用 `BlockId`（switch 表达式用 `ValueId`），构建器在边界转换、打印器内部仍用索引；剩余 `IrArena`/`Cfg` 索引结构 | 807 测试通过、`cfg`/`scene` parity 不变 |
+| M1.7-b | 🟡 已落地两片：①`Cfg` 的 `TryRegion`/`SwitchRegion` 用 `BlockId`/`ValueId`；②`Registry` 的 `class_type_id_cache`（`ClassId→TypeId`）、`type_alias_defs`（`→TypeId`）、`class_ns_name_index`（`→Vec<ClassId>`）与 `Scene::type_alias_id` 已类型化，转换只在查表边界；剩余 `IrArena`/`Cfg` 的语句-块映射与 name→id 索引 | 807 测试通过、`scene`/`cfg`/`typeInference` parity 不变 |
 | M1.7-c | 公共 API 切换（M5 冻结之后） | API 基线 + 迁移指南更新 |
 
 每阶段都必须复跑 `cargo xtask check-all` 与 `cargo xtask parity`；IR 输出不得变化。

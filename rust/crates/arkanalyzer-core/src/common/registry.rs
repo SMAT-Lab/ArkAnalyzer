@@ -1,5 +1,6 @@
 #![allow(clippy::type_complexity)]
 
+use crate::base::ids::{ClassId, NamespaceId, TypeId};
 use crate::base::r#type::{LiteralValue, TypeData, sorted_container_ids};
 use crate::common::consts::{UNKNOWN_CLASS_NAME, UNKNOWN_FIELD_NAME, UNKNOWN_FILE_NAME, UNKNOWN_METHOD_NAME, UNKNOWN_NAMESPACE_NAME, UNKNOWN_PROJECT_NAME};
 use crate::common::signature_canonicalizer::SignatureModelCanonicalizer;
@@ -33,9 +34,9 @@ pub struct Registry {
     pub temp_field_sig_canonicalizer: TempSignatureCanonicalizer<FieldSignature>,
     pub type_canonicalizer: TypeCanonicalizer,
     pub builtin_class_type_cache: HashMap<String, u32>,
-    pub class_type_id_cache: HashMap<i32, u32>,
-    pub type_alias_defs: HashMap<String, u32>,
-    pub class_ns_name_index: HashMap<(i32, String), Vec<i32>>,
+    pub class_type_id_cache: HashMap<ClassId, TypeId>,
+    pub type_alias_defs: HashMap<String, TypeId>,
+    pub class_ns_name_index: HashMap<(NamespaceId, String), Vec<ClassId>>,
     pub custom_component_map: indexmap::IndexMap<String, ClassSignature>,
     pub sdk_global_map: indexmap::IndexMap<String, Vec<SdkGlobal>>,
     pub module_name2path_map: indexmap::IndexMap<String, String>,
@@ -120,9 +121,10 @@ impl Registry {
         if class_sig_id > 0 {
             if let Some(namespace_id) = cls.get_declaring_namespace_sig_id() {
                 let name = cls.get_name(self);
-                let entry = self.class_ns_name_index.entry((namespace_id, name)).or_default();
-                if !entry.contains(&class_sig_id) {
-                    entry.push(class_sig_id);
+                let entry = self.class_ns_name_index.entry((NamespaceId::new(namespace_id), name)).or_default();
+                let class_id = ClassId::new(class_sig_id);
+                if !entry.contains(&class_id) {
+                    entry.push(class_id);
                 }
             }
             self.class_sig_canonicalizer.set_model(class_sig_id as usize, cls);
@@ -342,8 +344,8 @@ impl Registry {
             let existing = self.class_sig_canonicalizer.get_existing_id(class_sig);
             if existing != -1 {
                 if !has_generics {
-                    if let Some(cached) = self.class_type_id_cache.get(&(existing as i32)) {
-                        return *cached;
+                    if let Some(cached) = self.class_type_id_cache.get(&ClassId::new(existing as i32)) {
+                        return cached.get();
                     }
                 }
                 (existing as i32, existing as i32, None, false)
@@ -361,7 +363,7 @@ impl Registry {
         };
         let type_id = self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise);
         if !has_generics && class_sig_id > 0 && !unclear && !bare_promise {
-            self.class_type_id_cache.insert(class_sig_id, type_id);
+            self.class_type_id_cache.insert(ClassId::new(class_sig_id), TypeId::new(type_id));
         }
         type_id
     }

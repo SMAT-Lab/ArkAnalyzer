@@ -174,7 +174,7 @@ fn build_global_type_alias(reg: &mut Registry, ast: &Arena, node: NodeId, text: 
     let original_type_id = crate::model::builder::ts_node2_type::ts_node2_type(reg, ast, right_node, text, &ctx, None);
     let generic_opt = if generic_ids.is_empty() { None } else { Some(generic_ids) };
     let alias_id = reg.alias_type_id(0, &name, original_type_id, generic_opt, None);
-    reg.type_alias_defs.entry(name).or_insert(alias_id);
+    reg.type_alias_defs.entry(name).or_insert(crate::base::ids::TypeId::new(alias_id));
     Some(alias_id)
 }
 

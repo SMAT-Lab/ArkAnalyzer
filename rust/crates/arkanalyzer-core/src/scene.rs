@@ -40,7 +40,7 @@ pub struct Scene {
     pub statistics: StageStatistics,
     pub class_name_index: std::collections::HashMap<String, Vec<i32>>,
     pub method_name_index: std::collections::HashMap<String, Vec<u32>>,
-    pub type_alias_index: std::collections::HashMap<String, u32>,
+    pub type_alias_index: std::collections::HashMap<String, crate::base::ids::TypeId>,
 }
 
 #[derive(Clone, Debug)]
@@ -1311,13 +1311,13 @@ impl Scene {
         self.type_alias_index = self.registry.type_alias_defs.clone();
         for id in 0..self.registry.type_canonicalizer.size() as u32 {
             if let Some(TypeData::AliasType { alias_name, .. }) = self.registry.type_canonicalizer.get(id) {
-                self.type_alias_index.entry(alias_name).or_insert(id);
+                self.type_alias_index.entry(alias_name).or_insert(crate::base::ids::TypeId::new(id));
             }
         }
         self.type_alias_index.len()
     }
 
-    pub fn type_alias_id(&self, name: &str) -> Option<u32> {
+    pub fn type_alias_id(&self, name: &str) -> Option<crate::base::ids::TypeId> {
         self.type_alias_index.get(name).copied()
     }
 
@@ -1337,8 +1337,8 @@ impl Scene {
         }
         if let Some(namespace_id) = class.declaring_namespace_sig_id {
             let name = class.get_name(&self.registry);
-            if let Some(ids) = self.registry.class_ns_name_index.get_mut(&(namespace_id, name)) {
-                ids.retain(|id| *id != class_sig_id);
+            if let Some(ids) = self.registry.class_ns_name_index.get_mut(&(crate::base::ids::NamespaceId::new(namespace_id), name)) {
+                ids.retain(|id| id.get() != class_sig_id);
             }
         }
         self.registry.class_sig_canonicalizer.remove_model(class_sig_id as usize);

@@ -2523,7 +2523,7 @@ fn substitute_type(scene: &mut Scene, map: &std::collections::HashMap<String, u3
                 }
             }
             if let Some(alias_id) = scene.type_alias_id(&name) {
-                if let Some(TypeData::AliasType { original_type_id, .. }) = scene.registry.type_canonicalizer.get(alias_id) {
+                if let Some(TypeData::AliasType { original_type_id, .. }) = scene.registry.type_canonicalizer.get(alias_id.get()) {
                     return substitute_type(scene, map, original_type_id);
                 }
             }
