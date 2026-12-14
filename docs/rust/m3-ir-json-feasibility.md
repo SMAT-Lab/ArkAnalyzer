@@ -66,6 +66,11 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第九步已落地（接入 native 场景）：`scene-proxy.buildFile` 在构建项目文件后调用
+`getFileJson(fileId)`，把文件 DTO 里的方法 body 按 `类名#方法名#参数个数` 匹配到已镜像的方法，
+仅当 `getBody()` 为空的注入（`hydrateMethodBody`）。native 测试断言镜像场景中存在带语句的 body，
+且 `Cfg.declaringMethod` 正确指回方法。
+
 第八步已落地（端到端首次验证）：`hydrateMethodBody(method, dto)` 把反序列化出的 `ArkBody` 挂回**现有 TS 方法**
 （并设置 `Cfg.declaringMethod`）；测试用 `defUseChain` 真实 Scene 取一个有 body 的方法，序列化 → hydrate →
 再序列化，语句数与 JSON 均保持不变。

@@ -21,7 +21,11 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-14 复查（镜像文件默认类之后）：63 文件 / **657** 用例失败。
+> 2026-12-14 复查（body hydrate 落地后）：**52 文件 / 311 用例失败**（此前 63 文件 / 657）。
+> `getBody()` 不再为空：scene-proxy 通过 `getFileJson` + `hydrateMethodBody` 把 native JSON 注入镜像方法，
+> 与 IR JSON 一致性、DTO 反序列化共同生效。
+
+> 更早复查（镜像文件默认类之后）：63 文件 / **657** 用例失败。
 > 变化原因：`file.getDefaultClass()` 不再返回 undefined，约 10 个用例得以走到断言（其中若干转为通过），
 > 但同时暴露了更深的 body/IR 缺失，净失败数上升。该记录说明「浅层镜像」会移动失败面而非消除它，
 > 真正的收敛点是 body/CFG/IR 的镜像或按 API 回退。

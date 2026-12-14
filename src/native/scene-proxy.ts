@@ -25,6 +25,8 @@ import { AnyType, BigIntType, BooleanType, ClassType, NeverType, NullType, Numbe
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, TypeDto } from './binding';
+import { hydrateMethodBody } from '../save/json/JsonDeserialization';
+import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
 import { callNative } from './errors';
 import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
 import { loadNativeAddon } from './loader';
@@ -173,6 +175,55 @@ class NativeArkFile extends ArkFile {
     }
 }
 
+function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null): number {
+    if (rawJson === null) {
+        return 0;
+    }
+    const dto = JSON.parse(rawJson) as ArkFileDto;
+    const methodsByKey = new Map<string, MethodBodyDto>();
+    const collect = (classDto: ClassDto): void => {
+        for (const methodDto of classDto.methods) {
+            if (methodDto.body === undefined) {
+                continue;
+            }
+            methodsByKey.set(methodKey(classDto.signature.name, methodDto.signature.name, methodDto.signature.parameters.length), methodDto.body);
+        }
+    };
+    for (const classDto of dto.classes) {
+        collect(classDto);
+    }
+    const collectNamespace = (namespaceDto: NamespaceDto): void => {
+        for (const classDto of namespaceDto.classes) {
+            collect(classDto);
+        }
+        for (const child of namespaceDto.namespaces ?? []) {
+            collectNamespace(child);
+        }
+    };
+    for (const namespaceDto of dto.namespaces) {
+        collectNamespace(namespaceDto);
+    }
+    let hydrated = 0;
+    for (const arkClass of arkFile.getClasses()) {
+        for (const method of arkClass.getMethods()) {
+            if (method.getBody() !== undefined) {
+                continue;
+            }
+            const bodyDto = methodsByKey.get(methodKey(arkClass.getName(), method.getName(), method.getParameters().length));
+            if (bodyDto === undefined) {
+                continue;
+            }
+            hydrateMethodBody(method, bodyDto);
+            hydrated += 1;
+        }
+    }
+    return hydrated;
+}
+
+function methodKey(className: string, methodName: string, parameterCount: number): string {
+    return `${className}#${methodName}#${parameterCount}`;
+}
+
 function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile {
     const arkFile = new NativeArkFile(languageOf(file.language));
     arkFile.primeSourceText(callNative(() => file.getCode()));
@@ -213,6 +264,7 @@ export function buildSceneFromNative(scene: Scene, projectName: string, projectD
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
     for (const projectFile of callNative(() => nativeScene.getFiles())) {
         const arkFile = buildFile(projectName, scene, projectFile);
+        hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)));
         scene.setFile(arkFile);
     }
     return nativeScene;

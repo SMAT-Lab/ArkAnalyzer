@@ -102,4 +102,20 @@ describe('Scene native proxy', () => {
         expect(file.getCode().length).toBeGreaterThan(0);
         expect(file.getAST()?.statements.length).toBeGreaterThan(0);
     });
+
+    it.skipIf(!nativeAvailable())('hydrates native bodies from the file JSON', () => {
+        process.env[NATIVE_ENABLE_ENV] = '1';
+        const scene = buildScene(projectDir, false);
+        const methods = scene
+            .getFiles()
+            .flatMap(file => file.getClasses())
+            .flatMap(arkClass => arkClass.getMethods());
+        const withBody = methods.filter(method => method.getBody() !== undefined);
+        expect(withBody.length).toBeGreaterThan(0);
+        const withStatements = withBody.filter(method => (method.getBody()!.getCfg().getStmts().length ?? 0) > 0);
+        expect(withStatements.length).toBeGreaterThan(0);
+        for (const method of withBody) {
+            expect(method.getBody()!.getCfg().getDeclaringMethod().getName()).toBe(method.getName());
+        }
+    });
 });
