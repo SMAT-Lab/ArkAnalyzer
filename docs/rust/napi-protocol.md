@@ -10,6 +10,9 @@
   `getCallGraphSnapshot(algorithm?, wholeProject?, entries?, includeSdk?)` 返回列式调用图快照
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）。
+- 单文件列式快照：`NativeScene.getFileSnapshot(fileId)` 返回与 `getSceneSnapshot` 相同列式布局的
+  单文件切片（classes/methods/fields/imports/exports 均限定在该文件），不存在时返回 `null`；
+  适合增量消费与按文件缓存。
 - 指针分析（附加能力，不改变 ABI 版本）：`NativeScene.getPtaSnapshot(methodId?, k?, context?, includeSdk?)`
   返回列式 PTA 快照（`methods`、`locals`，以及 CSR 形式的 `points_to.offsets/nodes`；
   `counts` 含 methods/locals/points_to/pag_nodes/pag_edges/iterations）。

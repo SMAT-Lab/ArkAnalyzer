@@ -188,6 +188,11 @@ export class NativeSceneFacade {
         return JSON.parse(callNative(() => this.scene.getSceneSnapshot(includeSdk))) as SceneSnapshot;
     }
 
+    public fileSnapshot(fileId: number): SceneSnapshot | null {
+        const raw = callNative(() => this.scene.getFileSnapshot(fileId));
+        return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
+    }
+
     public viewTree(classId: number): ViewTreeSnapshot {
         return JSON.parse(callNative(() => this.scene.buildViewTree(classId))) as ViewTreeSnapshot;
     }

@@ -126,7 +126,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | P0 | ModuleBuilder / `analyseByModule` / 按模块驱逐 | ✅ Rust + napi `buildSceneByModule` / `disposeModule`；万级 RSS 门禁未验证 | M4.2 |
 | P1 | ViewTree | ✅ 模型 + builder + DOT/JSON printer，36 个 golden 通过，已过 napi | M4.1 |
 | P1 | `dispose` / 模块级释放 | ✅ `dispose_module` / `dispose_all_modules` | M4.2 |
-| P1 | 批量 / 列式 ABI | 🟡 模型（`getSceneSnapshot`）、调用图（`getCallGraphSnapshot`）、PTA（`getPtaSnapshot`，CSR points-to）列式快照已落地；二进制编码与增量/过滤参数未做 | 3.5 |
+| P1 | 批量 / 列式 ABI | 🟡 模型（`getSceneSnapshot`）、单文件（`getFileSnapshot`）、调用图（`getCallGraphSnapshot`）、PTA（`getPtaSnapshot`，CSR points-to）列式快照已落地；二进制编码未做 | 3.5 |
 | P2 | IR 表达式级访问器、`getComments` | 🟡 表达式访问器有；注释仍缺 | M1.2 / M2.2 |
 | P3 | callgraph/VFG/dataflow/SSA | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧 | M4.3–M4.7 |
 
@@ -653,7 +653,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 2026-12-14 重排（按“能不能被别人用上”排序）：
 
 1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
-2. **napi 批量 / 列式 ABI**（3.5）：模型、调用图、PTA（CSR points-to）列式快照已落地；剩余是增量/过滤参数与二进制编码。
+2. **napi 批量 / 列式 ABI**（3.5）：模型、单文件、调用图、PTA（CSR points-to）列式快照已落地；剩余是二进制编码与更多过滤维度。
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for/try-catch/finally/switch 已补齐；剩余 Phi。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)；`cargo xtask parity` 可直接复跑。

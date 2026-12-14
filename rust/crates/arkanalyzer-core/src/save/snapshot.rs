@@ -47,11 +47,28 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     } else {
         scene.get_classes()
     };
+    snapshot_from_entities(scene, &files, &classes, include_sdk)
+}
+
+/// Serialises a single file (its classes, methods, fields, imports and exports)
+/// as the same columnar layout as [`dump_scene_snapshot`].
+pub fn dump_file_snapshot(scene: &Scene, file_sig_id: i32) -> Option<String> {
+    let reg = &scene.registry;
+    let file = reg.file_sig_canonicalizer.get_model(file_sig_id.max(0) as usize)?.clone();
+    let classes: Vec<ArkClass> = (0..reg.class_sig_canonicalizer.size())
+        .filter_map(|id| reg.class_sig_canonicalizer.get_model(id).cloned())
+        .filter(|class| class.declaring_file_id == file_sig_id)
+        .collect();
+    Some(snapshot_from_entities(scene, std::slice::from_ref(&file), &classes, !file.project_file))
+}
+
+fn snapshot_from_entities(scene: &Scene, files: &[ArkFile], classes: &[ArkClass], include_sdk: bool) -> String {
+    let reg = &scene.registry;
     let methods: Vec<ArkMethod> = classes.iter().flat_map(|class| class.get_methods(reg, true)).collect();
     let fields: Vec<ArkField> = classes.iter().flat_map(|class| class.get_fields(reg)).collect();
 
     let mut file_columns: [Vec<Value>; 6] = Default::default();
-    for file in &files {
+    for file in files {
         file_columns[0].push(json!(file.file_sig_id));
         file_columns[1].push(json!(file.get_name(reg)));
         file_columns[2].push(json!(file.get_absolute_file_path()));
@@ -61,7 +78,7 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     }
 
     let mut class_columns: [Vec<Value>; 8] = Default::default();
-    for class in &classes {
+    for class in classes {
         class_columns[0].push(json!(class.class_sig_id));
         class_columns[1].push(json!(class.declaring_file_id));
         class_columns[2].push(json!(class.declaring_namespace_sig_id));
@@ -105,7 +122,7 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     }
 
     let mut import_columns: [Vec<Value>; 6] = Default::default();
-    for file in &files {
+    for file in files {
         for info in file.import_infos.values() {
             import_columns[0].push(json!(file.file_sig_id));
             import_columns[1].push(json!(info.get_import_clause_name()));
@@ -117,7 +134,7 @@ pub fn dump_scene_snapshot(scene: &Scene, include_sdk: bool) -> String {
     }
 
     let mut export_columns: [Vec<Value>; 5] = Default::default();
-    for file in &files {
+    for file in files {
         for info in file.export_infos.values() {
             export_columns[0].push(json!(file.file_sig_id));
             export_columns[1].push(json!(info.get_export_clause_name()));
