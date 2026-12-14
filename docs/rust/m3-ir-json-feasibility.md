@@ -66,6 +66,9 @@ Rust 侧 `save::json::dump_file_to_json` 与其逐字节一致。因此「镜像
   并保证生成的 TypeID 与 `SignatureCanonicalizerRegistry` 一致；
 - 语句/值/局部变量的构造也要经过 registry 的 canonicalizer，否则 `JsonPrinter` 的 round-trip 会漂移。
 
+第七步已落地：补齐剩余值类型——`ArrayRef`（base 须 Local）、`ClosureFieldRef`（base 从 locals 查）、`GlobalRef`、
+`NewArrayExpr`、`AwaitExpr`、`YieldExpr`、`TypeOfExpr`、`InstanceOfExpr`、`CastExpr`；`DeleteExpr` 要求字段引用。
+
 第六步已落地：`deserializeValue` 支持 `ThisRef`/`ParameterRef`/`NewExpr`/`InstanceFieldRef`/`StaticFieldRef`，
 `deserializeType` 支持 `ClassType`（class signature + 泛型经 registry intern），并新增 `deserializeFieldSignature`；
 测试覆盖 this/parameter/new/字段引用（实例与静态）往返。

@@ -30,8 +30,24 @@ import { MethodParameter } from '../../../src/core/model/builder/ArkMethodBuilde
 import { SignatureCanonicalizerRegistry } from '../../../src/core/common/SignatureCanonicalizerRegistry';
 import { ArkBody } from '../../../src/core/model/ArkBody';
 import { ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt } from '../../../src/core/base/Stmt';
-import { ArkConditionExpr, ArkInstanceInvokeExpr, ArkNewExpr, ArkNormalBinopExpr, ArkStaticInvokeExpr, ArkUnopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../../src/core/base/Expr';
-import { ArkInstanceFieldRef, ArkParameterRef, ArkStaticFieldRef, ArkThisRef } from '../../../src/core/base/Ref';
+import {
+    ArkAwaitExpr,
+    ArkCastExpr,
+    ArkConditionExpr,
+    ArkInstanceInvokeExpr,
+    ArkInstanceOfExpr,
+    ArkNewArrayExpr,
+    ArkNewExpr,
+    ArkNormalBinopExpr,
+    ArkStaticInvokeExpr,
+    ArkTypeOfExpr,
+    ArkUnopExpr,
+    ArkYieldExpr,
+    NormalBinaryOperator,
+    RelationalBinaryOperator,
+    UnaryOperator,
+} from '../../../src/core/base/Expr';
+import { ArkArrayRef, ArkInstanceFieldRef, ArkParameterRef, ArkStaticFieldRef, ArkThisRef, ClosureFieldRef, GlobalRef } from '../../../src/core/base/Ref';
 import { FieldSignature } from '../../../src/core/model/ArkSignature';
 import { Constant } from '../../../src/core/base/Constant';
 import { Local } from '../../../src/core/base/Local';
@@ -179,6 +195,37 @@ describe('JSON type deserialization', () => {
         const restored = deserializeMethodBody(dto);
         expect(serializeMethodBody(restored)).toEqual(dto);
         expect(restored.getCfg().getStmts()).toHaveLength(6);
+    });
+
+    it('round-trips the remaining reference and expression values', () => {
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const fileId = registry.fileSigCanonicalizer.getOrCreateId(new FileSignature('jsonRoundTrip', 'd.ts'));
+        const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature('Qux', fileId));
+        const classSignature = registry.classSigCanonicalizer.get(classId)!;
+        const classType = new ClassType(classSignature);
+
+        const x = new Local('x', NumberType.getInstance());
+        const closures = new Local('%closures0', NumberType.getInstance());
+        const block = new BasicBlock(0);
+        block.addStmt(new ArkAssignStmt(x, new ArkArrayRef(x, new Constant('0', NumberType.getInstance()))));
+        block.addStmt(new ArkAssignStmt(x, new GlobalRef('globalValue')));
+        block.addStmt(new ArkAssignStmt(x, new ClosureFieldRef(closures, 'x', NumberType.getInstance())));
+        block.addStmt(new ArkAssignStmt(x, new ArkNewArrayExpr(NumberType.getInstance(), new Constant('1', NumberType.getInstance()))));
+        block.addStmt(new ArkAssignStmt(x, new ArkAwaitExpr(x)));
+        block.addStmt(new ArkAssignStmt(x, new ArkYieldExpr(x)));
+        block.addStmt(new ArkAssignStmt(x, new ArkTypeOfExpr(x)));
+        block.addStmt(new ArkAssignStmt(x, new ArkInstanceOfExpr(x, classType)));
+        block.addStmt(new ArkAssignStmt(x, new ArkCastExpr(x, NumberType.getInstance())));
+        block.addStmt(new ArkReturnVoidStmt());
+        const cfg = new Cfg();
+        cfg.addBlock(block);
+        cfg.setStartingStmt(block.getStmts()[0]);
+        const body = new ArkBody(new Set([x, closures]), cfg);
+
+        const dto = serializeMethodBody(body);
+        const restored = deserializeMethodBody(dto);
+        expect(serializeMethodBody(restored)).toEqual(dto);
+        expect(restored.getCfg().getStmts()).toHaveLength(10);
     });
 
     it('rejects unsupported type kinds', () => {

@@ -36,16 +36,32 @@ import {
 import { ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../core/base/Stmt';
 import {
     ArkConditionExpr,
+    ArkAwaitExpr,
+    ArkCastExpr,
+    ArkDeleteExpr,
     ArkInstanceInvokeExpr,
+    ArkInstanceOfExpr,
+    ArkNewArrayExpr,
     ArkNewExpr,
     ArkNormalBinopExpr,
     ArkStaticInvokeExpr,
+    ArkTypeOfExpr,
     ArkUnopExpr,
+    ArkYieldExpr,
     NormalBinaryOperator,
     RelationalBinaryOperator,
     UnaryOperator,
 } from '../../core/base/Expr';
-import { ArkInstanceFieldRef, ArkParameterRef, ArkStaticFieldRef, ArkThisRef } from '../../core/base/Ref';
+import {
+    AbstractFieldRef,
+    ArkArrayRef,
+    ArkInstanceFieldRef,
+    ArkParameterRef,
+    ArkStaticFieldRef,
+    ArkThisRef,
+    ClosureFieldRef,
+    GlobalRef,
+} from '../../core/base/Ref';
 import { Constant } from '../../core/base/Constant';
 import { Local } from '../../core/base/Local';
 import { Value } from '../../core/base/Value';
@@ -172,6 +188,41 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
         }
         case 'StaticFieldRef':
             return new ArkStaticFieldRef(deserializeFieldSignature(dto.field));
+        case 'ArrayRef': {
+            const array = deserializeValue(dto.array, locals);
+            if (!(array instanceof Local)) {
+                throw new JsonDeserializeError('array ref base must be a Local');
+            }
+            return new ArkArrayRef(array, deserializeValue(dto.index, locals));
+        }
+        case 'ClosureFieldRef': {
+            const base = locals.get(dto.base.name);
+            if (base === undefined) {
+                throw new JsonDeserializeError('closure field ref base is not a known local');
+            }
+            return new ClosureFieldRef(base, dto.fieldName, internType(deserializeType(dto.type)));
+        }
+        case 'GlobalRef':
+            return new GlobalRef(dto.name, dto.ref === null ? undefined : deserializeValue(dto.ref, locals));
+        case 'NewArrayExpr':
+            return new ArkNewArrayExpr(internType(deserializeType(dto.elementType)), deserializeValue(dto.size, locals));
+        case 'DeleteExpr': {
+            const field = deserializeValue(dto.arg, locals);
+            if (!(field instanceof AbstractFieldRef)) {
+                throw new JsonDeserializeError('delete expr requires a field reference');
+            }
+            return new ArkDeleteExpr(field);
+        }
+        case 'AwaitExpr':
+            return new ArkAwaitExpr(deserializeValue(dto.arg, locals));
+        case 'YieldExpr':
+            return new ArkYieldExpr(deserializeValue(dto.arg, locals));
+        case 'TypeOfExpr':
+            return new ArkTypeOfExpr(deserializeValue(dto.arg, locals));
+        case 'InstanceOfExpr':
+            return new ArkInstanceOfExpr(deserializeValue(dto.arg, locals), internType(deserializeType(dto.checkType)));
+        case 'CastExpr':
+            return new ArkCastExpr(deserializeValue(dto.arg, locals), internType(deserializeType(dto.type)));
         case 'StaticCallExpr':
             return new ArkStaticInvokeExpr(deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
         case 'InstanceCallExpr': {
