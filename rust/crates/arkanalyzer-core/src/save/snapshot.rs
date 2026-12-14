@@ -145,6 +145,35 @@ pub fn class_snapshot_value(scene: &Scene, class_sig_id: i32) -> Option<Value> {
     Some(scene_snapshot_value_filtered(scene, include_sdk, None, Some(&[class_sig_id])))
 }
 
+pub fn method_snapshot_value(scene: &Scene, method_sig_id: i32) -> Option<Value> {
+    let method = scene.registry.method_sig_canonicalizer.get_model(method_sig_id.max(0) as usize)?;
+    let mut value = class_snapshot_value(scene, method.get_declaring_class_id())?;
+    let object = value.as_object_mut()?;
+    let position = object.get("methods")?.get("id")?.as_array()?.iter().position(|id| id.as_i64() == Some(method_sig_id as i64))?;
+    let methods = object.get_mut("methods")?.as_object_mut()?;
+    for column in methods.values_mut() {
+        if let Some(array) = column.as_array_mut() {
+            if position < array.len() {
+                let kept = array[position].clone();
+                array.clear();
+                array.push(kept);
+            }
+        }
+    }
+    if let Some(counts) = object.get_mut("counts").and_then(|counts| counts.as_object_mut()) {
+        counts.insert("methods".to_string(), Value::from(1));
+    }
+    Some(value)
+}
+
+pub fn dump_method_snapshot(scene: &Scene, method_sig_id: i32) -> Option<String> {
+    method_snapshot_value(scene, method_sig_id).map(|value| value.to_string())
+}
+
+pub fn dump_method_snapshot_binary(scene: &Scene, method_sig_id: i32) -> Option<Vec<u8>> {
+    method_snapshot_value(scene, method_sig_id).map(|value| crate::save::binary::encode(&value))
+}
+
 pub fn dump_class_snapshot(scene: &Scene, class_sig_id: i32) -> Option<String> {
     class_snapshot_value(scene, class_sig_id).map(|value| value.to_string())
 }

@@ -299,6 +299,8 @@ export interface NativeScene {
     getModuleSnapshot(moduleId: number, includeSdk?: boolean | null): string | null;
     getModuleSnapshotBinary(moduleId: number, includeSdk?: boolean | null): Uint8Array | null;
     getClassSnapshot(classId: number): string | null;
+    getMethodSnapshot(methodId: number): string | null;
+    getMethodSnapshotBinary(methodId: number): Uint8Array | null;
     getClassSnapshotBinary(classId: number): Uint8Array | null;
     getModules(): ModuleDto[];
     dumpModuleDepGraphDot(): string;

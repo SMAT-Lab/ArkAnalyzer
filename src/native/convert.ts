@@ -212,6 +212,15 @@ export class NativeSceneFacade {
         return callNative(() => this.scene.getSceneSnapshotBinary(includeSdk, fileIds ?? null, classIds ?? null));
     }
 
+    public methodSceneSnapshot(methodId: number): SceneSnapshot | null {
+        const raw = callNative(() => this.scene.getMethodSnapshot(methodId));
+        return raw === null ? null : (JSON.parse(raw) as SceneSnapshot);
+    }
+
+    public methodSceneSnapshotBinary(methodId: number): Uint8Array | null {
+        return callNative(() => this.scene.getMethodSnapshotBinary(methodId));
+    }
+
     public classSceneSnapshotBinary(classId: number): Uint8Array | null {
         return callNative(() => this.scene.getClassSnapshotBinary(classId));
     }

@@ -26,6 +26,8 @@
   用于镜像路线与序列化回归门禁。
 - 类二进制快照：`NativeScene.getClassSnapshotBinary(classId)` 返回该类快照的 `ARKB` v1 编码
   （解码结果与 `getClassSnapshot` 的 JSON 一致）。
+- 方法列式快照：`NativeScene.getMethodSnapshot(methodId)` 返回该类快照中只保留该方法的列（`counts.methods=1`，
+  其余列为同一行的值）；`getMethodSnapshotBinary` 为对应 `ARKB` 编码，未知方法返回 `null`。
 - 类列式快照：`NativeScene.getClassSnapshot(classId)` 返回该类一行的同一列式布局（文件收窄到该类的文件、
   方法与字段限定在该类），未知类返回 `null`；TS facade 为 `classSceneSnapshot`。
 - 模块二进制快照：`NativeScene.getModuleSnapshotBinary(moduleId, includeSdk?)` 返回模块快照的 `ARKB` v1
