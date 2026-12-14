@@ -1569,6 +1569,9 @@ impl CfgBuilder {
                 Some(ch) => self.bfs_trap_region(cfg, ch, finally_block, catch_region.as_ref(), &source_blocks),
                 None => (Vec::new(), Vec::new()),
             };
+            if !try_bfs.is_empty() && !catch_bfs.is_empty() {
+                cfg.add_trap(crate::base::trap::Trap::new(try_bfs.clone(), catch_bfs.clone()));
+            }
             let is_dummy_finally = finally_sb.map(|fs| self.stmts[fs as usize].code == "dummyFinally").unwrap_or(false);
             if is_dummy_finally {
                 if catch_bfs.is_empty() {

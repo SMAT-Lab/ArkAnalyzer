@@ -1,0 +1,49 @@
+use arkanalyzer_core::config::SceneConfig;
+use arkanalyzer_core::scene::Scene;
+
+const PROJECT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/traps");
+
+fn build() -> Scene {
+    let mut config = SceneConfig::new(None);
+    config.build_from_project_dir(PROJECT, &[]);
+    let mut scene = Scene::new();
+    scene.build_scene_from_project_dir(&config);
+    scene
+}
+
+#[test]
+fn cfg_records_try_and_catch_regions() {
+    let scene = build();
+    let mut total = 0usize;
+    for (id, cfg) in scene.cfgs.iter().enumerate() {
+        for trap in &cfg.traps {
+            assert!(!trap.get_try_blocks().is_empty(), "trap {id} must have try blocks");
+            assert!(!trap.get_catch_blocks().is_empty(), "trap {id} must have catch blocks");
+            for &block in trap.get_try_blocks().iter().chain(trap.get_catch_blocks().iter()) {
+                assert!((block as usize) < cfg.blocks.len(), "block {block} out of range in cfg {id}");
+            }
+            total += 1;
+        }
+    }
+    assert!(total >= 2, "expected at least the catch and nested-catch traps, got {total}");
+}
+
+#[test]
+fn bodies_carry_the_traps_of_their_cfg() {
+    let scene = build();
+    let method = scene.get_method_with_name("risky").expect("method risky");
+    let body = method.get_body().expect("body");
+    let traps = body.get_traps().expect("traps on body");
+    assert!(!traps.is_empty());
+    let cfg = method.get_cfg(&scene).expect("cfg");
+    assert_eq!(traps.len(), cfg.traps.len());
+}
+
+#[test]
+fn nested_try_regions_are_kept_separately() {
+    let scene = build();
+    let method = scene.get_method_with_name("nested").expect("method nested");
+    let body = method.get_body().expect("body");
+    let traps = body.get_traps().expect("traps");
+    assert!(traps.len() >= 2, "nested try must record its inner region too: {}", traps.len());
+}

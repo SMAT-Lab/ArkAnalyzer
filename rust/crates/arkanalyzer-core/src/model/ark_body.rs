@@ -44,6 +44,9 @@ impl ArkBody {
     pub fn get_traps(&self) -> Option<&[Trap]> {
         self.traps.as_deref()
     }
+    pub fn set_traps(&mut self, traps: Vec<Trap>) {
+        self.traps = if traps.is_empty() { None } else { Some(traps) };
+    }
     pub fn set_alias_type(&mut self, name: &str, alias_type_id: u32, stmt: u32) {
         self.alias_type_map.get_or_insert_with(IndexMap::new).insert(name.to_string(), (alias_type_id, stmt));
     }

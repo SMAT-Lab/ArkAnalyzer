@@ -117,6 +117,7 @@ impl Scene {
         self.statistics.start_stage(STAGE_BUILDER_BODIES);
         self.lower_closures();
         self.update_or_add_default_constructors();
+        self.attach_body_traps();
         for cfg in &mut self.cfgs {
             cfg.cache_starting_block();
             cfg.stmt_to_block.clear();
@@ -1352,6 +1353,34 @@ impl Scene {
         removed
     }
 
+    fn attach_body_traps(&mut self) {
+        let mut attached = 0usize;
+        for id in 0..self.registry.method_sig_canonicalizer.size() {
+            let Some(method) = self.registry.method_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            let Some(cfg_id) = method.get_cfg_id() else {
+                continue;
+            };
+            let Some(cfg) = self.cfgs.get(cfg_id as usize) else {
+                continue;
+            };
+            if cfg.traps.is_empty() {
+                continue;
+            }
+            let traps = cfg.traps.clone();
+            if let Some(method) = self.registry.method_sig_canonicalizer.get_model_mut(id) {
+                if let Some(body) = method.body.as_mut() {
+                    body.set_traps(traps);
+                    attached += 1;
+                }
+            }
+        }
+        if attached > 0 {
+            self.registry.method_sig_canonicalizer.shrink_to_fit();
+        }
+    }
+
     /// Trims model and IR indexes after the scene stops being mutated.
     pub fn compact_occupied_memory(&mut self) {
         for cfg in &mut self.cfgs {
@@ -1586,6 +1615,7 @@ impl Scene {
         self.statistics.start_stage(STAGE_BUILDER_BODIES);
         self.lower_closures();
         self.update_or_add_default_constructors();
+        self.attach_body_traps();
         for cfg in &mut self.cfgs {
             cfg.cache_starting_block();
             cfg.stmt_to_block.clear();

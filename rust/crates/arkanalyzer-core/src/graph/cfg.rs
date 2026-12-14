@@ -148,11 +148,17 @@ pub struct Cfg {
     pub entry_block: u32,
     pub block_remap: std::collections::HashMap<BlockId, BlockId>,
     pub for_of_spliced: std::collections::HashMap<BlockId, usize>,
+    pub traps: Vec<crate::base::trap::Trap>,
 }
 
 impl Cfg {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Records a try/catch region discovered while rebuilding trap blocks.
+    pub fn add_trap(&mut self, trap: crate::base::trap::Trap) {
+        self.traps.push(trap);
     }
 
     pub fn add_block(&mut self, block: BasicBlock) -> BlockId {
