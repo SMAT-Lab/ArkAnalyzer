@@ -258,8 +258,14 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
 
 function deserializeStmt(dto: StmtDto, locals: Map<string, Local>): Stmt {
     switch (dto._) {
-        case 'AssignStmt':
-            return new ArkAssignStmt(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals));
+        case 'AssignStmt': {
+            const left = deserializeValue(dto.left, locals);
+            const stmt = new ArkAssignStmt(left, deserializeValue(dto.right, locals));
+            if (left instanceof Local) {
+                left.setDeclaringStmt(stmt);
+            }
+            return stmt;
+        }
         case 'ReturnVoidStmt':
             return new ArkReturnVoidStmt();
         case 'IfStmt': {

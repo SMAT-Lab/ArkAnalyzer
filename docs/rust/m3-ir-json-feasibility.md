@@ -338,3 +338,12 @@ built-in SDK 目录），再据它判断项目名——路径位于 built-in SDK
 - 强制 `on` 维持 **36 失败 / 1648 通过**（15/131 文件）；
 - 单独实现 `PtrCallExpr` 反序列化仍会使 `on` 36 → **40**（与既有 IR 差异叠加），因此保持跳过策略；
 - `rta.test.ts` 剩余 3：命名空间隔离（2 个断言同文件）、字段回调（`%AM0$usePromise` 形态）
+
+### local 的声明语句回填
+
+hydrate 出的 `Local` 之前没有 `declaringStmt`（`getDeclaringStmt()` 为 null），`pta/Export` 等用例直接
+在 `getRightOp()` 处崩溃。现在 `deserializeStmt` 对 `AssignStmt` 的左值 `Local` 调用
+`setDeclaringStmt(stmt)`。
+
+- `pta/Export` 的 4 个用例从「null 崩溃」变为真实的 PTA 断言差异；
+- 强制 `on` 维持 **36 失败 / 1648 通过**
