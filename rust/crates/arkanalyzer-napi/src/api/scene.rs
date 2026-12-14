@@ -19,6 +19,7 @@ pub struct BuildTask {
     scene: SharedScene,
     project: String,
     ohos_sdk_home: Option<String>,
+    statistics_enabled: bool,
 }
 
 impl napi::Task for BuildTask {
@@ -26,7 +27,8 @@ impl napi::Task for BuildTask {
     type JsValue = ();
 
     fn compute(&mut self) -> napi::Result<()> {
-        let config = build_scene_config_from_project(&self.project, self.ohos_sdk_home.as_deref(), None);
+        let mut config = build_scene_config_from_project(&self.project, self.ohos_sdk_home.as_deref(), None);
+        config.options.enable_statistics = self.statistics_enabled;
         let mut guard = self.scene.lock().map_err(|_| crate::error::lock_poisoned())?;
         guard.build_scene_from_project_dir(&config);
         Ok(())
@@ -40,6 +42,7 @@ impl napi::Task for BuildTask {
 #[napi]
 pub struct NativeScene {
     pub(crate) inner: SharedScene,
+    statistics_enabled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[napi(object)]
@@ -73,14 +76,17 @@ impl NativeScene {
     pub fn new() -> Self {
         Self {
             inner: std::sync::Arc::new(std::sync::Mutex::new(Scene::new())),
+            statistics_enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
 
     #[napi(js_name = "buildSceneFromProjectDir")]
     pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>) -> napi::Result<()> {
         let scene = self.inner.clone();
+        let statistics_enabled = self.statistics_enabled.load(std::sync::atomic::Ordering::Relaxed);
         guard("buildSceneFromProjectDir", move || {
-            let config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
+            let mut config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
+            config.options.enable_statistics = statistics_enabled;
             with_scene(&scene, |scene| {
                 scene.build_scene_from_project_dir(&config);
                 Ok(())
@@ -94,6 +100,7 @@ impl NativeScene {
             scene: self.inner.clone(),
             project,
             ohos_sdk_home,
+            statistics_enabled: self.statistics_enabled.load(std::sync::atomic::Ordering::Relaxed),
         })
     }
 
@@ -316,6 +323,16 @@ impl NativeScene {
     #[napi(js_name = "takeDiagnostics")]
     pub fn take_diagnostics(&self) -> napi::Result<Vec<DiagnosticDto>> {
         with_scene_ref(&self.inner, |scene| Ok(diagnostics_dto(scene)))
+    }
+
+    #[napi(js_name = "setStatisticsEnabled")]
+    pub fn set_statistics_enabled(&self, enabled: bool) {
+        self.statistics_enabled.store(enabled, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[napi(js_name = "getStatisticsReport")]
+    pub fn get_statistics_report(&self) -> napi::Result<Option<String>> {
+        with_scene_ref(&self.inner, |scene| Ok(scene.statistics_report()))
     }
 
     #[napi(js_name = "clear")]

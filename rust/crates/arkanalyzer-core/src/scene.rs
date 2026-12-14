@@ -15,6 +15,7 @@ use crate::model::ark_namespace::ArkNamespace;
 use crate::model::ark_signature::{ClassSignature, FileSignature};
 use crate::model::builder::ark_file_builder::build_ark_file;
 use crate::model::builder::ark_method_builder::wire_nested_into_class;
+use crate::statistics::{STAGE_BUILDER, STAGE_BUILDER_BODIES, STAGE_BUILDER_FILES, STAGE_BUILDER_SDK, STAGE_INFER_TYPES, StageStatistics};
 use crate::utils::file_utils::{extname, get_file_language};
 use std::path::Path;
 
@@ -36,6 +37,7 @@ pub struct Scene {
     pub module_path_to_id: std::collections::HashMap<String, i32>,
     pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
     pub unhandled_file_paths: Vec<String>,
+    pub statistics: StageStatistics,
 }
 
 #[derive(Clone, Debug)]
@@ -73,6 +75,7 @@ impl Scene {
             module_path_to_id: std::collections::HashMap::new(),
             module_dep_graph: None,
             unhandled_file_paths: Vec::new(),
+            statistics: StageStatistics::new(false),
         }
     }
 
@@ -94,6 +97,7 @@ impl Scene {
     fn build_scene_from_project_dir_inner(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
         self.build_scene_sdk_only(config);
         self.tolerant_parse = !strict;
+        self.statistics.start_stage(STAGE_BUILDER_FILES);
         self.pre_register_components(config);
         for project_file in config.get_project_files() {
             if let Err(error) = self.try_build_project_file(project_file) {
@@ -103,6 +107,8 @@ impl Scene {
                 self.unhandled_file_paths.push(project_file.to_string());
             }
         }
+        self.statistics.end_stage();
+        self.statistics.start_stage(STAGE_BUILDER_BODIES);
         self.lower_closures();
         self.update_or_add_default_constructors();
         for cfg in &mut self.cfgs {
@@ -134,6 +140,9 @@ impl Scene {
         crate::inference::resolve_unclear_constructors(self);
         crate::inference::resolve_alias_new_exprs(self);
         crate::inference::hydrate_invoke_signatures(self);
+        self.statistics.record_signature_stats("post-build", &self.registry);
+        self.statistics.end_stage();
+        self.statistics.end_stage();
         Ok(())
     }
 
@@ -643,10 +652,15 @@ impl Scene {
             .unwrap_or_else(|_| config.get_target_project_directory().to_string());
         self.options = config.options.clone();
         self.include_dirs = config.include_dirs.clone();
+        self.statistics = StageStatistics::new(self.options.enable_statistics);
+        self.statistics.start();
+        self.statistics.start_stage(STAGE_BUILDER);
+        self.statistics.start_stage(STAGE_BUILDER_SDK);
         self.parse_project_configs();
         self.build_sdk_stage(config);
         crate::common::sdk_inference::infer_sdk_signature_parameters(&mut self.registry);
         self.registry.mark_project_file_boundary();
+        self.statistics.end_stage();
     }
 
     fn parse_project_configs(&mut self) {
@@ -1156,7 +1170,18 @@ impl Scene {
     /// This is an initial Rust implementation; it is not yet byte-for-byte
     /// equivalent to the TypeScript inference pipeline.
     pub fn infer_types(&mut self, times: u32) {
+        self.statistics.start_stage(STAGE_INFER_TYPES);
         crate::inference::infer_types(self, times);
+        self.statistics.record_signature_stats("post-infer", &self.registry);
+        self.statistics.end_stage();
+    }
+
+    /// Returns the stage statistics report, or `None` when statistics are disabled.
+    pub fn statistics_report(&self) -> Option<String> {
+        if !self.statistics.is_enabled() {
+            return None;
+        }
+        Some(self.statistics.report_text())
     }
 
     pub fn build_def_use_chains(&mut self) {
@@ -1315,6 +1340,7 @@ impl Scene {
     pub fn build_scene_by_module(&mut self, config: &SceneConfig, options: &ModuleBuildOptions) -> Vec<ModuleBuildStats> {
         self.build_scene_sdk_only(config);
         self.tolerant_parse = true;
+        self.statistics.start_stage(STAGE_BUILDER_FILES);
         self.pre_register_components(config);
         self.prepare_modules(&config.target_project_directory);
         let project_files: Vec<String> = config.get_project_files().to_vec();
@@ -1359,6 +1385,8 @@ impl Scene {
                 }
             }
         }
+        self.statistics.end_stage();
+        self.statistics.start_stage(STAGE_BUILDER_BODIES);
         self.lower_closures();
         self.update_or_add_default_constructors();
         for cfg in &mut self.cfgs {
@@ -1380,6 +1408,9 @@ impl Scene {
         crate::inference::resolve_unclear_constructors(self);
         crate::inference::resolve_alias_new_exprs(self);
         crate::inference::hydrate_invoke_signatures(self);
+        self.statistics.record_signature_stats("post-build", &self.registry);
+        self.statistics.end_stage();
+        self.statistics.end_stage();
         if options.dispose_modules {
             for entry in stats.iter_mut() {
                 entry.files_disposed = self.dispose_module(entry.module_id);

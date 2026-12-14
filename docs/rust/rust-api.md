@@ -55,6 +55,20 @@ let start = cfg.get_starting_block().expect("starting block");
 - CFG：`ArkMethod::get_cfg(&scene)` 直达；构建收尾会释放 `stmt_to_block`，`get_starting_block`
   依赖缓存的起始块继续可用，需要按语句查询时调用 `Cfg::rebuild_stmt_maps()`。
 
+## 统计与内存观测
+
+```rust
+let mut config = arkanalyzer::SceneConfig::new(None);
+config.options.enable_statistics = true;
+let mut scene = arkanalyzer::Scene::new();
+scene.build_scene_from_project_dir(&config);
+scene.infer_types(1);
+println!("{}", scene.statistics_report().unwrap_or_default());
+```
+
+报告包含 `builder` / `builderSdk` / `builderFiles` / `builderBodies` / `inferTypes` 各阶段耗时与 RSS、
+`signatures[post-build]` / `signatures[post-infer]` 快照与自定义计数；`Scene::statistics_report()` 在未开启时返回 `None`。
+
 ## Scene 辅助函数
 
 ```rust

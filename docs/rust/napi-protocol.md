@@ -17,4 +17,6 @@
   - `buildSceneByModule(project, ohosSdkHome?, disposeModules?)`：按模块构建，返回每个模块的构建/释放计数。
   - `pointerAnalysis(methodId?, k?, context?, format?, outputDirectory?)`：一次调用返回整份指针分析报告
     （`format=text` 或默认 JSON）；`methodId` 缺省为 whole-project，未知 `context` 返回 `ARK_E_CONFIG`。
+  - `setStatisticsEnabled(enabled)` / `getStatisticsReport()`：开启后 build 会记录阶段耗时、RSS 与签名快照，
+    报告为文本；未开启返回 `null`。
 - 每个 worker 线程使用独立 Scene。

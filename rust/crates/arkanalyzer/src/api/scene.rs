@@ -2,6 +2,11 @@
 
 pub use arkanalyzer_core::scene::{ModuleBuildOptions, ModuleBuildStats, Scene};
 
+/// Returns the stage statistics report, or `None` when statistics are disabled.
+pub fn statistics_report(scene: &Scene) -> Option<String> {
+    scene.statistics_report()
+}
+
 /// Returns the number of files known to the scene, including SDK declarations.
 pub fn file_count(scene: &Scene) -> usize {
     scene.registry.file_sig_canonicalizer.size()

@@ -114,7 +114,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A8 | def-use 构建器 | ✅ `Cfg::build_def_use_chains`（opt-in），4 个单测 | M4.6 前置 |
 | A9 | 模型编辑 API | 🟡 只有 canonicalizer 级 `remove_model`；无 `remove_class/method`、无 compact | M1.1 |
 | A10 | 输出家族 | 🟡 text/DOT/JSON + source（声明层 + if/else）+ Graph + ViewTree；loop/switch/try/Phi 回写缺 | M4.1 / M4.5 |
-| A11 | 统计与内存观测 | 🟡 `statistics.rs` 口径完整，但 Scene 无打点、facade/napi 未导出 | M4.8 |
+| A11 | 统计与内存观测 | ✅ `Scene` 接入 builder/builderSdk/builderFiles/builderBodies/inferTypes 打点与签名快照，facade/napi 可导出报告（V8 heap 两列仍为 0） | M4.8 |
 | A12 | 工具与 AST | 🟡 `int_map` / `packed_sparse_map` / `sparse_bit_vector` 在 core，facade 未导出；无 Logger；AST 未迁移 | 待决策（第 11 节） |
 | A13 | 分析子系统 | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧、C++ 缺 | M4 |
 
@@ -134,7 +134,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 
 1. **M3：TS 默认切到 native**（门面已恢复，回滚开关与双跑门禁待补齐）。
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
-3. **A7 注释、A9 编辑 API、A11 统计接线**——M1 收口。
+3. **A7 注释、A9 编辑 API**——M1 收口。
 4. **A10 source printer 语句回写**（loop/switch/try/Phi）。
 5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 32/47 目录一致）。
 6. **M1.7 布局不变量**（`Idx<T>` / newtype、Arena 边界、Symbol 策略）。
@@ -181,7 +181,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A8 def-use 构建器 | ✅ 已关闭（opt-in） | M4.6 |
 | A9 模型编辑 API | 🟡 部分（仅 canonicalizer 级删除） | M1.1 |
 | A10 输出家族 | 🟡 部分（语句级回写缺 loop/switch/try/Phi） | M4.1 / M4.5 |
-| A11 统计与内存观测 | 🟡 部分（未接入 Scene，未导出） | M4.8 |
+| A11 统计与内存观测 | ✅ 已关闭（阶段打点 + 报告；V8 heap 列为 0） | M4.8 |
 | A12 工具与 AST | 🟡 部分（core 有，facade 未导出；AST 未迁移） | 第 11 节 → M5 |
 | A13 分析子系统 | 🟡 基本落地、成熟度分层 | M4.3–M4.7 |
 | P0 napi 桥 | ✅ 已关闭 | M2.2 |
@@ -654,7 +654,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 
 1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
 2. **napi 批量 / 列式 ABI**（3.5）：模型枚举目前仍是逐 handle 往返；PTA 报告是唯一“一次调用一个 buffer”的先例，按它扩展场景/模型快照。
-3. **M1 收口**：A7 注释/JSDoc、A9 模型编辑（`remove_*`/compact）、A11 统计接入 `Scene` 并导出。
+3. **M1 收口**：A7 注释/JSDoc、A9 模型编辑（`remove_*`/compact）。（A11 已完成）
 4. **A10 语句级源码回写**：补 loop/switch/try/Phi；当前只有声明层与 if/else。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 47 个目录为口径（当前 32 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
 6. **M1.7 布局不变量**：`Idx<T>` / newtype ID、Arena 生命周期边界、`TypeId`/`TempTypeId` 两段与 Symbol 策略，先定不可逆决策再谈 SoA/CSR。
