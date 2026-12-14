@@ -138,6 +138,11 @@ fn parity(flags: &[String]) -> ExitCode {
         .enumerate()
         .find_map(|(index, flag)| (!flag.starts_with("--") && json_index.map(|json| index != json + 1).unwrap_or(true)).then_some(flag));
     let fail_on_diff = flags.iter().any(|flag| flag == "--fail-on-diff");
+    let max_diff = flags
+        .iter()
+        .position(|flag| flag == "--max-diff")
+        .and_then(|index| flags.get(index + 1))
+        .and_then(|value| value.parse::<usize>().ok());
     let json_path = json_index.and_then(|index| flags.get(index + 1)).cloned();
     let mut entries: Vec<PathBuf> = match std::fs::read_dir(&resources) {
         Ok(entries) => entries.filter_map(|entry| entry.ok()).map(|entry| entry.path()).filter(|path| path.is_dir()).collect(),
@@ -194,7 +199,15 @@ fn parity(flags: &[String]) -> ExitCode {
         }
         println!("json: {path}");
     }
-    if fail_on_diff && !failed.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+    let over_budget = max_diff.map(|budget| failed.len() > budget).unwrap_or(false);
+    if over_budget {
+        eprintln!("diff budget exceeded: {} > {}", failed.len(), max_diff.unwrap_or(0));
+    }
+    if fail_on_diff && !failed.is_empty() || over_budget {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }
 
 fn check(include_tests: bool) -> ExitCode {
@@ -237,7 +250,7 @@ fn main() -> ExitCode {
             println!("  doc         public API docs for arkanalyzer (flags: --workspace, --open)");
             println!("  native-smoke  build the napi addon and run script/native/smoke.js");
             println!("  profile     build a project with statistics and print the stage report (args pass to profile_scene)");
-            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>)");
+            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>, --max-diff <n>)");
             println!("  version     print the workspace version");
             ExitCode::SUCCESS
         }

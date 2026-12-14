@@ -21,6 +21,8 @@ cargo xtask parity cfg
 cargo xtask parity --fail-on-diff
 # 输出机器可读报告（每个资源的 pass/diff 与增删行数）
 cargo xtask parity --json /tmp/parity.json
+# 差异预算：超过 N 个资源有 diff 时退出非 0（当前全量为 13）
+cargo xtask parity --max-diff 13
 
 # 构建 + 推断的阶段耗时 / RSS 报告（参数透传给 profile_scene）
 cargo xtask profile tests/resources/viewtree 1
