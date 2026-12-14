@@ -47,7 +47,9 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
         let kind = ast.get(child).kind;
         if matches!(kind, 264 | 267 | 269 | 265) {
             let mut cls = ArkClass::new(ark_file.get_file_sig_id(), None);
+            let class_started = std::time::Instant::now();
             build_normal_ark_class(reg, ir_arena, cfgs, ast, child, text, &mut cls, this_type_id);
+            crate::common::build_counters::add("build.class", class_started.elapsed().as_nanos() as u64);
             reg.register_class(cls.get_class_sig_id(), cls.clone());
             ark_file.add_ark_class(&cls);
             let mods = cls.get_modifiers();
@@ -70,11 +72,15 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
                 Some(c) => c,
                 None => continue,
             };
+            let signature_started = std::time::Instant::now();
             let mtd = build_ark_method_signature_from_class(reg, ast, child, text, &mut default_cls, None);
+            crate::common::build_counters::add("build.fn_sig", signature_started.elapsed().as_nanos() as u64);
             reg.register_class(default_cls.get_class_sig_id(), default_cls.clone());
             deferred_functions.push((child, mtd));
         } else if kind == 270 {
+            let namespace_started = std::time::Instant::now();
             build_and_collect_namespace(reg, ir_arena, cfgs, ast, child, text, &line_starts, NsParent::File(ark_file), this_type_id);
+            crate::common::build_counters::add("build.namespace", namespace_started.elapsed().as_nanos() as u64);
         } else if kind == 275 || kind == 274 {
             for info in build_import_info(ast, child, text, &line_starts, ark_file, &mut import_temp) {
                 ark_file.add_import_info(info);
@@ -125,13 +131,17 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
         if reg.defer_function_bodies {
             reg.deferred_function_bodies.extend(deferred_functions);
         } else if let Some(mut default_cls) = ark_file.get_default_class(reg) {
+            let bodies_started = std::time::Instant::now();
             for (node, mut mtd) in deferred_functions {
                 build_deferred_method_body(reg, ir_arena, cfgs, ast, node, text, &mut default_cls, this_type_id, &mut mtd);
             }
+            crate::common::build_counters::add("build.fn_body", bodies_started.elapsed().as_nanos() as u64);
             reg.register_class(default_class_sig_id(&default_cls), default_cls.clone());
         }
     }
+    let exports_started = std::time::Instant::now();
     resolve_export_declaration_types(reg, ark_file);
+    crate::common::build_counters::add("build.exports", exports_started.elapsed().as_nanos() as u64);
 }
 
 fn build_global_type_alias(reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16], declaring_file_id: i32, declaring_namespace_sig_id: Option<i32>) -> Option<u32> {

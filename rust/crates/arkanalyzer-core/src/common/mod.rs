@@ -1,3 +1,4 @@
+pub mod build_counters;
 pub mod consts;
 pub mod ir_transformer;
 pub mod registry;

@@ -101,6 +101,16 @@ impl Scene {
     }
 
     fn build_scene_from_project_dir_inner(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
+        crate::common::build_counters::set_enabled(config.options.enable_statistics);
+        let result = self.build_scene_from_project_dir_finish(config, strict);
+        for (name, nanos) in crate::common::build_counters::take() {
+            self.statistics.count(&format!("{name}_ms"), nanos / 1_000_000);
+        }
+        crate::common::build_counters::set_enabled(false);
+        result
+    }
+
+    fn build_scene_from_project_dir_finish(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
         self.build_scene_sdk_only(config);
         self.tolerant_parse = !strict;
         self.statistics.start_stage(STAGE_BUILDER_FILES);

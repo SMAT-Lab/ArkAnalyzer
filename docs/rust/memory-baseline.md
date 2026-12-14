@@ -95,3 +95,25 @@ SDK 构建已经反超推断。
 1. 继续拆 `infer:class`（每趟 180 ms）：剩余成本分散在 `infer_value` 的字段/数组分支，收益已小于构建阶段。
 2. ✅ `cargo xtask profile` 与 `cargo xtask parity` 已接入（见 [local-checks.md](local-checks.md)），可直接作为回归基线。
 3. 定 `Idx<T>` / newtype ID、Arena 边界与 Symbol 策略（M1.7 的不可逆决策）。
+
+## 构建阶段细分（2026-12-14，viewtree）
+
+`cargo xtask profile tests/resources/viewtree 1` 现在直接输出构建阶段的细分计数器（无需额外开关）：
+
+| 计数器 | 耗时 | 说明 |
+|---|---|---|
+| `builderSdk` | 841 ms | SDK 构建总时长（273 个 d.ts） |
+| `build.ns_build` | 447 ms | 命名空间构建合计（约 53%） |
+| `build.ns_members` | 392 ms | 命名空间成员循环 |
+| `build.ns_loop` | 391 ms | 同上（含嵌套命名空间） |
+| `build.ns_class` | 90 ms | 命名空间内类构建（1412 个类） |
+| `build.ns_fn_sig` | 1 ms | 命名空间内函数签名（757 个） |
+| `build.ns_nested` | 36 ms | 嵌套命名空间递归 |
+| `build.ns_body` | 35 ms | 命名空间 default method body |
+| `build.class` | 19 ms | 文件级类构建 |
+| `build.members` | 104 ms | 类成员构建 |
+| `build.method_sig` | 95 ms | 类方法签名 |
+
+结论：**SDK 构建的一半以上花在命名空间**；命名空间成员循环中类构建只占 90 ms，约 260 ms 尚未归因到
+类/函数/变量/导出/注册任一分支（per-kind 计数器已移除，避免噪声）。下一步用采样 profiler
+（或逐 kind 计时）定位该残差，再决定优化点；`build_line_starts_shared` 已避免每个类克隆整张行表。

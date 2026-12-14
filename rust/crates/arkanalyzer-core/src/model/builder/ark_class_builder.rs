@@ -157,7 +157,7 @@ pub fn build_normal_ark_class(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: 
     if category == class_category::CLASS || category == class_category::STRUCT {
         reg.register_custom_component(cls);
     }
-    let line_starts = crate::base::position::build_line_starts(text);
+    let line_starts = crate::base::position::build_line_starts_shared(text);
     let mods = ast.get(cls_node).nodes_field("modifiers");
     let raw_start = if let Some(last) = mods.last() {
         ast.get(*last).end as usize
@@ -172,7 +172,9 @@ pub fn build_normal_ark_class(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: 
     } else if category == class_category::ENUM {
         init_static_init_method(reg, cls);
     }
+    let members_started = std::time::Instant::now();
     build_ark_class_members(reg, ir_arena, cfgs, ast, cls_node, text, cls, this_type_id);
+    crate::common::build_counters::add("build.members", members_started.elapsed().as_nanos() as u64);
 }
 
 pub(crate) fn sync_class_methods_from_registry(reg: &mut Registry, cls: &mut ArkClass) {
@@ -267,6 +269,7 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     let mut static_block_id = 0usize;
     let mut deferred_methods: Vec<(NodeId, ArkMethod)> = Vec::new();
     let mut pending_field_initializers: indexmap::IndexMap<i32, Vec<u32>> = indexmap::IndexMap::new();
+    let signatures_started = std::time::Instant::now();
     for &member in &members {
         if is_class_method(ast.get(member).kind) {
             if ast.get(member).kind == 176 {
@@ -276,6 +279,7 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             deferred_methods.push((member, mtd));
         }
     }
+    crate::common::build_counters::add("build.method_sig", signatures_started.elapsed().as_nanos() as u64);
     let (instance_methods, static_methods): (Vec<_>, Vec<_>) = deferred_methods.into_iter().partition(|(_, m)| !m.is_static());
     let mut deferred_methods = instance_methods;
     deferred_methods.extend(static_methods);
