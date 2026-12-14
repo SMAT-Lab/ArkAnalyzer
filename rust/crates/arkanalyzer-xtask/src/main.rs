@@ -133,11 +133,17 @@ fn parity(flags: &[String]) -> ExitCode {
     let script = root.join("rust").join("scripts").join("compare-ts-ir.sh");
     let node = std::env::var("NODE_BIN").unwrap_or_else(|_| "node".to_string());
     let json_index = flags.iter().position(|flag| flag == "--json");
+    let option_value_indexes: Vec<usize> = ["--json", "--max-diff", "--baseline"]
+        .iter()
+        .filter_map(|option| flags.iter().position(|flag| flag == option))
+        .map(|index| index + 1)
+        .collect();
     let filter: Option<&String> = flags
         .iter()
         .enumerate()
-        .find_map(|(index, flag)| (!flag.starts_with("--") && json_index.map(|json| index != json + 1).unwrap_or(true)).then_some(flag));
+        .find_map(|(index, flag)| (!flag.starts_with("--") && !option_value_indexes.contains(&index)).then_some(flag));
     let fail_on_diff = flags.iter().any(|flag| flag == "--fail-on-diff");
+    let baseline_path = flags.iter().position(|flag| flag == "--baseline").and_then(|index| flags.get(index + 1)).cloned();
     let max_diff = flags
         .iter()
         .position(|flag| flag == "--max-diff")
@@ -199,6 +205,24 @@ fn parity(flags: &[String]) -> ExitCode {
         }
         println!("json: {path}");
     }
+    if let Some(path) = baseline_path {
+        match regression_against(&records, &path) {
+            Ok(regressions) => {
+                for (name, previous, current) in &regressions {
+                    eprintln!("regression {name}: {previous} -> {current} changed lines");
+                }
+                if !regressions.is_empty() {
+                    eprintln!("parity regressed in {} resource(s)", regressions.len());
+                    return ExitCode::FAILURE;
+                }
+                println!("baseline: no regression");
+            }
+            Err(error) => {
+                eprintln!("cannot compare with {path}: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     let over_budget = max_diff.map(|budget| failed.len() > budget).unwrap_or(false);
     if over_budget {
         eprintln!("diff budget exceeded: {} > {}", failed.len(), max_diff.unwrap_or(0));
@@ -250,9 +274,37 @@ fn main() -> ExitCode {
             println!("  doc         public API docs for arkanalyzer (flags: --workspace, --open)");
             println!("  native-smoke  build the napi addon and run script/native/smoke.js");
             println!("  profile     build a project with statistics and print the stage report (args pass to profile_scene)");
-            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>, --max-diff <n>)");
+            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>, --max-diff <n>, --baseline <json>)");
             println!("  version     print the workspace version");
             ExitCode::SUCCESS
         }
     }
+}
+
+fn regression_against(records: &[(String, bool, usize, usize)], path: &str) -> Result<Vec<(String, usize, usize)>, String> {
+    let raw = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    let value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+    let entries = value.get("entries").and_then(|entries| entries.as_array()).ok_or_else(|| "baseline has no entries".to_string())?;
+    let mut baseline: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for entry in entries {
+        let Some(name) = entry.get("name").and_then(|name| name.as_str()) else {
+            continue;
+        };
+        let added = entry.get("added").and_then(|value| value.as_u64()).unwrap_or(0) as usize;
+        let deleted = entry.get("deleted").and_then(|value| value.as_u64()).unwrap_or(0) as usize;
+        baseline.insert(name, added + deleted);
+    }
+    let mut regressions = Vec::new();
+    for (name, passed, added, deleted) in records {
+        if *passed {
+            continue;
+        }
+        let current = added + deleted;
+        match baseline.get(name.as_str()) {
+            Some(previous) if current > *previous => regressions.push((name.clone(), *previous, current)),
+            None => regressions.push((name.clone(), 0, current)),
+            _ => {}
+        }
+    }
+    Ok(regressions)
 }
