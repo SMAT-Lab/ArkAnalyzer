@@ -11,10 +11,10 @@
 | 资源 | 增/删行（两轮前 → 当前） | 资源 | 增/删行（两轮前 → 当前） |
 |---|---|---|---|
 | `Sdk` | 302 → **269** | `callgraph` | 207/177 → **167/137** |
-| `pta` | 157/153 → **125/121** | `viewtree` | 178/136 → **164/122** |
+| `pta` | 157/153 → **119/115** | `viewtree` | 178/136 → **164/122** |
 | `cfg` | 5/5 | `inference` | `inferType` 94/90 → **90/86** |
 | `save` | 35/32 → **28/25** | `model` | 50/96 → **45/91** |
-| `type` | 97/87 | `arkIRTransformer` | 61/62 → **57/58** |
+| `type` | 97/87 | `arkIRTransformer` | 61/62 → **50/51** |
 | `exports` | 21/16 | `classTransformer` | 11/9（TS 缺陷，不复刻） |
 
 补充（2026-12-14 第二批）：
@@ -963,3 +963,15 @@ base 解析出 class、类上无同名字段但有同名**静态方法**时，�
 
 效果：`arkIRTransformer` 61/62 → **57/58**、`pta` 135/131 → **125/121**、`callgraph` 168/138 → **167/137**；
 通过集合与其余资源不变，822 测试全绿。
+
+### 嵌套函数调用解析（已落地，含类内限定）
+
+`handle_local_invoke` 在解析 callee 时，先按 `enclosingMethod` 构造嵌套名（`build_nested_method_name`）在
+声明类里查找；命中则用嵌套方法的完整签名（含 `%closures0` 参数）建立 invoke。
+
+**关键限定**：只对**非默认类**（`class_name != %dflt`）启用。TS 对默认类里 `function case5(){ function add(){} add(...) }`
+这种调用保持 `%unk.add()`（构建顺序导致 add 尚未注册），若无条件解析会与 `cfg/increment` 的 TS 基线冲突
+（`cfg_blocks` 测试失败）。closures 实参由 `scene.rs` 既有的嵌套调用补参逻辑插入，构建期不重复插入，
+否则会出现 `(%closures0, %closures0, 2)`。
+
+效果：`arkIRTransformer` 57/58 → **50/51**、`pta` 125/121 → **119/115**；其余资源与通过集合不变，822 测试全绿。

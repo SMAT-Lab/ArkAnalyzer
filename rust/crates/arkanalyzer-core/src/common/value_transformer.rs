@@ -1555,14 +1555,23 @@ impl ValueTransformer {
             _ => false,
         };
         let is_ptr_invoke = !is_global || callee_is_function || callee_name == "import";
-        let method_sig = ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false);
+        let nested_signature = self.declaring_method_name.as_ref().and_then(|declaring| {
+            let class = self.declaring_class.as_ref()?;
+            if class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME {
+                return None;
+            }
+            let nested_name = crate::model::builder::method_builder::build_nested_method_name(&callee_name, declaring);
+            class.get_method_with_name(reg, &nested_name)?.get_signature(reg).cloned()
+        });
+        let call_args = args.arg_values.clone();
+        let method_sig = nested_signature.unwrap_or_else(|| ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false));
         let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&method_sig);
         let invoke = InvokeExprData {
             signature: Some(method_sig.clone()),
             method_name: Some(callee_name.clone()),
             method_sig_id,
             temp_method_sig_id,
-            args: args.arg_values.clone(),
+            args: call_args,
             real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
             instantiated_type_id: None,
             spread_flags: args.spread_flags.clone().map(Box::new),
