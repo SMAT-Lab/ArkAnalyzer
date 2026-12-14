@@ -480,6 +480,10 @@ Exit gate：
   `npm run test:native` 见 [local-checks.md](local-checks.md)。
 - 已知双跑差异：ArkUI 项目的 builder 闭包调用，Rust CHA 记为直接边（`build() -> %AM0$build(...)`），
   TS CHA 走 dynamic call site 表达，因此边集合门禁暂只覆盖普通项目；节点集合两边一致。
+- PTA 双跑口径（已实验，待补）：策解器计数器不可比（同一 fixture：Rust processed addr/copy/this = 2/12/4，
+  TS = 1/2/0，iterations 0 vs 1，节点粒度/上下文处理不同）；正确口径是 **per-local points-to 集合**，
+  但 TS 侧 `Pag.getNodesByValue(bodyLocal)` 对上下文内局部返回空，需先补 TS 的 value→PTS 访问器。
+  本轮先暴露 Rust 侧 `processed_*` 计数器与 TS `PointerAnalysis.getPTAStat()` 作为诊断基础。
 
 Exit gate：
 

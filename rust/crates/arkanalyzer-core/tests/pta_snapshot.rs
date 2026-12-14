@@ -77,4 +77,7 @@ fn pta_snapshot_is_columnar_and_csr_consistent() {
     assert_eq!(value["counts"]["locals"].as_u64().unwrap(), local_methods.len() as u64);
     assert_eq!(value["counts"]["points_to"].as_u64().unwrap(), nodes.len() as u64);
     assert!(value["counts"]["pag_nodes"].as_u64().unwrap() > 0);
+    for counter in ["processed_addr", "processed_copy", "processed_this", "processed_load", "processed_write", "iterations"] {
+        assert!(value["counts"][counter].as_u64().is_some(), "missing {counter}");
+    }
 }

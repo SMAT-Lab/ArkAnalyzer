@@ -77,7 +77,19 @@ export interface PtaSnapshot {
     methods: { id: number[]; name: string[]; class: string[]; file: string[]; is_project: boolean[] };
     locals: { method: number[]; name: string[]; id: number[]; pts_count: number[] };
     points_to: { offsets: number[]; nodes: number[] };
-    counts: { methods: number; locals: number; points_to: number; pag_nodes: number; pag_edges: number; iterations: number };
+    counts: {
+        methods: number;
+        locals: number;
+        points_to: number;
+        pag_nodes: number;
+        pag_edges: number;
+        iterations: number;
+        processed_addr: number;
+        processed_copy: number;
+        processed_this: number;
+        processed_load: number;
+        processed_write: number;
+    };
 }
 
 export interface ViewTreeSnapshot {

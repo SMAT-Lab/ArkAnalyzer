@@ -420,6 +420,11 @@ pub fn pta_snapshot_value(scene: &Scene, analysis: &PointerAnalysis, include_sdk
             "pag_nodes": pag.node_count(),
             "pag_edges": pag.edges().len(),
             "iterations": analysis.stat().iter_times,
+            "processed_addr": analysis.stat().processed_addr,
+            "processed_copy": analysis.stat().processed_copy,
+            "processed_this": analysis.stat().processed_this,
+            "processed_load": analysis.stat().processed_load,
+            "processed_write": analysis.stat().processed_write,
         },
     });
     json_value

@@ -184,6 +184,8 @@ describe('native facade: batch, analysis and editing entries', () => {
         const total = snapshot.locals.pts_count.reduce((sum, count) => sum + count, 0);
         expect(total).toBe(snapshot.points_to.nodes.length);
         expect(snapshot.counts.points_to).toBe(snapshot.points_to.nodes.length);
+        expect(typeof snapshot.counts.processed_copy).toBe('number');
+        expect(typeof snapshot.counts.processed_addr).toBe('number');
         const methodIds = new Set(snapshot.methods.id);
         for (const method of snapshot.locals.method) {
             expect(methodIds.has(method)).toBe(true);
