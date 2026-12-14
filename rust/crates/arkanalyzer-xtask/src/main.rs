@@ -132,8 +132,13 @@ fn parity(flags: &[String]) -> ExitCode {
     let resources = root.join("tests").join("resources");
     let script = root.join("rust").join("scripts").join("compare-ts-ir.sh");
     let node = std::env::var("NODE_BIN").unwrap_or_else(|_| "node".to_string());
-    let filter: Option<&String> = flags.iter().find(|flag| !flag.starts_with("--"));
+    let json_index = flags.iter().position(|flag| flag == "--json");
+    let filter: Option<&String> = flags
+        .iter()
+        .enumerate()
+        .find_map(|(index, flag)| (!flag.starts_with("--") && json_index.map(|json| index != json + 1).unwrap_or(true)).then_some(flag));
     let fail_on_diff = flags.iter().any(|flag| flag == "--fail-on-diff");
+    let json_path = json_index.and_then(|index| flags.get(index + 1)).cloned();
     let mut entries: Vec<PathBuf> = match std::fs::read_dir(&resources) {
         Ok(entries) => entries.filter_map(|entry| entry.ok()).map(|entry| entry.path()).filter(|path| path.is_dir()).collect(),
         Err(error) => {
@@ -144,6 +149,7 @@ fn parity(flags: &[String]) -> ExitCode {
     entries.sort();
     let mut passed = 0usize;
     let mut failed: Vec<String> = Vec::new();
+    let mut records: Vec<(String, bool, usize, usize)> = Vec::new();
     for directory in &entries {
         let name = directory.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
         if filter.map(|filter| !name.contains(filter.as_str())).unwrap_or(false) {
@@ -154,9 +160,14 @@ fn parity(flags: &[String]) -> ExitCode {
             Ok(output) if output.status.success() => {
                 passed += 1;
                 println!("pass  {name}");
+                records.push((name, true, 0, 0));
             }
-            Ok(_) => {
-                println!("diff  {name}");
+            Ok(output) => {
+                let text = String::from_utf8_lossy(&output.stdout);
+                let added = text.lines().filter(|line| line.starts_with('+') && !line.starts_with("+++")).count();
+                let deleted = text.lines().filter(|line| line.starts_with('-') && !line.starts_with("---")).count();
+                println!("diff  {name} (-{deleted} +{added})");
+                records.push((name.clone(), false, added, deleted));
                 failed.push(name);
             }
             Err(error) => {
@@ -170,6 +181,18 @@ fn parity(flags: &[String]) -> ExitCode {
     println!("IR parity: {passed}/{total} exact, {} with diff", failed.len());
     if !failed.is_empty() {
         println!("diff: {}", failed.join(", "));
+    }
+    if let Some(path) = json_path {
+        let entries: Vec<String> = records
+            .iter()
+            .map(|(name, passed, added, deleted)| format!("{{\"name\":\"{name}\",\"passed\":{passed},\"added\":{added},\"deleted\":{deleted}}}"))
+            .collect();
+        let report = format!("{{\"total\":{},\"passed\":{},\"diff\":{},\"entries\":[{}]}}", records.len(), passed, failed.len(), entries.join(","));
+        if let Err(error) = std::fs::write(&path, report) {
+            eprintln!("cannot write {path}: {error}");
+            return ExitCode::FAILURE;
+        }
+        println!("json: {path}");
     }
     if fail_on_diff && !failed.is_empty() { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
@@ -214,7 +237,7 @@ fn main() -> ExitCode {
             println!("  doc         public API docs for arkanalyzer (flags: --workspace, --open)");
             println!("  native-smoke  build the napi addon and run script/native/smoke.js");
             println!("  profile     build a project with statistics and print the stage report (args pass to profile_scene)");
-            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff)");
+            println!("  parity      run the TypeScript/Rust IR parity check for tests/resources (flags: <filter>, --fail-on-diff, --json <path>)");
             println!("  version     print the workspace version");
             ExitCode::SUCCESS
         }

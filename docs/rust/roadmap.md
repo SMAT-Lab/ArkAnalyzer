@@ -678,7 +678,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 2. **napi 批量 / 列式 ABI**（3.5）：模型、单文件、调用图、PTA（CSR points-to）列式快照已落地，三者均支持二进制编码；剩余是更多过滤维度与增量传输。
 3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for/try-catch/finally/switch 已补齐；剩余 Phi。
-5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)；`cargo xtask parity` 可直接复跑。
+5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 44 个目录为口径（当前 31 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)；`cargo xtask parity` 可直接复跑（`--json <path>` 输出机器可读报告）。
 6. **M1.7 布局不变量**：决策已定稿（[layout-decisions.md](layout-decisions.md)）；下一步按 M1.7-a（`base/ids.rs` + 新 API 使用）→ b（内部结构）→ c（公共 API，M5 后）推进。
 7. **发布**：`0.1.0-beta.3`（Rust）与对应 npm 版本需要 registry 凭证；发布前复跑 `cargo xtask check-all` 与 `cargo xtask native-smoke`。
 8. **文档同步**：本表每次落地后更新；[supported-syntax.md](supported-syntax.md)、[rust-api.md](rust-api.md) 已按 2026-12-14 状态刷新，[api-reference.md](api-reference.md) 的版本号仍待更新。
