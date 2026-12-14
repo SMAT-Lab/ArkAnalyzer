@@ -168,3 +168,20 @@ Rust 侧补了两处模型能力：
 `@ExportNew/exp.ts: ExpTest.foo()`（`lo2` 同样解析）。强制 `on` 仍为 **31 失败 / 1653 通过**：
 `pta/Export` 的 4 个断言、`taskpool`、`DummyMain` 还依赖 PTA/PAG 层面的导出边，不是单纯的签名解析。
 `exports` fixture 的 parity 多出 2 行（默认导出的别名打印：`MU` vs `MathUtils`），记录待修。
+
+## taskpool 根因（2026-12-15 第三轮探针）
+
+`tests/resources/concurrent/pta/taskpool/index.ets` 用 `import { taskpool } from '@kit.ArkTS'`，而
+`@kit.ArkTS` 再 `export { taskpool } from '@ohos.taskpool'`（**命名导入拿到的是 re-export 的命名空间**）。
+
+native IR：`instanceinvoke taskpool.<@%unk/%unk: %unk.execute()>`、`new @%unk/%unk: taskpool.Task`；
+TS IR：`staticinvoke <@etsSdk/api/@ohos.taskpool.d.ts: taskpool.%dflt.execute(...)>`。PAG 因此没有
+`vTmp/vTmp2/vTmp3` 节点（`vTmp=none`），3 个 point-to 断言失败。
+
+本轮试过并回退：
+1. 默认导入回退到目标文件 `%dflt` 类；
+2. `resolve_named namespace import`（`@kit.ArkTS` → `@ohos.taskpool` 的 ExportRef::Namespace 链）；
+3. 仅给项目文件类签名加命名空间链（`A.C` 可正确打印，DummyMain 21/21，但 aggregate 25 → 39，回退）。
+
+结论：需要把「命名导入 + re-export 命名空间 + 命名空间类注册」作为整体能力实现，并同时处理
+`CanonicalizerValidator` 对未注册命名空间 id 的校验；分片改动都会引入回归。
