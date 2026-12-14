@@ -27,6 +27,18 @@ cargo xtask profile tests/resources/viewtree 1 --retain-source
 
 `parity` 需要 `bash` 与 `NODE_BIN` 指向的 node（默认 `node`）。
 
+native 双跑门禁（拆分/快照/IR 与 TS 模型逐实体对比）：
+
+```bash
+# 构建 addon（debug 即可）并拷到测试加载路径
+cd rust && cargo build -p arkanalyzer-napi && cp target/debug/libarkanalyzer_napi.dylib /tmp/ark-native-test.node
+
+# 运行 native 单测（含 native-parity：文件/类/方法/字段 + text IR 双跑对比）
+ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
+```
+
+回滚开关：`ARKANALYZER_LEGACY_TS=1` 优先于 `ARKANALYZER_NATIVE=1`，强制走纯 TS 路径。
+
 
 含义：
 

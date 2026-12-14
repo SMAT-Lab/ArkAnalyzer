@@ -14,6 +14,7 @@
     "build": "tsc",
     "build:cpp": "node script/cpp/buildCpp.js",
     "test:cpp": "node script/cpp/testCpp.js",
+    "test:native": "vitest run tests/unit/native",
     "prepack": "node script/prepackPack.js",
     "postpack": "node script/postpackPack.js",
     "test": "npm run build && node script/cpp/vitestCpp.js && vitest",

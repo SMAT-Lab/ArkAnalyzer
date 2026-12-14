@@ -465,11 +465,13 @@ Exit gate：
 工作：
 
 - `Scene`、核心模型、save 默认 native。
-- 旧 TS 实现放到 feature flag/环境变量，例如 `ARKANALYZER_LEGACY_TS=1`。
+- 旧 TS 实现放到 feature flag/环境变量 `ARKANALYZER_LEGACY_TS=1`（已落地，优先于 native 开关）。
 - 统一错误、日志、时间戳、退出码行为。
 - 修复 wrapper 兼容问题：重载、getter、异常文本、对象身份、回调。
 - 性能/内存基线：build、infer、dump 的 wall time 与 RSS。
 - 增加回滚文档和一键切换。
+- 双跑门禁（已起步）：`tests/unit/native/native-parity.test.ts` 对普通项目与 ArkUI 项目逐实体比较
+  列式快照（文件/类/方法/字段）与 text IR；`npm run test:native` 见 [local-checks.md](local-checks.md)。
 
 Exit gate：
 

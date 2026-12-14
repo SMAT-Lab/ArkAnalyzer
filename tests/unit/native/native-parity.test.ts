@@ -19,7 +19,7 @@ import * as path from 'path';
 import { describe, expect, it } from 'vitest';
 import { buildSceneConfigFromProject, Scene } from '../../../src';
 import { ScenePrinter } from '../../../src/save/PrinterBuilder';
-import { loadNativeAddon, NativeLoadError } from '../../../src/native';
+import { createNativeScene, loadNativeAddon, NativeLoadError } from '../../../src/native';
 
 function nativeAvailable(): boolean {
     try {
@@ -44,31 +44,9 @@ interface NativeFileLike {
 }
 
 describe('native parity', () => {
-    it.skipIf(!nativeAvailable())('builds the same files and top-level classes as the TypeScript core', () => {
-        const config = buildSceneConfigFromProject(projectDir, undefined);
-        const tsScene = new Scene();
-        tsScene.buildSceneFromProjectDir(config);
-
-        const addon = loadNativeAddon();
-        const nativeScene = new addon.NativeScene();
-        nativeScene.buildSceneFromProjectDir(projectDir, null);
-
-        const tsFileNames = tsScene.getFiles().map(file => file.getName());
-        expect(nativeScene.projectFileNames()).toEqual(tsFileNames);
-
-        const nativeFiles = nativeScene.getFiles() as NativeFileLike[];
-        expect(nativeFiles.length).toBe(tsFileNames.length);
-        for (let index = 0; index < nativeFiles.length; index++) {
-            const tsClasses = tsScene
-                .getFiles()
-                [index].getClasses()
-                .map(cls => cls.getName())
-                .sort();
-            const nativeClasses = nativeFiles[index]
-                .getClassesDirectly()
-                .map(cls => cls.name)
-                .sort();
-            expect(nativeClasses).toEqual(tsClasses);
+    it.skipIf(!nativeAvailable())('matches the TypeScript model entity-for-entity in the columnar snapshot', () => {
+        for (const project of [projectDir, arkUiProjectDir]) {
+            expectSnapshotParity(project);
         }
     });
 
@@ -118,4 +96,57 @@ function compareTextIr(projectDirPath: string): void {
         }
         expect(compared).toBeGreaterThan(0);
         rmSync(outputDir, { recursive: true, force: true });
+}
+
+
+function expectSnapshotParity(projectDirPath: string): void {
+    const config = buildSceneConfigFromProject(projectDirPath, undefined);
+    const tsScene = new Scene();
+    tsScene.buildSceneFromProjectDir(config);
+    tsScene.inferTypes(1);
+
+    const tsFiles: string[] = [];
+    const tsClasses: string[] = [];
+    const tsMethods: string[] = [];
+    const tsFields: string[] = [];
+    for (const file of tsScene.getFiles()) {
+        tsFiles.push(file.getName());
+        for (const cls of file.getClasses()) {
+            const classKey = `${file.getName()}::${cls.getName()}`;
+            tsClasses.push(classKey);
+            for (const method of cls.getMethods(true)) {
+                tsMethods.push(`${classKey}::${method.getName()}`);
+            }
+            for (const field of cls.getFields()) {
+                tsFields.push(`${classKey}::${field.getName()}`);
+            }
+        }
+    }
+
+    expect(tsFiles.length).toBeGreaterThan(0);
+    expect(tsClasses.length).toBeGreaterThan(0);
+    expect(tsMethods.length).toBeGreaterThan(0);
+
+    const facade = createNativeScene();
+    facade.build(projectDirPath);
+    facade.inferTypes(1);
+    const snapshot = facade.sceneSnapshot(false);
+    const fileNames = new Map<number, string>();
+    (snapshot.files.id as number[]).forEach((id, index) => fileNames.set(id, snapshot.files.name[index] as string));
+    const classNames = new Map<number, string>();
+    (snapshot.classes.id as number[]).forEach((id, index) => {
+        classNames.set(id, `${fileNames.get(snapshot.classes.fileId[index] as number)}::${snapshot.classes.name[index]}`);
+    });
+    const nativeClasses = (snapshot.classes.id as number[]).map(id => classNames.get(id)!);
+    const nativeMethods = (snapshot.methods.id as number[]).map((_, index) =>
+        `${classNames.get(snapshot.methods.classId[index] as number)}::${snapshot.methods.name[index]}`
+    );
+    const nativeFields = (snapshot.fields.id as number[]).map((_, index) =>
+        `${classNames.get(snapshot.fields.classId[index] as number)}::${snapshot.fields.name[index]}`
+    );
+
+    expect([...(snapshot.files.name as string[])].sort()).toEqual([...tsFiles].sort());
+    expect(nativeClasses.sort()).toEqual([...tsClasses].sort());
+    expect(nativeMethods.sort()).toEqual([...tsMethods].sort());
+    expect(nativeFields.sort()).toEqual([...tsFields].sort());
 }
