@@ -37,6 +37,38 @@ impl NativeMethod {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&method.get_comments()))
+            })
+        })
+    }
+
+    #[napi(js_name = "getJsDoc")]
+    pub fn get_js_doc(&self) -> napi::Result<Vec<crate::convert::metadata::JsDocDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getJsDoc", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                Ok(crate::convert::metadata::jsdoc_dtos(&method.get_jsdoc()))
+            })
+        })
+    }
+
     #[napi(js_name = "getSignature")]
     pub fn get_signature(&self) -> napi::Result<SignatureDto> {
         let scene = self.scene.clone();

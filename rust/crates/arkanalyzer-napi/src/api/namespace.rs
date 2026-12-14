@@ -58,6 +58,22 @@ impl NativeNamespace {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&namespace.get_comments()))
+            })
+        })
+    }
+
     #[napi(js_name = "getNamespaces")]
     pub fn get_namespaces(&self) -> napi::Result<Vec<NativeNamespace>> {
         let scene_handle = self.scene.clone();

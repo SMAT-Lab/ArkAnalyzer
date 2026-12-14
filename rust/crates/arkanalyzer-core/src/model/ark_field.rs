@@ -150,6 +150,18 @@ impl ArkField {
     pub fn set_origin_full_position(&mut self, position: FullPosition) {
         self.origin_full_position = position;
     }
+    pub fn get_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_comments()
+    }
+
+    pub fn get_trailing_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_trailing_comments()
+    }
+
+    pub fn get_jsdoc(&self) -> Vec<crate::model::ark_metadata::JsDocBlock> {
+        self.base.get_jsdoc()
+    }
+
     pub fn get_code(&self) -> Option<&str> {
         self.source_code.as_deref()
     }

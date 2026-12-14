@@ -111,6 +111,7 @@ export interface NativeFile {
     getClassWithName(name: string): NativeClass | null;
     getNamespaceWithName(name: string): NativeNamespace | null;
     getMethodWithName(name: string): NativeMethod | null;
+    setCommentOptions(leading: boolean, trailing: boolean, jsdoc: boolean): void;
     getImports(): ImportDto[];
     getExports(): ExportDto[];
     getImportInfoBy(name: string): ImportDto | null;
@@ -132,6 +133,7 @@ export interface NativeClass {
     getMethods(): NativeMethod[];
     getFieldWithName(name: string): NativeField | null;
     getMethodWithName(name: string): NativeMethod | null;
+    getComments(): CommentDto[];
 }
 
 export interface NativeMethod {
@@ -151,6 +153,8 @@ export interface NativeMethod {
     getCfg(): NativeCfg | null;
     getLocals(): NativeValue[];
     getLocalDtos(): ValueDto[];
+    getComments(): CommentDto[];
+    getJsDoc(): JsDocDto[];
 }
 
 export interface NativeField {
@@ -161,6 +165,7 @@ export interface NativeField {
     isStatic(): boolean;
     getModifiers(): number;
     getSignatureText(): string;
+    getComments(): CommentDto[];
 }
 
 export interface NativeNamespace {
@@ -172,6 +177,7 @@ export interface NativeNamespace {
     getExports(): ExportDto[];
     getModifiers(): number;
     getSignatureText(): string;
+    getComments(): CommentDto[];
 }
 
 export interface NativeBody {
@@ -225,6 +231,19 @@ export interface NativeType {
     toDto(): TypeDto;
 }
 
+export interface CommentDto {
+    content: string;
+    position: PositionDto;
+}
+
+export interface JsDocDto {
+    description: string;
+    params: { name: string; typeName?: string; description: string }[];
+    tags: { name: string; description: string }[];
+    returns: { typeName?: string; description: string }[];
+    throws: { typeName?: string; description: string }[];
+}
+
 export interface ModuleDto {
     id: number;
     modulePath: string;
@@ -260,6 +279,7 @@ export interface NativeScene {
     getClassWithName(name: string): NativeClass | null;
     getNamespaceWithName(name: string): NativeNamespace | null;
     getMethodWithName(name: string): NativeMethod | null;
+    setCommentOptions(leading: boolean, trailing: boolean, jsdoc: boolean): void;
     getType(typeId: number): TypeDto;
     getStaticMethodWithName(name: string): NativeMethod | null;
     dumpFileToIr(id: number): string;

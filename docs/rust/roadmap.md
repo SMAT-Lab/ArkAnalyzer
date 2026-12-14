@@ -77,7 +77,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
 | 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 47 个目录中 32 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），15 个有 diff |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
-| napi 适配器 | 181 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
+| napi 适配器 | 193 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
 | 分析子系统 | callgraph + CHA/RTA 完成；PTA 11 个 fixture 中 9 个对拍通过；ViewTree 36 个 golden 用例通过；VFG / dataflow 首片；SSA 定义侧 + phi；statistics 模块未接入 Scene |
 | C++ / ABC | 无实现，仅有 [cpp-frontend-integration.md](cpp-frontend-integration.md) 方案稿 |
@@ -110,7 +110,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A4 | 方法直达 CFG | ✅ `ArkMethod::get_cfg(&scene)` / `get_cfg_id()` | M1.4 |
 | A5 | 构建后 CFG 状态 | ✅ 收尾缓存起始块；`Cfg::rebuild_stmt_maps()` 恢复按语句查询 | M1.4 |
 | A6 | 源码与行表 getter | ✅ file / class / method / namespace 的 `get_code`；`ArkFile::get_line_starts` | M1.4 |
-| A7 | 注释 / JSDoc | 🔴 `SceneOptions` 三个开关仍空转，无 `get_comments` | M1.2 |
+| A7 | 注释 / JSDoc | ✅ 三个开关落地：class/method/field/namespace 挂 leading/trailing comments 与 JSDoc（`get_comments`/`get_jsdoc`）；SDK 与语句级注释未覆盖 | M1.2 |
 | A8 | def-use 构建器 | ✅ `Cfg::build_def_use_chains`（opt-in），4 个单测 | M4.6 前置 |
 | A9 | 模型编辑 API | ✅ `remove_file/class/method/field` + `compact_occupied_memory`（同步维护文件/类索引与 registry）；写模型仍显式传 `&mut Registry` | M1.1 |
 | A10 | 输出家族 | 🟡 text/DOT/JSON + source（声明层 + if/else + while/for，条件表达式先折叠临时量）+ Graph + ViewTree；switch/try/Phi 回写缺 | M4.1 / M4.5 |
@@ -134,7 +134,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 
 1. **M3：TS 默认切到 native**（门面已恢复，回滚开关与双跑门禁待补齐）。
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
-3. **A7 注释**——M1 收口。
+3. **M1.7 布局不变量**——M1 收口。
 4. **A10 source printer 语句回写**（switch/try/Phi；loop 已完成）。
 5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 32/47 目录一致）。
 6. **M1.7 布局不变量**（`Idx<T>` / newtype、Arena 边界、Symbol 策略）。
@@ -177,7 +177,7 @@ arkanalyzer-parser（ArkTS/TS parser）
 | A4 方法直达 CFG | ✅ 已关闭 | M1.4 |
 | A5 构建后 CFG 状态 | ✅ 已关闭（起始块缓存 + `rebuild_stmt_maps`） | M1.4 |
 | A6 源码 / 行表 getter | ✅ 已关闭 | M1.4 |
-| A7 注释 / JSDoc | 🔴 未开始（开关空转） | M1.2 |
+| A7 注释 / JSDoc | ✅ 已关闭（模型级；语句级与 SDK 未覆盖） | M1.2 |
 | A8 def-use 构建器 | ✅ 已关闭（opt-in） | M4.6 |
 | A9 模型编辑 API | ✅ 已关闭（删除 + compact；写模型签名待 M5 收敛） | M1.1 |
 | A10 输出家族 | 🟡 部分（语句级回写缺 switch/try/Phi） | M4.1 / M4.5 |
@@ -378,7 +378,7 @@ Exit gate：
 
 本阶段关闭的缺口：P0（napi 桥）与 P2 的跨边界部分；napi 枚举面同时是 A1–A6 的对外投影（见 3.6）。
 
-> 状态（2026-12-14）：napi 协议与覆盖已在 Rust 侧完成并扩展到 ViewTree / 模块 / PTA / 统计 / 模型编辑 / 列式快照（181 个 `#[napi]` 项，`cargo xtask native-smoke` 全绿）。TS 侧 `src/native/`、`packages/arkanalyzer-native`、native 单测与 API 基线已于 2026-12-14 从 dangling commit `93d29d02` 恢复，`tests/unit/native` 27 passed，`tsc --noEmit` 0 error；M2 的 exit gate 可在本地复现，剩余外部依赖是多平台 CI、HomeGraph 端到端与 registry 发布凭证。
+> 状态（2026-12-14）：napi 协议与覆盖已在 Rust 侧完成并扩展到 ViewTree / 模块 / PTA / 统计 / 模型编辑 / 列式快照（193 个 `#[napi]` 项，`cargo xtask native-smoke` 全绿）。TS 侧 `src/native/`、`packages/arkanalyzer-native`、native 单测与 API 基线已于 2026-12-14 从 dangling commit `93d29d02` 恢复，`tests/unit/native` 27 passed，`tsc --noEmit` 0 error；M2 的 exit gate 可在本地复现，剩余外部依赖是多平台 CI、HomeGraph 端到端与 registry 发布凭证。
 
 #### M2.1 napi 协议
 
@@ -654,7 +654,7 @@ npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包�
 
 1. **M3：把默认路径切到 native**（`ARKANALYZER_LEGACY_TS=1` 回滚开关 + API Extractor 基线 + 双跑对比）。`src/native/` 已于 2026-12-14 恢复并通过 27 个 native 用例；`lib/` 由 `npx tsc -p tsconfig.prod.json` 生成，smoke 已改为优先加载它。
 2. **napi 批量 / 列式 ABI**（3.5）：模型列式快照（`getSceneSnapshot`）已落地；剩余是分析结果快照、增量/过滤参数与二进制编码。
-3. **M1 收口**：A7 注释/JSDoc、A10 语句级源码回写。
+3. **M1 收口**：A10 的 switch/try/Phi 回写与 M1.7 布局不变量。
 4. **A10 语句级源码回写**：while/for 已补齐；剩余 switch/try/Phi。
 5. **`inferTypes` 逐 IR 对齐**：以 `tests/resources` 47 个目录为口径（当前 32 一致），差异归档到 [m1-parity-gaps.md](m1-parity-gaps.md)。
 6. **M1.7 布局不变量**：`Idx<T>` / newtype ID、Arena 生命周期边界、`TypeId`/`TempTypeId` 两段与 Symbol 策略，先定不可逆决策再谈 SoA/CSR。

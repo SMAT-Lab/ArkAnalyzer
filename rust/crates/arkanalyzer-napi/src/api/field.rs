@@ -49,6 +49,18 @@ impl NativeField {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("field.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let field = locate_field(scene, id).ok_or_else(|| not_found(format!("field not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&field.get_comments()))
+            })
+        })
+    }
+
     #[napi(js_name = "getType")]
     pub fn get_type(&self) -> napi::Result<TypeDto> {
         let scene = self.scene.clone();

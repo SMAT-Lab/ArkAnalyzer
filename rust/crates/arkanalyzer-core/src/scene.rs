@@ -970,6 +970,7 @@ impl Scene {
                 ark_file.anonymous_class_number = reg_file.anonymous_class_number;
             }
         }
+        crate::model::builder::metadata_builder::attach_file_metadata(&mut self.registry, &ark_file, &source_text, &self.options);
         self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
         self.built_file_order.push(ark_file.get_file_sig_id());
         Ok(())

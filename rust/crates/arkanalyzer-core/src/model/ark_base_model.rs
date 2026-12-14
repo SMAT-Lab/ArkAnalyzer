@@ -1,5 +1,5 @@
 use crate::base::decorator::Decorator;
-use crate::model::ark_metadata::{ArkMetadata, ArkMetadataKind, ArkMetadataType};
+use crate::model::ark_metadata::{ArkMetadata, ArkMetadataKind, ArkMetadataType, CommentItem, JsDocBlock};
 
 pub mod modifier_type {
     pub const PRIVATE: u32 = 1;
@@ -128,6 +128,30 @@ pub struct BaseModel {
 impl BaseModel {
     pub fn get_metadata(&self, kind: ArkMetadataKind) -> Option<&ArkMetadataType> {
         self.metadata.as_ref().and_then(|m| m.get(kind))
+    }
+
+    /// Returns the leading comments recorded for this model.
+    pub fn get_comments(&self) -> Vec<CommentItem> {
+        match self.get_metadata(ArkMetadataKind::LeadingComments) {
+            Some(ArkMetadataType::Comments(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns the trailing comments recorded for this model.
+    pub fn get_trailing_comments(&self) -> Vec<CommentItem> {
+        match self.get_metadata(ArkMetadataKind::TrailingComments) {
+            Some(ArkMetadataType::Comments(items)) => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Returns the parsed JSDoc blocks recorded for this model.
+    pub fn get_jsdoc(&self) -> Vec<JsDocBlock> {
+        match self.get_metadata(ArkMetadataKind::JsDoc) {
+            Some(ArkMetadataType::JsDoc(blocks)) => blocks.clone(),
+            _ => Vec::new(),
+        }
     }
 
     pub fn set_metadata(&mut self, kind: ArkMetadataKind, value: ArkMetadataType) {

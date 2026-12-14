@@ -15,9 +15,11 @@
 
 import {
     BlockDto,
+    CommentDto,
     DiagnosticDto,
     ExportDto,
     ImportDto,
+    JsDocDto,
     ModuleBuildStatsDto,
     ModuleDto,
     NativeClass,
@@ -138,6 +140,25 @@ export class NativeSceneFacade {
 
     public clear(): void {
         callNative(() => this.scene.clear());
+    }
+
+    public setCommentOptions(leading: boolean = true, trailing: boolean = false, jsdoc: boolean = true): void {
+        callNative(() => this.scene.setCommentOptions(leading, trailing, jsdoc));
+    }
+
+    public classComments(name: string): CommentDto[] {
+        const handle = this.classHandle(name);
+        return handle === null ? [] : callNative(() => handle.getComments());
+    }
+
+    public methodComments(name: string): CommentDto[] {
+        const handle = this.scene.getMethodWithName(name);
+        return handle === null ? [] : callNative(() => handle.getComments());
+    }
+
+    public methodJsDoc(name: string): JsDocDto[] {
+        const handle = this.scene.getMethodWithName(name);
+        return handle === null ? [] : callNative(() => handle.getJsDoc());
     }
 
     public enableStatistics(enabled: boolean = true): void {

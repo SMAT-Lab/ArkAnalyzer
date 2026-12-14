@@ -68,6 +68,19 @@ scene.compact_occupied_memory();
 删除会同步维护类的方法/字段索引与 canonicalizer；返回值表示模型是否存在（重复删除返回 `false`）。
 `compact_occupied_memory` 在场景不再变动后收缩 IR、CFG 与模型索引的容量。
 
+## 注释与 JSDoc
+
+`SceneOptions` 的 `enable_leading_comments` / `enable_trailing_comments` / `enable_jsdoc` 打开后，构建会为
+class / method / field / namespace 挂上元数据：
+
+```rust
+let comments = class.get_comments();
+let jsdoc = method.get_jsdoc();
+```
+
+`get_comments` 返回 `CommentItem { content, position }`，`get_jsdoc` 返回解析后的 `JsDocBlock`（description /
+params / tags / returns / throws）。注释来自声明所在行的前导/尾随 trivia；装饰器行会被跳过，SDK 与语句级注释目前不挂载。
+
 ## 列式场景快照
 
 ```rust

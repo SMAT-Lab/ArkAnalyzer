@@ -41,6 +41,22 @@ impl NativeClass {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("class.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let class = scene
+                    .registry
+                    .class_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("class not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&class.get_comments()))
+            })
+        })
+    }
+
     #[napi(js_name = "getCategory")]
     pub fn get_category(&self) -> napi::Result<u32> {
         let scene = self.scene.clone();

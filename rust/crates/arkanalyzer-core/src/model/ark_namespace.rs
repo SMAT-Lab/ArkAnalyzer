@@ -87,6 +87,18 @@ impl ArkNamespace {
         self.source_codes.as_deref().unwrap_or(&[])
     }
 
+    pub fn get_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_comments()
+    }
+
+    pub fn get_trailing_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_trailing_comments()
+    }
+
+    pub fn get_jsdoc(&self) -> Vec<crate::model::ark_metadata::JsDocBlock> {
+        self.base.get_jsdoc()
+    }
+
     pub fn get_code(&self, reg: &Registry) -> Option<String> {
         if let Some(code) = self.get_codes().first() {
             return Some(code.clone());

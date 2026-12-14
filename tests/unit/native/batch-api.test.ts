@@ -96,6 +96,26 @@ describe('native facade: batch, analysis and editing entries', () => {
         expect(typeof report.nodes).toBe('number');
     });
 
+    it.skipIf(!available)('reads comments and JSDoc when enabled', () => {
+        const commentsProject = path.resolve(__dirname, '..', '..', '..', 'rust', 'crates', 'arkanalyzer-core', 'tests', 'fixtures', 'comments', 'project');
+        const facade = createNativeScene();
+        facade.setCommentOptions(true, false, true);
+        facade.build(commentsProject);
+
+        const comments = facade.classComments('Calculator');
+        expect(comments.length).toBe(1);
+        expect(comments[0].content).toContain('Calculator accumulates values.');
+        expect(comments[0].position.firstLine).toBeGreaterThan(0);
+
+        const jsdoc = facade.methodJsDoc('add');
+        expect(jsdoc.length).toBe(1);
+        expect(jsdoc[0].description).toContain('Adds a value to the total.');
+        expect(jsdoc[0].params[0].name).toBe('value');
+        expect(jsdoc[0].params[0].typeName).toBe('number');
+        expect(jsdoc[0].returns[0].typeName).toBe('number');
+        expect(facade.methodComments('add').length).toBe(1);
+    });
+
     it.skipIf(!available)('edits and compacts the model', () => {
         const facade = createNativeScene();
         facade.build(projectDir);

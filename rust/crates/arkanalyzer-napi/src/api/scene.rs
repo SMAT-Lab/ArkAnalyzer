@@ -15,11 +15,28 @@ use crate::error::{from_ark_error, guard, not_found};
 use crate::handles::HandleDto;
 use crate::shared::{SharedScene, with_scene, with_scene_ref};
 
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct BuildFlags {
+    pub statistics: bool,
+    pub leading_comments: bool,
+    pub trailing_comments: bool,
+    pub jsdoc: bool,
+}
+
+impl BuildFlags {
+    fn apply(self, config: &mut SceneConfig) {
+        config.options.enable_statistics = self.statistics;
+        config.options.enable_leading_comments = self.leading_comments;
+        config.options.enable_trailing_comments = self.trailing_comments;
+        config.options.enable_jsdoc = self.jsdoc;
+    }
+}
+
 pub struct BuildTask {
     scene: SharedScene,
     project: String,
     ohos_sdk_home: Option<String>,
-    statistics_enabled: bool,
+    flags: BuildFlags,
 }
 
 impl napi::Task for BuildTask {
@@ -28,7 +45,7 @@ impl napi::Task for BuildTask {
 
     fn compute(&mut self) -> napi::Result<()> {
         let mut config = build_scene_config_from_project(&self.project, self.ohos_sdk_home.as_deref(), None);
-        config.options.enable_statistics = self.statistics_enabled;
+        self.flags.apply(&mut config);
         let mut guard = self.scene.lock().map_err(|_| crate::error::lock_poisoned())?;
         guard.build_scene_from_project_dir(&config);
         Ok(())
@@ -42,7 +59,7 @@ impl napi::Task for BuildTask {
 #[napi]
 pub struct NativeScene {
     pub(crate) inner: SharedScene,
-    statistics_enabled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    flags: std::sync::Arc<std::sync::Mutex<BuildFlags>>,
 }
 
 #[napi(object)]
@@ -76,17 +93,17 @@ impl NativeScene {
     pub fn new() -> Self {
         Self {
             inner: std::sync::Arc::new(std::sync::Mutex::new(Scene::new())),
-            statistics_enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            flags: std::sync::Arc::new(std::sync::Mutex::new(BuildFlags::default())),
         }
     }
 
     #[napi(js_name = "buildSceneFromProjectDir")]
     pub fn build_scene_from_project_dir(&self, project: String, ohos_sdk_home: Option<String>) -> napi::Result<()> {
         let scene = self.inner.clone();
-        let statistics_enabled = self.statistics_enabled.load(std::sync::atomic::Ordering::Relaxed);
+        let flags = *self.flags.lock().map_err(|_| crate::error::lock_poisoned())?;
         guard("buildSceneFromProjectDir", move || {
             let mut config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
-            config.options.enable_statistics = statistics_enabled;
+            flags.apply(&mut config);
             with_scene(&scene, |scene| {
                 scene.build_scene_from_project_dir(&config);
                 Ok(())
@@ -100,7 +117,7 @@ impl NativeScene {
             scene: self.inner.clone(),
             project,
             ohos_sdk_home,
-            statistics_enabled: self.statistics_enabled.load(std::sync::atomic::Ordering::Relaxed),
+            flags: self.flags.lock().map(|flags| *flags).unwrap_or_default(),
         })
     }
 
@@ -359,8 +376,18 @@ impl NativeScene {
     }
 
     #[napi(js_name = "setStatisticsEnabled")]
-    pub fn set_statistics_enabled(&self, enabled: bool) {
-        self.statistics_enabled.store(enabled, std::sync::atomic::Ordering::Relaxed);
+    pub fn set_statistics_enabled(&self, enabled: bool) -> napi::Result<()> {
+        self.flags.lock().map_err(|_| crate::error::lock_poisoned())?.statistics = enabled;
+        Ok(())
+    }
+
+    #[napi(js_name = "setCommentOptions")]
+    pub fn set_comment_options(&self, leading: bool, trailing: bool, jsdoc: bool) -> napi::Result<()> {
+        let mut flags = self.flags.lock().map_err(|_| crate::error::lock_poisoned())?;
+        flags.leading_comments = leading;
+        flags.trailing_comments = trailing;
+        flags.jsdoc = jsdoc;
+        Ok(())
     }
 
     #[napi(js_name = "getStatisticsReport")]
