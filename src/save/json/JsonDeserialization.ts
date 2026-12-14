@@ -32,8 +32,17 @@ import {
     UnknownType,
     VoidType,
 } from '../../core/base/Type';
-import { ArkAssignStmt, ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../core/base/Stmt';
-import { ArkConditionExpr, ArkUnopExpr, ArkNormalBinopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../core/base/Expr';
+import { ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt, Stmt } from '../../core/base/Stmt';
+import {
+    ArkConditionExpr,
+    ArkInstanceInvokeExpr,
+    ArkNormalBinopExpr,
+    ArkStaticInvokeExpr,
+    ArkUnopExpr,
+    NormalBinaryOperator,
+    RelationalBinaryOperator,
+    UnaryOperator,
+} from '../../core/base/Expr';
 import { Constant } from '../../core/base/Constant';
 import { Local } from '../../core/base/Local';
 import { Value } from '../../core/base/Value';
@@ -123,6 +132,15 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
             return new ArkConditionExpr(deserializeValue(dto.left, locals), deserializeValue(dto.right, locals), dto.op as RelationalBinaryOperator);
         case 'UnopExpr':
             return new ArkUnopExpr(deserializeValue(dto.arg, locals), dto.op as UnaryOperator);
+        case 'StaticCallExpr':
+            return new ArkStaticInvokeExpr(deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
+        case 'InstanceCallExpr': {
+            const base = deserializeValue(dto.instance, locals);
+            if (!(base instanceof Local)) {
+                throw new JsonDeserializeError('instance invoke base must be a Local');
+            }
+            return new ArkInstanceInvokeExpr(base, deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
+        }
         default:
             throw new JsonDeserializeError(`unsupported value dto ${dto._ ?? dto.kind}`);
     }
@@ -145,6 +163,13 @@ function deserializeStmt(dto: StmtDto, locals: Map<string, Local>): Stmt {
             return new ArkReturnStmt(deserializeValue(dto.arg, locals));
         case 'ThrowStmt':
             return new ArkThrowStmt(deserializeValue(dto.arg, locals));
+        case 'CallStmt': {
+            const expr = deserializeValue(dto.expr, locals);
+            if (!(expr instanceof ArkStaticInvokeExpr || expr instanceof ArkInstanceInvokeExpr)) {
+                throw new JsonDeserializeError('call statement must wrap a static or instance invoke');
+            }
+            return new ArkInvokeStmt(expr);
+        }
         default:
             throw new JsonDeserializeError(`unsupported stmt dto ${dto._ ?? dto.kind}`);
     }

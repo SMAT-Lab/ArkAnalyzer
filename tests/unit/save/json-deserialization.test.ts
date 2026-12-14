@@ -29,8 +29,8 @@ import { ClassSignature, FileSignature, MethodSignature, MethodSubSignature } fr
 import { MethodParameter } from '../../../src/core/model/builder/ArkMethodBuilder';
 import { SignatureCanonicalizerRegistry } from '../../../src/core/common/SignatureCanonicalizerRegistry';
 import { ArkBody } from '../../../src/core/model/ArkBody';
-import { ArkAssignStmt, ArkIfStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt } from '../../../src/core/base/Stmt';
-import { ArkConditionExpr, ArkUnopExpr, ArkNormalBinopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../../src/core/base/Expr';
+import { ArkAssignStmt, ArkIfStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt, ArkThrowStmt } from '../../../src/core/base/Stmt';
+import { ArkConditionExpr, ArkInstanceInvokeExpr, ArkNormalBinopExpr, ArkStaticInvokeExpr, ArkUnopExpr, NormalBinaryOperator, RelationalBinaryOperator, UnaryOperator } from '../../../src/core/base/Expr';
 import { Constant } from '../../../src/core/base/Constant';
 import { Local } from '../../../src/core/base/Local';
 import { BasicBlock } from '../../../src/core/graph/BasicBlock';
@@ -121,6 +121,34 @@ describe('JSON type deserialization', () => {
 
         const methodDto = serializeMethodSignature(registry.methodSigCanonicalizer.get(methodId)!);
         expect(serializeMethodSignature(deserializeMethodSignature(methodDto))).toEqual(methodDto);
+    });
+
+    it('round-trips static and instance call statements', () => {
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const file = new FileSignature('jsonRoundTrip', 'b.ts');
+        const fileId = registry.fileSigCanonicalizer.getOrCreateId(file);
+        const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature('Bar', fileId));
+        const parameter = new MethodParameter();
+        parameter.setName('value');
+        parameter.setTypeID(NumberType.getInstanceID());
+        const signature = new MethodSignature(classId, new MethodSubSignature('run', [parameter], NumberType.getInstanceID(), true));
+        const methodId = registry.methodSigCanonicalizer.getOrCreateId(signature);
+
+        const x = new Local('x', NumberType.getInstance());
+        const one = new Constant('1', NumberType.getInstance());
+        const block = new BasicBlock(0);
+        block.addStmt(new ArkInvokeStmt(new ArkStaticInvokeExpr(registry.methodSigCanonicalizer.get(methodId)!, [one])));
+        block.addStmt(new ArkInvokeStmt(new ArkInstanceInvokeExpr(x, registry.methodSigCanonicalizer.get(methodId)!, [x])));
+        block.addStmt(new ArkReturnVoidStmt());
+        const cfg = new Cfg();
+        cfg.addBlock(block);
+        cfg.setStartingStmt(block.getStmts()[0]);
+        const body = new ArkBody(new Set([x]), cfg);
+
+        const dto = serializeMethodBody(body);
+        const restored = deserializeMethodBody(dto);
+        expect(serializeMethodBody(restored)).toEqual(dto);
+        expect(restored.getCfg().getStmts()).toHaveLength(3);
     });
 
     it('rejects unsupported type kinds', () => {
