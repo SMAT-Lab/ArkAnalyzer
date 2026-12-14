@@ -320,3 +320,12 @@ RTA 探针显示 `getClassHierarchy(Animal)` 只返回 Animal：镜像类只记�
 3. SDK 文件建好后调用 `SdkUtils.loadGlobalAPI(arkFile, registry.sdkGlobalMap)`。
 
 强制 `on`：**39 → 38 失败（1646 通过）**；`SdkUtils.getSdkGlobal('Array')` 已能命中。
+
+### built-in 文件的项目名（补丁）
+
+`getBuiltinArrayClassSignature` 要求 global `Array` 的声明文件项目名为 `built-in`，而镜像之前统一用
+场景项目名（`@rta_array/lib.es5.d.ts`）。修正：`buildFile` 先算出最终 `filePath`（native 为空时回退到
+built-in SDK 目录），再据它判断项目名——路径位于 built-in SDK 目录时用 `SdkUtils.BUILT_IN_NAME`。
+
+效果：`SdkUtils.getSdkGlobal('Array')` → `@built-in/lib.es5.d.ts: Array`；`rta.test.ts` 5 → **3** 失败
+（16 通过）；强制 `on` **38 → 36 失败（1648 通过）**。

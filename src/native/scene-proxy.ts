@@ -307,10 +307,12 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     const arkFile = new NativeArkFile(languageOf(file.language));
     arkFile.primeSourceText(callNative(() => file.getCode()));
     arkFile.setScene(scene);
-    arkFile.setFilePath(file.path !== '' ? file.path : path.join(SdkUtils.getBuiltInSdk().path, file.name));
+    const builtInPath = SdkUtils.getBuiltInSdk().path;
+    const filePath = file.path !== '' ? file.path : path.join(builtInPath, file.name);
+    arkFile.setFilePath(filePath);
     arkFile.setProjectDir(file.projectDir);
     arkFile.setProjectFile(file.isProjectFile());
-    const fileProject = file.path.includes(SdkUtils.getBuiltInSdk().path) ? SdkUtils.BUILT_IN_NAME : projectName;
+    const fileProject = filePath.includes(builtInPath) ? SdkUtils.BUILT_IN_NAME : projectName;
     arkFile.setFileSignature(new FileSignature(fileProject, file.name));
     const builtClasses = new Map<number, ArkClass>();
     for (const cls of callNative(() => file.getClassesDirectly())) {
