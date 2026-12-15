@@ -63,3 +63,13 @@
 `is_unclear` 会把 Array/Tuple/Union/Intersection 这类结构化类型的 temp 编码也视为 unclear，导致
 `for..of` 生成的 `animateItems[Symbol.iterator]()` 在 `resolve_instance_invokes` 被早退跳过。现在对
 结构化类型放宽该判断，`exports` **21/16 → 20/15**、`viewtree` **184/142 → 175/133**，其余目录不变。
+
+## `Promise<void>` 泛型实参丢失（2026-12-15 调查）
+
+- `exports` 的 `dynamicImport(): Promise<void>` 在 Rust 侧签名返回类型是
+  `TypeData::Class { real_generic_type_ids: None }`，即泛型实参在构建期就没带上；
+- 用最小输入 `let x: Promise<void>` / `function f(): Promise<void>` / 参数注解分别解析，
+  TypeReference 节点的 `typeArguments` 字段均为空（`Promise` 单名节点存在）；
+- 说明类型注解路径上的 TypeReference 没有挂上 `typeArguments`（或挂在别的字段/子节点），
+  需要审计 `parse_type` 的 identifier 分支，而不是后处理补全；
+- 修复前先不改变现有行为，避免掩盖真正的 parser 缺口。
