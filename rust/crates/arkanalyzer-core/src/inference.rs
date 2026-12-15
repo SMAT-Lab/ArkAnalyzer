@@ -77,6 +77,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
         timed(scene, "infer:converge:fields", resolve_instance_field_refs);
         timed(scene, "infer:converge:static", resolve_static_invokes);
         timed(scene, "infer:converge:callback", resolve_callback_parameters);
+        timed(scene, "infer:converge:fields-after-callback", resolve_instance_field_refs);
         timed(scene, "infer:converge:cast", resolve_cast_exprs);
         timed(scene, "infer:converge:condition", resolve_condition_exprs);
         timed(scene, "infer:converge:unclear", resolve_unclear_locals);
@@ -497,6 +498,7 @@ fn resolve_callback_parameters(scene: &mut Scene) {
                     Some(TypeData::Class {
                         real_generic_type_ids: Some(reals), ..
                     }) => Some(reals.clone()),
+                    Some(TypeData::Array { base_type_id: element_type_id, .. }) => Some(vec![element_type_id]),
                     _ => None,
                 };
                 invokes.push((invoke.clone(), real_generics));

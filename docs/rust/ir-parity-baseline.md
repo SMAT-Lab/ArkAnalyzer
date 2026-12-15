@@ -19,12 +19,12 @@
 | `Sdk` | 327 / 338 | SDK 类型与成员解析 |
 | `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 158 / 128 | 调用图边与成员解析 |
-| `pta` | 111 / 107 | 指针分析 |
+| `pta` | 110 / 106 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 28 / 25 | source/IR 输出 |
+| `save` | 25 / 22 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -155,3 +155,11 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 把 `number` 写到 `%closures0`（已被占用而跳过），`n` 仍是 unknown。现在按
 `offset = callback.params.len() - target.params.len()` 对齐后再覆盖。`cfg` **5/5 → 3/3**
 （`n: number` 恢复）；`reachingDef` 的 7/7 主要是第 159 轮 Unknown→Object 过度解析带来的既有差异。
+
+## 数组回调泛型与字段重解（2026-12-16）
+
+- `array.sort((a,b)=>...)` 的回调参数来自内建 `Array<T>` 的 `T`；此前只从 **Class** 类型取
+  `real_generic_type_ids`，数组基类型拿不到实参，回调参数退化为 `T/unknown`。现在 Array 的
+  `base_type_id` 作为元素实参传入，`save` **28/25 → 25/22**；
+- 回调参数在收敛循环中晚于字段解析，补一次 `fields-after-callback` 字段重解，`pta`
+  **111/107 → 110/106**。
