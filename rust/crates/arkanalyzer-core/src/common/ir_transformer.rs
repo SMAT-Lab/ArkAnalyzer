@@ -96,6 +96,19 @@ impl IrTransformer {
         self.register_local_class(arena, reg, ast, node, text);
     }
 
+    pub fn collect_nested_function_names(&mut self, ast: &Arena, root: NodeId) {
+        let mut stack: Vec<NodeId> = ast.children(root);
+        while let Some(node) = stack.pop() {
+            stack.extend(ast.children(node));
+            if ast.get(node).kind != 263 {
+                continue;
+            }
+            if let Some(name) = ast.get(node).node_field("name").and_then(|name| ast.get(name).str_field("escapedText")) {
+                self.vt.nested_function_names.insert(name.to_string());
+            }
+        }
+    }
+
     pub fn pre_register_local_classes(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, root: NodeId, text: &[u16]) {
         let mut stack: Vec<NodeId> = ast.children(root);
         while let Some(node) = stack.pop() {

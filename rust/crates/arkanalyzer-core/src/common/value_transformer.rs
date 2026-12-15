@@ -99,6 +99,7 @@ pub struct ValueTransformer {
     pub conditional_operator_no: u32,
     pub declaring_class: Option<ArkClass>,
     pub declaring_method_name: Option<String>,
+    pub nested_function_names: std::collections::HashSet<String>,
     pub declaring_method_sig_id: Option<u32>,
     pub alias_map: IndexMap<String, u32>,
     pub pending_nested: Vec<(ArkMethod, Cfg)>,
@@ -152,6 +153,7 @@ impl ValueTransformer {
             conditional_operator_no: 0,
             declaring_class: None,
             declaring_method_name: None,
+            nested_function_names: std::collections::HashSet::new(),
             declaring_method_sig_id: None,
             alias_map: IndexMap::new(),
             pending_nested: Vec::new(),
@@ -1645,7 +1647,34 @@ impl ValueTransformer {
             class.get_method_with_name(reg, &nested_name)?.get_signature(reg).cloned()
         });
         let call_args = args.arg_values.clone();
-        let method_sig = nested_signature.unwrap_or_else(|| ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false));
+        let method_sig = match nested_signature {
+            Some(signature) => signature,
+            None => {
+                let fallback = ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false);
+                let current_class = self.declaring_class.as_ref();
+                let current_is_default = current_class.map(|class| class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME).unwrap_or(true);
+                let is_local_nested = self.nested_function_names.contains(&callee_name);
+                match (current_class, self.declaring_method_name.as_deref()) {
+                    (Some(class), Some(declaring)) if is_local_nested && !current_is_default => {
+                        let nested_name = crate::model::builder::method_builder::build_nested_method_name(&callee_name, declaring);
+                        let mut parameters = Vec::new();
+                        for (index, &arg) in args.arg_values.iter().enumerate() {
+                            parameters.push(crate::model::ark_signature::MethodParameter {
+                                name: format!("parameter{index}"),
+                                type_id: crate::common::value_transformer::value_type_id_with_reg(arena, reg, arg),
+                                optional: false,
+                                rest_flag: false,
+                                obj_elements: Vec::new(),
+                                array_elements: Vec::new(),
+                            });
+                        }
+                        let sub = crate::model::ark_signature::MethodSubSignature::new(&nested_name, parameters, reg.unknown_type_id(), false);
+                        crate::model::ark_signature::MethodSignature::new(class.get_class_sig_id(), sub, None)
+                    }
+                    _ => fallback,
+                }
+            }
+        };
         let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&method_sig);
         let invoke = InvokeExprData {
             signature: Some(method_sig.clone()),

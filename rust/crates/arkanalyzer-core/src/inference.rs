@@ -883,6 +883,28 @@ fn resolve_static_invokes(scene: &mut Scene) {
             }
         };
         if let ValueData::StaticInvokeExpr { invoke } = &mut scene.ir_arena.values[index] {
+            let keep_existing = invoke
+                .signature
+                .as_ref()
+                .map(|existing| {
+                    existing.method_sub_signature.method_name.contains('$')
+                        && scene
+                            .registry
+                            .class_sig_canonicalizer
+                            .get(existing.declaring_class_sig_id.max(0) as usize)
+                            .map(|class| class.class_name != crate::common::consts::DEFAULT_ARK_CLASS_NAME)
+                            .unwrap_or(false)
+                })
+                .unwrap_or(false)
+                && scene
+                    .registry
+                    .class_sig_canonicalizer
+                    .get(class_id.max(0) as usize)
+                    .map(|class| class.class_name == crate::common::consts::DEFAULT_ARK_CLASS_NAME)
+                    .unwrap_or(false);
+            if keep_existing {
+                continue;
+            }
             invoke.method_sig_id = sig_id;
             invoke.temp_method_sig_id = temp_id;
             invoke.signature = Some(signature);

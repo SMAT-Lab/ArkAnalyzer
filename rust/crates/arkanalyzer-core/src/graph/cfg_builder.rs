@@ -1056,6 +1056,7 @@ impl CfgBuilder {
         let prereg_started = std::time::Instant::now();
         if let Some(root) = self.ast_root {
             it.pre_register_local_classes(arena, reg, ast, root, text);
+            it.collect_nested_function_names(ast, root);
         }
         crate::common::build_counters::add("cfg.pre_register", prereg_started.elapsed().as_nanos() as u64);
         let mut cfg = Cfg::new();

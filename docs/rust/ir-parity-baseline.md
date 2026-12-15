@@ -465,3 +465,9 @@ TS 的 AST 把 `namespace Foo.Bar` 表示为外层 `Foo` 的 body 里再嵌一�
 IR 仍是 `%dflt.%innerFunction1$outerFunction1`——推断阶段的 `resolve_static_invokes` 按方法名重新解析并
 覆盖了该签名。若要让合成签名生效，需要同时让静态调用解析优先使用调用点已有签名/本类嵌套方法。
 （尝试已回退。）
+
+## 类方法内嵌套函数调用的作用域签名（2026-12-16）
+
+方法体构建前收集 AST 中的嵌套函数名（`nested_function_names`），`handle_local_invoke` 对「本方法内声明的
+嵌套函数」按当前类 + 外层方法名合成签名；`resolve_static_invokes` 在目标为非默认类且签名含 `$` 时保留
+调用点签名，不再被全局按名解析覆盖。`model` **9/4 → 8/3**，其他目录不变。
