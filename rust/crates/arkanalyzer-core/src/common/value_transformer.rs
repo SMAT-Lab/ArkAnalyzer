@@ -1784,6 +1784,48 @@ impl ValueTransformer {
         } else {
             let mut msig = MethodSignature::new(0, sub, None);
             let base_type_id = value_type_id(arena, base_local);
+            let base_class = match reg.type_canonicalizer.get(base_type_id) {
+                Some(TypeData::Class { class_sig_id, .. }) if class_sig_id > 0 => reg.class_sig_canonicalizer.get_model(class_sig_id as usize).cloned(),
+                _ => self.declaring_class.clone(),
+            };
+            if let Some(base_class) = base_class {
+                if let Some(field) = base_class.get_field_with_name(reg, &method_name) {
+                    let field_type_id = field.get_type_id(reg);
+                    let function_signature = match reg.type_canonicalizer.get(field_type_id) {
+                        Some(TypeData::Function { method_sig_id, temp_sig_id, .. }) => {
+                            let direct = if method_sig_id >= 0 { reg.method_sig_canonicalizer.get(method_sig_id as usize) } else { None };
+                            direct.or_else(|| temp_sig_id.and_then(|id| reg.temp_method_sig_canonicalizer.get(id as usize)))
+                        }
+                        _ => None,
+                    };
+                    if let Some(mut signature) = function_signature {
+                        signature.declaring_class_temp_sig_id = None;
+                        let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&signature);
+                        let invoke = InvokeExprData {
+                            signature: Some(signature),
+                            method_name: Some(method_name.clone()),
+                            method_sig_id,
+                            temp_method_sig_id,
+                            args: args.arg_values.clone(),
+                            real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                            instantiated_type_id: None,
+                            spread_flags: args.spread_flags.clone().map(Box::new),
+                        };
+                        let field_value = arena.add_value(ValueData::InstanceFieldRef {
+                            base: base_local,
+                            field: crate::base::ir::FieldRefData {
+                                field_sig_id: field.get_field_sig_id(),
+                                temp_field_sig_id: None,
+                                real_generic_type_ids: None,
+                                instantiated_type_id: None,
+                            },
+                            dynamic: false,
+                        });
+                        let v = arena.add_value(ValueData::PtrInvokeExpr { ptr: field_value, invoke });
+                        return (v, vec![invoke_position]);
+                    }
+                }
+            }
             let base_class_sig_id = match reg.type_canonicalizer.get(base_type_id) {
                 Some(TypeData::Class { class_sig_id, .. }) => Some(class_sig_id),
                 _ => None,

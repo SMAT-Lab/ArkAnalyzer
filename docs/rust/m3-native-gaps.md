@@ -306,3 +306,15 @@ napi `TypeDto` 之前对 `Function` 只给名字，镜像只能退化成 Unknown
 - 期间遇到一次 addon 构建 OOM（node 被 SIGKILL），定位为并行任务的内存压力而非代码问题，重试即恢复。
 
 强制 `on` 维持 **13 失败 / 1671 通过**。
+
+## 函数型字段调用的 ptrinvoke 形态（2026-12-15）
+
+`this.cb()` 在 TS 里生成 `ptrinvoke this.cb<...onReady()>`（字段作为函数指针）；Rust 之前一律生成
+`instanceinvoke this.<%unk.cb()>`，RTA 的字段回调逻辑因此拿不到目标。
+
+现在 `property_access_callee_to_invoke` 在调用前先查基类上同名字段：若字段类型是 `Function`，就用字段引用
+作为 `PtrInvokeExpr.ptr`、字段函数类型的方法签名作为调用签名。
+
+效果：`rta` 字段回调用例通过，`rta.test.ts` **2 → 1 失败**（只剩项目命名空间隔离）；强制 `on`
+**13 → 12 失败（1672 通过，7/139 文件）**；parity 保持（arkIRTransformer 40/41、save 29/26、pta 111/107、
+callgraph 162/132）。
