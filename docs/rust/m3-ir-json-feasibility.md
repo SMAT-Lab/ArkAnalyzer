@@ -463,3 +463,15 @@ Rust `ArkField.initializer` 早已保存语句 id，但 napi 未暴露，镜像�
 
 强制 `on` 维持 **19 失败 / 1665 通过**（`InferArray version 2021` 仍未通过：镜像缺少 es2020/2021 的
 `PromiseConstructor.any` 实体，后续需对齐 ES 版本引用闭包）。
+
+## SDK 全局变量建模（`declare var`）
+
+Rust 文件级 `declare var` 之前完全不建模（`Promise` 等全局变量丢失）。现在：
+
+- `ark_file_builder` 在**第二遍**（类都注册后）把文件级 `VariableStatement` 的声明建成默认类的静态字段
+  （`TypeBuildContext::class(&[default_cls])` 解析类型）；只对非项目文件（SDK）生效，避免影响项目 IR；
+- 镜像侧沿用上一轮的字段→`Local` 登记，`SdkUtils.getSdkGlobals('Promise')` 里已出现 `Local`。
+
+剩余问题：该 `Local` 的类型仍是 `UnclearReference(PromiseConstructor)`（未解析成 ClassType），因此
+`getSdkGlobalMemberClasses('Promise')` 还拿不到 es2021 的 `PromiseConstructor.any`；
+`InferArray version 2021` 仍失败。强制 `on` 维持 **19 失败 / 1665 通过**。

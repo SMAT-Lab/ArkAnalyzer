@@ -8,9 +8,10 @@ use crate::graph::cfg::Cfg;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_class::{ArkClass, class_category};
 use crate::model::ark_export::{ExportRef, export_type};
+use crate::model::ark_field::ArkField;
 use crate::model::ark_file::{ArkFile, language};
 use crate::model::ark_method::ArkMethod;
-use crate::model::ark_signature::{ClassSignature, MethodSignature, MethodSubSignature};
+use crate::model::ark_signature::{ClassSignature, FieldSignature, MethodSignature, MethodSubSignature};
 use crate::model::builder::ark_class_builder::build_normal_ark_class;
 use crate::model::builder::ark_export_builder::{
     build_export_assignment, build_export_declaration, build_export_info, build_export_type_alias_declaration, build_export_variable_statement, is_exported,
@@ -109,9 +110,11 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
                 }
                 ark_file.add_export_info(info);
             }
-        } else if kind == 244 && is_exported(ast, child) {
-            for info in build_export_variable_statement(ast, child, text, &line_starts, ark_file.get_file_sig_id(), None) {
-                ark_file.add_export_info(info);
+        } else if kind == 244 {
+            if is_exported(ast, child) {
+                for info in build_export_variable_statement(ast, child, text, &line_starts, ark_file.get_file_sig_id(), None) {
+                    ark_file.add_export_info(info);
+                }
             }
         } else if kind == 268 {
             build_global_type_alias(reg, ast, child, text, ark_file.get_file_sig_id(), None);
@@ -126,6 +129,11 @@ pub fn build_ark_file(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mut Vec
                     ark_file.set_language(language::ARKTS1_2);
                 }
             }
+        }
+    }
+    for &child in &statements {
+        if ast.get(child).kind == 244 {
+            build_file_variable_fields(reg, ast, child, text, ark_file);
         }
     }
     if !deferred_functions.is_empty() {
@@ -244,4 +252,42 @@ fn resolve_export_declaration_types(reg: &mut Registry, ark_file: &mut crate::mo
             ark_file.add_export_info(info);
         }
     }
+}
+
+fn build_file_variable_fields(reg: &mut Registry, ast: &Arena, statement: NodeId, text: &[u16], ark_file: &ArkFile) {
+    if reg.building_project_file {
+        return;
+    }
+    let Some(mut default_cls) = ark_file.get_default_class(reg) else {
+        return;
+    };
+    let Some(list) = ast.get(statement).node_field("declarationList") else {
+        return;
+    };
+    let class_sig_id = default_cls.get_class_sig_id();
+    for declaration in ast.get(list).nodes_field("declarations") {
+        let Some(name_node) = ast.get(declaration).node_field("name") else {
+            continue;
+        };
+        if ast.get(name_node).kind != 79 {
+            continue;
+        }
+        let name = ast.get(name_node).str_field("escapedText").unwrap_or("").to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let type_id = match ast.get(declaration).node_field("type") {
+            Some(type_node) => {
+                let scope = [class_sig_id.max(0) as u32];
+                let ctx = crate::model::builder::ts_node2_type::TypeBuildContext::class(&scope).with_declaring(ark_file.get_file_sig_id(), None);
+                crate::model::builder::ts_node2_type::ts_node2_type(reg, ast, type_node, text, &ctx, None)
+            }
+            None => reg.unknown_type_id(),
+        };
+        let field_sig = FieldSignature::new_class(&name, class_sig_id, type_id, true, None);
+        let mut field = ArkField::new(class_sig_id);
+        field.set_signature(reg, &field_sig);
+        default_cls.add_field(&field);
+    }
+    reg.register_class(class_sig_id, default_cls);
 }
