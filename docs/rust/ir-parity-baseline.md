@@ -79,3 +79,11 @@
 `dynamicImport` 丢失泛型的原因是它的**方法声明节点没有 `type` 字段**：`build_ark_method` 走
 `build_return_type(None)` 得到 Unknown，随后签名由另一条路径（declare/实现合并）补成不带实参的
 `Promise`。下一步应修方法声明解析（async/方法签名节点的返回类型挂载），而不是类型注解解析。
+
+## `classTransformer` 的“反向”差异
+
+`classTransformer`（11/9）不是 Rust 解析不足，而是 **TS 侧更“未知”**：
+- TS 的 `create()` 返回 `void`、`new Bus` 落成 `@%unk Bus`；Rust 已解析为 `Bus` / `@classTransformer/project/Car.ts: Bus`；
+- TS 的 `instanceinvoke %0.<BusCreator.create()>` 在 Rust 里是 `BusCreator.constructor()`（同名成员选择差异）。
+
+这类目录不适合按“越解析越正确”的方向追平；后续对齐应先确认 TS 基线自身的语义（transformer 后的模型）再决定是否降级。
