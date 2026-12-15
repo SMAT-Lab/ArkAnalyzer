@@ -60,6 +60,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:generic-constraints", resolve_generic_constraints);
     timed(scene, "infer:namespace-var-accesses", resolve_namespace_var_accesses);
+    timed(scene, "infer:field-assignment-types", resolve_field_assignment_types);
     timed(scene, "infer:namespace-import-invokes", resolve_namespace_import_invokes);
     timed(scene, "infer:async-return-promises", infer_async_return_promises);
     timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
@@ -1356,6 +1357,81 @@ fn resolve_namespace_import_invokes(scene: &mut Scene) {
     }
 }
 
+fn resolve_field_assignment_types(scene: &mut Scene) {
+    let mut assign_right: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            assign_right.entry(*left).or_insert(*right);
+        }
+    }
+    let resolve_chain = |_scene: &Scene, mut value: u32| -> u32 {
+        for _ in 0..4 {
+            let Some(&next) = assign_right.get(&value) else {
+                break;
+            };
+            if next == value {
+                break;
+            }
+            value = next;
+        }
+        value
+    };
+    let mut inferred: std::collections::HashMap<(i32, String), u32> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        let StmtKind::Assign { left, right } = &stmt.kind else {
+            continue;
+        };
+        let field = match scene.ir_arena.value(*left) {
+            ValueData::InstanceFieldRef { field, .. } | ValueData::StaticFieldRef { field } => Some(field.clone()),
+            _ => None,
+        };
+        let Some(field) = field else {
+            continue;
+        };
+        let signature = if field.field_sig_id >= 0 {
+            scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize)
+        } else {
+            field.temp_field_sig_id.and_then(|id| scene.registry.temp_field_sig_canonicalizer.get(id as usize))
+        };
+        let Some(signature) = signature else {
+            continue;
+        };
+        let Some(class_id) = signature.declaring_class_sig_id else {
+            continue;
+        };
+        let source = resolve_chain(scene, *right);
+        let type_id = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, source);
+        if is_unknown_type(scene, type_id) || is_unclear(type_id) {
+            continue;
+        }
+        inferred.entry((class_id, signature.field_name.clone())).or_insert(type_id);
+    }
+    if inferred.is_empty() {
+        return;
+    }
+    let mut updates: Vec<(i32, u32)> = Vec::new();
+    for id in 0..scene.registry.field_sig_canonicalizer.size() {
+        let Some(field) = scene.registry.field_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        let type_id = field.get_type_id(&scene.registry);
+        if !is_unknown_type(scene, type_id) {
+            continue;
+        }
+        let Some(class_id) = field.get_signature(&scene.registry).declaring_class_sig_id else {
+            continue;
+        };
+        if let Some(&new_type) = inferred.get(&(class_id, field.get_name(&scene.registry))) {
+            updates.push((id as i32, new_type));
+        }
+    }
+    for (field_sig_id, type_id) in updates {
+        if let Some(signature) = scene.registry.field_sig_canonicalizer.get_mut(field_sig_id as usize) {
+            signature.type_id = type_id;
+        }
+    }
+}
+
 fn resolve_namespace_var_accesses(scene: &mut Scene) {
     if scene.registry.namespace_var_types.is_empty() {
         return;
@@ -1392,13 +1468,13 @@ fn resolve_namespace_var_accesses(scene: &mut Scene) {
         let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
         updates.push((index as u32, field_sig_id, temp_field_sig_id, *type_id));
     }
-    for (index, field_sig_id, temp_field_sig_id, _) in updates {
+    for (index, field_sig_id, temp_field_sig_id, type_id) in updates {
         *scene.ir_arena.value_mut(index) = ValueData::StaticFieldRef {
             field: crate::base::ir::FieldRefData {
                 field_sig_id,
                 temp_field_sig_id,
                 real_generic_type_ids: None,
-                instantiated_type_id: None,
+                instantiated_type_id: Some(type_id),
             },
         };
     }

@@ -381,3 +381,9 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 依旧打印无类型（而访问处已正确解析）。推测**字段声明**读取的是 ArkField 中保存的 temp 字段签名，
 而不是 canonical `field_sig_canonicalizer` 模型，因此更新 canonical 模型不反映到声明行。需要核对
 `ArkField::get_type_id` 的读取路径或同步更新 temp 模型。本轮组合改动无增量，已回退。
+
+## 字段类型来自赋值链（2026-12-16）
+
+`StaticFieldRef.instantiated_type_id` 只在 `value_type_id_with_reg` 里生效；字段赋值推断改用该 API，并把
+`NS.member` 转换后的静态字段引用带上 `instantiated_type_id`，按 `(class, field)` 回填字段模型类型。
+`model` **38/84 → 34/80**，其他目录不变。
