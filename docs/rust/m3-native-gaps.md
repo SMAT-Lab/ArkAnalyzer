@@ -233,3 +233,13 @@ TS IR：`staticinvoke <@etsSdk/api/@ohos.taskpool.d.ts: taskpool.%dflt.execute(.
 强制 `on` 维持 **16 失败 / 1668 通过**；`Promise` 仍未解决：镜像里 `%0` 仍是 `UnclearReferenceType`
 （native `TypeDto` 可能缺少 class 声明文件信息，镜像 `typeIdFromDto` 回退成 unclear），需要先让
 ClassType DTO 带上完整文件/项目信息再谈 `then` 的 SDK 排名。
+
+## unclear 收敛进入收敛循环 → Promise 通过（2026-12-15）
+
+上一轮的 `infer:unclear-locals` 只在推断前段跑一次；实际 `%0` 的 `UnclearReference(Promise)` 是在
+`resolve_instance_invokes` 之后才出现的。把该 pass 放进收敛循环（`infer:converge:unclear`），并在
+`infer:converge:callback` 中重新做回调参数推断；同时回调参数泛型替换后对结果再做一次 unclear 收敛。
+
+效果：`Promise` 的 `.then/.catch` 解析到 `@es2015/api/@internal/Promise.d.ts: Promise`，闭包参数
+`%AM1$test2` 类型变为 `media.AVPlayer`，`Promise.test` **通过**；强制 `on` **16 → 15 失败
+（1669 通过，8/138 文件）**。

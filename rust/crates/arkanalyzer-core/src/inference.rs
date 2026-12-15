@@ -75,9 +75,12 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
         timed(scene, "infer:converge:invokes", resolve_instance_invokes);
         timed(scene, "infer:converge:fields", resolve_instance_field_refs);
         timed(scene, "infer:converge:static", resolve_static_invokes);
+        timed(scene, "infer:converge:callback", resolve_callback_parameters);
         timed(scene, "infer:converge:cast", resolve_cast_exprs);
         timed(scene, "infer:converge:condition", resolve_condition_exprs);
+        timed(scene, "infer:converge:unclear", resolve_unclear_locals);
     }
+    timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:type-aliases", resolve_type_aliases);
     timed(scene, "infer:alias-type-defines", resolve_alias_type_defines);
     timed(scene, "infer:struct-ctor-params", finalize_struct_constructor_params);
@@ -535,9 +538,16 @@ fn resolve_callback_parameters(scene: &mut Scene) {
     for (callback_id, types, real_generics) in updates {
         let resolved: Vec<u32> = types
             .into_iter()
-            .map(|type_id| match real_generics.as_deref() {
-                Some(reals) => crate::base::r#type::replace_type_with_real(&mut scene.registry, type_id, Some(reals), &mut Vec::new()),
-                None => type_id,
+            .map(|type_id| {
+                let replaced = match real_generics.as_deref() {
+                    Some(reals) => crate::base::r#type::replace_type_with_real(&mut scene.registry, type_id, Some(reals), &mut Vec::new()),
+                    None => type_id,
+                };
+                if is_unclear(replaced) {
+                    resolve_unclear_type_at(scene, replaced, 0, None).unwrap_or(replaced)
+                } else {
+                    replaced
+                }
             })
             .collect();
         if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {

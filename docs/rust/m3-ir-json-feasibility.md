@@ -552,3 +552,11 @@ invoke 的 base/ptr 与 args。
 
 效果：`thread2` 也得到 FunctionType；`taskpool` **2/3 通过**（仅剩 `case1: taskpool.execute(func, v)` 的
 `pointTo` 断言）；强制 `on` **17 → 16 失败（1668 通过，9/137 文件）**。
+
+### 收敛循环中的 unclear / callback
+
+- `infer:converge:unclear`：每轮收敛后把 `UnclearReference` 局部变量收敛成真实类型；
+- `infer:converge:callback`：每轮收敛后重新推导回调参数类型（否则 `.then` 在收敛阶段才解析，回调永远拿不到类型）；
+- 回调参数做泛型替换后，若结果仍是 temp/unclear，再走一次 `resolve_unclear_type_at`。
+
+`Promise.test` 由失败转通过。
