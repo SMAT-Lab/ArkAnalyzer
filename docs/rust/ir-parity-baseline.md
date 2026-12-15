@@ -73,3 +73,9 @@
 - 说明类型注解路径上的 TypeReference 没有挂上 `typeArguments`（或挂在别的字段/子节点），
   需要审计 `parse_type` 的 identifier 分支，而不是后处理补全；
 - 修复前先不改变现有行为，避免掩盖真正的 parser 缺口。
+
+补充（同日深入）：类型注解路径本身是正常的——`Promise<void>` 在 `TypeReference` 上确实带
+`typeArguments`（`set_nodes` 写入，`nodes_field` 可读，`class_type_id` 得到 `Some([void])`）。
+`dynamicImport` 丢失泛型的原因是它的**方法声明节点没有 `type` 字段**：`build_ark_method` 走
+`build_return_type(None)` 得到 Unknown，随后签名由另一条路径（declare/实现合并）补成不带实参的
+`Promise`。下一步应修方法声明解析（async/方法签名节点的返回类型挂载），而不是类型注解解析。
