@@ -19,6 +19,22 @@ impl NativeFile {
         self.id
     }
 
+    #[napi(js_name = "getProjectName")]
+    pub fn get_project_name(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("file.getProjectName", move || {
+            with_scene_ref(&scene, |scene| {
+                let file = scene
+                    .registry
+                    .file_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("file not found: {id}")))?;
+                Ok(file.get_file_signature(&scene.registry).project_name.clone())
+            })
+        })
+    }
+
     #[napi(getter)]
     pub fn name(&self) -> napi::Result<String> {
         let scene = self.scene.clone();

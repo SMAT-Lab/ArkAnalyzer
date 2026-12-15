@@ -31,6 +31,8 @@ export interface TypeDto {
     declaringProject?: string;
     declaringFile?: string;
     elementTypes?: TypeDto[] | null;
+    typeParameters?: TypeDto[] | null;
+    declaringNamespace?: string;
     readonly?: boolean | null;
 }
 
@@ -114,6 +116,7 @@ export interface BlockDto {
 export interface NativeFile {
     readonly id: number;
     readonly name: string;
+    getProjectName(): string;
     readonly path: string;
     readonly projectDir: string;
     readonly language: number;

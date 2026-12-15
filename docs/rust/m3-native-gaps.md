@@ -256,3 +256,17 @@ ClassType DTO 带上完整文件/项目信息再谈 `then` 的 SDK 排名。
 （`Function, @built-in/lib.es5.d.ts: Object[]`），但 `CallGraph.getArkMethodByFuncID(10)` 仍拿不到方法
 （`scene.getMethod(sig)` 未命中），TaskPoolPlugin 在入口就返回。需要对齐「调用点签名」与「镜像方法模型」
 的签名身份（declare/实现槽位、静态标记、返回类型）。
+
+## taskpool 全绿 + SDK 命名空间镜像（2026-12-15）
+
+三处修复叠加后 taskpool **3/3 通过**：
+
+1. **文件项目名用 native 签名**：SDK 文件镜像此前用场景项目名（`taskpool/...`），native 签名是
+   `etsSdk/...`；napi 新增 `NativeFile.getProjectName()`，镜像 FileSignature 以 native 为准；
+2. **SDK 文件命名空间镜像**：只对非项目文件创建 `ArkNamespace` 对象与命名空间限定的类签名
+   （`taskpool.%dflt`、`taskpool.Task`），项目文件保持扁平以避开此前的验证器回归；
+3. **TypeDto 带命名空间与泛型参数**：`declaringNamespace` + `typeParameters`，镜像
+   `typeIdFromDto` 据此构造命名空间限定的 ClassType 与 `Promise<Object>` 这类泛型实参，
+   `scene.getMethod(executeSig/constructorSig)` 终于命中。
+
+`taskpool` **3/3**；强制 `on` **15 → 14 失败（1670 通过，7/139 文件）**；`pta` parity 保持 111/107。

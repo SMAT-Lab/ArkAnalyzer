@@ -13,6 +13,8 @@ pub struct TypeDto {
     pub declaring_project: Option<String>,
     pub declaring_file: Option<String>,
     pub element_types: Option<Vec<TypeDto>>,
+    pub type_parameters: Option<Vec<TypeDto>>,
+    pub declaring_namespace: Option<String>,
     pub readonly: Option<bool>,
 }
 
@@ -70,6 +72,8 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
             declaring_project: None,
             declaring_file: None,
             element_types: None,
+            type_parameters: None,
+            declaring_namespace: None,
             readonly: None,
         };
     };
@@ -109,6 +113,11 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
         declaring_project,
         declaring_file,
         element_types,
+        declaring_namespace: class_namespace(scene, class_sig_id),
+        type_parameters: match &data {
+            TypeData::Class { real_generic_type_ids: Some(ids), .. } => Some(ids.iter().map(|id| type_dto(scene, *id)).collect()),
+            _ => None,
+        },
         readonly: match &data {
             TypeData::Array { readonly_flag, .. } => *readonly_flag,
             _ => None,
@@ -121,6 +130,23 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
         element_type_id,
         dimensions,
     }
+}
+
+fn class_namespace(scene: &Scene, class_sig_id: Option<i32>) -> Option<String> {
+    let class_sig_id = class_sig_id.filter(|id| *id > 0)?;
+    let signature = scene.registry.class_sig_canonicalizer.get(class_sig_id as usize)?;
+    let mut path: Vec<String> = Vec::new();
+    let mut namespace_id = signature.declaring_namespace_sig_id;
+    while let Some(id) = namespace_id {
+        let namespace = scene.registry.namespace_sig_canonicalizer.get_model(id as usize)?;
+        path.push(namespace.get_name(&scene.registry));
+        namespace_id = namespace.declaring_namespace_sig_id;
+    }
+    if path.is_empty() {
+        return None;
+    }
+    path.reverse();
+    Some(path.join("."))
 }
 
 fn class_location(scene: &Scene, class_sig_id: Option<i32>) -> (Option<String>, Option<String>) {

@@ -17,6 +17,8 @@ import * as path from 'path';
 import { ArkClass } from '../core/model/ArkClass';
 import { ArkField } from '../core/model/ArkField';
 import { ArkFile, Language } from '../core/model/ArkFile';
+import { ArkNamespace } from '../core/model/ArkNamespace';
+import { NamespaceSignature } from '../core/model/ArkSignature';
 import ts from 'ohos-typescript';
 import { ArkMethod } from '../core/model/ArkMethod';
 import { ClassSignature, FieldSignature, FileSignature, MethodSignature, MethodSubSignature } from '../core/model/ArkSignature';
@@ -109,8 +111,23 @@ function typeIdFromDto(projectName: string, dto: TypeDto): number {
             const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
             const fileId = registry.fileSigCanonicalizer.getOrCreateId(fileSig);
             const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId));
+            const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
+            if (dto.declaringNamespace !== undefined && dto.declaringNamespace !== '') {
+                let parent: NamespaceSignature | undefined;
+                for (const segment of dto.declaringNamespace.split('.')) {
+                    const proposed = parent === undefined
+                        ? new NamespaceSignature(segment, fileSig)
+                        : new NamespaceSignature(segment, fileSig, parent);
+                    const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
+                    parent = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
+                }
+                if (parent !== undefined) {
+                    const nsClassId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId, parent.getNamespaceSigID()));
+                    return ClassType.getOrCreate(registry.classSigCanonicalizer.get(nsClassId)!, genericIds);
+                }
+            }
             const classSig = registry.classSigCanonicalizer.get(classId)!;
-            return ClassType.getOrCreate(classSig);
+            return ClassType.getOrCreate(classSig, genericIds);
         }
         case 'ArrayType': {
             const element = dto.elementTypes?.[0];
@@ -196,8 +213,10 @@ function buildField(projectName: string, classSigId: number, field: NativeField)
     return arkField;
 }
 
-function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass): ArkClass {
-    const classSig = new ClassSignature(cls.name, arkFile.getFileSignature());
+function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass, namespaceSignature?: NamespaceSignature): ArkClass {
+    const classSig = namespaceSignature === undefined
+        ? new ClassSignature(cls.name, arkFile.getFileSignature())
+        : new ClassSignature(cls.name, arkFile.getFileSignature(), namespaceSignature);
     const arkClass = new ArkClass(arkFile.getFileSigID(), undefined, classSig);
     arkClass.setCategory(classCategoryOf(callNative(() => cls.getCategory())));
     arkClass.setModifiers(callNative(() => cls.getModifiers()));
@@ -360,7 +379,8 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     arkFile.setFilePath(filePath);
     arkFile.setProjectDir(file.projectDir);
     arkFile.setProjectFile(file.isProjectFile());
-    const fileProject = filePath.includes(builtInPath) ? SdkUtils.BUILT_IN_NAME : projectName;
+    const nativeProject = callNative(() => file.getProjectName());
+    const fileProject = nativeProject !== '' ? nativeProject : filePath.includes(builtInPath) ? SdkUtils.BUILT_IN_NAME : projectName;
     arkFile.setFileSignature(new FileSignature(fileProject, file.name));
     const pendingExportLocals: Array<{ info: ExportInfo; name: string }> = [];
     pendingExportLocalsByFile.set(arkFile, pendingExportLocals);
@@ -394,7 +414,36 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     for (const cls of callNative(() => file.getClassesDirectly())) {
         builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
     }
+    const buildSdkNamespace = (namespace: import('./binding').NativeNamespace, parent?: ArkNamespace): void => {
+        const proposed = parent === undefined
+            ? new NamespaceSignature(namespace.name, arkFile.getFileSignature())
+            : new NamespaceSignature(namespace.name, arkFile.getFileSignature(), parent.getSignature());
+        const registry = SignatureCanonicalizerRegistry.getInstance();
+        const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
+        const signature = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
+        const arkNamespace = new ArkNamespace(arkFile.getFileSigID(), parent?.getNamespaceSigID(), signature);
+        arkFile.addNamespace(arkNamespace);
+        for (const cls of callNative(() => namespace.getClasses())) {
+            const arkClass = buildClass(projectName, arkFile, cls, signature);
+            builtClasses.set(cls.id, arkClass);
+            arkNamespace.addArkClass(arkClass);
+        }
+        const namespaceDefault = callNative(() => namespace.getDefaultClass());
+        if (namespaceDefault !== null && !builtClasses.has(namespaceDefault.id)) {
+            const arkClass = buildClass(projectName, arkFile, namespaceDefault, signature);
+            builtClasses.set(namespaceDefault.id, arkClass);
+            arkNamespace.addArkClass(arkClass);
+            arkNamespace.setDefaultClass(arkClass);
+        }
+        for (const child of callNative(() => namespace.getNamespaces())) {
+            buildSdkNamespace(child, arkNamespace);
+        }
+    };
     for (const namespace of callNative(() => file.getNamespaces())) {
+        if (!callNative(() => arkFile.isProjectFile())) {
+            buildSdkNamespace(namespace);
+            continue;
+        }
         for (const cls of callNative(() => namespace.getClasses())) {
             builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
         }
