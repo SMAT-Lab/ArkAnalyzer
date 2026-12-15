@@ -294,3 +294,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `ClosureTest.closureNamespace.NumberValue`。现在去掉该分支，改为
 `find_class_signature_scoped` 查找类的**真实**签名（外层/同名作用域）。`pta`
 **104/100 → 92/88**，其余目录不变，固定 IR 基线通过。
+
+### 闭包内局部变量的类型 id 为 0（2026-12-16）
+
+`pta/closure` 中 `base`/`count` 等闭包内局部变量的 invoke 基值 `type_id` 查询为 `None`（类型 id 为 0），
+因此 `getValue()` 无法解析；尝试用「局部→new 类」初始化映射（含 Local 别名传播、Unknown/Function 基类型）
+仍无效——`initialized` 里也没有这些名字，说明它们的 new 赋值在嵌套函数 lowering 中被换成了别的临时名。
+需要从闭包 lowering 的赋值链定位真实来源（或在那之前补类型）。
