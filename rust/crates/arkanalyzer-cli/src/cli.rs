@@ -6,6 +6,7 @@ pub struct DumpOpts {
     pub format: String,
     pub output: String,
     pub infer: u32,
+    pub statistics: bool,
     pub ohos_sdk_home: Option<String>,
 }
 
@@ -80,6 +81,7 @@ pub fn parse() -> Result<Invocation, clap::Error> {
         .arg(value("format").default_value("text"))
         .arg(value("output").default_value("out/rust"))
         .arg(value("infer").value_parser(value_parser!(u32)).default_value("1"))
+        .arg(Arg::new("statistics").long("statistics").num_args(0))
         .arg(Arg::new("log").long("log").num_args(0..=1))
         .group(ArgGroup::new("input").args(["project", "config"]))
         .subcommand(cg_command())
@@ -120,6 +122,7 @@ pub fn parse() -> Result<Invocation, clap::Error> {
         format: matches.get_one::<String>("format").cloned().unwrap_or_else(|| "text".to_string()),
         output: matches.get_one::<String>("output").cloned().unwrap_or_else(|| "out/rust".to_string()),
         infer: *matches.get_one::<u32>("infer").unwrap_or(&1),
+        statistics: matches.get_flag("statistics"),
         ohos_sdk_home: matches.get_one::<String>("ohos-sdk-home").cloned(),
     }))
 }

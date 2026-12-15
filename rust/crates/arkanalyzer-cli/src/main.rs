@@ -37,7 +37,7 @@ fn run(opts: cli::DumpOpts) -> ExitCode {
         DumpFormat::Json => "json",
         DumpFormat::Dot => "dot",
     };
-    let (config, input) = match &opts.config {
+    let (mut config, input) = match &opts.config {
         Some(config_path) => {
             if !Path::new(config_path).exists() {
                 eprintln!("config not found: {config_path}");
@@ -56,10 +56,16 @@ fn run(opts: cli::DumpOpts) -> ExitCode {
             (build_scene_config_from_project(&project, opts.ohos_sdk_home.as_deref(), None), project)
         }
     };
+    if opts.statistics {
+        config.options.enable_statistics = true;
+    }
     let mut scene = Scene::new();
     scene.build_scene_from_project_dir(&config);
     if opts.infer > 0 {
         scene.infer_types(opts.infer);
+    }
+    if let Some(report) = scene.statistics_report() {
+        eprintln!("{report}");
     }
     if std::fs::create_dir_all(&opts.output).is_err() {
         eprintln!("cannot create output directory: {}", opts.output);

@@ -59,7 +59,7 @@
 | 测试与构建 | `cargo test --workspace --locked`：825 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过；强制 native 门禁 `cargo xtask native-on`：0 failed / 1684 passed（146 个文件） |
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
 | 类型推导 | `tests/resources` 44 个资源目录中 30 个 text IR 逐字节一致（`cargo xtask parity`），14 个有 diff：Sdk、arkIRTransformer、callgraph、cfg、classTransformer、exports、inferType、model、pta、reachingDef、save、type、typeInference、viewtree；逐目录数字见 [ir-parity-baseline.md](ir-parity-baseline.md) |
-| 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
+| 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有；阶段统计报告可从 `Scene::statistics_report`、napi 与 CLI `--statistics` 获取 |
 | napi 适配器 | 193 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
 | 分析子系统 | callgraph + CHA/RTA 完成；PTA 11 个 fixture 中 9 个对拍通过；ViewTree 36 个 golden 用例通过；VFG / dataflow 首片；SSA 定义侧 + phi；statistics 模块未接入 Scene |
