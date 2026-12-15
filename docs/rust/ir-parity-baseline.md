@@ -87,3 +87,8 @@
 - TS 的 `instanceinvoke %0.<BusCreator.create()>` 在 Rust 里是 `BusCreator.constructor()`（同名成员选择差异）。
 
 这类目录不适合按“越解析越正确”的方向追平；后续对齐应先确认 TS 基线自身的语义（transformer 后的模型）再决定是否降级。
+
+再补充：`dynamicImport` 的 METHOD_DECLARATION（kind 174）上 `field("type")` 的实际值是
+`FieldValue::Node(None)` —— 字段存在但为空。parser 的 `parse_method_declaration` 只在有返回类型时
+`set_node("type", Some(ty))`，因此这个 `Node(None)` 来自另一条写入路径（需要下一步二分定位），
+`build_return_type` 于是拿到 `None` → Unknown → 后续签名合并补成无实参的 `Promise`。
