@@ -1276,9 +1276,7 @@ fn resolve_unclear_locals(scene: &mut Scene) {
         .iter()
         .enumerate()
         .filter_map(|(index, value)| match value {
-            crate::base::ir::ValueData::Local(local) if matches!(scene.registry.type_canonicalizer.get(local.type_id), Some(crate::base::r#type::TypeData::UnclearReference { .. })) => {
-                Some((index as u32, local.type_id))
-            }
+            crate::base::ir::ValueData::Local(local) => Some((index as u32, local.type_id)),
             _ => None,
         })
         .collect();

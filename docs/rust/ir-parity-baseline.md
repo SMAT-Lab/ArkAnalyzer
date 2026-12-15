@@ -18,13 +18,13 @@
 |---|---|---|
 | `Sdk` | 327 / 338 | SDK 类型与成员解析 |
 | `viewtree` | 175 / 133 | ViewTree 生成 |
-| `callgraph` | 158 / 128 | 调用图边与成员解析 |
+| `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 110 / 106 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 25 / 22 | source/IR 输出 |
+| `save` | 24 / 21 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -163,3 +163,10 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
   `base_type_id` 作为元素实参传入，`save` **28/25 → 25/22**；
 - 回调参数在收敛循环中晚于字段解析，补一次 `fields-after-callback` 字段重解，`pta`
   **111/107 → 110/106**。
+
+## 复合类型内的 unclear 收敛（2026-12-16）
+
+`infer:unclear-locals` 之前只处理**顶层**是 `UnclearReference` 的局部变量，像
+`lineTime: RegExpMatchArray | null` 这类联合类型里的 unclear 成员不会被解析。现在对所有局部变量调用
+`resolve_unclear_type_at`（内部递归 Union/Intersection/Array/Alias），成员按 sdk 全局类收敛。
+`save` **25/22 → 24/21**；`callgraph` 也随上一轮数组回调修复降到 156/126。
