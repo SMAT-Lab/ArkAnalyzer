@@ -21,7 +21,7 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 69 / 67 | 类型推导 |
+| `inferType` | 67 / 65 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 19 / 17 | source/IR 输出 |
@@ -360,3 +360,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `model` 略好（44/90 → 41/84）但 `save` 19/17 → 24/17、`inferType` 69/67 → 70/65、`callgraph`
 156/126 → 158/126，因为多出了 TS 没有的字段声明。已回退。
 需要的是**不打印字段、但可解析**的旁路模型（或在访问处直接按命名空间变量表解析）。
+
+## 命名空间变量侧表（2026-12-16）
+
+项目文件的命名空间变量不生成类字段（TS 不打印），改为登记 `registry.namespace_var_types:
+(namespace, name) → type` 侧表，并在推断阶段把 `NS.member` 的 InstanceFieldRef 改写为
+`StaticFieldRef`（字段签名按命名空间默认类 + 侧表类型生成，temp 时保留 temp id）。
+`model` **44/90 → 38/84**，`inferType` **69/67 → 67/65**，`save`/`type`/`exports`/`callgraph` 不变。

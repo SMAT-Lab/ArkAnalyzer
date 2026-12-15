@@ -349,9 +349,6 @@ fn build_ns_default_method_body(reg: &mut Registry, ir_arena: &mut IrArena, cfgs
 }
 
 fn build_namespace_variable_fields(reg: &mut Registry, ast: &Arena, statement: NodeId, text: &[u16], ns: &mut ArkNamespace) {
-    if reg.building_project_file {
-        return;
-    }
     let Some(mut default_cls) = ns.get_default_class(reg) else {
         return;
     };
@@ -370,17 +367,30 @@ fn build_namespace_variable_fields(reg: &mut Registry, ast: &Arena, statement: N
         if name.is_empty() {
             continue;
         }
+        let ctx = TypeBuildContext::class(&[]).with_declaring(ns.declaring_file_id, Some(ns.namespace_sig_id));
         let type_id = match ast.get(declaration).node_field("type") {
-            Some(type_node) => {
-                let ctx = TypeBuildContext::class(&[]).with_declaring(ns.declaring_file_id, Some(ns.namespace_sig_id));
-                ts_node2_type(reg, ast, type_node, text, &ctx, None)
-            }
-            None => reg.unknown_type_id(),
+            Some(type_node) => ts_node2_type(reg, ast, type_node, text, &ctx, None),
+            None => match ast.get(declaration).node_field("initializer") {
+                Some(initializer) => match ast.get(initializer).kind {
+                    8 => reg.number_type_id(),
+                    10 => reg.string_type_id(),
+                    9 | 14 => reg.boolean_type_id(),
+                    _ => ts_node2_type(reg, ast, initializer, text, &ctx, None),
+                },
+                None => reg.unknown_type_id(),
+            },
         };
         let field_sig = FieldSignature::new_class(&name, class_sig_id, type_id, true, None);
-        let mut field = ArkField::new(class_sig_id);
-        field.set_signature(reg, &field_sig);
-        default_cls.add_field(&field);
+        let (field_sig_id, _) = reg.route_field_signature(&field_sig);
+        if reg.building_project_file {
+            let namespace_name = ns.get_name(reg);
+            reg.namespace_var_types.entry((namespace_name, name)).or_insert(type_id);
+            let _ = field_sig_id;
+        } else {
+            let mut field = ArkField::new(class_sig_id);
+            field.set_signature(reg, &field_sig);
+            default_cls.add_field(&field);
+        }
     }
     reg.register_class(class_sig_id, default_cls);
 }
