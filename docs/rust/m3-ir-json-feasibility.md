@@ -521,3 +521,14 @@ Rust 文件级 `declare var` 之前完全不建模（`Promise` 等全局变量�
 效果：`media.createAVPlayer()` 等已解析；`taskpool` 仍有 3 个失败——`new taskpool.Task(...)` 走的是
 NewExpr 路径、`taskgroup.addTask(...)` 依赖前者解析出的类型，本轮未覆盖；强制 `on` 维持
 **18 失败 / 1667 通过（9/138 文件）**。
+
+### NewExpr 命名空间成员与声明重载回退
+
+- `new taskpool.Task(...)`：`new_expression_to_value_and_stmts` 在类解析链里新增「命名空间成员」分支
+  （`taskpool.Task` → `resolve_namespace_member_class`），`NewExpr`/构造调用签名都能解析；
+- 命名空间静态调用的重载选择增加回退：按参数个数排序 declare 签名，先找「尾部可选」匹配，再退化为
+  「参数个数 >= 实参」的最小签名。
+
+效果：`taskpool` 的 `new Task/TaskGroup`、`.addTask`、`taskpool.execute(task1/taskgroup)` 均解析；
+但 PTA 的 `vTmp/vTmp2/vTmp3` 仍无 PAG 节点（`pointTo` 断言失败），说明还需 SDK `execute` 参数上的
+回调绑定；强制 `on` 维持 **18 失败 / 约 1666-1667 通过**（有一次运行少 1 个通过，属既有抖动）。

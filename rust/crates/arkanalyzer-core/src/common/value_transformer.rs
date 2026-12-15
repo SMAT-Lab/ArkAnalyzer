@@ -1897,13 +1897,20 @@ impl ValueTransformer {
                 }
                 let mut chosen_signature = method.as_ref().and_then(|candidate| candidate.get_signature(reg).cloned());
                 if chosen_signature.as_ref().map(|signature| signature.method_sub_signature.parameters.len() != arg_count).unwrap_or(false) {
-                    chosen_signature = method.as_ref().and_then(|candidate| {
-                        candidate.get_declare_sig_ids().and_then(|ids| {
-                            ids.iter()
-                                .filter_map(|id| reg.method_sig_canonicalizer.get(*id as usize))
-                                .find(|signature| signature.method_sub_signature.parameters.len() == arg_count)
+                    let mut declare_signatures: Vec<MethodSignature> = method
+                        .as_ref()
+                        .and_then(|candidate| candidate.get_declare_sig_ids())
+                        .map(|ids| ids.iter().filter_map(|id| reg.method_sig_canonicalizer.get(*id as usize)).collect())
+                        .unwrap_or_default();
+                    declare_signatures.sort_by_key(|signature| signature.method_sub_signature.parameters.len());
+                    chosen_signature = declare_signatures
+                        .iter()
+                        .find(|signature| {
+                            let parameters = &signature.method_sub_signature.parameters;
+                            parameters.len() >= arg_count && parameters[arg_count..].iter().all(|parameter| parameter.optional)
                         })
-                    });
+                        .cloned()
+                        .or_else(|| declare_signatures.iter().find(|signature| signature.method_sub_signature.parameters.len() >= arg_count).cloned());
                 }
                 if let Some(mut signature) = chosen_signature {
                     signature.declaring_class_sig_id = default_class.get_class_sig_id();
@@ -2614,6 +2621,10 @@ impl ValueTransformer {
             },
             _ => None,
         });
+        let namespace_member_sig = class_name.split_once('.').and_then(|(alias, member)| {
+            self.resolve_namespace_member_class(reg, alias, member)
+                .and_then(|class| reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize))
+        });
         let class_sig = if is_object {
             crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_OBJECT)
         } else if let Some(signature) = sdk_class_sig {
@@ -2621,6 +2632,8 @@ impl ValueTransformer {
         } else if let Some(signature) = local_class_sig {
             signature
         } else if let Some(signature) = nested_class_sig {
+            signature
+        } else if let Some(signature) = namespace_member_sig {
             signature
         } else if let Some(imported) = self.resolve_imported_class(reg, &class_name) {
             reg.class_sig_canonicalizer
