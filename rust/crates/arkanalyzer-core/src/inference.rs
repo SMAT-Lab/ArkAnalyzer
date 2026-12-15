@@ -1887,6 +1887,53 @@ fn resolve_function_reference_locals(scene: &mut Scene) {
     }
 }
 
+fn select_overload_signature(scene: &Scene, class: &crate::model::ark_class::ArkClass, name: &str, args: &[u32]) -> Option<crate::model::ark_signature::MethodSignature> {
+    let mut candidates: Vec<crate::model::ark_signature::MethodSignature> = Vec::new();
+    for method in class.get_methods(&scene.registry, false) {
+        let Some(signature) = method.get_signature(&scene.registry) else {
+            continue;
+        };
+        if signature.method_sub_signature.method_name != name {
+            continue;
+        }
+        if let Some(declares) = method.get_declare_sig_ids() {
+            for declare_id in declares {
+                if let Some(declare) = scene.registry.method_sig_canonicalizer.get(*declare_id as usize) {
+                    if declare.method_sub_signature.parameters.len() == args.len() {
+                        candidates.push(declare.clone());
+                    }
+                }
+            }
+        }
+        candidates.push(signature.clone());
+    }
+    let mut fallback = None;
+    for signature in candidates {
+        let parameters = &signature.method_sub_signature.parameters;
+        if parameters.len() != args.len() {
+            continue;
+        }
+        if fallback.is_none() {
+            fallback = Some(signature.clone());
+        }
+        let mut matched = true;
+        for (parameter, &arg) in parameters.iter().zip(args) {
+            let arg_type = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+            if is_unknown_type(scene, arg_type) || is_unclear(arg_type) {
+                continue;
+            }
+            if parameter.type_id != arg_type {
+                matched = false;
+                break;
+            }
+        }
+        if matched {
+            return Some(signature);
+        }
+    }
+    fallback
+}
+
 fn resolve_instance_invokes(scene: &mut Scene) {
     let mut candidates = Vec::new();
     for (index, value) in scene.ir_arena.values.iter().enumerate() {
@@ -1932,10 +1979,10 @@ fn resolve_instance_invokes(scene: &mut Scene) {
             if unclear_name.is_none() && is_unclear(base_type) && !structural_type && !matches!(scene.registry.type_canonicalizer.get(base_type), Some(TypeData::Unknown) | None) {
                 continue;
             }
-            candidates.push((index, base_type, name, unclear_name));
+            candidates.push((index, base_type, name, unclear_name, invoke.args.clone()));
         }
     }
-    for (index, base_type, name, unclear_name) in candidates {
+    for (index, base_type, name, unclear_name, args) in candidates {
         let signature = if let Some(class_name) = unclear_name {
             let mut found = None;
             for candidate in [class_name.clone(), format!("{class_name}Constructor")] {
@@ -1949,11 +1996,11 @@ fn resolve_instance_invokes(scene: &mut Scene) {
             match resolve_class(scene, base_type) {
                 Some((class, _)) => {
                     let class_name = class.get_name(&scene.registry);
-                    match class.get_method_with_name(&scene.registry, &name) {
-                        Some(method) => method.get_signature(&scene.registry).cloned().map(|mut signature| {
+                    match select_overload_signature(scene, &class, &name, &args) {
+                        Some(mut signature) => {
                             signature.declaring_class_sig_id = class.get_class_sig_id();
-                            signature
-                        }),
+                            Some(signature)
+                        }
                         None => find_member_across_named_classes(&scene.registry, &class_name, &name),
                     }
                 }

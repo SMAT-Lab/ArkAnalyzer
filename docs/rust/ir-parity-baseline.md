@@ -411,3 +411,9 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 - 命名空间对象访问（`OuterNS.InnerNS`）按父命名空间默认类生成静态字段。
 
 `model` **20/76 → 12/68**，`inferType` **67/65 → 66/64**，其他目录不变。
+
+## 重载声明签名选择（2026-12-16）
+
+`TestClass.testMethod(123)` 之前用实现签名 `testMethod(number|string)`；现在解析实例调用时会收集方法自身的
+**declare 签名**与实现签名，按实参个数和类型（含形参类型与实参类型一致）挑选，命中重载声明
+（`testMethod(number)` / `testMethod(string)`）。`model` **12/68 → 10/66**。
