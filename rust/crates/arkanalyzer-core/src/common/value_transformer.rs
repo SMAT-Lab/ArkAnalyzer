@@ -3909,3 +3909,17 @@ fn binop_type_id(reg: &mut Registry, arena: &IrArena, op1: ValueId, op2: ValueId
         _ => unknown_id,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::registry::Registry;
+
+    #[test]
+    fn non_function_declared_type_is_kept() {
+        let mut reg = Registry::default();
+        let declared = reg.number_type_id();
+        let initializer = reg.string_type_id();
+        assert_eq!(unify_declared_type_with_initializer(&mut reg, declared, initializer), declared);
+    }
+}
