@@ -281,3 +281,15 @@ RTA 的 `Promise.then`/`PromiseConstructor.resolve` 在 IR 里已解析，但调
 
 尝试过的项目命名空间镜像（把 SDK 命名空间方案推广到项目文件）会触发 `CanonicalizerValidator` 7 项、
 `rta` 3 项、`MergeIdempotency` 1 项回归，已回退。
+
+## Function 类型携带方法签名（2026-12-15）
+
+napi `TypeDto` 之前对 `Function` 只给名字，镜像只能退化成 Unknown，导致函数类型字段/参数身份不一致。
+现在 TypeDto 增加 `functionSignature`（JsonPrinter 的 MethodSignatureDto JSON），镜像用
+`deserializeMethodSignature` 构造真实 `FunctionType`。
+
+- `rta` SDK 派发门禁保持通过（Scene 的 SDK 按名兜底仍生效）；
+- `rta` 字段回调仍失败：镜像字段 `Holder.cb` 的类型是声明式的匿名函数类型 `Holder.%AM0()`，而初始化
+  语句里的 `onReady` 只有推断后才成为 `%dflt.onReady()`；尝试在推断后替换字段签名不生效
+  （FieldSignature 的规范化/注册未刷新），已回退，留待后续；
+- 强制 `on` 维持 **13 失败 / 1671 通过（7/139 文件）**。

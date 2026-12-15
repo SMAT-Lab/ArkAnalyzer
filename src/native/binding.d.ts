@@ -33,6 +33,7 @@ export interface TypeDto {
     elementTypes?: TypeDto[] | null;
     typeParameters?: TypeDto[] | null;
     declaringNamespace?: string;
+    functionSignature?: string | null;
     readonly?: boolean | null;
 }
 

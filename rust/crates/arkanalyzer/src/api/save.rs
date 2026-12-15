@@ -52,3 +52,8 @@ pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<arkanalyzer_c
 pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<String> {
     arkanalyzer_core::save::json::field_initializer_json(scene, field_sig_id)
 }
+
+/// Serialises a method signature in the JsonPrinter DTO shape.
+pub fn method_signature_json(scene: &Scene, id: i32, temp_id: Option<u32>) -> String {
+    arkanalyzer_core::save::json::method_signature_json(scene, id, temp_id)
+}

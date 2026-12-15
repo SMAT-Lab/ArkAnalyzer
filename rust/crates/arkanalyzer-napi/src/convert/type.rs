@@ -15,6 +15,7 @@ pub struct TypeDto {
     pub element_types: Option<Vec<TypeDto>>,
     pub type_parameters: Option<Vec<TypeDto>>,
     pub declaring_namespace: Option<String>,
+    pub function_signature: Option<String>,
     pub readonly: Option<bool>,
 }
 
@@ -74,6 +75,7 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
             element_types: None,
             type_parameters: None,
             declaring_namespace: None,
+            function_signature: None,
             readonly: None,
         };
     };
@@ -114,6 +116,10 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
         declaring_file,
         element_types,
         declaring_namespace: class_namespace(scene, class_sig_id),
+        function_signature: match &data {
+            TypeData::Function { method_sig_id, temp_sig_id, .. } => Some(arkanalyzer::method_signature_json(scene, *method_sig_id, *temp_sig_id)),
+            _ => None,
+        },
         type_parameters: match &data {
             TypeData::Class { real_generic_type_ids: Some(ids), .. } => Some(ids.iter().map(|id| type_dto(scene, *id)).collect()),
             _ => None,

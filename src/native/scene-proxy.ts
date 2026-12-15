@@ -30,6 +30,7 @@ import {
     BigIntType,
     BooleanType,
     ClassType,
+    FunctionType,
     GenericType,
     IntersectionType,
     NeverType,
@@ -129,6 +130,14 @@ function typeIdFromDto(projectName: string, dto: TypeDto): number {
             const classSig = registry.classSigCanonicalizer.get(classId)!;
             return ClassType.getOrCreate(classSig, genericIds);
         }
+        case 'FunctionType': {
+            if (dto.functionSignature === undefined || dto.functionSignature === null) {
+                return UnknownType.getInstanceID();
+            }
+            const signature = deserializeMethodSignature(JSON.parse(dto.functionSignature) as never);
+            const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
+            return FunctionType.getOrCreate(signature, genericIds);
+        }
         case 'ArrayType': {
             const element = dto.elementTypes?.[0];
             const baseId = element === undefined ? UnknownType.getInstanceID() : typeIdFromDto(projectName, element);
@@ -206,7 +215,8 @@ function buildField(projectName: string, classSigId: number, field: NativeField)
     const arkField = new ArkField(classSigId, fieldSig);
     const initializerJson = callNative(() => field.getInitializerJson());
     if (initializerJson !== null) {
-        arkField.setInitializer(deserializeStmtList(initializerJson).stmts);
+        const stmts = deserializeStmtList(initializerJson).stmts;
+        arkField.setInitializer(stmts);
     }
     arkField.setCategory(callNative(() => field.getCategory()) as never);
     arkField.setModifiers(callNative(() => field.getModifiers()));

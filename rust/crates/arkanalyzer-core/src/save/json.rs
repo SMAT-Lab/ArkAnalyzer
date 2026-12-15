@@ -544,6 +544,11 @@ fn invoke_signature(reg: &Registry, invoke: &crate::base::ir::InvokeExprData) ->
     method_signature(reg, invoke.method_sig_id, invoke.temp_method_sig_id)
 }
 
+pub fn method_signature_json(scene: &Scene, id: i32, temp_id: Option<u32>) -> String {
+    let signature = method_signature(&scene.registry, id, temp_id);
+    method_signature_value(&scene.registry, &scene.ir_arena, &signature).to_string()
+}
+
 fn method_signature(reg: &Registry, id: i32, temp_id: Option<u32>) -> MethodSignature {
     if id >= 0 {
         if let Some(sig) = reg.method_sig_canonicalizer.get(id as usize) {
