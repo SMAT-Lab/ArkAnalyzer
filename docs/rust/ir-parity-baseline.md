@@ -503,3 +503,10 @@ TS 的 IR 类型里是 unknown，而 Rust 的枚举静态字段类型是 number�
 
 枚举类的字段类型改为 `unknown`（TS 的枚举成员值在 IR 里就是 unknown）。`save` **19/17 → 18/16**
 （`newarray (unknown)` 对齐），`inferType` 66/64 → 67/65（一个派生差异），其余目录不变。
+
+### `lrc.sort((a, b) => ...)` 回调参数（2026-12-16）
+
+`a.lineStartTime` 未解析是因为箭头回调参数 `a`/`b` 类型没有从 `Array<LrcEntry>.sort` 的泛型实参代入。
+`sort` 调用能取到 real generics（`[LrcEntry]`，函数参数类型为 Function 97），但回调方法签名里的参数类型
+既不是 unclear 也不是 Unknown，现有的「unclear → 代入」条件不会覆盖，放宽条件仍未生效（说明写入的不是
+回调实际使用的那个签名实例）。需要沿函数类型 → 回调方法 → 参数签名的实际 id 追踪。
