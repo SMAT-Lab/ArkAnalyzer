@@ -243,3 +243,16 @@ ClassType DTO 带上完整文件/项目信息再谈 `then` 的 SDK 排名。
 效果：`Promise` 的 `.then/.catch` 解析到 `@es2015/api/@internal/Promise.d.ts: Promise`，闭包参数
 `%AM1$test2` 类型变为 `media.AVPlayer`，`Promise.test` **通过**；强制 `on` **16 → 15 失败
 （1669 通过，8/138 文件）**。
+
+## 内建全局类名解析与 taskpool 进一步定位（2026-12-15）
+
+`Function`/`Object` 这类全局类名在 SDK 类型引用里此前落到 `UnclearReference`（`%unk/%unk: Object[]`）。
+现在 `build_type_from_type_reference` 依次尝试：`BUILTIN_OBJECT` → `sdk_global` 排名类 → 同文件默认类，
+`Object[]`/`Function` 均解析到 `@built-in/lib.es5.d.ts`。
+
+效果：`pta` parity **113/109 → 111/107**，`save` 29/26；强制 `on` 维持 **15 失败**。
+
+`taskpool case1` 的根因也进一步收窄：`execute` 的签名现在完整
+（`Function, @built-in/lib.es5.d.ts: Object[]`），但 `CallGraph.getArkMethodByFuncID(10)` 仍拿不到方法
+（`scene.getMethod(sig)` 未命中），TaskPoolPlugin 在入口就返回。需要对齐「调用点签名」与「镜像方法模型」
+的签名身份（declare/实现槽位、静态标记、返回类型）。

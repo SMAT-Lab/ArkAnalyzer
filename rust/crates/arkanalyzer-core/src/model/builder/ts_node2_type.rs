@@ -222,6 +222,12 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
     } else {
         let name = tn.str_field("escapedText").unwrap_or("").to_string();
         if name == BUILTIN_OBJECT {
+            if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, BUILTIN_OBJECT) {
+                if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    let signature = class.get_signature(reg).clone();
+                    return reg.class_type_id(&signature, real_generic_type_ids);
+                }
+            }
             return reg.builtin_class_type_id(BUILTIN_OBJECT);
         }
         if let Some(gid) = lookup_generic_type_by_name(reg, ctx, &name) {
@@ -262,6 +268,12 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
         }
         if let Some(type_id) = resolve_namespace_class_type(reg, ctx, &name, real_generic_type_ids.clone()) {
             return type_id;
+        }
+        if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, &name) {
+            if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                let signature = class.get_signature(reg).clone();
+                return reg.class_type_id(&signature, real_generic_type_ids);
+            }
         }
         let default_class_context = ctx.declaring_class_sig_id >= 0
             && reg
