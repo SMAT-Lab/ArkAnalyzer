@@ -144,6 +144,9 @@ pub fn build_ark_namespace(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mu
     let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ns.declaring_file_id, Some(ns.namespace_sig_id));
     let ns_this_type_id = reg.class_type_id(&dflt_sig, None);
     if let Some(body) = ast.get(node).node_field("body") {
+        if ast.get(body).kind == 270 {
+            build_and_collect_namespace(reg, ir_arena, cfgs, ast, body, text, line_starts, NsParent::Namespace(ns), _this_type_id);
+        }
         if ast.get(body).kind == 271 {
             let members_started = std::time::Instant::now();
             build_namespace_members(reg, ir_arena, cfgs, ast, body, text, line_starts, ns, ns_this_type_id);
@@ -152,6 +155,15 @@ pub fn build_ark_namespace(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: &mu
             build_ns_default_method_body(reg, ir_arena, cfgs, ast, body, text, ns, ns_this_type_id);
             crate::common::build_counters::add("build.ns_body", body_started.elapsed().as_nanos() as u64);
         }
+    }
+    let needs_body = ns
+        .get_default_class(reg)
+        .and_then(|class| class.default_method_sig_id)
+        .and_then(|id| reg.method_sig_canonicalizer.get_model(id as usize))
+        .map(|method| method.get_body().is_none())
+        .unwrap_or(false);
+    if needs_body {
+        build_ns_default_method_body(reg, ir_arena, cfgs, ast, node, text, ns, ns_this_type_id);
     }
 }
 
@@ -198,7 +210,7 @@ fn gen_ns_default_class(reg: &mut Registry, ns: &mut ArkNamespace) {
     let mut cls = ArkClass::new(ns.declaring_file_id, Some(ns.namespace_sig_id));
     cls.set_signature(reg, &ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ns.declaring_file_id, Some(ns.namespace_sig_id)));
     cls.set_category(class_category::CLASS);
-    let sub = MethodSubSignature::new(DEFAULT_ARK_METHOD_NAME, Vec::new(), reg.unknown_type_id(), true);
+    let sub = MethodSubSignature::new(DEFAULT_ARK_METHOD_NAME, Vec::new(), reg.void_type_id(), true);
     let sig = MethodSignature::new(cls.get_class_sig_id(), sub, None);
     let mut default_method = ArkMethod::new(cls.get_class_sig_id());
     default_method.set_implementation_signature(reg, sig);

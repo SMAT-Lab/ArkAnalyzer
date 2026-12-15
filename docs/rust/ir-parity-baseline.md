@@ -16,8 +16,8 @@
 
 | 目录 | add / del | 主要方向 |
 |---|---|---|
-| `Sdk` | 327 / 338 | SDK 类型与成员解析 |
-| `viewtree` | 175 / 133 | ViewTree 生成 |
+| `Sdk` | 253 / 264 | SDK 类型与成员解析 |
+| `viewtree` | 165 / 123 | ViewTree 生成 |
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
@@ -425,3 +425,12 @@ TS 的 AST 把 `namespace Foo.Bar` 表示为外层 `Foo` 的 body 里再嵌一�
 尝试把命名空间名取完整文本（无效）以及从命名空间默认方法体过滤声明类语句（`exports`/`inferType` 回归），
 均未解决 `Bar` 缺失。下一步：在 `build_namespace_members` 里确认内层 ModuleDeclaration 的 kind/name
 识别，或直接按 AST name 链构造嵌套命名空间。
+
+## 点式命名空间解析（2026-12-16）
+
+- parser 在 `parse_module_declaration` 中支持 `A.B.C` 限定名：按段收集后构造成**嵌套 ModuleDeclaration**；
+- `build_ark_namespace` 遇到外层命名空间 body 仍是 ModuleDeclaration 时递归构建内层命名空间；
+- 命名空间默认方法签名改为 `void`，并为没有 block 的命名空间补一个空白默认方法体（`this = ...; return`），
+  使用命名空间默认类类型。
+
+`model` **10/66 → 9/4**，`Sdk` **327/338 → 253/264**，`viewtree` **175/133 → 165/123**；其余目录不变。

@@ -3486,13 +3486,23 @@ impl Parser {
     fn parse_module_declaration(&mut self, pos: u32, modifiers: Vec<NodeId>) -> NodeId {
         let flags = if self.token() == 144 { 16u32 } else { 0 };
         self.next_token();
-        let name = self.parse_identifier();
-        let body = self.parse_module_block();
+        let mut segments = vec![self.parse_identifier()];
+        while self.token() == 24 {
+            self.next_token();
+            segments.push(self.parse_identifier());
+        }
+        let mut body = self.parse_module_block();
+        for segment in segments.iter().skip(1).rev() {
+            let inner = self.arena.alloc(K::MODULE_DECLARATION.0, pos, pos);
+            self.set_node(inner, "name", Some(*segment));
+            self.set_node(inner, "body", Some(body));
+            body = self.finish(inner, pos);
+        }
         let id = self.arena.alloc(K::MODULE_DECLARATION.0, pos, pos);
         if !modifiers.is_empty() {
             self.set_nodes(id, "modifiers", modifiers);
         }
-        self.set_node(id, "name", Some(name));
+        self.set_node(id, "name", Some(segments[0]));
         self.set_node(id, "body", Some(body));
         let n = self.arena.get_mut(id);
         n.flags |= flags;
