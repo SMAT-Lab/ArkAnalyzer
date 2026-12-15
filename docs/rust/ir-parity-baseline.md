@@ -374,3 +374,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `Case7.staticRef` 仍无类型。原因是这类赋值左侧的字段签名 **没有 declaring_class_sig_id**（temp 类），
 按 `(class,name)` 无法匹配。需要先从 temp 类签名解析出真实类，再回填字段类型。
 （收敛循环内重复 `propagate_assigned_types` 与 `StaticFieldRef.instantiated_type_id` 均无增量，已回退。）
+
+### 字段声明读取 temp 签名（2026-12-16）
+
+把 temp 字段签名解析到真实类、并按 `(class,name)` 回填类型后，`Case7.staticRef`/`private number`
+依旧打印无类型（而访问处已正确解析）。推测**字段声明**读取的是 ArkField 中保存的 temp 字段签名，
+而不是 canonical `field_sig_canonicalizer` 模型，因此更新 canonical 模型不反映到声明行。需要核对
+`ArkField::get_type_id` 的读取路径或同步更新 temp 模型。本轮组合改动无增量，已回退。
