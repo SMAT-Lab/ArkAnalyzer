@@ -112,7 +112,7 @@ pub fn dump_file_to_ir(scene: &mut Scene, ark_file: &ArkFile) -> String {
             continue;
         }
         let line = info.get_origin_full_position().get_first_line();
-        let dumped = dump_export(&info, "");
+        let dumped = dump_export(reg, &info, "");
         items.push((line, 0, dumped));
     }
     items.sort_by_key(|(line, seq, _)| (*line, *seq));
@@ -170,8 +170,31 @@ fn dump_import_group(infos: &[ImportInfo]) -> String {
     buf.output
 }
 
-fn dump_export(info: &ExportInfo, indent: &str) -> String {
+fn dump_export(reg: &Registry, info: &ExportInfo, indent: &str) -> String {
     let from = info.get_from();
+    let clause_name_for_filter = info.get_export_clause_name();
+    if info.ark_export.is_none()
+        && (0..reg.class_sig_canonicalizer.size()).any(|id| {
+            reg.class_sig_canonicalizer
+                .get_model(id)
+                .map(|class| {
+                    class.get_name(reg) == clause_name_for_filter && class.get_category() == crate::model::ark_class::class_category::INTERFACE && class.declaring_file_id == info.declaring_file_id
+                })
+                .unwrap_or(false)
+        })
+    {
+        return String::new();
+    }
+    if let Some(crate::model::ark_export::ExportRef::Class(class_id)) = &info.ark_export {
+        if reg
+            .class_sig_canonicalizer
+            .get_model(*class_id as usize)
+            .map(|class| class.get_category() == crate::model::ark_class::class_category::INTERFACE)
+            .unwrap_or(false)
+        {
+            return String::new();
+        }
+    }
     let clause_type = info.get_export_clause_type();
     if from.is_none() && (info.base.is_export() || clause_type == export_type::LOCAL || clause_type == export_type::TYPE) {
         return String::new();
@@ -214,7 +237,7 @@ fn dump_namespace(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id:
     }
     for info in ns.get_export_infos() {
         let line = info.get_origin_full_position().get_first_line();
-        items.push((line, dump_export(&info, &inner_indent)));
+        items.push((line, dump_export(reg, &info, &inner_indent)));
     }
     items.sort_by_key(|(line, _)| *line);
     for (_, dumped) in items {

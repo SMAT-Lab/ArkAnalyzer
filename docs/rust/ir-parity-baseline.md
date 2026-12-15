@@ -21,7 +21,7 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 110 / 106 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 82 / 78 | 类型推导 |
+| `inferType` | 76 / 74 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 22 / 19 | source/IR 输出 |
@@ -219,3 +219,10 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `AliasTypeDefineStmt` 引用），IR 仍然打印短名 `typeof aliasTypeWithLiteralType`。说明 alias 语句持有的
 `alias_type_id` 与 canonicalizer 中收集到的 alias id 不是同一引用（temp/重路由），需要按 stmt 实际 id
 定位后再替换。尝试已回退。
+
+## 接口导出子句过滤（2026-12-16）
+
+TS 对接口不打印 `export {Interface};`（声明层已输出 `export interface`）。现在：
+- `ExportInfo.ark_export` 指向 `INTERFACE` 类；
+- 或导出名能在同文件找到同名 `INTERFACE` 类（无 `ark_export` 时），
+  都跳过导出子句。`inferType` **78/74 → 76/74**（`TestInterface`/`Ineterface2` 类行消除）。
