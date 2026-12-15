@@ -10,24 +10,7 @@
 
 ### 1.1 最终形态
 
-```text
-TS 公共 API（src/index.ts 及原有类）
-        │
-        ▼
-src/native/（handle、DTO、错误映射）
-        │
-        ▼
-arkanalyzer-napi（cdylib）
-        │
-        ▼
-arkanalyzer（Rust 公共门面）
-        │
-        ▼
-arkanalyzer-core（Scene/Model/IR/CFG/Inference/Save）
-        │
-        ▼
-arkanalyzer-parser（ArkTS/TS parser）
-```
+一层依赖、两个门面与发布策略见 [architecture.md](architecture.md)。
 
 同时保留两条交付线：
 

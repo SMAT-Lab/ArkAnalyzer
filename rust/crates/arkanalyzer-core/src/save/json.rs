@@ -165,6 +165,7 @@ fn serialize_body(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id:
 }
 
 fn serialize_cfg(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: u32, cfg: &Cfg) -> Value {
+    let creation_order: Vec<u32> = cfg.get_blocks().iter().map(|&id| cfg.blocks[id as usize].id.max(0) as u32).collect();
     let mut blocks: Vec<&BasicBlock> = cfg.get_blocks().iter().map(|&id| &cfg.blocks[id as usize]).collect();
     blocks.sort_by_key(|block| block.id);
     let id_of = |index: u32| -> u32 { cfg.blocks.get(index as usize).map(|block| block.id.max(0) as u32).unwrap_or(index) };
@@ -182,7 +183,11 @@ fn serialize_cfg(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: 
         })
         .collect();
     let _ = cfgs;
-    json!({ "blocks": blocks })
+    if reg.emit_block_order {
+        json!({ "blocks": blocks, "blockOrder": creation_order })
+    } else {
+        json!({ "blocks": blocks })
+    }
 }
 
 fn serialize_stmt(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: u32, id: u32) -> Value {

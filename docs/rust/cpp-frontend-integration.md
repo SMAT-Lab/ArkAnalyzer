@@ -145,7 +145,7 @@ project files ──► CppFrontend ──► AstParser.runCppAst(manifest)
 - 做法：Rust 只接收 TS 侧构建好的 C++ 模型/图（序列化 DTO 或 IR text），在 callgraph 层合并。
 - 优点：不移植 1.7 万行；短期能做「混合工程调用图」。
 - 代价：双引擎、双份 canonicalizer/签名身份，跨语言节点对齐成本高；`Scene` 查询面（`getFiles()` 里同时含 CXX 与 ArkTS）无法等价。
-- 定位：可作为**产品裁剪版**，但不满足「Rust 单引擎、TS 走 napi」的既定目标（`docs/rust/directory-structure.md:32`）。
+- 定位：可作为产品裁剪版，但不满足「Rust 单引擎、TS 走 napi」的既定目标（[architecture.md](architecture.md)）。
 
 ### 对比
 

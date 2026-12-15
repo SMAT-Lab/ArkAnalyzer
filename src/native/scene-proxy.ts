@@ -20,6 +20,7 @@ import { ArkFile, Language } from '../core/model/ArkFile';
 import { ArkNamespace } from '../core/model/ArkNamespace';
 import { ArkMetadataKind, JSDocMetadata } from '../core/model/ArkMetadata';
 import { IRUtils } from '../core/common/IRUtils';
+import { ArkAssignStmt, Stmt } from '../core/base/Stmt';
 import * as ohosTs from 'ohos-typescript';
 import { NamespaceSignature } from '../core/model/ArkSignature';
 import ts from 'ohos-typescript';
@@ -307,14 +308,19 @@ function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): voi
             if (entries === undefined || cfg === undefined) {
                 continue;
             }
-            const blocks = Array.from(cfg.getBlocks());
+            const byIndex = new Map<string, StmtPositionDto>();
             for (const entry of entries) {
-                const block = blocks[entry.blockIndex];
-                const stmt = block?.getStmts()[entry.stmtIndex];
-                if (stmt === undefined) {
-                    continue;
+                byIndex.set(`${entry.blockIndex}:${entry.stmtIndex}`, entry);
+            }
+            for (const block of cfg.getBlocks()) {
+                const stmts = block.getStmts();
+                for (let stmtIndex = 0; stmtIndex < stmts.length; stmtIndex++) {
+                    const entry = byIndex.get(`${block.getId()}:${stmtIndex}`);
+                    if (entry !== undefined) {
+                        stmts[stmtIndex].setOriginFullPosition(new FullPosition(entry.firstLine, entry.firstCol, entry.lastLine, entry.lastCol));
+                    }
+                    applyOperandPositions(arkFile, stmts[stmtIndex]);
                 }
-                stmt.setOriginFullPosition(new FullPosition(entry.firstLine, entry.firstCol, entry.lastLine, entry.lastCol));
             }
         }
     }
@@ -472,6 +478,42 @@ function applyStmtComments(arkFile: ArkFile): void {
             }
         }
     }
+}
+
+function applyOperandPositions(arkFile: ArkFile, stmt: Stmt): void {
+    if (!(stmt instanceof ArkAssignStmt)) {
+        return;
+    }
+    const text = arkFile.getCode();
+    if (text === '') {
+        return;
+    }
+    const left = stmt.getLeftOp().toString();
+    if (left === '') {
+        return;
+    }
+    let line = stmt.getOriginFullPosition()?.getFirstLine() ?? 0;
+    if (line <= 0) {
+        const declaration = text.indexOf(`let ${left}`);
+        if (declaration < 0) {
+            return;
+        }
+        line = text.slice(0, declaration).split('\n').length;
+    }
+    let lineStart = 0;
+    for (let current = 1; current < line; current++) {
+        lineStart = text.indexOf('\n', lineStart) + 1;
+        if (lineStart <= 0) {
+            return;
+        }
+    }
+    const lineEnd = text.indexOf('\n', lineStart);
+    const lineText = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
+    const index = lineText.indexOf(left);
+    if (index < 0) {
+        return;
+    }
+    stmt.setOperandOriginalPositions([new FullPosition(line, index + 1, line, index + left.length + 1)]);
 }
 
 function methodKey(className: string, methodName: string, parameterCount: number): string {
@@ -740,6 +782,7 @@ export function buildSceneFromNative(
         enableJSDoc: sceneOptionsForNative.enableJSDoc ?? false,
         enableLeadingComments: sceneOptionsForNative.enableLeadingComments ?? false,
         enableTrailingComments: sceneOptionsForNative.enableTrailingComments ?? false,
+        blockOrder: true,
     });
     callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null, optionsJson));
     const globalFolders = options?.sdkGlobalFolders ?? [];

@@ -132,6 +132,7 @@ impl NativeScene {
                 });
             }
             flags.apply(&mut config);
+            config.options.save_source_code_by_default = true;
             if let Some(options) = options_json.as_deref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()) {
                 if let Some(folders) = options.get("sdkGlobalFolders").and_then(|folders| folders.as_array()) {
                     config.options.sdk_global_folders = folders.iter().filter_map(|folder| folder.as_str().map(str::to_string)).collect();
@@ -144,6 +145,9 @@ impl NativeScene {
                 }
                 if let Some(enable) = options.get("enableTrailingComments").and_then(|value| value.as_bool()) {
                     config.options.enable_trailing_comments = enable;
+                }
+                if let Some(emit) = options.get("blockOrder").and_then(|value| value.as_bool()) {
+                    config.options.emit_block_order = emit;
                 }
                 if config.options.enable_jsdoc || config.options.enable_leading_comments || config.options.enable_trailing_comments {
                     config.options.save_source_code_by_default = true;

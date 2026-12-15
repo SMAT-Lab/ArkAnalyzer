@@ -362,3 +362,17 @@ native `file.getNamespaces()` 会把嵌套命名空间也平铺返回，之前�
   前导 trivia 起点、按分号位置计算 trailing）补齐语句注释。
 
 效果：`ArkMetadata` **5/5 通过**；强制 `on` **10 → 5 失败（1679 通过，4/142 文件）**。
+
+## 语句位置与 CFG 块顺序通道（2026-12-15）
+
+- `SceneOptions.emit_block_order` + `Registry.emit_block_order`：native 的 file JSON 仍按 block id 排序
+  （与 JsonPrinter 一致），额外输出 `blockOrder`（CFG 创建序）；
+- 镜像按 `blockOrder` 注册 BasicBlock，从而 `cfg.getStmts()` 的顺序与 TS 创建序一致
+  （数据流/SSA 的节点编号因此对齐）；
+- 原生位置映射改为按 **block id** 查找（不再依赖下标），并在源码可用时为赋值语句推导左操作数位置；
+- napi 构建默认保留源码文本，供位置/注释推导使用。
+
+效果：
+- `Cfg`、`ReachingDefinition`、`SSA`、`Stmt` 全部通过；
+- 强制 `on` **5 → 1 失败（1683 通过，145 文件）**，只剩 `ArkFileTest > unhandled file`；
+- `batch-api` 的 IR JSON 对比保持通过（排序后的 blocks 与 JsonPrinter 相同）。

@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860">
+<style>
+text { font-family: 'PingFang SC', 'Heiti SC', Helvetica, Arial, sans-serif; }
+.title { font-size: 18px; font-weight: 600; fill: #111827; }
+.sub { font-size: 12px; fill: #6b7280; }
+.layer { font-size: 12px; font-weight: 600; fill: #374151; }
+.name { font-size: 14px; font-weight: 600; fill: #111827; }
+.hint { font-size: 11px; fill: #6b7280; }
+</style>
+<defs>
+<marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+<polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+</marker>
+<marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+<polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/>
+</marker>
+</defs>
+<rect width="1200" height="860" fill="#ffffff"/>
+<text class="title" x="40" y="36">二层模块总图</text>
+<text class="sub" x="168" y="36">调用向下。框内第二行是关键三层。</text>
+<rect x="32" y="56" width="1136" height="112" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<rect x="32" y="188" width="1136" height="100" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<rect x="32" y="308" width="1136" height="340" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<rect x="32" y="668" width="1136" height="88" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+<text class="layer" x="48" y="78">arkanalyzer-napi</text>
+<rect x="200" y="96" width="160" height="52" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="280.0" y="122" text-anchor="middle">handles</text>
+<text class="hint" x="280.0" y="142" text-anchor="middle">(scene, kind, id)</text>
+<rect x="380" y="96" width="160" height="52" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="460.0" y="122" text-anchor="middle">convert</text>
+<text class="hint" x="460.0" y="142" text-anchor="middle">position · type · sig</text>
+<rect x="560" y="96" width="420" height="52" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="770.0" y="122" text-anchor="middle">api/</text>
+<text class="hint" x="770.0" y="142" text-anchor="middle">scene · file · class · method · cfg · ir</text>
+<text class="layer" x="48" y="210">arkanalyzer 门面</text>
+<rect x="180" y="224" width="168" height="48" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="264.0" y="253.0" text-anchor="middle">api/scene</text>
+<rect x="364" y="224" width="168" height="48" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="448.0" y="253.0" text-anchor="middle">api/model</text>
+<rect x="548" y="224" width="168" height="48" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="632.0" y="253.0" text-anchor="middle">api/ir · cfg</text>
+<rect x="732" y="224" width="168" height="48" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="816.0" y="253.0" text-anchor="middle">api/save</text>
+<rect x="916" y="224" width="168" height="48" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="1000.0" y="253.0" text-anchor="middle">api/callgraph</text>
+<text class="layer" x="48" y="332">arkanalyzer-core</text>
+<rect x="470" y="348" width="260" height="48" rx="8" fill="#dbeafe" stroke="#93c5fd" stroke-width="1.5"/>
+<text class="name" x="600.0" y="374" text-anchor="middle">scene</text>
+<text class="hint" x="600.0" y="394" text-anchor="middle">Registry · IrArena · cfgs</text>
+<rect x="48" y="420" width="260" height="72" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="178.0" y="446" text-anchor="middle">model / builder</text>
+<text class="hint" x="178.0" y="466" text-anchor="middle">file · class · method · body</text>
+<rect x="328" y="420" width="260" height="72" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="458.0" y="446" text-anchor="middle">base / common</text>
+<text class="hint" x="458.0" y="466" text-anchor="middle">IrArena · Registry · TypeId</text>
+<rect x="608" y="420" width="260" height="72" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="738.0" y="446" text-anchor="middle">graph / pta</text>
+<text class="hint" x="738.0" y="466" text-anchor="middle">cfg · CHA · PAG</text>
+<rect x="888" y="420" width="250" height="72" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="1013.0" y="446" text-anchor="middle">inference</text>
+<text class="hint" x="1013.0" y="466" text-anchor="middle">hydrate · class · new</text>
+<rect x="328" y="512" width="260" height="64" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="458.0" y="538" text-anchor="middle">save</text>
+<text class="hint" x="458.0" y="558" text-anchor="middle">text · json · snapshot · ARKB</text>
+<rect x="608" y="512" width="260" height="64" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="738.0" y="538" text-anchor="middle">dataflow / transform</text>
+<text class="hint" x="738.0" y="558" text-anchor="middle">reaching-def · ssa phi</text>
+<text class="hint" x="48" y="612">同级：config · sdk · module_builder · statistics · json5 · utils · error</text>
+<text class="layer" x="48" y="692">arkanalyzer-parser</text>
+<rect x="300" y="708" width="160" height="32" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="380.0" y="729.0" text-anchor="middle">scanner</text>
+<rect x="500" y="708" width="160" height="32" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="580.0" y="729.0" text-anchor="middle">parser</text>
+<rect x="700" y="708" width="160" height="32" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="780.0" y="729.0" text-anchor="middle">ast</text>
+<rect x="900" y="708" width="200" height="32" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+<text class="name" x="1000.0" y="729.0" text-anchor="middle">syntax · text</text>
+<path d="M770,148 L770,176 L264,176 L264,224" fill="none" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arrow-orange)"/>
+<rect x="470" y="166" width="72" height="16" fill="#ffffff" opacity="0.95"/>
+<text class="hint" x="506" y="178" text-anchor="middle" fill="#ea580c">调用门面</text>
+<path d="M264,272 L264,296 L600,296 L600,348" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<rect x="400" y="286" width="56" height="16" fill="#ffffff" opacity="0.95"/>
+<text class="hint" x="428" y="298" text-anchor="middle" fill="#2563eb">再导出</text>
+<path d="M600,396 L600,408 L178,408 L178,420" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<rect x="330" y="396" width="40" height="16" fill="#ffffff" opacity="0.95"/>
+<text class="hint" x="350" y="408" text-anchor="middle" fill="#2563eb">构建</text>
+<path d="M730,372 L1013,372 L1013,420" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<rect x="820" y="360" width="40" height="16" fill="#ffffff" opacity="0.95"/>
+<text class="hint" x="840" y="372" text-anchor="middle" fill="#2563eb">推导</text>
+<path d="M738,396 L738,420" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<path d="M308,456 L328,456" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<path d="M580,740 L580,780 L16,780 L16,456 L48,456" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<rect x="250" y="768" width="36" height="16" fill="#ffffff" opacity="0.95"/>
+<text class="hint" x="268" y="780" text-anchor="middle" fill="#2563eb">AST</text>
+<path d="M460,724 L500,724" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<path d="M660,724 L700,724" fill="none" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<line x1="40" y1="820" x2="72" y2="820" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+<text class="hint" x="80" y="824">构建数据：AST、模型、IR、推导、输出</text>
+<line x1="360" y1="820" x2="392" y2="820" stroke="#ea580c" stroke-width="1.5" marker-end="url(#arrow-orange)"/>
+<text class="hint" x="400" y="824">napi 调用门面，不写分析</text>
+</svg>

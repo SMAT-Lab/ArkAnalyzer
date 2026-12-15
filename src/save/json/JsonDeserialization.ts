@@ -303,8 +303,13 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
         for (const stmtDto of blockDto.stmts) {
             block.addStmt(deserializeStmt(stmtDto, locals));
         }
-        cfg.addBlock(block);
         blocks.set(blockDto.id, block);
+    }
+    const orderedBlocks = dto.cfg.blockOrder === undefined
+        ? dto.cfg.blocks
+        : dto.cfg.blockOrder.map(id => dto.cfg.blocks.find(candidate => candidate.id === id)).filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== undefined);
+    for (const blockDto of orderedBlocks) {
+        cfg.addBlock(blocks.get(blockDto.id)!);
     }
     for (const blockDto of dto.cfg.blocks) {
         const block = blocks.get(blockDto.id);

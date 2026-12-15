@@ -97,6 +97,7 @@ impl Scene {
     }
 
     pub fn build_scene_from_project_dir(&mut self, config: &SceneConfig) {
+        self.registry.emit_block_order = config.options.emit_block_order;
         let _ = self.build_scene_from_project_dir_inner(config, false);
     }
 

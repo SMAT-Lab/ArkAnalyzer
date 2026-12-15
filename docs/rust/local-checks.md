@@ -166,7 +166,15 @@ EOF2
 chmod +x /tmp/node-shim/node
 ```
 
-依赖安装与 `ohos-typescript` 准备见 [m2-status.md](m2-status.md) 第 2 节，随后：
+`script/npmInstall.js` 要求 `node_modules/ohos-typescript` 为 OpenHarmony 6.0 Release 的 4.9.5-r4，并带有版本标记。准备好之后：
+
+```bash
+git clone --depth 1 https://gitee.com/yifei-xue/arktools.git
+rm -rf node_modules/ohos-typescript
+mkdir -p node_modules/ohos-typescript
+tar -xzf arktools/lib/ohos-typescript-4.9.5-r4-OpenHarmony-6.0-Release.tgz -C node_modules/ohos-typescript --strip-components=1
+printf 'ohos-typescript-4.9.5-r4-OpenHarmony-6.0-Release' > node_modules/ohos-typescript/.ohos-typescript-version
+```
 
 ```bash
 PATH=/tmp/node-shim:$PATH pnpm install --ignore-scripts
