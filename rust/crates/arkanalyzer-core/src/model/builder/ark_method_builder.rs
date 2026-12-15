@@ -253,9 +253,10 @@ pub fn build_ark_method_from_class(
     let position = full_position_from_node(ast, method_node, text, &line_starts);
     if build.is_implementation {
         let parameters: Vec<(String, u32)> = build.signature.method_sub_signature.parameters.iter().map(|p| (p.name.clone(), p.type_id)).collect();
+        let (body_method_sig_id, _) = reg.route_method_signature(&build.signature);
         mtd.set_implementation_signature(reg, build.signature);
         mtd.set_impl_origin_full_position(position);
-        if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
+        if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, Some(body_method_sig_id as u32)) {
             let cfg_id = cfgs.len() as u32;
             cfgs.push(cfg);
             let mut body = ArkBody::new(locals, cfg_id);

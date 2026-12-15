@@ -245,3 +245,11 @@ TS 对接口不打印 `export {Interface};`（声明层已输出 `export interfa
 
 TS 把 `Array<T>` 注解打印为 `T[]`（ArrayType），Rust 之前保留为 `Class Array<T>`。现在解析到
 SDK 全局 `Array` 且带泛型实参时直接返回 `array_type_id(T)`。`save` **20/18 → 19/17**。
+
+## 方法体使用 canonical 方法签名 id（2026-12-16）
+
+文件级函数/方法的实现签名可能是 temp，`mtd.get_method_sig_id()` 返回 `None`，导致函数体内 `type` 别名
+创建时 `method_sig_id=0`（打印为裸 `StringAliasType`）。现在构造方法体前先
+`route_method_signature(&build.signature)`，body 使用 canonical id。`simpleAliasType` 的签名头
+（`%dflt.simpleAliasType()#StringAliasType`）已对齐；参数局部仍打印裸名（别名在推断期被重建），
+diff 行数暂未变化。
