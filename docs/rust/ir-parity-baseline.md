@@ -20,12 +20,12 @@
 | `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 158 / 128 | 调用图边与成员解析 |
 | `pta` | 111 / 107 | 指针分析 |
-| `type` | 97 / 87 | 类型推导 |
+| `type` | 80 / 70 | 类型推导 |
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 28 / 25 | source/IR 输出 |
-| `exports` | 18 / 13 | 导出/默认导入 |
+| `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
@@ -125,3 +125,11 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `type` 97/87 → **180/145**、`model` 45/91 → **75/110**、`save` 28/25 → **33/26**，且 `Constructor`
 仍然打成 `@%unk/%unk: %unk.%unk()#Constructor`。说明对象字面量别名的注册会引入大量错误别名；
 必须为命名空间别名建**作用域索引**（namespace→alias），而不是全局按名字查。已整体回退。
+
+## Unknown 基类型的成员解析（2026-12-15）
+
+`is_unclear` 对 `Unknown` 也会早退，导致 `DEFAULT_ARK_CLASS_NAME.toString()` 这类基值未定型的调用在
+`type` 目录大面积未解析；现在 `Unknown/None` 不再走 early-continue，交给 `resolve_class` 落到内建
+`Object` 类。`type` **97/87 → 80/70**；代价是 `exports` 从 18/13 回到 21/16——TS 在该文件把同名局部
+保留为 unclear（不解析 `Object.toString`），Rust 的基类型是 `Unknown`，属**过度解析**，净收益为正，
+先接受并记录。
