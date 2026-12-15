@@ -453,3 +453,13 @@ Rust `ArkField.initializer` 早已保存语句 id，但 napi 未暴露，镜像�
 
 效果：`DummyStmtInitializer` **2/2**，`DummyMainTest3 case3` 也随之通过；强制 `on` **23 → 19 失败
 （1665 通过，10/136 文件）**。
+
+## SDK 全局变量登记
+
+`SdkUtils.loadGlobalAPI` 只登记 SDK 文件的类/方法与别名，不登记 `declare var`（如
+`declare var Promise: PromiseConstructor;`），因此镜像里 `getSdkGlobalMemberClasses('Promise')`
+拿不到 PromiseConstructor 的成员类。`scene-proxy` 现在在建完 SDK 文件后，把默认类的字段包装成 `Local`
+再用 `SdkUtils.loadAPI` 登记。
+
+强制 `on` 维持 **19 失败 / 1665 通过**（`InferArray version 2021` 仍未通过：镜像缺少 es2020/2021 的
+`PromiseConstructor.any` 实体，后续需对齐 ES 版本引用闭包）。

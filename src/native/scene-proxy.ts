@@ -43,6 +43,7 @@ import {
 } from '../core/base/Type';
 import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonicalizerRegistry';
 import { SdkUtils } from '../core/common/SdkUtils';
+import { Local } from '../core/base/Local';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, deserializeStmtList, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
@@ -567,6 +568,12 @@ export function buildSceneFromNative(
         const arkFile = buildFile(projectName, scene, sdkFile);
         scene.addSdkArkFile(arkFile);
         SdkUtils.loadGlobalAPI(arkFile, SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
+        for (const field of arkFile.getDefaultClass().getFields()) {
+            if (!field.getType() || field.getName().startsWith('#') || field.getName().startsWith('%')) {
+                continue;
+            }
+            SdkUtils.loadAPI(new Local(field.getName(), field.getType()), SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
+        }
     }
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
 
