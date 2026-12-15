@@ -19,7 +19,7 @@
 |---|---|---|
 | `Sdk` | 253 / 264 | SDK 类型与成员解析 |
 | `viewtree` | 165 / 123 | ViewTree 生成 |
-| `callgraph` | 156 / 126 | 调用图边与成员解析 |
+| `callgraph` | 155 / 125 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
 | `inferType` | 67 / 65 | 类型推导 |
@@ -580,3 +580,10 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 3. 赋值传播时允许 Function→Function 覆盖。
 均无变化：局部 `nestedReturnFunc` 的类型在注释 `() => void` 建立时已绑定到另一个匿名方法（AM6），
 而实际箭头方法（AM7）没有写回该局部类型。需要在箭头赋值时同时更新标注类型的函数签名。
+
+## 函数类型声明与箭头初始化统一（2026-12-16）
+
+`const nestedReturnFunc: () => void = () => {...}` 的声明类型是注解生成的匿名函数签名，与初始化的箭头方法
+签名不同；`unify_declared_type_with_initializer` 现在在「declared/initializer 均为 Function/Closure 且
+method_sig_id 不同」时采用初始化类型。`arkIRTransformer` **122/123 → 121/122**、`callgraph`
+**156/126 → 155/125**，其余目录不变。

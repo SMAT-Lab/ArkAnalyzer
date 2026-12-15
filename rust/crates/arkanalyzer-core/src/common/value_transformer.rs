@@ -3560,6 +3560,16 @@ fn unify_declared_type_with_initializer(reg: &mut Registry, declared_id: u32, in
                 declared_id
             }
         }
+        (
+            Some(TypeData::Function { method_sig_id: declared_id_, .. }) | Some(TypeData::Closure { method_sig_id: declared_id_, .. }),
+            Some(TypeData::Function { method_sig_id: initializer_id_, .. }) | Some(TypeData::Closure { method_sig_id: initializer_id_, .. }),
+        ) => {
+            if declared_id_ != initializer_id_ {
+                initializer_id
+            } else {
+                declared_id
+            }
+        }
         _ => declared_id,
     }
 }
