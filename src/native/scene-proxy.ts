@@ -425,15 +425,41 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     for (const cls of callNative(() => file.getClassesDirectly())) {
         builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
     }
-    const buildSdkNamespace = (namespace: import('./binding').NativeNamespace, parent?: ArkNamespace): void => {
+    const namespaceByPath = new Map<string, import('./binding').NativeNamespace>();
+    const collectNamespaces = (namespace: import('./binding').NativeNamespace): void => {
+        const signature = callNative(() => namespace.getSignatureText());
+        const path = signature.includes(': ') ? signature.slice(signature.indexOf(': ') + 2) : namespace.name;
+        if (!namespaceByPath.has(path)) {
+            namespaceByPath.set(path, namespace);
+        }
+        for (const child of callNative(() => namespace.getNamespaces())) {
+            collectNamespaces(child);
+        }
+    };
+    for (const namespace of callNative(() => file.getNamespaces())) {
+        collectNamespaces(namespace);
+    }
+    const namespaceObjects = new Map<string, ArkNamespace>();
+    const orderedPaths = Array.from(namespaceByPath.keys()).sort((left, right) => left.split('.').length - right.split('.').length);
+    for (const path of orderedPaths) {
+        const namespace = namespaceByPath.get(path)!;
+        const segments = path.split('.');
+        const name = segments[segments.length - 1];
+        const parentPath = segments.slice(0, -1).join('.');
+        const parent = parentPath === '' ? undefined : namespaceObjects.get(parentPath);
         const proposed = parent === undefined
-            ? new NamespaceSignature(namespace.name, arkFile.getFileSignature())
-            : new NamespaceSignature(namespace.name, arkFile.getFileSignature(), parent.getSignature());
+            ? new NamespaceSignature(name, arkFile.getFileSignature())
+            : new NamespaceSignature(name, arkFile.getFileSignature(), parent.getSignature());
         const registry = SignatureCanonicalizerRegistry.getInstance();
         const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
         const signature = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
         const arkNamespace = new ArkNamespace(arkFile.getFileSigID(), parent?.getNamespaceSigID(), signature);
-        arkFile.addNamespace(arkNamespace);
+        if (parent === undefined) {
+            arkFile.addNamespace(arkNamespace);
+        } else {
+            parent.addNamespace(arkNamespace);
+        }
+        namespaceObjects.set(path, arkNamespace);
         for (const cls of callNative(() => namespace.getClasses())) {
             const arkClass = buildClass(projectName, arkFile, cls, signature);
             builtClasses.set(cls.id, arkClass);
@@ -446,12 +472,6 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
             arkNamespace.addArkClass(arkClass);
             arkNamespace.setDefaultClass(arkClass);
         }
-        for (const child of callNative(() => namespace.getNamespaces())) {
-            buildSdkNamespace(child, arkNamespace);
-        }
-    };
-    for (const namespace of callNative(() => file.getNamespaces())) {
-        buildSdkNamespace(namespace);
     }
     const nativeDefaultClass = callNative(() => file.getDefaultClass());
     if (nativeDefaultClass) {

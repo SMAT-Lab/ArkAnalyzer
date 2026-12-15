@@ -343,3 +343,12 @@ callgraph 162/132）。
 
 效果：`rta` **19/19 全绿**（命名空间隔离通过）、`CanonicalizerValidatorSmoke` 全绿、pta/嵌套方法无回归；
 强制 `on` **12 → 11 失败（1673 通过，6/140 文件）**。
+
+## 命名空间树按签名路径构建（2026-12-15）
+
+native `file.getNamespaces()` 会把嵌套命名空间也平铺返回，之前递归时按「顶层」重复创建，导致
+`MergeNs.NestedNs` 不在 `MergeNs` 下、且出现重复项。现在先用 `NativeNamespace.getSignatureText()`
+解析路径（`@file: MergeNs.NestedNs`），按深度排序逐层建 `ArkNamespace` 并挂到正确的父命名空间。
+
+效果：`MergeIdempotency` **7/7 通过**；`rta`/Validator/pta 无回归；`callgraph` parity
+**162/132 → 158/128**；强制 `on` **11 → 10 失败（1674 通过，5/141 文件）**。
