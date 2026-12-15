@@ -51,14 +51,14 @@
 
 ## 2. 当前基线
 
-截至 2026-12-14（本节数字为本轮实测，命令见行内说明）：
+截至 2026-12-16（本节数字为本轮实测，命令见行内说明）：
 
 | 项 | 状态 |
 |---|---|
 | Rust workspace | 7 个 crate，版本 `0.1.0-beta.3` |
-| 测试与构建 | `cargo test --workspace --locked`：770 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过 |
+| 测试与构建 | `cargo test --workspace --locked`：825 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过；强制 native 门禁 `cargo xtask native-on`：0 failed / 1684 passed（146 个文件） |
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
-| 类型推导 | 初版 pass，尚未与 TS 逐 IR 对齐：`tests/resources` 44 个资源目录中 31 个 text IR 逐字节一致（`rust/scripts/compare-ts-ir.sh` 逐个跑），13 个有 diff |
+| 类型推导 | `tests/resources` 44 个资源目录中 30 个 text IR 逐字节一致（`cargo xtask parity`），14 个有 diff：Sdk、arkIRTransformer、callgraph、cfg、classTransformer、exports、inferType、model、pta、reachingDef、save、type、typeInference、viewtree；逐目录数字见 [ir-parity-baseline.md](ir-parity-baseline.md) |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有 |
 | napi 适配器 | 193 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
@@ -68,7 +68,7 @@
 
 当前最大缺口：
 
-1. TS 门面已恢复（M2.3–M2.5），默认路径仍是纯 TS；M3 的回滚开关 `ARKANALYZER_LEGACY_TS=1` 已落地，默认切换与双跑门禁未做。
+1. TS 默认路径已切到 native（`nativeMode()` 默认 `on`，`ARKANALYZER_LEGACY_TS=1` 回滚）；强力门禁 `cargo xtask native-on` 全绿。剩余工作是把逐目录 IR diff 继续收敛（14 个目录有差异）。
 2. napi 的模型枚举已有列式快照，但分析与增量查询仍是逐次调用（3.5 的硬约束未完全满足）。
 3. A7（注释）、A9（模型编辑）、A11（统计接线）、A10（语句级源码回写）未收口。
 4. `inferTypes` 决定 15 个资源目录的 IR diff（`Sdk` 320 行、`inferType`/`type`/`model`/`save`/`exports`）。
@@ -470,8 +470,7 @@ Exit gate：
 - 强制 `on` 的覆盖缺口已实测并归档到 [m3-native-gaps.md](m3-native-gaps.md)：全量套件
   619/1667 失败（64 个文件）；镜像默认类后复查为 657/1669（63 个文件，浅层镜像移动失败面而非消除）。
   根因是 native 只镜像模型骨架、缺 body/CFG/IR/AST/行表/类型结果；`on` 之前必须先补深层镜像或按 API 回退。
-- 可行性已验证：Rust JSON IR 与 TS `JsonPrinter` **逐字节一致**（见
-  [m3-ir-json-feasibility.md](m3-ir-json-feasibility.md)），并由 `getFileJson` + native 门禁固化；
+- 可行性已验证：Rust JSON IR 与 TS `JsonPrinter` 在 `defUseChain` 上逐字节一致（12590 字节、0 处结构化差异），并由 `getFileJson` + native 门禁固化；
   因此镜像路线只需实现「JSON → TS 模型」反序列化与惰性注入。
 
 Exit gate：
