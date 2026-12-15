@@ -309,3 +309,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `invoke.method_sig_id == old_nested_id`，实际调用点的 sig id 已不是旧 id，因此没有插入（日志无
 `CLOSURE-INSERT`）。需要按「被调用方法名 + 旧/新签名映射」而不是单 id 匹配，或在更早阶段记录闭包实参。
 （并发收敛中重复 `propagate_assigned_types` 无收益，已回退。）
+
+### 闭包调用实参定位（补充，2026-12-16）
+
+继续追踪：候选调用点的签名名是 `innerFunction1`（不含 `$outerFunction1` 后缀），而 `nested_name` 是
+`%innerFunction1$outerFunction1`；按「去 `$` 与 `%` 归一化」匹配后插入逻辑仍未反映到该 staticinvoke
+（IR 依旧只传 `%2`）。说明该调用点位于**另一个 body**（或插入后又被后续 lexical-env 轮次覆盖），
+需要确认 `update_outer_call_sites` 的 `outer_sig_id` 是否就是包含该调用的方法。
