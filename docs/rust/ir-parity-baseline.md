@@ -27,7 +27,8 @@
 | `save` | 28 / 25 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
-| `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
+| `cfg` | 3 / 3 |
+| `reachingDef` | 7 / 7 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
 
 ## 本轮修复
@@ -147,3 +148,10 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
   `functionWithGeneric<T>(param: T): T` 不再变成 `[number, string]`。
 
 `type` **78/68 → 76/66**。
+
+## 闭包回调参数对齐（2026-12-16）
+
+带词法环境的闭包方法参数列表是 `[%closures0, n]`，而回调目标参数只有 `[number]`；此前按下标 0 覆盖，
+把 `number` 写到 `%closures0`（已被占用而跳过），`n` 仍是 unknown。现在按
+`offset = callback.params.len() - target.params.len()` 对齐后再覆盖。`cfg` **5/5 → 3/3**
+（`n: number` 恢复）；`reachingDef` 的 7/7 主要是第 159 轮 Unknown→Object 过度解析带来的既有差异。

@@ -549,8 +549,9 @@ fn resolve_callback_parameters(scene: &mut Scene) {
             })
             .collect();
         if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
+            let offset = callback.method_sub_signature.parameters.len().saturating_sub(resolved.len());
             for (index, type_id) in resolved.into_iter().enumerate() {
-                if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index) {
+                if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index + offset) {
                     if is_unclear(parameter.type_id) {
                         parameter.type_id = type_id;
                     }
