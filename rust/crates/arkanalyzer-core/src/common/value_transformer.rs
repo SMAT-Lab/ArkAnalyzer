@@ -864,21 +864,34 @@ impl ValueTransformer {
         None
     }
 
-    fn resolve_namespace_member_class(&self, reg: &Registry, namespace_alias: &str, member: &str) -> Option<crate::model::ark_class::ArkClass> {
+    fn resolve_imported_namespace(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_namespace::ArkNamespace> {
         let cls = self.declaring_class.as_ref()?;
         let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
         for info in file.get_import_infos() {
-            if info.get_import_clause_name() != namespace_alias || info.get_import_type_tag() != crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+            if info.get_import_clause_name() != namespace_alias {
                 continue;
             }
-            let from = info.get_from()?;
-            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
-            let target_file = target_file?;
-            if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(reg, &target_file, member) {
-                return Some(class);
+            let Some(from) = info.get_from() else {
+                continue;
+            };
+            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from) else {
+                continue;
+            };
+            if let Some(namespace) = self.resolve_exported_namespace(reg, &target, &info.get_origin_name()) {
+                return Some(namespace);
+            }
+            if let Some(namespace) = target.get_namespaces(reg).into_iter().find(|namespace| namespace.get_name(reg) == info.get_origin_name()) {
+                return Some(namespace);
             }
         }
         None
+    }
+
+    fn resolve_namespace_member_class(&self, reg: &Registry, namespace_alias: &str, member: &str) -> Option<crate::model::ark_class::ArkClass> {
+        self.resolve_imported_namespace(reg, namespace_alias)?
+            .get_classes(reg)
+            .into_iter()
+            .find(|class| class.get_name(reg) == member)
     }
 
     fn resolve_imported_class(&self, reg: &Registry, name: &str) -> Option<crate::model::ark_class::ArkClass> {

@@ -511,3 +511,13 @@ Rust 文件级 `declare var` 之前完全不建模（`Promise` 等全局变量�
 `.then` 也解析为 Promise 的 `then`；强制 `on` 维持 **18 失败 / 1667 通过（9/138 文件）**，
 `save` parity 29/26 → 28/25、`callgraph` 162/132 保持。`Promise.test` 仍失败：native 解析到内置
 `lib.es5 Promise`，而基线要求 `@internal/Promise.d.ts`（SDK 声明优先级问题）。
+
+### 命名空间成员类与可选参数重载
+
+- `resolve_imported_namespace` 统一解析「命名导入 → re-export 命名空间」链，
+  `resolve_namespace_member_class` 改为在该命名空间里按成员名找类；
+- 命名空间静态调用选重载时允许**省略可选参数**（params.len() >= 实参个数且尾部都可选）。
+
+效果：`media.createAVPlayer()` 等已解析；`taskpool` 仍有 3 个失败——`new taskpool.Task(...)` 走的是
+NewExpr 路径、`taskgroup.addTask(...)` 依赖前者解析出的类型，本轮未覆盖；强制 `on` 维持
+**18 失败 / 1667 通过（9/138 文件）**。
