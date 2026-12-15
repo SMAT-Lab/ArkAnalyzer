@@ -417,3 +417,11 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `TestClass.testMethod(123)` 之前用实现签名 `testMethod(number|string)`；现在解析实例调用时会收集方法自身的
 **declare 签名**与实现签名，按实参个数和类型（含形参类型与实参类型一致）挑选，命中重载声明
 （`testMethod(number)` / `testMethod(string)`）。`model` **12/68 → 10/66**。
+
+### 点式命名空间 `namespace Foo.Bar`（2026-12-16）
+
+TS 的 AST 把 `namespace Foo.Bar` 表示为外层 `Foo` 的 body 里再嵌一个 `Bar` ModuleDeclaration；Rust 侧
+只生成了 `Foo`，`Bar` 未创建，反而在 `Foo` 的默认方法里出现 `%0 = .<Bar>`（未解析的字段访问）。
+尝试把命名空间名取完整文本（无效）以及从命名空间默认方法体过滤声明类语句（`exports`/`inferType` 回归），
+均未解决 `Bar` 缺失。下一步：在 `build_namespace_members` 里确认内层 ModuleDeclaration 的 kind/name
+识别，或直接按 AST name 链构造嵌套命名空间。
