@@ -107,3 +107,14 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 
 `export {default}` 的打印规律仍无法用统一规则收口：TS 对 `export default new X()` 输出该行、对
 `export default class` 不输出；尝试按「无别名 default」抑制会误删前者，保持现状。
+
+## 命名空间内类型别名的缺口
+
+`exportSample.ts` 的 `ComponentService.Constructor<MyInterface>` 在 Rust 里仍是 unclear 文本。
+调查结论：
+- `registry.type_alias_defs` 只有文件级别名（`Constructor` 不在键里）；
+- 命名空间成员构建（`build_namespace_members`）没有处理 `TYPE_ALIAS_DECLARATION`（kind 268）；
+- 即使把该分支接上，`build_global_type_alias` 对**包含对象字面量类型**的别名会直接 `return None`
+  （`contains_type_literal` 守卫），而 `Constructor` 正是对象字面量别名，因此仍不会注册；
+- 要解决需要放开该守卫（或为命名空间别名单独建索引），并让限定名解析按命名空间作用域查别名。
+已尝试「注册命名空间别名 + 限定名查 `type_alias_defs`」，因守卫导致无效果，已回退。
