@@ -1,7 +1,8 @@
 # IR 逐字节 parity 基线
 
-> 2026-12-15 实测。命令：`NODE_BIN=... bash rust/scripts/compare-ts-ir.sh tests/resources/<dir> 1`，
-> 统计 diff 的增删行数（add/del）。0/0 表示 text IR 完全一致。
+> 2026-12-16 实测。逐目录命令：`NODE_BIN=... bash rust/scripts/compare-ts-ir.sh tests/resources/<dir> 1`，
+> 统计 diff 的增删行数（add/del）；0/0 表示 text IR 完全一致。整体口径：
+> `cargo xtask parity --json <path>` 当前 **30/44 个目录逐字节一致**（2026-12-16）。
 
 ## 完全一致（0/0）
 
