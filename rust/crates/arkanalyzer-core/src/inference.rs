@@ -1432,39 +1432,153 @@ fn resolve_field_assignment_types(scene: &mut Scene) {
     }
 }
 
+fn namespace_parents(scene: &Scene) -> std::collections::HashMap<i32, i32> {
+    let mut parents = std::collections::HashMap::new();
+    let mut stack: Vec<crate::model::ark_namespace::ArkNamespace> = Vec::new();
+    for file in scene.get_files() {
+        for namespace in file.get_namespaces(&scene.registry) {
+            stack.push(namespace);
+        }
+    }
+    while let Some(namespace) = stack.pop() {
+        for child in namespace.get_namespaces(&scene.registry) {
+            parents.insert(child.namespace_sig_id, namespace.namespace_sig_id);
+            stack.push(child);
+        }
+    }
+    parents
+}
+
+fn namespace_path_with(scene: &Scene, parents: &std::collections::HashMap<i32, i32>, namespace_id: i32) -> String {
+    let mut segments = Vec::new();
+    let mut current = Some(namespace_id);
+    while let Some(id) = current.filter(|id| *id > 0) {
+        let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id as usize) else {
+            break;
+        };
+        segments.push(namespace.get_name(&scene.registry));
+        current = parents.get(&id).copied();
+    }
+    segments.reverse();
+    segments.join(".")
+}
+
+fn namespace_default_class(scene: &Scene, namespace_id: i32) -> Option<i32> {
+    for id in 0..scene.registry.class_sig_canonicalizer.size() {
+        let Some(class) = scene.registry.class_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if class.get_declaring_namespace_sig_id() == Some(namespace_id) && class.is_default_ark_class(&scene.registry) {
+            return Some(id as i32);
+        }
+    }
+    None
+}
+
+fn namespace_path_of(scene: &Scene, parents: &std::collections::HashMap<i32, i32>, namespace_id: i32) -> String {
+    namespace_path_with(scene, parents, namespace_id)
+}
+
+fn field_ref_path(
+    scene: &Scene,
+    parents: &std::collections::HashMap<i32, i32>,
+    defines: &std::collections::HashMap<u32, u32>,
+    by_name: &std::collections::HashMap<String, u32>,
+    value_id: u32,
+    depth: u32,
+) -> Option<String> {
+    if depth > 6 {
+        return None;
+    }
+    match scene.ir_arena.value(value_id) {
+        ValueData::Local(local) => {
+            let defined = defines.get(&value_id).copied().or_else(|| by_name.get(&local.name).copied());
+            if let Some(source) = defined.filter(|source| *source != value_id) {
+                if let Some(path) = field_ref_path(scene, parents, defines, by_name, source, depth + 1) {
+                    return Some(path);
+                }
+            }
+            Some(local.name.clone())
+        }
+        ValueData::InstanceFieldRef { base, field, .. } => {
+            let base_path = field_ref_path(scene, parents, defines, by_name, *base, depth + 1)?;
+            Some(format!("{base_path}.{}", field_name_for_ref(scene, field)))
+        }
+        ValueData::StaticFieldRef { field } => {
+            if field.field_sig_id < 0 {
+                return None;
+            }
+            let signature = scene.registry.field_sig_canonicalizer.get(field.field_sig_id as usize)?;
+            let class_id = signature.declaring_class_sig_id?;
+            for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
+                let namespace = scene.registry.namespace_sig_canonicalizer.get_model(id)?;
+                if namespace_default_class(scene, namespace.namespace_sig_id) == Some(class_id) {
+                    return Some(namespace_path_with(scene, parents, namespace.namespace_sig_id));
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
 fn resolve_namespace_var_accesses(scene: &mut Scene) {
     if scene.registry.namespace_var_types.is_empty() {
         return;
     }
     let table: Vec<((String, String), u32)> = scene.registry.namespace_var_types.iter().map(|(key, value)| (key.clone(), *value)).collect();
+    let parents = namespace_parents(scene);
+    let mut defines: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    let mut defines_by_name: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            defines.entry(*left).or_insert(*right);
+            if let ValueData::Local(local) = scene.ir_arena.value(*left) {
+                defines_by_name.entry(local.name.clone()).or_insert(*right);
+            }
+        }
+    }
+    let namespace_classes: Vec<(String, i32)> = (0..scene.registry.namespace_sig_canonicalizer.size())
+        .filter_map(|id| scene.registry.namespace_sig_canonicalizer.get_model(id))
+        .filter_map(|namespace| {
+            let class_id = namespace_default_class(scene, namespace.namespace_sig_id)?;
+            Some((namespace_path_of(scene, &parents, namespace.namespace_sig_id), class_id))
+        })
+        .collect();
     let mut updates: Vec<(u32, i32, Option<u32>, u32)> = Vec::new();
     for (index, value) in scene.ir_arena.values.iter().enumerate() {
         let ValueData::InstanceFieldRef { base, field, .. } = value else {
             continue;
         };
-        let ValueData::Local(local) = scene.ir_arena.value(*base) else {
+        let Some(base_path) = field_ref_path(scene, &parents, &defines, &defines_by_name, *base, 0) else {
             continue;
         };
         let field_name = field_name_for_ref(scene, field);
-        let Some((_, type_id)) = table.iter().find(|((namespace, name), _)| namespace == &local.name && name == &field_name) else {
-            continue;
-        };
-        let mut class_id = None;
-        for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
-            let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id) else {
-                continue;
-            };
-            if namespace.get_name(&scene.registry) == local.name {
-                if let Some(default_class) = namespace.get_default_class(&scene.registry) {
-                    class_id = Some(default_class.get_class_sig_id());
+        let full_path = format!("{base_path}.{field_name}");
+        let table_hit = table.iter().find(|((namespace, name), _)| {
+            let key = format!("{namespace}.{name}");
+            full_path == key || full_path.ends_with(&format!(".{key}"))
+        });
+        let Some(((namespace_name, _), type_id)) = table_hit else {
+            if let Some((_, class_id)) = namespace_classes.iter().find(|(path, _)| path == &full_path) {
+                let parent_path = &full_path[..full_path.rfind('.').unwrap_or(0)];
+                if let Some((parent_name, _)) = namespace_classes.iter().find(|(path, _)| path == parent_path) {
+                    let Some(parent_class) = namespace_classes.iter().find(|(path, _)| path == parent_name).map(|(_, id)| *id) else {
+                        continue;
+                    };
+                    let unknown = scene.registry.unknown_type_id();
+                    let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, parent_class, unknown, true, None);
+                    let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
+                    updates.push((index as u32, field_sig_id, temp_field_sig_id, unknown));
+                    let _ = class_id;
                 }
-                break;
             }
-        }
-        let Some(class_id) = class_id else {
             continue;
         };
-        let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class_id, *type_id, true, None);
+        let Some((_, class_id)) = namespace_classes.iter().find(|(path, _)| path == namespace_name || path.ends_with(&format!(".{namespace_name}"))) else {
+            continue;
+        };
+        let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, *class_id, *type_id, true, None);
         let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
         updates.push((index as u32, field_sig_id, temp_field_sig_id, *type_id));
     }

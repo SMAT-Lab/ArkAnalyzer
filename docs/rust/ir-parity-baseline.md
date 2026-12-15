@@ -21,7 +21,7 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 67 / 65 | 类型推导 |
+| `inferType` | 66 / 64 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 19 / 17 | source/IR 输出 |
@@ -402,3 +402,12 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 匹配，路径能算出且表能命中，但**默认类解析失败**（InnerNS 的 `get_default_class` 在推断期为空/路径
 `namespace_path_of` 取不到父命名空间），因此仍未改写。需要从文件命名空间树构建 子→父 映射，
 或在 InnerNS 默认类建立后再解析。
+
+## 嵌套命名空间访问（2026-12-16）
+
+- 从文件命名空间树建立 **子→父映射**（`get_namespaces` 递归），路径不再依赖 `declaring_namespace_sig_id`；
+- 命名空间默认类改为按 `declaring_namespace_sig_id` + `is_default_ark_class` 查找；
+- `field_ref_path` 支持 Local 定义链与 `StaticFieldRef`（映射回命名空间路径）；
+- 命名空间对象访问（`OuterNS.InnerNS`）按父命名空间默认类生成静态字段。
+
+`model` **20/76 → 12/68**，`inferType` **67/65 → 66/64**，其他目录不变。
