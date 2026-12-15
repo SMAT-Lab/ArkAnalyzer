@@ -553,3 +553,13 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 2. 构建期 `Object.entries(...)` 分支回退到 SDK `ObjectConstructor` 类按名 + 参数个数选方法——仍打印
    es5 无参签名，说明 `ObjectConstructor` 模型里没有可匹配的一参方法或 `get_sdk_global` 未命中。
 两项均无效果，已回退。
+
+### Sdk 类型解析路径与局部类命名（2026-12-16）
+
+- `HorizontalAlign` 等跨文件枚举类型在 `resolve_namespace_class_type` 中命中（SDK 命名空间镜像），尝试按
+  `declaring_file_sig_id == ctx.declaring_file_id` 限制到同文件后无变化，说明实际命中路径与索引时机不符
+  （调试时索引候选为空）；暂不改动。
+- viewtree 的局部类命名是**上下文相关**的：TS 在同一命名空间/类内部打印 `Tmp`，在外部打印 `Case1.Tmp`
+  （`ts-dump` 统计：`Tmp.paramA1` 9 次、`Case1.Tmp` 10 次），不是单向前缀规则。
+- `export default new MathUtils()` 在 `exportClassInstanceWithNewIndependent.ts` 里 TS 不输出
+  `export {default}`，而 `exportSample.ts` 会输出；差异与源码其它导出/类的组合有关，不能按单一规则抑制。
