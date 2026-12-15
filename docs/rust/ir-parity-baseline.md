@@ -338,3 +338,9 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 赋值右值」的 Map 推断字段类型（`local_sources`）没有效果：`%0` 这类临时名在不同方法间复用，按名称
 查到的是**别的**方法的赋值。应改为按 **ValueId**（同一 body 内唯一）建映射；字段名到类型的全局映射
 也应按 `(class, name)` 限定。
+
+### ValueId 字段推断的实测结果（2026-12-16）
+
+按 ValueId 建「左值 → 右值」并用 4 跳链回填字段类型后：`model` 仍无变化（`staticRef` 依旧无类型），
+`inferType` 反而 69/67 → 71/69。全局 `by_name` 映射在跨类同名字段上误命中。需要按
+`(class, field)` 限定并先确认为什么 canonical field sig 的类型更新没有反映到类字段模型。已回退。
