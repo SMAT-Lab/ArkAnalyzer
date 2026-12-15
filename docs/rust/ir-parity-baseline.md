@@ -233,3 +233,10 @@ TS 对接口不打印 `export {Interface};`（声明层已输出 `export interfa
 `constraint`/`default` 里 unclear 的引用按方法所在文件作用域收敛，并重建 Generic 类型。
 `inferType` **76/74 → 73/71**（`T extends TestInterface = InterfaceImpl` 带文件限定），`save`
 **22/19 → 20/18**。
+
+### 初始化类优先派发尝试（2026-12-16）
+
+`let cat: Animal = new Cat(); cat.makeSound()` 期望解析到 `Cat.makeSound`（按初始化类），Rust 解析到
+`Animal.makeSound`。尝试在 `resolve_instance_invokes` 建立「局部→new 类」映射并优先在初始化类上找方法
+（含 Local 别名传播、允许 temp 类类型），`cat` 仍解析为 `Animal`，且 `inferType` 74/72（略差于 73/71）。
+已回退。
