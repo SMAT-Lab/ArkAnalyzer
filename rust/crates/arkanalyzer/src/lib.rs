@@ -66,6 +66,10 @@ pub use arkanalyzer_core::model;
 pub use arkanalyzer_core::save;
 pub use arkanalyzer_core::save::json::{dump_file_to_json, dump_scene_to_json};
 pub use arkanalyzer_core::save::{dump_file_to_dot, dump_file_to_ir};
+pub use arkanalyzer_core::utils;
+pub use arkanalyzer_core::utils::int_map::IntMap;
+pub use arkanalyzer_core::utils::packed_sparse_map::PackedSparseMap;
+pub use arkanalyzer_core::utils::sparse_bit_vector::SparseBitVector;
 
 /// The ArkTS/TypeScript parser behind the Scene (`parse_with_options`, AST arena, syntax kinds),
 /// for consumers that walk the raw AST instead of the Scene/IR this facade builds.

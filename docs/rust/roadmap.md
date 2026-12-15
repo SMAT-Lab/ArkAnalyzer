@@ -98,7 +98,7 @@
 | A9 | 模型编辑 API | ✅ `remove_file/class/method/field` + `compact_occupied_memory`（同步维护文件/类索引与 registry）；写模型仍显式传 `&mut Registry` | M1.1 |
 | A10 | 输出家族 | ✅ text/DOT/JSON + source（声明层 + if/else + while/for + **try/catch/finally** + **switch**，case 标签/fallthrough/break 与嵌套结构均已还原；**Phi** 按 `phi(a, b)` 渲染）+ Graph + ViewTree | M4.1 / M4.5 |
 | A11 | 统计与内存观测 | ✅ `Scene` 接入 builder/builderSdk/builderFiles/builderBodies/inferTypes 打点与签名快照，facade/napi 可导出报告（V8 heap 两列仍为 0） | M4.8 |
-| A12 | 工具与 AST | 🟡 `int_map` / `packed_sparse_map` / `sparse_bit_vector` 在 core，facade 未导出；无 Logger；AST 未迁移 | 待决策（第 11 节） |
+| A12 | 工具与 AST | 🟡 `int_map` / `packed_sparse_map` / `sparse_bit_vector` 已从 facade 导出；无 Logger；AST 未迁移 | 待决策（第 11 节） |
 | A13 | 分析子系统 | 🟡 callgraph/RTA ✅、PTA 部分、VFG/dataflow 首片、SSA 定义侧、C++ 缺 | M4 |
 
 ### 3.2 HomeGraph 接入缺口
