@@ -43,3 +43,17 @@
 2. `Promise<void>` 等泛型实参丢失（`exports` 的 `dynamicImport`）。
 3. 闭包参数类型（`%AM1$case1` 的 `n: number`）与临时变量编号（`cfg`/`reachingDef`）。
 4. `model` 的命名空间/类合并差异（del 91，多为重复或缺失实体）。
+
+## `Array.Symbol.iterator` 调查（2026-12-15）
+
+- 内建 SDK 里 `@built-in/lib.es2015.iterable.d.ts: Array` 确实有 `Symbol.iterator` 方法
+  （其余 lib 的 `Array` 没有），`exports` 的 `for..of` 调用因此应解析到它；
+- 仍有 1 处 `animateItems[Symbol.iterator]()` 未解析：该 invoke 由 `for..of` lower 生成，
+  `method_name = None`、签名 id 为 -1，且基值类型是 **temp class type**（`is_unclear` 为真），
+  在 `resolve_instance_invokes` 的 early-continue 处被跳过；
+- 若放宽 `is_unclear` 判断把该 invoke 纳入，其它调用被错误解析，`exports` diff 从 21/16
+  变差到 23/18，因此保持现状。
+
+已落地的小改动：`resolve_instance_invokes` 在 `method_name` 为空时从 `invoke.signature`
+取名；`resolve_class` 失败时按 temp/unclear 类型名做同名校内成员兜底（对现有目录无 diff 变化，
+门禁保持全绿）。

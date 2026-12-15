@@ -136,10 +136,7 @@ fn sync_unknown_invoke_locals(scene: &mut Scene) {
                 let Some(invoke) = invoke else {
                     continue;
                 };
-                let name = invoke
-                    .method_name
-                    .clone()
-                    .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()));
+                let name = invoke.method_name.clone();
                 if name.as_deref() == Some("create") {
                     updates.push(*left);
                 }
@@ -1349,13 +1346,27 @@ fn resolve_instance_invokes(scene: &mut Scene) {
                 }
                 _ => continue,
             };
-            let name = invoke.method_name.clone().or_else(|| {
-                scene
-                    .registry
-                    .method_sig_canonicalizer
-                    .get(invoke.method_sig_id.max(0) as usize)
-                    .map(|signature| signature.method_sub_signature.method_name.clone())
-            });
+            let name = invoke
+                .method_name
+                .clone()
+                .or_else(|| {
+                    if invoke.method_sig_id >= 0 {
+                        scene
+                            .registry
+                            .method_sig_canonicalizer
+                            .get(invoke.method_sig_id as usize)
+                            .map(|signature| signature.method_sub_signature.method_name.clone())
+                    } else {
+                        invoke.temp_method_sig_id.and_then(|id| {
+                            scene
+                                .registry
+                                .temp_method_sig_canonicalizer
+                                .get(id as usize)
+                                .map(|signature| signature.method_sub_signature.method_name.clone())
+                        })
+                    }
+                })
+                .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()));
             let Some(name) = name.filter(|name| !name.is_empty() && name != "constructor") else {
                 continue;
             };
@@ -1377,16 +1388,19 @@ fn resolve_instance_invokes(scene: &mut Scene) {
             }
             found
         } else {
-            let Some((class, _)) = resolve_class(scene, base_type) else {
-                continue;
-            };
-            let Some(method) = class.get_method_with_name(&scene.registry, &name) else {
-                continue;
-            };
-            method.get_signature(&scene.registry).cloned().map(|mut signature| {
-                signature.declaring_class_sig_id = class.get_class_sig_id();
-                signature
-            })
+            match resolve_class(scene, base_type) {
+                Some((class, _)) => {
+                    let class_name = class.get_name(&scene.registry);
+                    match class.get_method_with_name(&scene.registry, &name) {
+                        Some(method) => method.get_signature(&scene.registry).cloned().map(|mut signature| {
+                            signature.declaring_class_sig_id = class.get_class_sig_id();
+                            signature
+                        }),
+                        None => find_member_across_named_classes(&scene.registry, &class_name, &name),
+                    }
+                }
+                None => type_class_name(&scene.registry, base_type).and_then(|class_name| find_member_across_named_classes(&scene.registry, &class_name, &name)),
+            }
         };
         let Some(mut signature) = signature else {
             continue;
@@ -2495,6 +2509,22 @@ fn unclear_reference_name(registry: &Registry, type_id: u32) -> Option<String> {
     match registry.type_canonicalizer.get(type_id)? {
         TypeData::UnclearReference { name, .. } => Some(name),
         _ => None,
+    }
+}
+
+fn type_class_name(registry: &Registry, type_id: u32) -> Option<String> {
+    match registry.type_canonicalizer.get(type_id)? {
+        TypeData::Class { class_sig_id, temp_sig_id, .. } => {
+            if class_sig_id > 0 {
+                registry.class_sig_canonicalizer.get(class_sig_id as usize).map(|signature| signature.class_name.clone())
+            } else {
+                temp_sig_id
+                    .and_then(|id| registry.temp_class_sig_canonicalizer.get(id as usize))
+                    .map(|signature| signature.class_name.clone())
+            }
+        }
+        TypeData::UnclearReference { name, .. } => Some(name.clone()),
+        other => builtin_class_name(&other).map(str::to_string),
     }
 }
 
