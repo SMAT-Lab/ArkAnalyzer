@@ -1,0 +1,45 @@
+# IR 逐字节 parity 基线
+
+> 2026-12-15 实测。命令：`NODE_BIN=... bash rust/scripts/compare-ts-ir.sh tests/resources/<dir> 1`，
+> 统计 diff 的增删行数（add/del）。0/0 表示 text IR 完全一致。
+
+## 完全一致（0/0）
+
+`Sdk` 之外的多数目录已一致，包括：
+`AppTestConfig`、`anonymous`、`arkIRTransformer` 之外的 pta 子集、`cfg` 之外的
+`closure`、`sdkGlobalProbe`、`scene`、`ssa`、`scc`、`reverseTopo`、`originalCfg`、
+`validator`、`visiblevalue`、`typeCanonicalizerIntegration`、`moduleMainEntry`、
+`thirdModule`、`lottieModule`、`nsAnonNumbering`、`nsAnonObject`、`perf`、`sample`、
+`typeInference`（1/1）等 20+ 个目录。
+
+## 仍有 diff（按 add 降序）
+
+| 目录 | add / del | 主要方向 |
+|---|---|---|
+| `Sdk` | 327 / 338 | SDK 类型与成员解析 |
+| `viewtree` | 184 / 142 | ViewTree 生成 |
+| `callgraph` | 158 / 128 | 调用图边与成员解析 |
+| `pta` | 111 / 107 | 指针分析 |
+| `type` | 97 / 87 | 类型推导 |
+| `inferType` | 82 / 78 | 类型推导 |
+| `model` | 45 / 91 | 模型/命名空间 |
+| `arkIRTransformer` | 40 / 41 | IR 变换 |
+| `save` | 28 / 25 | source/IR 输出 |
+| `exports` | 21 / 16 | 导出/默认导入 |
+| `classTransformer` | 11 / 9 | 类变换 |
+| `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
+| `typeInference` | 1 / 1 | 单行 |
+
+## 本轮修复
+
+- `Number.MAX_VALUE` 一类**内建构造器上的静态字段**：`resolve_instance_field` 在类上找不到字段时，
+  回退到 `<Class>Constructor`（先静态字段、再普通字段）。`save` 29/26 → **28/25**。
+- 尝试过抑制 `export {default}` 输出，因 TS 在部分文件确实输出该行（`export {MathUtils as default};`）
+  而无收益，已回退。
+
+## 下一步优先项
+
+1. `for..of` 的 `Array.Symbol.iterator` 成员解析（`exports`/`viewtree` 多处）。
+2. `Promise<void>` 等泛型实参丢失（`exports` 的 `dynamicImport`）。
+3. 闭包参数类型（`%AM1$case1` 的 `n: number`）与临时变量编号（`cfg`/`reachingDef`）。
+4. `model` 的命名空间/类合并差异（del 91，多为重复或缺失实体）。

@@ -2754,6 +2754,14 @@ fn resolve_instance_field(scene: &mut Scene, base_type: u32, field: &FieldRefDat
         model.set_signature(&mut scene.registry, &signature);
         return Some((model.get_field_sig_id(), model.get_type_id(&scene.registry)));
     }
+    if let Some(constructor) = builtin_constructor_class(scene, &class_name) {
+        if let Some(resolved) = constructor
+            .get_static_field_with_name(&mut scene.registry, &name)
+            .or_else(|| constructor.get_field_with_name(&mut scene.registry, &name))
+        {
+            return Some((resolved.get_field_sig_id(), resolved.get_type_id(&scene.registry)));
+        }
+    }
     if class.get_declaring_file_id() > 0 {
         let is_sdk = scene
             .registry
