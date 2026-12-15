@@ -964,8 +964,27 @@ fn resolve_instance_field_refs(scene: &mut Scene) {
         candidates.push((index, base_type, field.clone(), *dynamic));
     }
     for (index, base_type, field, dynamic) in candidates {
-        let resolved = resolve_instance_field(scene, base_type, &field, dynamic);
-        let Some((field_sig_id, type_id)) = resolved else {
+        let mut resolved: Option<(i32, u32, Option<u32>)> = resolve_instance_field(scene, base_type, &field, dynamic).map(|(field_sig_id, type_id)| (field_sig_id, type_id, None));
+        if resolved.is_none() {
+            let field_name = field_name_for_ref(scene, &field);
+            if !field_name.is_empty() {
+                if let Some((class, _)) = resolve_class(scene, base_type) {
+                    let is_library = scene
+                        .registry
+                        .file_sig_canonicalizer
+                        .get_model(class.get_declaring_file_id().max(0) as usize)
+                        .map(|file| !file.is_project_file())
+                        .unwrap_or(false);
+                    if is_library && class.get_name(&scene.registry).contains("Array") {
+                        let unknown = scene.registry.unknown_type_id();
+                        let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class.get_class_sig_id(), unknown, false, None);
+                        let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
+                        resolved = Some((field_sig_id, unknown, temp_field_sig_id));
+                    }
+                }
+            }
+        }
+        let Some((field_sig_id, type_id, temp_field_sig_id)) = resolved else {
             continue;
         };
         if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[index] {
@@ -973,7 +992,7 @@ fn resolve_instance_field_refs(scene: &mut Scene) {
                 continue;
             }
             value_field.field_sig_id = field_sig_id;
-            value_field.temp_field_sig_id = None;
+            value_field.temp_field_sig_id = temp_field_sig_id;
             value_field.instantiated_type_id = Some(type_id);
         }
     }

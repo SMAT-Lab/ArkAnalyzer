@@ -25,7 +25,7 @@
 | `inferType` | 67 / 65 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 16 / 14 | source/IR 输出 |
+| `save` | 14 / 12 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -529,3 +529,9 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 `import * as XX from './MyComponent'` 后 `XX.MyComponent({...})` 期望解析为 `MyComponent.constructor(string)`
 的实例调用；新增 pass 按「命名空间导入（`NAMESPACE_IMPORT`）→ 目标文件同名类 → constructor」改写签名。
 `typeInference` **1/1 → 0/0**，整体 **31/44** 逐字节一致。
+
+## 库类合成字段与 temp 签名（2026-12-16）
+
+`lineTime[j]` 在 TS 侧是 `RegExpMatchArray.j` 的合成字段访问。现在实例字段解析失败时，若基类是库内
+**Array 系**类，则合成同名字段（unknown 类型），并保留 `route_field_signature` 返回的 temp id，
+避免打印成空字段名。`save` **16/14 → 14/12**，其他目录不变。
