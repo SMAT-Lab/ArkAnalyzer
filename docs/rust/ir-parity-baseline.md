@@ -457,3 +457,10 @@ TS 的 AST 把 `namespace Foo.Bar` 表示为外层 `Foo` 的 body 里再嵌一�
 调用点在函数声明之前，嵌套方法尚未注册到声明类，`handle_local_invoke` 的
 `class.get_method_with_name(nested_name)` 返回空，回退到按名查找，命中另一个类里的同名嵌套函数。
 需要在函数体构建前预注册嵌套函数签名，或回退时按当前类 + 外层方法名合成签名。
+
+### 合成嵌套签名被静态度解析覆盖（2026-12-16）
+
+在 `handle_local_invoke` 里为「类方法内调用本类嵌套函数」合成 `CurrentClass.%name$outerMethod` 签名后，
+IR 仍是 `%dflt.%innerFunction1$outerFunction1`——推断阶段的 `resolve_static_invokes` 按方法名重新解析并
+覆盖了该签名。若要让合成签名生效，需要同时让静态调用解析优先使用调用点已有签名/本类嵌套方法。
+（尝试已回退。）
