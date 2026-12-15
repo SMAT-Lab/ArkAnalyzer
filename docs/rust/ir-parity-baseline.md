@@ -331,3 +331,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 针对 `staticRef`/`number` 字段缺失类型，尝试「赋值语句 → 字段名 → 全局字段模型」回填（含 temp 字段签名
 与 Local 赋值链），`model` 输出无变化——说明这些字段的模型类型并非 `Unknown` 或字段名无法从 temp
 签名取得（`field_name_for_ref` 对 temp 返回空）。需要先把 temp 字段签名解析到类字段模型，再做类型回填。
+
+### 字段初始值链应按 ValueId（2026-12-16）
+
+`Case7.staticRef = %0` 的 `%0` 来自 `ImportedGlobalNS.nsGlobalClassField`。此前用「局部变量名 →
+赋值右值」的 Map 推断字段类型（`local_sources`）没有效果：`%0` 这类临时名在不同方法间复用，按名称
+查到的是**别的**方法的赋值。应改为按 **ValueId**（同一 body 内唯一）建映射；字段名到类型的全局映射
+也应按 `(class, name)` 限定。
