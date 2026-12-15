@@ -419,3 +419,14 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 `%unk.C`，且 DummyMain 又多 1 个失败，因此回退；命名空间支持仍需完整方案。
 
 强制 `on`：**26 → 25 失败（1659 通过）**，`DummyMain` **20/21**。
+
+## builtFileOrder 拓扑序
+
+镜像逐文件构建后 `Scene.builtFileOrder` 只是 native 的文件顺序（非拓扑）。`ReverseTopoInvariant`
+要求「被依赖者在前」。新增 `Scene.setBuiltFileOrderForNative(order)`（@internal），`scene-proxy` 在构建
+结束后按 import 依赖做 DFS，得到拓扑序并写入。
+
+注意：**不能**改变实际的建文件顺序——那样会让 `DummyMainTest3`（Ability 枚举顺序）和
+`ArkFileTest.handled files` 失败。只重排 `builtFileOrder` 后这两个用例不受影响。
+
+强制 `on`：**25 → 24 失败（1660 通过，13/133 文件）**。

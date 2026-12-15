@@ -466,6 +466,46 @@ export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): N
     return hydrated;
 }
 
+function applyTopologicalFileOrder(scene: Scene, nativeScene: { getFiles(): NativeFile[] }, projectName: string): void {
+    const files = callNative(() => nativeScene.getFiles());
+    const byName = new Map<string, NativeFile>();
+    for (const file of files) {
+        byName.set(file.name, file);
+    }
+    const orderedIds: number[] = [];
+    const visited = new Set<number>();
+    const visit = (file: NativeFile): void => {
+        if (visited.has(file.id)) {
+            return;
+        }
+        visited.add(file.id);
+        for (const importDto of callNative(() => file.getImports())) {
+            const from = importDto.from;
+            if (from === undefined || !from.startsWith('.')) {
+                continue;
+            }
+            const base = path.posix.basename(from);
+            for (const suffix of ['.ets', '.ts', '.js']) {
+                const name = base.endsWith(suffix) ? base : `${base}${suffix}`;
+                const target = byName.get(name);
+                if (target !== undefined) {
+                    visit(target);
+                }
+            }
+        }
+        const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
+        if (arkFile !== undefined) {
+            orderedIds.push(arkFile.getFileSigID());
+        }
+    };
+    for (const file of files) {
+        visit(file);
+    }
+    if (orderedIds.length === files.length) {
+        scene.setBuiltFileOrderForNative(orderedIds);
+    }
+}
+
 function linkClassHeritage(scene: Scene): void {
     for (const arkClass of scene.getClasses()) {
         const superName = arkClass.getSuperClassName();
@@ -515,6 +555,7 @@ export function buildSceneFromNative(
         hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)), false, positions);
         scene.setFile(arkFile);
     }
+    applyTopologicalFileOrder(scene, nativeScene, projectName);
     linkClassHeritage(scene);
     return nativeScene;
 }

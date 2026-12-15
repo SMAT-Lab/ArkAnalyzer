@@ -662,6 +662,11 @@ export class Scene {
         return this.builtFileOrder;
     }
 
+    /** @internal Replaces the recorded built-file order with a topological one. */
+    public setBuiltFileOrderForNative(order: number[]): void {
+        this.builtFileOrder = order.slice();
+    }
+
     /** @internal 非用户 API。*/
     public addSdkArkFile(arkFile: ArkFile): void {
         // 防御断言：边界已设置后不应再注册 SDK 文件（构建时序破坏，理论不可达）。
