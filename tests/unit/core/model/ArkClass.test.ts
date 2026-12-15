@@ -22,6 +22,7 @@ import {
     ClassSignature,
     ClassType,
     CONSTRUCTOR_NAME,
+    FullPosition,
     GlobalRef,
     Local,
     MethodSignature,
@@ -811,5 +812,38 @@ describe('ArkClass Position Test', () => {
         const arkClass = arkFile?.getClassWithName('ClassWithParamsConstructor');
         assert.isDefined(arkClass);
         expect(arkClass!.getColumn()).eq(1);
+    });
+});
+
+describe('ArkClass packed origin position', () => {
+    it('returns undefined when no position is set', () => {
+        const arkClass = new ArkClass();
+        expect(arkClass.getOriginFullPosition()).toBeUndefined();
+        expect(arkClass.getLine()).toBe(-1);
+        expect(arkClass.getColumn()).toBe(-1);
+    });
+
+    it('round-trips setOriginFullPosition', () => {
+        const arkClass = new ArkClass();
+        arkClass.setOriginFullPosition(new FullPosition(3, 4, 5, 6));
+        const position = arkClass.getOriginFullPosition()!;
+        expect(position.getFirstLine()).toBe(3);
+        expect(position.getFirstCol()).toBe(4);
+        expect(position.getLastLine()).toBe(5);
+        expect(position.getLastCol()).toBe(6);
+        expect(arkClass.getLine()).toBe(3);
+        expect(arkClass.getColumn()).toBe(4);
+    });
+
+    it('setLine/setColumn update only the first packed word', () => {
+        const arkClass = new ArkClass();
+        arkClass.setOriginFullPosition(new FullPosition(3, 4, 5, 6));
+        arkClass.setLine(7);
+        arkClass.setColumn(8);
+        const position = arkClass.getOriginFullPosition()!;
+        expect(position.getFirstLine()).toBe(7);
+        expect(position.getFirstCol()).toBe(8);
+        expect(position.getLastLine()).toBe(5);
+        expect(position.getLastCol()).toBe(6);
     });
 });

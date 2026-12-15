@@ -46,7 +46,7 @@ import {
 import { IRUtils } from '../../common/IRUtils';
 import { ClassSignature, EMPTY_METHOD_PARAMETERS, FieldSignature, MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkSignatureBuilder } from './ArkSignatureBuilder';
-import { FullPosition } from '../../base/Position';
+import { FullPosition, setLineCol } from '../../base/Position';
 import { resolveChild, UnknownType, VoidType } from '../../base/Type';
 import { BodyBuilder } from './BodyBuilder';
 import { ArkNormalBinopExpr, ArkStaticInvokeExpr, NormalBinaryOperator } from '../../base/Expr';
@@ -143,7 +143,7 @@ export function buildNormalArkClassFromArkFile(
 ): void {
     const { line, character } = ts.getLineAndCharacterOfPosition(sourceFile, clsNode.getStart(sourceFile));
     const endPos = ts.getLineAndCharacterOfPosition(sourceFile, clsNode.getEnd());
-    cls.setOriginFullPosition(new FullPosition(line + 1, character + 1, endPos.line + 1, endPos.character + 1));
+    cls.setOriginPositionPacked(setLineCol(line + 1, character + 1), setLineCol(endPos.line + 1, endPos.character + 1));
 
     buildNormalArkClass(clsNode, cls, sourceFile, declaringMethod);
     arkFile.addArkClass(cls);
@@ -157,7 +157,7 @@ export function buildNormalArkClassFromArkNamespace(
 ): void {
     const { line, character } = ts.getLineAndCharacterOfPosition(sourceFile, clsNode.getStart(sourceFile));
     const endPos = ts.getLineAndCharacterOfPosition(sourceFile, clsNode.getEnd());
-    cls.setOriginFullPosition(new FullPosition(line + 1, character + 1, endPos.line + 1, endPos.character + 1));
+    cls.setOriginPositionPacked(setLineCol(line + 1, character + 1), setLineCol(endPos.line + 1, endPos.character + 1));
 
     buildNormalArkClass(clsNode, cls, sourceFile, declaringMethod);
 }
@@ -209,7 +209,7 @@ export function init4InstanceInitMethod(cls: ArkClass): void {
     const methodSignature = new MethodSignature(cls.getClassSigID(), methodSubSignature);
     const instanceInit = new ArkMethod(cls.getClassSigID(), methodSignature);
     instanceInit.setIsGeneratedFlag(true);
-    instanceInit.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
+    instanceInit.setImplOriginPositionPacked(FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
 
     checkAndUpdateMethod(instanceInit, cls);
     cls.addMethod(instanceInit);
@@ -223,7 +223,7 @@ export function init4StaticInitMethod(cls: ArkClass): void {
     const staticInit = new ArkMethod(cls.getClassSigID(), methodSignature);
     staticInit.setIsGeneratedFlag(true);
     staticInit.setModifiers(ModifierType.STATIC);
-    staticInit.setImplOriginFullPosition(new FullPosition(0, 0, 0, 0));
+    staticInit.setImplOriginPositionPacked(FullPosition.DEFAULT.getFirstPacked(), FullPosition.DEFAULT.getLastPacked());
 
     checkAndUpdateMethod(staticInit, cls);
     cls.addMethod(staticInit);
@@ -524,7 +524,7 @@ function buildParameterProperty2ArkField(params: ts.NodeArray<ParameterDeclarati
         let field = new ArkField(cls.getClassSigID());
 
         field.setCategory(FieldCategory.PARAMETER_PROPERTY);
-        field.setOriginFullPosition(FullPosition.buildFromNode(parameter, sourceFile));
+        field.setOriginPositionPacked(FullPosition.buildStartPackedFromNode(parameter, sourceFile), FullPosition.buildEndPackedFromNode(parameter, sourceFile));
 
         let fieldTypeID: number;
         if (parameter.type) {
@@ -554,7 +554,10 @@ function buildStaticBlocksForClass(clsNode: ClassLikeNodeWithMethod, cls: ArkCla
             staticBlockMethodSignatures.push(methodSignature);
             const staticBlockMethod = new ArkMethod(cls.getClassSigID(), methodSignature);
             staticBlockMethod.setIsGeneratedFlag(true);
-            staticBlockMethod.setImplOriginFullPosition(FullPosition.buildFromNode(member, sourceFile));
+            staticBlockMethod.setImplOriginPositionPacked(
+                FullPosition.buildStartPackedFromNode(member, sourceFile),
+                FullPosition.buildEndPackedFromNode(member, sourceFile)
+            );
 
             let bodyBuilder = new BodyBuilder(staticBlockMethod.getSignature(), member, staticBlockMethod, sourceFile);
             staticBlockMethod.setBodyBuilder(bodyBuilder);
@@ -657,15 +660,16 @@ function createEnumInitValue(field: ArkField, enumFieldInfo: { lastFieldName: st
 }
 
 function setFieldInitPositionInfo(field: ArkField, stmts: Stmt[], initValue: Value): void {
-    const fieldOriginPosition = field.getOriginFullPosition();
+    const originFirst = field.getStartPositionPacked() ?? FullPosition.DEFAULT.getFirstPacked();
+    const originLast = field.getEndPositionPacked() ?? FullPosition.DEFAULT.getLastPacked();
     const fieldInitStmts: Stmt[] = [];
     for (const stmt of stmts) {
         if (stmt instanceof DummyStmt) {
             stmt.block?.remove(stmt);
             continue;
         }
-        if (!stmt.getOriginFullPosition()) {
-            stmt.setOriginFullPosition(fieldOriginPosition);
+        if (stmt.getStartPositionPacked() === undefined) {
+            stmt.setOriginFullPositionPacked(originFirst, originLast);
         }
         fieldInitStmts.push(stmt);
     }

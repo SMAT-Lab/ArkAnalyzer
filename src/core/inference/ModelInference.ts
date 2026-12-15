@@ -508,14 +508,12 @@ export class StmtInference extends ArkModelInference {
             }
             invokeExpr.setArgs([stmt.getRightOp()]);
             const invokeStmt = new ArkInvokeStmt(invokeExpr, stmt.block);
-            const originFullPosition = stmt.getOriginFullPosition();
-            if (originFullPosition) {
-                invokeStmt.setOriginFullPosition(originFullPosition);
+            const originFirst = stmt.getStartPositionPacked();
+            const originLast = stmt.getEndPositionPacked();
+            if (originFirst !== undefined && originLast !== undefined) {
+                invokeStmt.setOriginFullPositionPacked(originFirst, originLast);
             }
-            invokeStmt.setOperandOriginalPositions(stmt.getOperandOriginalPositions() ?? []);
-            if (stmt.getOriginFullPosition()) {
-                invokeStmt.setOriginFullPosition(stmt.getOriginFullPosition()!);
-            }
+            invokeStmt.copyOperandOriginalPositionsFrom(stmt);
             invokeStmt.metadata = stmt.metadata;
             replacedStmts = [invokeStmt];
         } else {

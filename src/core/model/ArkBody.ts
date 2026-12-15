@@ -22,12 +22,16 @@ import { Value } from '../base/Value';
 import { ArkAliasTypeDefineStmt } from '../base/Stmt';
 import { LocalSignature } from './ArkSignature';
 
+const OPERAND_POSITIONS_POOL_MIN_SLOTS = 16;
+
 export class ArkBody {
     private locals: Map<string, Local>;
     private usedGlobals?: Map<string, Value>;
     private cfg: Cfg;
     private aliasTypeMap?: Map<string, [number, ArkAliasTypeDefineStmt]>;
     private traps?: Trap | Trap[];
+    /** @internal Body-level arena for packed operand positions; undefined until compacted. */
+    private operandPositionsPool?: Int32Array;
 
     constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap | Trap[]) {
         this.cfg = cfg;
@@ -81,8 +85,39 @@ export class ArkBody {
         this.cfg = cfg;
     }
 
+    /** @internal Body-level operand positions arena; undefined when not pooled. */
+    public getOperandPositionsPool(): Int32Array | undefined {
+        return this.operandPositionsPool;
+    }
+
+    /**
+     * @internal Pools per-statement operand position arrays into one body-level Int32Array.
+     * Layout per record: [wordCount, first0, last0, first1, last1, ...]; slot 0 is reserved.
+     */
+    public compactAllStmtsOperandPositions(): void {
+        if (this.operandPositionsPool !== undefined) {
+            return;
+        }
+        const stmts = this.cfg.getStmts();
+        let totalSlots = 0;
+        for (const stmt of stmts) {
+            const wordCount = stmt.getOperandPositionsPackedWordCount();
+            totalSlots += wordCount > 0 ? wordCount + 1 : 0;
+        }
+        if (totalSlots < OPERAND_POSITIONS_POOL_MIN_SLOTS) {
+            return;
+        }
+        const pool = new Int32Array(totalSlots + 1);
+        let offset = 1;
+        for (const stmt of stmts) {
+            offset = stmt.compactOperandPositions(pool, offset);
+        }
+        this.operandPositionsPool = pool;
+    }
+
     /** @internal Reclaims redundant memory occupied by this body once it is fully built. */
     public compactOccupiedMemory(): void {
+        this.compactAllStmtsOperandPositions();
         for (const local of this.locals.values()) {
             local.compactOccupiedMemory();
         }

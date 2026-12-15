@@ -17,10 +17,11 @@ import { assert, describe, expect, it } from 'vitest';
 import { ArkField } from '../../../../src/core/model/ArkField';
 import { Decorator } from '../../../../src/core/base/Decorator';
 import { ModifierType } from '../../../../src/core/model/ArkBaseModel';
+import { FullPosition, LineColPosition } from '../../../../src/core/base/Position';
 import { buildScene } from '../../common';
 import path from 'path';
 
-describe("ArkField Test", () => {
+describe('ArkField Test', () => {
     it('test getDecorators', async () => {
         let field = new ArkField();
         field.addDecorator(new Decorator('State'));
@@ -31,12 +32,12 @@ describe("ArkField Test", () => {
         field.removeDecorator('Link');
         expect(field.getModifiers()).eq(ModifierType.STATIC);
         expect(field.getDecorators().length).eq(1);
-    })
-})
+    });
+});
 
 describe('ArkField Source Code and Position Test', () => {
     const scene = buildScene(path.join(__dirname, '../../../resources/model/method'));
-    const arkFile = scene.getFiles().find((file) => file.getName() === 'method.ts');
+    const arkFile = scene.getFiles().find(file => file.getName() === 'method.ts');
     const globalTestClass = arkFile?.getClassWithName('GlobalTest');
 
     it('test getOriginFullPosition for f field', async () => {
@@ -64,5 +65,40 @@ describe('ArkField Source Code and Position Test', () => {
     it('test getOriginFullPosition for goo field', async () => {
         const field = globalTestClass?.getStaticFieldWithName('a');
         assert.isNull(field);
+    });
+});
+
+describe('ArkField packed origin position', () => {
+    it('returns DEFAULT when no position is set', () => {
+        const field = new ArkField();
+        expect(field.getOriginFullPosition()).toBe(FullPosition.DEFAULT);
+        expect(field.getOriginPosition()).toBe(LineColPosition.DEFAULT);
+        expect(field.getStartPositionPacked()).toBeUndefined();
+        expect(field.getEndPositionPacked()).toBeUndefined();
+    });
+
+    it('round-trips setOriginFullPosition', () => {
+        const field = new ArkField();
+        const expected = new FullPosition(3, 4, 5, 6);
+        field.setOriginFullPosition(expected);
+        const position = field.getOriginFullPosition();
+        expect(position.getFirstLine()).toBe(3);
+        expect(position.getFirstCol()).toBe(4);
+        expect(position.getLastLine()).toBe(5);
+        expect(position.getLastCol()).toBe(6);
+        expect(field.getStartPositionPacked()).toBe(expected.getFirstPacked());
+        expect(field.getEndPositionPacked()).toBe(expected.getLastPacked());
+    });
+
+    it('setOriginPosition points first and last at the same coordinate', () => {
+        const field = new ArkField();
+        field.setOriginPosition(new LineColPosition(7, 8));
+        const position = field.getOriginFullPosition();
+        expect(position.getFirstLine()).toBe(7);
+        expect(position.getFirstCol()).toBe(8);
+        expect(position.getLastLine()).toBe(7);
+        expect(position.getLastCol()).toBe(8);
+        expect(field.getOriginPosition().getLineNo()).toBe(7);
+        expect(field.getOriginPosition().getColNo()).toBe(8);
     });
 });

@@ -455,10 +455,11 @@ export class ArkValueTransformer {
     }
 
     private setFieldInitializerWithPosition(field: ArkField, fieldInitStmts: Stmt[], initValue: Value): void {
-        const fieldOriginPosition = field.getOriginFullPosition();
+        const originFirst = field.getStartPositionPacked() ?? FullPosition.DEFAULT.getFirstPacked();
+        const originLast = field.getEndPositionPacked() ?? FullPosition.DEFAULT.getLastPacked();
         for (const initStmt of fieldInitStmts) {
-            if (!initStmt.getOriginFullPosition()) {
-                initStmt.setOriginFullPosition(fieldOriginPosition);
+            if (initStmt.getStartPositionPacked() === undefined) {
+                initStmt.setOriginFullPositionPacked(originFirst, originLast);
             }
         }
         field.setInitializer(fieldInitStmts);
@@ -1024,23 +1025,20 @@ export class ArkValueTransformer {
             }
         }
         if (result.value instanceof AbstractInvokeExpr) {
-            result.value.setInvokeFullPosition(this.buildInvokeFullPosition(functionNameNode, callExpression));
+            this.applyInvokePosition(result.value, functionNameNode, callExpression);
         }
         return result;
     }
 
-    private buildInvokeFullPosition(
+    private applyInvokePosition(
+        invoke: AbstractInvokeExpr,
         calleeNode: ts.LeftHandSideExpression,
         callExpression: ts.CallExpression | ts.TaggedTemplateExpression,
-    ): FullPosition {
+    ): void {
         const nameNode: ts.Node = this.getCallNameNode(calleeNode);
-        const namePos: FullPosition = FullPosition.buildFromNode(nameNode, this.sourceFile);
-        const callPos: FullPosition = FullPosition.buildFromNode(callExpression, this.sourceFile);
-        return new FullPosition(
-            namePos.getFirstLine(),
-            namePos.getFirstCol(),
-            callPos.getLastLine(),
-            callPos.getLastCol(),
+        invoke.setInvokePositionPacked(
+            FullPosition.buildStartPackedFromNode(nameNode, this.sourceFile),
+            FullPosition.buildEndPackedFromNode(callExpression, this.sourceFile)
         );
     }
 

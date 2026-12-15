@@ -780,9 +780,8 @@ export class TrapBuilder {
         const returnBlock = this.createBlock();
         const returnStmt = new ArkReturnStmt(slot, returnBlock);
         this.copyOriginPosition(sourceReturn, returnStmt);
-        const operandPositions = sourceReturn.getOperandOriginalPositions();
-        if (operandPositions) {
-            returnStmt.setOperandOriginalPositions(operandPositions);
+        if (sourceReturn.getOperandPositionsPackedWordCount() >= 0) {
+            returnStmt.copyOperandOriginalPositionsFrom(sourceReturn);
         }
         this.basicBlockSet.add(returnBlock);
         this.linkFallThrough(aliveTails, [returnBlock]);
@@ -935,9 +934,10 @@ export class TrapBuilder {
     }
 
     private copyOriginPosition(source: Stmt, target: Stmt): void {
-        const originPos = source.getOriginFullPosition();
-        if (originPos) {
-            target.setOriginFullPosition(originPos);
+        const first = source.getStartPositionPacked();
+        const last = source.getEndPositionPacked();
+        if (first !== undefined && last !== undefined) {
+            target.setOriginFullPositionPacked(first, last);
         }
     }
 }

@@ -20,7 +20,6 @@ import { Value } from '../base/Value';
 import { ExprUseReplacer } from './ExprUseReplacer';
 import { RefUseReplacer } from './RefUseReplacer';
 import { IRUtils } from './IRUtils';
-import { FullPosition } from '../base/Position';
 
 /**
  * Replace old use(Value) of a Stmt inplace
@@ -51,9 +50,10 @@ export class StmtUseReplacer {
 
     private transferInvokeFullPosition(): void {
         if (this.oldUse instanceof AbstractInvokeExpr && this.newUse instanceof AbstractInvokeExpr) {
-            const pos: FullPosition | undefined = this.oldUse.getInvokeFullPosition();
-            if (pos) {
-                this.newUse.setInvokeFullPosition(pos);
+            const first = this.oldUse.getStartPositionPacked();
+            const last = this.oldUse.getEndPositionPacked();
+            if (first !== undefined && last !== undefined) {
+                this.newUse.setInvokePositionPacked(first, last);
             }
         }
     }

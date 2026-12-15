@@ -39,7 +39,7 @@ import { IRUtils } from './IRUtils';
 import { ArkMethod } from '../model/ArkMethod';
 import { buildArkMethodFromArkClass } from '../model/builder/ArkMethodBuilder';
 import { COMPONENT_CREATE_FUNCTION, COMPONENT_IF, COMPONENT_REPEAT } from './EtsConst';
-import { FullPosition } from '../base/Position';
+import { FullPosition, LineCol } from '../base/Position';
 import { ModelUtils } from './ModelUtils';
 import { SignatureCanonicalizerRegistry } from './SignatureCanonicalizerRegistry';
 import { Builtin } from './Builtin';
@@ -862,10 +862,19 @@ export class ArkIRTransformer {
     }
 
     public mapStmtsToTsStmt(stmts: Stmt[], node: ts.Node): void {
+        let first: LineCol | undefined;
+        let last: LineCol | undefined;
         for (const stmt of stmts) {
-            if (!stmt.getOriginFullPosition()) {
-                stmt.setOriginFullPosition(FullPosition.buildFromNode(node, this.sourceFile));
+            if (stmt.getStartPositionPacked() !== undefined) {
+                continue;
             }
+            if (first === undefined) {
+                first = FullPosition.buildStartPackedFromNode(node, this.sourceFile);
+            }
+            if (last === undefined) {
+                last = FullPosition.buildEndPackedFromNode(node, this.sourceFile);
+            }
+            stmt.setOriginFullPositionPacked(first, last);
         }
     }
 
