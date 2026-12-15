@@ -204,3 +204,11 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
   重访泛型约束，因此始终未解析；
 - 结论：需要「延迟类签名构建到命名空间之后」或「专门的泛型约束收敛 pass」，仅建索引不够。
   本轮实验已全部回退。
+
+### 泛型约束 + 命名空间别名的组合结果（2026-12-16）
+
+组合「命名空间别名索引 + 泛型约束收敛 pass」后，`T extends ComponentService.Constructor<MyInterface>`
+已从 `ComponentService.Constructor<MyInterface>` 变成 `@%unk/%unk: %unk.%unk()#Constructor<MyInterface>`
+——约束本身已解析，但别名的**声明方法**仍是 unclear：`build_global_type_alias` 里 `method_sig_id`
+取命名空间默认类的 `%dflt`，其签名未定型（temp）。同时 `exports` 26/17（基线 21/16），净负。
+结论：还需先让命名空间默认类/默认方法签名定型，别名才能完整打印；本轮已整体回退。
