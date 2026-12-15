@@ -2663,6 +2663,42 @@ impl ValueTransformer {
             },
             _ => None,
         });
+        let local_namespace_sig = if class_name.contains('.') {
+            let mut segments: Vec<&str> = class_name.split('.').collect();
+            let member = segments.pop().unwrap_or("");
+            let mut parent: Option<i32> = None;
+            let mut found_namespace = None;
+            for segment in segments {
+                let mut next = None;
+                for id in 0..reg.namespace_sig_canonicalizer.size() {
+                    let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(id) else {
+                        continue;
+                    };
+                    if namespace.declaring_file_id != declaring_file_id || namespace.get_name(reg) != segment {
+                        continue;
+                    }
+                    if namespace.declaring_namespace_sig_id != parent {
+                        continue;
+                    }
+                    next = Some(id as i32);
+                    break;
+                }
+                found_namespace = next;
+                parent = next;
+                if found_namespace.is_none() {
+                    break;
+                }
+            }
+            found_namespace.and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize)).and_then(|namespace| {
+                namespace
+                    .get_classes(reg)
+                    .into_iter()
+                    .find(|class| class.get_name(reg) == member)
+                    .and_then(|class| reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize))
+            })
+        } else {
+            None
+        };
         let namespace_member_sig = class_name.split_once('.').and_then(|(alias, member)| {
             self.resolve_namespace_member_class(reg, alias, member)
                 .and_then(|class| reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize))
@@ -2674,6 +2710,8 @@ impl ValueTransformer {
         } else if let Some(signature) = local_class_sig {
             signature
         } else if let Some(signature) = nested_class_sig {
+            signature
+        } else if let Some(signature) = local_namespace_sig {
             signature
         } else if let Some(signature) = namespace_member_sig {
             signature

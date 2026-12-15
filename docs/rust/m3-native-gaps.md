@@ -318,3 +318,17 @@ napi `TypeDto` 之前对 `Function` 只给名字，镜像只能退化成 Unknown
 效果：`rta` 字段回调用例通过，`rta.test.ts` **2 → 1 失败**（只剩项目命名空间隔离）；强制 `on`
 **13 → 12 失败（1672 通过，7/139 文件）**；parity 保持（arkIRTransformer 40/41、save 29/26、pta 111/107、
 callgraph 162/132）。
+
+## 项目命名空间镜像（2026-12-15 实验）
+
+在「类只挂到命名空间、不进文件顶层」+「ArkClass 记录 declaringNamespaceSigID」+「heredity 优先在同命名空间
+解析」的组合下：
+
+- `CanonicalizerValidatorSmoke` **全绿**（此前 7 项回归消失）；
+- `rta` **19/19 全绿**（命名空间隔离通过）；
+- 但强制 `on` 从 **12 → 39 失败**：新增回归集中在 `pta/FunctionBuiltin`、`pta/closure`、
+  `ModelRelationshipID`/`OriginNameRemoval`（嵌套方法 outerMethod）等——说明把类从文件顶层移走影响了
+  函数内建/嵌套方法等路径（含 SDK 全局注册与 file.getClasses() 调用方）。
+
+已整体回退，保持 12 失败基线。下一步需要把「类只挂命名空间」与这些调用方一起改：`SdkUtils.loadGlobalAPI`
+要遍历命名空间内的类、嵌套方法查找要按命名空间作用域解析，再重新打开。
