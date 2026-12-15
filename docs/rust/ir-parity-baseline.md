@@ -570,3 +570,13 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 - 数组元素复合赋值：TS 打印 `%7[0] = %7[0] + 5`，Rust 先 `%8 = %7[0]` 再 `%7[0] = %8 + 5`
   （复合赋值左侧 ArrayRef 被临时化）。尝试在 `compound_assignment_to_value_and_stmts` 里折叠该临时，
   未生效（临时值与左值不是同一 ValueId/Local 名称匹配也未命中），已回退。
+
+### 函数类型局部变量的方法签名（2026-12-16）
+
+`const nestedReturnFunc: () => void = () => {...}; nestedReturnFunc();` 的 ptrinvoke 期望指向箭头方法
+`%AM7$returnFunc1`，Rust 解析到 `%AM6`。尝试：
+1. 构建期优先用 callee 局部的 Function/Closure 方法签名；
+2. 推断期 `resolve_pointer_invokes` 用局部类型的方法签名回填；
+3. 赋值传播时允许 Function→Function 覆盖。
+均无变化：局部 `nestedReturnFunc` 的类型在注释 `() => void` 建立时已绑定到另一个匿名方法（AM6），
+而实际箭头方法（AM7）没有写回该局部类型。需要在箭头赋值时同时更新标注类型的函数签名。
