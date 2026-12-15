@@ -367,3 +367,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 (namespace, name) → type` 侧表，并在推断阶段把 `NS.member` 的 InstanceFieldRef 改写为
 `StaticFieldRef`（字段签名按命名空间默认类 + 侧表类型生成，temp 时保留 temp id）。
 `model` **44/90 → 38/84**，`inferType` **69/67 → 67/65**，`save`/`type`/`exports`/`callgraph` 不变。
+
+### 字段类型回填仍缺 class 归属（2026-12-16）
+
+命名空间变量访问已可解析后，继续尝试「赋值语句 → 字段类型（按 class+name 更新全部字段模型）」：
+`Case7.staticRef` 仍无类型。原因是这类赋值左侧的字段签名 **没有 declaring_class_sig_id**（temp 类），
+按 `(class,name)` 无法匹配。需要先从 temp 类签名解析出真实类，再回填字段类型。
+（收敛循环内重复 `propagate_assigned_types` 与 `StaticFieldRef.instantiated_type_id` 均无增量，已回退。）
