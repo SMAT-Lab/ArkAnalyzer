@@ -68,6 +68,7 @@ pub use arkanalyzer_core::save::json::{dump_file_to_json, dump_scene_to_json};
 pub use arkanalyzer_core::save::{dump_file_to_dot, dump_file_to_ir};
 pub use arkanalyzer_core::utils;
 pub use arkanalyzer_core::utils::int_map::IntMap;
+pub use arkanalyzer_core::utils::logger::{LogLevel, Logger, init_log_level_from_env, log_level, set_log_level};
 pub use arkanalyzer_core::utils::packed_sparse_map::PackedSparseMap;
 pub use arkanalyzer_core::utils::sparse_bit_vector::SparseBitVector;
 
