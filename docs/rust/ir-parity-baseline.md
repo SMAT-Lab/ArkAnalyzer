@@ -212,3 +212,10 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 ——约束本身已解析，但别名的**声明方法**仍是 unclear：`build_global_type_alias` 里 `method_sig_id`
 取命名空间默认类的 `%dflt`，其签名未定型（temp）。同时 `exports` 26/17（基线 21/16），净负。
 结论：还需先让命名空间默认类/默认方法签名定型，别名才能完整打印；本轮已整体回退。
+
+### `typeof` 函数引用重写尝试（2026-12-16）
+
+试图在推断阶段把 `TypeQuery{op_is_local}` 的 `op_name` 换成方法的完整签名（并通过 alias 重写 + 更新
+`AliasTypeDefineStmt` 引用），IR 仍然打印短名 `typeof aliasTypeWithLiteralType`。说明 alias 语句持有的
+`alias_type_id` 与 canonicalizer 中收集到的 alias id 不是同一引用（temp/重路由），需要按 stmt 实际 id
+定位后再替换。尝试已回退。
