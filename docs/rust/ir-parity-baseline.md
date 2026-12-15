@@ -24,11 +24,11 @@
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 24 / 21 | source/IR 输出 |
+| `save` | 22 / 19 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
-| `reachingDef` | 7 / 7 | 闭包参数类型、临时变量编号 |
+| `reachingDef` | 6 / 6 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
 
 ## 本轮修复
@@ -179,3 +179,11 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 - `newarray (unknown)`：TS 未推断字面量元素类型，Rust 推成 `number`（属于 Rust 更强推断）；
 - `ViewTreeNodeType.systemComponent`：枚举成员静态字段未解析；
 - `ObjectConstructor.entries()`：SDK 静态调用签名未解析（参数列表为空）。
+
+## 计算成员访问的声明类（2026-12-16）
+
+`base[expr]` 在 Rust 里是 `build_field_signature_from_field_name` 生成的 **无声明类** 字段；现在按基类型
+（Class 或 Union 的首个可解析成员，含 unclear→SDK 全局类）挂上声明类，枚举反查
+`ViewTreeNodeType.<systemComponent>` 恢复；推断阶段对 `dynamic` 字段在建类上合成同名字段，
+`User.%5` 一类 `keyof` 动态访问也恢复。`save` **24/21 → 22/19**，`reachingDef` **7/7 → 6/6**
+（`lineTime.<RegExpMatchArray.j>` 仍未恢复，基类型是 union 且字段解析时机仍偏早）。

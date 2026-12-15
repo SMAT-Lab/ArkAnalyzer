@@ -3372,7 +3372,27 @@ impl ValueTransformer {
                 ValueData::Constant(constant) if matches!(reg.type_canonicalizer.get(constant.get_type_id()), Some(TypeData::String)) => constant.get_value().to_string(),
                 _ => arena.value_to_string(reg, argument_value, str_id),
             };
-            let field_sig = ArkSignatureBuilder::build_field_signature_from_field_name(&field_name, false);
+            let declaring_class_id = {
+                let pick = |type_id: u32| -> Option<i32> {
+                    match reg.type_canonicalizer.get(type_id) {
+                        Some(TypeData::Class { class_sig_id, .. }) if class_sig_id > 0 => Some(class_sig_id),
+                        Some(TypeData::UnclearReference { name, .. }) => match crate::sdk::get_sdk_global(reg, &name) {
+                            Some(crate::common::registry::SdkGlobal::Class(class_id)) => Some(class_id),
+                            _ => None,
+                        },
+                        _ => None,
+                    }
+                };
+                match reg.type_canonicalizer.get(base_type_id) {
+                    Some(TypeData::Union { type_ids, .. }) => type_ids.iter().find_map(|id| pick(*id)),
+                    Some(TypeData::Class { .. }) => pick(base_type_id),
+                    _ => None,
+                }
+            };
+            let field_sig = match declaring_class_id {
+                Some(class_sig_id) => crate::model::ark_signature::FieldSignature::new_class(&field_name, class_sig_id, reg.unknown_type_id(), false, None),
+                None => ArkSignatureBuilder::build_field_signature_from_field_name(&field_name, false),
+            };
             let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(&field_sig);
             let field = FieldRefData {
                 field_sig_id,

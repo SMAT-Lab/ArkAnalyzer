@@ -81,6 +81,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
         timed(scene, "infer:converge:cast", resolve_cast_exprs);
         timed(scene, "infer:converge:condition", resolve_condition_exprs);
         timed(scene, "infer:converge:unclear", resolve_unclear_locals);
+        timed(scene, "infer:converge:fields-after-unclear", resolve_instance_field_refs);
     }
     timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:type-aliases", resolve_type_aliases);
