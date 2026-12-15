@@ -332,3 +332,14 @@ callgraph 162/132）。
 
 已整体回退，保持 12 失败基线。下一步需要把「类只挂命名空间」与这些调用方一起改：`SdkUtils.loadGlobalAPI`
 要遍历命名空间内的类、嵌套方法查找要按命名空间作用域解析，再重新打开。
+
+## 项目命名空间镜像落地（2026-12-15）
+
+上一轮「类只挂命名空间」造成 pta/嵌套方法回归；改为**双挂**（既加入命名空间、也保留在文件顶层）后：
+
+- `ArkClass` 记录 `declaringNamespaceSigID`（仅项目类），`getDeclaringArkNamespace()` 可用；
+- `linkClassHeritage` 优先在**同名命名空间**内解析父类/接口再回退，修复 `B.Impl extends B.Base` 被错连到 `A.Base`；
+- 命名空间对象、命名空间限定的类签名均已建立。
+
+效果：`rta` **19/19 全绿**（命名空间隔离通过）、`CanonicalizerValidatorSmoke` 全绿、pta/嵌套方法无回归；
+强制 `on` **12 → 11 失败（1673 通过，6/140 文件）**。

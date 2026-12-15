@@ -227,7 +227,8 @@ function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass, nam
     const classSig = namespaceSignature === undefined
         ? new ClassSignature(cls.name, arkFile.getFileSignature())
         : new ClassSignature(cls.name, arkFile.getFileSignature(), namespaceSignature);
-    const arkClass = new ArkClass(arkFile.getFileSigID(), undefined, classSig);
+    const namespaceId = callNative(() => arkFile.isProjectFile()) ? namespaceSignature?.getNamespaceSigID() : undefined;
+    const arkClass = new ArkClass(arkFile.getFileSigID(), namespaceId, classSig);
     arkClass.setCategory(classCategoryOf(callNative(() => cls.getCategory())));
     arkClass.setModifiers(callNative(() => cls.getModifiers()));
     for (const decorator of callNative(() => cls.getDecorators())) {
@@ -450,13 +451,7 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
         }
     };
     for (const namespace of callNative(() => file.getNamespaces())) {
-        if (!callNative(() => arkFile.isProjectFile())) {
-            buildSdkNamespace(namespace);
-            continue;
-        }
-        for (const cls of callNative(() => namespace.getClasses())) {
-            builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
-        }
+        buildSdkNamespace(namespace);
     }
     const nativeDefaultClass = callNative(() => file.getDefaultClass());
     if (nativeDefaultClass) {
@@ -589,12 +584,17 @@ function attachComponentViewTrees(scene: Scene): void {
 
 function linkClassHeritage(scene: Scene): void {
     for (const arkClass of scene.getClasses()) {
+        const namespace = arkClass.getDeclaringArkNamespace();
         const superName = arkClass.getSuperClassName();
-        if (superName !== '') {
-            arkClass.getHeritageClass(superName);
-        }
-        for (const interfaceName of arkClass.getImplementedInterfaceNames()) {
-            arkClass.getHeritageClass(interfaceName);
+        const names = [superName, ...arkClass.getImplementedInterfaceNames()].filter(name => name !== '');
+        for (const name of names) {
+            const local = namespace?.getClassWithName(name) ?? null;
+            if (local !== null && local !== undefined) {
+                arkClass.addHeritageClassNameWithInfo(name, { baseClass: local, isVirtual: false, access: 'private' });
+                local.addExtendedClass(arkClass);
+                continue;
+            }
+            arkClass.getHeritageClass(name);
         }
     }
 }
