@@ -491,3 +491,10 @@ TS 基线不同（`Sdk` 保持 253/264，diff 行含义变了）。结论：Sdk 
 目录期望解析到 `Object.toString`。尝试「基值 Unknown/未命名类时跳过 Object 方法解析」：`viewtree`
 165→153（好转），但 `type` 76→93、`exports`/`inferType` 略好、`pta` 略差，净收益为负，已回退。
 需要更细的作用域判据（基值标识符是否可解析为类/常量），而不是按类型分类。
+
+### 枚举数组的 `newarray (unknown)`（2026-12-16）
+
+`[SceneBuildStage.BUILD_INIT, ...]` 在 TS 里 `newarray (unknown)`，Rust 是 `newarray (number)`：枚举成员值在
+TS 的 IR 类型里是 unknown，而 Rust 的枚举静态字段类型是 number。若要让数组元素变 unknown，需要把枚举
+成员字段类型也改为 unknown（影响面待评估）；另尝试「类名静态字段访问解析」未命中
+`ViewTreeNodeType.systemComponent`（TS 也保留该访问为实例字段访问），已回退。
