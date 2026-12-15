@@ -449,3 +449,11 @@ TS 的 AST 把 `namespace Foo.Bar` 表示为外层 `Foo` 的 body 里再嵌一�
 仅含声明（SDK `.d.ts`、纯类文件）的默认体也被跳过：`model` 9/4→13/48、`save` 19/17→24/49、
 `type` 76/66→78/77、`inferType` 66/64→75/107、`callgraph` 156/126→199/341。说明 TS 对这些文件仍
 生成默认体，`CompilationErrorFile` 的差异另有原因（解析诊断导致 AST 缺失），不能按语句种类一刀切。已回退。
+
+### 嵌套函数的调用解析（2026-12-16）
+
+类方法内的 `innerFunction1()` 被解析成文件级同名嵌套函数
+`%dflt.%innerFunction1$outerFunction1`，期望 `NestedTestClass.%innerFunction1$outerMethod`。原因：
+调用点在函数声明之前，嵌套方法尚未注册到声明类，`handle_local_invoke` 的
+`class.get_method_with_name(nested_name)` 返回空，回退到按名查找，命中另一个类里的同名嵌套函数。
+需要在函数体构建前预注册嵌套函数签名，或回退时按当前类 + 外层方法名合成签名。
