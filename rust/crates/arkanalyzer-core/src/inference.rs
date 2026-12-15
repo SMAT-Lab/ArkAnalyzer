@@ -59,6 +59,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:propagate", propagate_assigned_types);
     timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:generic-constraints", resolve_generic_constraints);
+    timed(scene, "infer:namespace-import-invokes", resolve_namespace_import_invokes);
     timed(scene, "infer:async-return-promises", infer_async_return_promises);
     timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
@@ -1271,6 +1272,88 @@ fn infer_async_return_promises(scene: &mut Scene) {
 }
 
 type GenericMethodUpdate = (usize, Vec<(usize, u32)>, Option<u32>);
+
+fn resolve_namespace_import_invokes(scene: &mut Scene) {
+    let namespace_names: std::collections::HashSet<String> = (0..scene.registry.namespace_sig_canonicalizer.size())
+        .filter_map(|id| scene.registry.namespace_sig_canonicalizer.get_model(id))
+        .map(|namespace| namespace.get_name(&scene.registry))
+        .collect();
+    if namespace_names.is_empty() {
+        return;
+    }
+    let mut imported: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for file in scene.get_files() {
+        for info in file.get_import_infos() {
+            let origin = info.get_origin_name();
+            if namespace_names.contains(&origin) {
+                imported.insert(info.get_import_clause_name().to_string());
+            }
+        }
+    }
+    if imported.is_empty() {
+        return;
+    }
+    let mut updates: Vec<(u32, crate::base::ir::InvokeExprData)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::InstanceInvokeExpr { base, invoke } = value else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(*base) else {
+            continue;
+        };
+        if !imported.contains(&local.name) {
+            continue;
+        }
+        if !matches!(
+            scene.registry.type_canonicalizer.get(local.type_id),
+            Some(TypeData::UnclearReference { .. }) | Some(TypeData::Unknown) | None
+        ) {
+            continue;
+        }
+        let name = invoke
+            .method_name
+            .clone()
+            .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()))
+            .unwrap_or_default();
+        if name.is_empty() {
+            continue;
+        }
+        let mut default_class = None;
+        for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
+            let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            if namespace.get_name(&scene.registry) != local.name {
+                continue;
+            }
+            default_class = namespace.get_default_class(&scene.registry);
+            break;
+        }
+        let Some(default_class) = default_class else {
+            continue;
+        };
+        let Some(method) = default_class
+            .get_static_method_with_name(&scene.registry, &name)
+            .or_else(|| default_class.get_method_with_name(&scene.registry, &name))
+        else {
+            continue;
+        };
+        let Some(mut signature) = method.get_signature(&scene.registry).cloned() else {
+            continue;
+        };
+        signature.declaring_class_sig_id = default_class.get_class_sig_id();
+        signature.declaring_class_temp_sig_id = None;
+        let (method_sig_id, temp_method_sig_id) = scene.registry.route_method_signature(&signature);
+        let mut invoke_expr = invoke.clone();
+        invoke_expr.signature = Some(signature);
+        invoke_expr.method_sig_id = method_sig_id;
+        invoke_expr.temp_method_sig_id = temp_method_sig_id;
+        updates.push((index as u32, invoke_expr));
+    }
+    for (index, invoke_expr) in updates {
+        *scene.ir_arena.value_mut(index) = ValueData::StaticInvokeExpr { invoke: invoke_expr };
+    }
+}
 
 fn resolve_generic_constraints(scene: &mut Scene) {
     let mut method_updates: Vec<GenericMethodUpdate> = Vec::new();
