@@ -484,15 +484,25 @@ fn sync_parameter_refs(scene: &mut Scene) {
 }
 
 fn resolve_callback_parameters(scene: &mut Scene) {
-    let mut updates: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut updates: Vec<(u32, Vec<u32>, Option<Vec<u32>>)> = Vec::new();
     let mut invokes = Vec::new();
     for value in &scene.ir_arena.values {
         match value {
-            ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => invokes.push(invoke.clone()),
+            ValueData::InstanceInvokeExpr { base, invoke } => {
+                let base_type_id = crate::common::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);
+                let real_generics = match scene.registry.type_canonicalizer.get(base_type_id) {
+                    Some(TypeData::Class {
+                        real_generic_type_ids: Some(reals), ..
+                    }) => Some(reals.clone()),
+                    _ => None,
+                };
+                invokes.push((invoke.clone(), real_generics));
+            }
+            ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => invokes.push((invoke.clone(), None)),
             _ => {}
         }
     }
-    for invoke in invokes {
+    for (invoke, real_generics) in invokes {
         let signature = if invoke.method_sig_id >= 0 {
             scene.registry.method_sig_canonicalizer.get(invoke.method_sig_id as usize)
         } else {
@@ -517,12 +527,19 @@ fn resolve_callback_parameters(scene: &mut Scene) {
                 continue;
             };
             let types: Vec<u32> = target.method_sub_signature.parameters.iter().map(|parameter| parameter.type_id).collect();
-            updates.push((callback_id as u32, types));
+            updates.push((callback_id as u32, types, real_generics.clone()));
         }
     }
-    for (callback_id, types) in updates {
+    for (callback_id, types, real_generics) in updates {
+        let resolved: Vec<u32> = types
+            .into_iter()
+            .map(|type_id| match real_generics.as_deref() {
+                Some(reals) => crate::base::r#type::replace_type_with_real(&mut scene.registry, type_id, Some(reals), &mut Vec::new()),
+                None => type_id,
+            })
+            .collect();
         if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
-            for (index, type_id) in types.into_iter().enumerate() {
+            for (index, type_id) in resolved.into_iter().enumerate() {
                 if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index) {
                     if is_unclear(parameter.type_id) {
                         parameter.type_id = type_id;

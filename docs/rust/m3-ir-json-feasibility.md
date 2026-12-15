@@ -489,3 +489,25 @@ Rust 文件级 `declare var` 之前完全不建模（`Promise` 等全局变量�
 - `InferArray` **68/68** 通过；`photos_equivalence` **109** 与 `save_baseline` 继续通过；
 - `callgraph` parity **167/137 → 162/132**（前缀解析更准确），`save` 仅 +1 行；
 - 强制 `on` **19 → 18 失败（1666 通过，9/137 文件）**。
+
+## SDK 模块名与命名空间重导出
+
+`media.createAVPlayer()` / `taskpool.execute()` 这类调用此前解析不到，因为：
+
+1. `resolve_import_file` 只处理相对路径，`@kit.MediaKit` / `@ohos.multimedia.media` 这类 SDK 模块名解析失败；
+2. `import { media } from '@kit.MediaKit'` 是**命名导入**，拿到的是 re-export 的命名空间
+   （`@kit.MediaKit` 里 `export { media }`，`media` 又来自 `@ohos.multimedia.media` 的默认导出）；
+3. 命名空间成员方法有多个重载（`createAVPlayer()` / `createAVPlayer(callback)`），此前只取第一个。
+
+修复：
+
+- `resolve_import_file` 对 `@` 开头的模块名按 `文件名.endsWith(模块名 + ".d.ts")` 在 SDK 文件里查找；
+- `resolve_exported_namespace` 依次处理 namespace 声明、`ExportRef::Namespace`、`export ... from`，
+  以及「re-export 一个默认导入的命名空间」链；`resolve_namespace_member_default_class` 返回命名空间默认类；
+- 命名空间静态调用按**实参个数**在 declare 签名里选重载；
+- `resolve_callback_parameters` 用调用基类的 `real_generic_type_ids` 对回调参数类型做泛型替换。
+
+效果：`media.createAVPlayer()` 解析为 `@es2015/api/@ohos.multimedia.media.d.ts: media.%dflt.createAVPlayer()`，
+`.then` 也解析为 Promise 的 `then`；强制 `on` 维持 **18 失败 / 1667 通过（9/138 文件）**，
+`save` parity 29/26 → 28/25、`callgraph` 162/132 保持。`Promise.test` 仍失败：native 解析到内置
+`lib.es5 Promise`，而基线要求 `@internal/Promise.d.ts`（SDK 声明优先级问题）。

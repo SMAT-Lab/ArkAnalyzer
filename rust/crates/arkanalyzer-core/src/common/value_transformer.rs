@@ -788,15 +788,78 @@ impl ValueTransformer {
         None
     }
 
-    fn resolve_namespace_member_file(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_file::ArkFile> {
+    fn resolve_exported_namespace(&self, reg: &Registry, target: &crate::model::ark_file::ArkFile, name: &str) -> Option<crate::model::ark_namespace::ArkNamespace> {
+        for namespace in target.get_namespaces(reg) {
+            if namespace.get_name(reg) == name {
+                return Some(namespace);
+            }
+        }
+        for info in target.get_export_infos() {
+            if info.get_export_clause_name() != name {
+                continue;
+            }
+            if let Some(crate::model::ark_export::ExportRef::Namespace(nid)) = info.ark_export.as_ref() {
+                if let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(*nid as usize) {
+                    return Some(namespace.clone());
+                }
+            }
+            if let Some(from) = info.get_from() {
+                if let Some(next) = crate::model::builder::ark_method_builder::resolve_import_file(reg, target, from) {
+                    if let Some(namespace) = self.resolve_exported_namespace(reg, &next, &info.get_origin_name()) {
+                        return Some(namespace);
+                    }
+                }
+            }
+        }
+        for import in target.get_import_infos() {
+            if import.get_import_clause_name() != name {
+                continue;
+            }
+            let Some(from) = import.get_from() else {
+                continue;
+            };
+            let Some(next) = crate::model::builder::ark_method_builder::resolve_import_file(reg, target, from) else {
+                continue;
+            };
+            for namespace in next.get_namespaces(reg) {
+                if namespace.get_name(reg) == import.get_origin_name() {
+                    return Some(namespace);
+                }
+            }
+            for export in next.get_export_infos() {
+                if !export.is_default() {
+                    continue;
+                }
+                for namespace in next.get_namespaces(reg) {
+                    if namespace.get_name(reg) == export.get_origin_name() {
+                        return Some(namespace);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn resolve_namespace_member_default_class(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_class::ArkClass> {
         let cls = self.declaring_class.as_ref()?;
         let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
         for info in file.get_import_infos() {
-            if info.get_import_clause_name() != namespace_alias || info.get_import_type_tag() != crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+            if info.get_import_clause_name() != namespace_alias {
                 continue;
             }
-            let from = info.get_from()?;
-            return crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            let Some(from) = info.get_from() else {
+                continue;
+            };
+            let target = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            let Some(target) = target else {
+                continue;
+            };
+            if info.get_import_type_tag() == crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+                return target.get_default_class(reg);
+            }
+            if let Some(namespace) = self.resolve_exported_namespace(reg, &target, &info.get_origin_name()) {
+                return namespace.get_default_class(reg);
+            }
         }
         None
     }
@@ -1799,30 +1862,52 @@ impl ValueTransformer {
                 instantiated_type_id: None,
                 spread_flags: args.spread_flags.clone().map(Box::new),
             };
-            if let Some(target_file) = self.resolve_namespace_member_file(reg, &base_name) {
-                if let Some(default_class) = target_file.get_default_class(reg) {
-                    if let Some(method) = default_class
-                        .get_method_with_name(reg, &method_name)
-                        .or_else(|| default_class.get_static_method_with_name(reg, &method_name))
+            if let Some(default_class) = self.resolve_namespace_member_default_class(reg, &base_name) {
+                let arg_count = args.arg_values.len();
+                let mut method = default_class
+                    .get_method_with_name(reg, &method_name)
+                    .or_else(|| default_class.get_static_method_with_name(reg, &method_name));
+                let matches_arity = |candidate: &crate::model::ark_method::ArkMethod| {
+                    candidate
+                        .get_signature(reg)
+                        .map(|signature| signature.method_sub_signature.parameters.len() == arg_count)
+                        .unwrap_or(false)
+                };
+                if method.as_ref().map(|candidate| !matches_arity(candidate)).unwrap_or(false) {
+                    if let Some(candidate) = default_class
+                        .get_methods(reg, true)
+                        .into_iter()
+                        .find(|candidate| candidate.get_name(reg) == method_name && matches_arity(candidate))
                     {
-                        if let Some(mut signature) = method.get_signature(reg).cloned() {
-                            signature.declaring_class_sig_id = default_class.get_class_sig_id();
-                            signature.declaring_class_temp_sig_id = None;
-                            let (fn_id, fn_temp) = reg.route_method_signature(&signature);
-                            let invoke = InvokeExprData {
-                                signature: Some(signature),
-                                method_name: Some(method_name.clone()),
-                                method_sig_id: fn_id,
-                                temp_method_sig_id: fn_temp,
-                                args: args.arg_values.clone(),
-                                real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
-                                instantiated_type_id: None,
-                                spread_flags: args.spread_flags.clone().map(Box::new),
-                            };
-                            let v = arena.add_value(ValueData::StaticInvokeExpr { invoke });
-                            return (v, vec![invoke_position]);
-                        }
+                        method = Some(candidate);
                     }
+                }
+                let mut chosen_signature = method.as_ref().and_then(|candidate| candidate.get_signature(reg).cloned());
+                if chosen_signature.as_ref().map(|signature| signature.method_sub_signature.parameters.len() != arg_count).unwrap_or(false) {
+                    chosen_signature = method.as_ref().and_then(|candidate| {
+                        candidate.get_declare_sig_ids().and_then(|ids| {
+                            ids.iter()
+                                .filter_map(|id| reg.method_sig_canonicalizer.get(*id as usize))
+                                .find(|signature| signature.method_sub_signature.parameters.len() == arg_count)
+                        })
+                    });
+                }
+                if let Some(mut signature) = chosen_signature {
+                    signature.declaring_class_sig_id = default_class.get_class_sig_id();
+                    signature.declaring_class_temp_sig_id = None;
+                    let (fn_id, fn_temp) = reg.route_method_signature(&signature);
+                    let invoke = InvokeExprData {
+                        signature: Some(signature),
+                        method_name: Some(method_name.clone()),
+                        method_sig_id: fn_id,
+                        temp_method_sig_id: fn_temp,
+                        args: args.arg_values.clone(),
+                        real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                        instantiated_type_id: None,
+                        spread_flags: args.spread_flags.clone().map(Box::new),
+                    };
+                    let v = arena.add_value(ValueData::StaticInvokeExpr { invoke });
+                    return (v, vec![invoke_position]);
                 }
             }
             if let Some(target) = self.resolve_namespace_member_class(reg, &base_name, &method_name) {

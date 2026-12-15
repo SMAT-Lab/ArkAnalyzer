@@ -516,6 +516,16 @@ pub(crate) fn find_class_in_file(reg: &Registry, file: &crate::model::ark_file::
 
 pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model::ark_file::ArkFile, from: &str) -> Option<crate::model::ark_file::ArkFile> {
     let mut module_main: Option<std::path::PathBuf> = None;
+    if from.starts_with('@') {
+        let candidate = format!("{from}.d.ts");
+        for id in 0..reg.file_sig_canonicalizer.size() {
+            if let Some(file) = reg.file_sig_canonicalizer.get_model(id) {
+                if file.get_name(reg).ends_with(&candidate) {
+                    return Some(file.clone());
+                }
+            }
+        }
+    }
     let joined = if from.starts_with('.') {
         let parent = std::path::Path::new(declaring_file.get_absolute_file_path()).parent()?;
         parent.join(from)
