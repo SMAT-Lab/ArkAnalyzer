@@ -544,3 +544,12 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
   依赖排序，已回退；
 - 在字段打分里优先 YieldResult/降权 ReturnResult：`save` 14→17、`exports` 21→22，且目标行未变，已回退。
 `ObjectConstructor.entries` 的形参缺失（`entries()` vs es2017 签名）仍是 builtin 方法重载问题。
+
+### `ObjectConstructor.entries` 重载补充尝试（2026-12-16）
+
+尝试两处补充：
+1. 推断阶段对「无参签名 + 有实参」的静态调用按实参个数从类方法里选重载——该调用未进入
+   `resolve_static_invokes` 的候选（`resolved` 为空，pass 不处理）；
+2. 构建期 `Object.entries(...)` 分支回退到 SDK `ObjectConstructor` 类按名 + 参数个数选方法——仍打印
+   es5 无参签名，说明 `ObjectConstructor` 模型里没有可匹配的一参方法或 `get_sdk_global` 未命中。
+两项均无效果，已回退。
