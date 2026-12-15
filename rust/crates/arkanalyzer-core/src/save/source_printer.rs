@@ -402,6 +402,10 @@ fn render_value_source(scene: &Scene, value_id: u32, temps: &std::collections::H
         ValueData::AwaitExpr { promise } => format!("await {}", render_value_source(scene, *promise, temps)),
         ValueData::YieldExpr { yield_value } => format!("yield {}", render_value_source(scene, *yield_value, temps)),
         ValueData::ClosureFieldRef { base, field_name, .. } => format!("{}.{}", render_value_source(scene, *base, temps), field_name),
+        ValueData::PhiExpr { args, .. } => {
+            let rendered: Vec<String> = args.iter().map(|&arg| render_value_source(scene, arg, temps)).collect();
+            format!("phi({})", rendered.join(", "))
+        }
         ValueData::GlobalRef { name, .. } => name.clone(),
         _ => String::new(),
     }
@@ -886,5 +890,38 @@ impl<'a> BodyEmitter<'a> {
             }
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::base::ir::{LocalData, ValueData};
+
+    #[test]
+    fn phi_expr_renders_arguments() {
+        let mut scene = Scene::new();
+        let a = scene.ir_arena.add_value(ValueData::Local(LocalData {
+            name: "a".to_string(),
+            type_id: 0,
+            original_value: None,
+            declaring_stmt: None,
+            used_stmts: Vec::new(),
+            const_flag: false,
+        }));
+        let b = scene.ir_arena.add_value(ValueData::Local(LocalData {
+            name: "b".to_string(),
+            type_id: 0,
+            original_value: None,
+            declaring_stmt: None,
+            used_stmts: Vec::new(),
+            const_flag: false,
+        }));
+        let phi = scene.ir_arena.add_value(ValueData::PhiExpr {
+            args: vec![a, b],
+            arg_to_block: Vec::new(),
+        });
+        let rendered = render_value_source(&scene, phi, &std::collections::HashMap::new());
+        assert_eq!(rendered, "phi(a, b)");
     }
 }
