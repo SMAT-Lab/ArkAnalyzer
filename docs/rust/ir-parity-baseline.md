@@ -316,3 +316,12 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `%innerFunction1$outerFunction1`；按「去 `$` 与 `%` 归一化」匹配后插入逻辑仍未反映到该 staticinvoke
 （IR 依旧只传 `%2`）。说明该调用点位于**另一个 body**（或插入后又被后续 lexical-env 轮次覆盖），
 需要确认 `update_outer_call_sites` 的 `outer_sig_id` 是否就是包含该调用的方法。
+
+### `model` 目录的两类差异（2026-12-16）
+
+1. **字段类型缺失**：`Case7.staticRef: number` / `private number` 在 Rust 里没有类型。其赋值来自静态初始化块
+   `Case7.[static]staticRef = %0`，`%0` 指向 `ImportedGlobalNS.nsGlobalClassField`；尝试「字段初始化语句 +
+   赋值语句 + 字段名类型映射」推断，但该赋值左侧的 FieldRef 使用 **temp 字段签名**（`field_sig_id < 0`），
+   当前逻辑跳过，未生效（已回退）。
+2. **DummyStmtInitializer 的伪分支**：多字段初始化流被构造成 `label-1` + `if true != false goto label-1 label-1`
+   + 自环 `goto label-1`，而 TS 是单块 `if true != false` 无 goto；属于字段初始化 dummy 语句的 CFG 构造缺陷。
