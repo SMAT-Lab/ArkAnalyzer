@@ -204,5 +204,5 @@ fn type_query_basic() {
     let ctx = TypeBuildContext::field(&[]);
     let id = annot_type(&mut reg, "typeof globalThis", &ctx);
     assert!(matches!(reg.type_canonicalizer.get(id), Some(TypeData::TypeQuery { op_is_local: true, .. })));
-    assert_eq!(str_of(&reg, id), "typeof unknown");
+    assert_eq!(str_of(&reg, id), "typeof globalThis");
 }

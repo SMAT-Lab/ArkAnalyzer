@@ -20,7 +20,7 @@
 | `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 158 / 128 | 调用图边与成员解析 |
 | `pta` | 111 / 107 | 指针分析 |
-| `type` | 80 / 70 | 类型推导 |
+| `type` | 78 / 68 | 类型推导 |
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
@@ -133,3 +133,9 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `Object` 类。`type` **97/87 → 80/70**；代价是 `exports` 从 18/13 回到 21/16——TS 在该文件把同名局部
 保留为 unclear（不解析 `Object.toString`），Rust 的基类型是 `Unknown`，属**过度解析**，净收益为正，
 先接受并记录。
+
+## `typeof` 局部变量打印（2026-12-15）
+
+`TypeData::TypeQuery { op_is_local: true }` 之前一律打印 `typeof unknown`；TS 对局部的 `typeof a` /
+`typeof objectA` 会保留表达式名。现在仅当 `op_name` 为空才回退 `unknown`，并同步更新
+`ts_node2_type` 单测（`typeof globalThis`）。`type` **80/70 → 78/68**。

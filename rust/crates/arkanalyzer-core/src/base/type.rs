@@ -441,7 +441,7 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             generic_type_ids,
             ..
         } => {
-            if *op_is_local {
+            if *op_is_local && op_name.is_empty() {
                 "typeof unknown".to_string()
             } else {
                 format!("typeof {}{}", op_name, generics_suffix(reg, generic_type_ids, visited, ","))
