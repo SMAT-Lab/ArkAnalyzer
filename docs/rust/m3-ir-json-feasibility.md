@@ -543,3 +543,12 @@ PAG 因此不把回调函数当作 `FunctionType` 绑定，`vTmp*` 没有节点�
 
 效果：`thread1/thread3` 已为 FunctionType，`taskpool` **1/3 → 2/3 通过**；强制 `on` **18 → 17 失败
 （1667 通过，9/137 文件）**。`thread2` 仍 unknown（其 Local 未被扫描到，待查）。
+
+### 赋值右侧调用实参的函数引用
+
+上一轮的 function-reference 扫描只看语句直接操作数，构造调用 `%3 = instanceinvoke ...(thread2, v2)` 的实参
+藏在 `Assign.right` 的 `InstanceInvokeExpr` 里，因此 `thread2` 没被定型。现在 `Assign` 分支会展开右侧
+invoke 的 base/ptr 与 args。
+
+效果：`thread2` 也得到 FunctionType；`taskpool` **2/3 通过**（仅剩 `case1: taskpool.execute(func, v)` 的
+`pointTo` 断言）；强制 `on` **17 → 16 失败（1668 通过，9/137 文件）**。

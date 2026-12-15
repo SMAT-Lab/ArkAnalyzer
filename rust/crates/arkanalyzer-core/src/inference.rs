@@ -1218,7 +1218,11 @@ fn resolve_function_reference_locals(scene: &mut Scene) {
         if functions.is_empty() {
             continue;
         }
-        for class in file.get_classes(&scene.registry) {
+        let mut scan_classes = file.get_classes(&scene.registry);
+        if let Some(default_class) = file.get_default_class(&scene.registry) {
+            scan_classes.push(default_class);
+        }
+        for class in scan_classes {
             for method in class.get_methods(&scene.registry, true) {
                 let Some(cfg_id) = method.get_cfg_id() else {
                     continue;
@@ -1231,7 +1235,23 @@ fn resolve_function_reference_locals(scene: &mut Scene) {
                         let stmt = scene.ir_arena.stmt(*stmt_id);
                         let mut values: Vec<u32> = Vec::new();
                         match stmt.kind {
-                            crate::base::ir::StmtKind::Assign { left, right } => values.extend([left, right]),
+                            crate::base::ir::StmtKind::Assign { left, right } => {
+                                values.extend([left, right]);
+                                match scene.ir_arena.value(right) {
+                                    crate::base::ir::ValueData::InstanceInvokeExpr { base, invoke } => {
+                                        values.push(*base);
+                                        values.extend(invoke.args.iter().copied());
+                                    }
+                                    crate::base::ir::ValueData::PtrInvokeExpr { ptr, invoke } => {
+                                        values.push(*ptr);
+                                        values.extend(invoke.args.iter().copied());
+                                    }
+                                    crate::base::ir::ValueData::StaticInvokeExpr { invoke } => {
+                                        values.extend(invoke.args.iter().copied());
+                                    }
+                                    _ => {}
+                                }
+                            }
                             crate::base::ir::StmtKind::Invoke { invoke_expr } => match scene.ir_arena.value(invoke_expr) {
                                 crate::base::ir::ValueData::InstanceInvokeExpr { base, invoke } => {
                                     values.push(*base);
