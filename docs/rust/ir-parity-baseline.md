@@ -20,7 +20,7 @@
 | `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 158 / 128 | 调用图边与成员解析 |
 | `pta` | 111 / 107 | 指针分析 |
-| `type` | 78 / 68 | 类型推导 |
+| `type` | 76 / 66 | 类型推导 |
 | `inferType` | 82 / 78 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
@@ -139,3 +139,11 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `TypeData::TypeQuery { op_is_local: true }` 之前一律打印 `typeof unknown`；TS 对局部的 `typeof a` /
 `typeof objectA` 会保留表达式名。现在仅当 `op_name` 为空才回退 `unknown`，并同步更新
 `ts_node2_type` 单测（`typeof globalThis`）。`type` **80/70 → 78/68**。
+
+## `typeof` 名称与泛型返回（2026-12-16）
+
+- `typeof objectA.a.b.c` 只打印最右段 `c`（TS 行为），修正 TypeQuery 打印时取 `op_name.rsplit('.')`；
+- 方法返回类型是**泛型参数**（`T` 或显式 `Generic`）时，不再被方法体返回表达式推断覆盖，
+  `functionWithGeneric<T>(param: T): T` 不再变成 `[number, string]`。
+
+`type` **78/68 → 76/66**。

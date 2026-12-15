@@ -3298,8 +3298,23 @@ fn set_method_return_type(scene: &mut Scene, method: &ArkMethod, type_id: u32) {
     let Some(signature_id) = method.get_method_sig_id() else {
         return;
     };
+    let generic_names: Vec<String> = method
+        .get_generic_type_ids()
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|id| match scene.registry.type_canonicalizer.get(*id) {
+            Some(TypeData::Generic { name, .. }) => Some(name.clone()),
+            _ => None,
+        })
+        .collect();
     if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(signature_id as usize) {
-        if is_unclear(signature.method_sub_signature.return_type_id) {
+        let return_type_id = signature.method_sub_signature.return_type_id;
+        let generic_return = match scene.registry.type_canonicalizer.get(return_type_id) {
+            Some(TypeData::UnclearReference { name, .. }) => generic_names.iter().any(|candidate| candidate == name.as_str()),
+            Some(TypeData::Generic { .. }) => true,
+            _ => false,
+        };
+        if is_unclear(return_type_id) && !generic_return {
             signature.method_sub_signature.return_type_id = type_id;
         }
     }
