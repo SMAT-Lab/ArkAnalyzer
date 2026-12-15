@@ -301,3 +301,11 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 因此 `getValue()` 无法解析；尝试用「局部→new 类」初始化映射（含 Local 别名传播、Unknown/Function 基类型）
 仍无效——`initialized` 里也没有这些名字，说明它们的 new 赋值在嵌套函数 lowering 中被换成了别的临时名。
 需要从闭包 lowering 的赋值链定位真实来源（或在那之前补类型）。
+
+### 闭包调用缺少词法环境实参（2026-12-16）
+
+`pta/closure` 中 `innerFunction1` 的调用期望 `staticinvoke(..., %closures0, %2)`，Rust 只传 `%2`：方法签名
+已被注入 `[count, flag]` 词法环境参数，但调用点未插入闭包实参。`update_outer_call_sites` 的匹配条件是
+`invoke.method_sig_id == old_nested_id`，实际调用点的 sig id 已不是旧 id，因此没有插入（日志无
+`CLOSURE-INSERT`）。需要按「被调用方法名 + 旧/新签名映射」而不是单 id 匹配，或在更早阶段记录闭包实参。
+（并发收敛中重复 `propagate_assigned_types` 无收益，已回退。）
