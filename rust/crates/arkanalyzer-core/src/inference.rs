@@ -2494,6 +2494,13 @@ fn resolve_class(scene: &mut Scene, type_id: u32) -> Option<(ArkClass, u32)> {
         }
         other => {
             let name = builtin_class_name(&other)?;
+            if let Some(SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(&scene.registry, name) {
+                if let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    let signature = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize)?;
+                    let formal_id = scene.registry.class_type_id(&signature, None);
+                    return Some((class, formal_id));
+                }
+            }
             let class = find_class_by_name(scene, name)?;
             let signature = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize)?;
             let formal_id = scene.registry.class_type_id(&signature, None);

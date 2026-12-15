@@ -213,3 +213,14 @@ TS IR：`staticinvoke <@etsSdk/api/@ohos.taskpool.d.ts: taskpool.%dflt.execute(.
 **Promise**：native 把 `Promise<AVPlayer>` 解析到内置 `lib.es5.d.ts: Promise`，基线要求
 `@es2015/api/@internal/Promise.d.ts: Promise`（media.d.ts 没有 import Promise，依赖 SDK 里的全局声明）。
 需要在 SDK 全局查询里让 **@es2015 SDK 声明优先于 built-in lib**，属于全局解析优先级问题。
+
+## SDK 声明优先级（实验性落地）
+
+`sdk_global_map` 已按 `lib.esN` 排名把 `@es2015/api/@internal/Promise.d.ts` 排在 `lib.es5` 之前，但
+方法/类型解析仍可能从类名索引拿到 built-in 版本。本轮加了两个查询顺序修正：
+
+- `find_method_across_named_classes` 先查 `sdk_global_map`（排名序）再扫类名索引；
+- `resolve_class` 的 unclear 分支先用 `get_sdk_global(name)`，再退回 `find_class_by_name`。
+
+强制 `on` 维持 **16 失败 / 1668 通过**；`Promise.test` 仍失败（`Promise<AVPlayer>` 仍是 unclear 引用，
+推断阶段没有把 `%0` 的类型收敛成 `@internal Promise`，需要进一步查 unclear 收敛路径）。
