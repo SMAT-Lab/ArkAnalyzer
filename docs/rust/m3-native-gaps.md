@@ -293,3 +293,16 @@ napi `TypeDto` 之前对 `Function` 只给名字，镜像只能退化成 Unknown
   语句里的 `onReady` 只有推断后才成为 `%dflt.onReady()`；尝试在推断后替换字段签名不生效
   （FieldSignature 的规范化/注册未刷新），已回退，留待后续；
 - 强制 `on` 维持 **13 失败 / 1671 通过（7/139 文件）**。
+
+## rta 字段回调的字段类型（2026-12-15 探针）
+
+- 镜像字段 `Holder.cb` 的类型是声明式的匿名函数类型 `Holder.%AM0()`，而初始化语句的 `onReady`
+  在推断后才是 `%dflt.onReady()`；
+- 在 TS 侧推断后替换字段签名（`removeField` + `setSignature` + `addField` + `registerClass`）**不生效**：
+  `field.getType()` 仍返回旧类型（FieldSignature 规范化/类索引未刷新）；
+- 在 Rust 侧新增 `resolve_field_function_types`（把匿名 Function 字段的类型换成初始化函数引用对应的
+  `FunctionType`）可以编译运行，但 `rta` 字段回调仍失败——IR 里仍是 `instanceinvoke this.<%unk.cb()>`，
+  RTA 需要的是 TS 的 `ptrinvoke this.cb<...onReady()>` 形态；
+- 期间遇到一次 addon 构建 OOM（node 被 SIGKILL），定位为并行任务的内存压力而非代码问题，重试即恢复。
+
+强制 `on` 维持 **13 失败 / 1671 通过**。
