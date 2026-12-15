@@ -271,6 +271,11 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
         }
         if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, &name) {
             if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                if name == crate::common::type_inference::BUILTIN_ARRAY {
+                    if let Some(&element_type_id) = real_generic_type_ids.as_ref().and_then(|reals| reals.first()) {
+                        return reg.array_type_id(element_type_id, 1, None);
+                    }
+                }
                 let signature = class.get_signature(reg).clone();
                 return reg.class_type_id(&signature, real_generic_type_ids);
             }

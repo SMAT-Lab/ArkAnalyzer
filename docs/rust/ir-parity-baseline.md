@@ -24,7 +24,7 @@
 | `inferType` | 73 / 71 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 20 / 18 | source/IR 输出 |
+| `save` | 19 / 17 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -240,3 +240,8 @@ TS 对接口不打印 `export {Interface};`（声明层已输出 `export interfa
 `Animal.makeSound`。尝试在 `resolve_instance_invokes` 建立「局部→new 类」映射并优先在初始化类上找方法
 （含 Local 别名传播、允许 temp 类类型），`cat` 仍解析为 `Animal`，且 `inferType` 74/72（略差于 73/71）。
 已回退。
+
+## `Array<T>` 注解归一化（2026-12-16）
+
+TS 把 `Array<T>` 注解打印为 `T[]`（ArrayType），Rust 之前保留为 `Class Array<T>`。现在解析到
+SDK 全局 `Array` 且带泛型实参时直接返回 `array_type_id(T)`。`save` **20/18 → 19/17**。
