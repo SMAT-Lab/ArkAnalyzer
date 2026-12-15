@@ -19,7 +19,7 @@
 | `Sdk` | 327 / 338 | SDK 类型与成员解析 |
 | `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
-| `pta` | 104 / 100 | 指针分析 |
+| `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
 | `inferType` | 69 / 67 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
@@ -286,3 +286,11 @@ diff 行数暂未变化。
 现在只对**项目导入中被引入的命名空间别名**（import origin 名等于某个命名空间名）且基值为
 Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，`pta` **110/106 → 104/100**，
 `type`/`save`/`exports`/`callgraph` 不变，固定 IR 基线测试通过。
+
+## NewExpr 使用类的真实命名空间（2026-12-16）
+
+`new NumberValue()` 位于嵌套命名空间内、但类声明在外层命名空间时，构建器先命中
+`class_exists_in_file` 并用**当前命名空间**伪造类签名，产生不存在的
+`ClosureTest.closureNamespace.NumberValue`。现在去掉该分支，改为
+`find_class_signature_scoped` 查找类的**真实**签名（外层/同名作用域）。`pta`
+**104/100 → 92/88**，其余目录不变，固定 IR 基线通过。

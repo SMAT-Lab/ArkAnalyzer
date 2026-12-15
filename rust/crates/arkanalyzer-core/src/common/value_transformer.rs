@@ -2719,8 +2719,6 @@ impl ValueTransformer {
             reg.class_sig_canonicalizer
                 .get(imported.get_class_sig_id() as usize)
                 .unwrap_or_else(|| ClassSignature::new(&class_name, 0, None))
-        } else if class_exists_in_file(reg, declaring_file_id, &class_name) {
-            ClassSignature::new(&class_name, declaring_file_id, declaring_namespace_id)
         } else if let Some(signature) = find_class_signature_scoped(reg, &class_name, declaring_file_id, declaring_namespace_id) {
             signature
         } else {
