@@ -688,3 +688,96 @@ pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<St
     });
     Some(body.to_string())
 }
+
+fn jsdoc_value(metadata: Option<&crate::model::ark_metadata::ArkMetadata>) -> Option<serde_json::Value> {
+    let blocks = match metadata?.get(crate::model::ark_metadata::ArkMetadataKind::JsDoc)? {
+        crate::model::ark_metadata::ArkMetadataType::JsDoc(blocks) => blocks,
+        _ => return None,
+    };
+    let values: Vec<serde_json::Value> = blocks
+        .iter()
+        .map(|block| {
+            serde_json::json!({
+                "description": block.description,
+                "params": block.params.iter().map(|param| serde_json::json!({
+                    "name": param.name,
+                    "type": param.type_,
+                    "description": param.description,
+                })).collect::<Vec<_>>(),
+                "tags": block.tags.iter().map(|tag| serde_json::json!({
+                    "name": tag.name,
+                    "description": tag.description,
+                })).collect::<Vec<_>>(),
+                "returns": block.returns.iter().map(|item| serde_json::json!({
+                    "type": item.type_,
+                    "description": item.description,
+                })).collect::<Vec<_>>(),
+                "throws": block.throws.iter().map(|item| serde_json::json!({
+                    "type": item.type_,
+                    "description": item.description,
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Some(serde_json::Value::Array(values))
+}
+
+pub fn file_jsdoc_json(scene: &Scene, file_sig_id: i32) -> String {
+    let reg = &scene.registry;
+    let mut entries: Vec<serde_json::Value> = Vec::new();
+    for namespace_id in 0..reg.namespace_sig_canonicalizer.size() {
+        let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(namespace_id) else {
+            continue;
+        };
+        if namespace.declaring_file_id != file_sig_id {
+            continue;
+        }
+        if let Some(jsdoc) = jsdoc_value(namespace.base.metadata.as_ref()) {
+            entries.push(serde_json::json!({
+                "kind": "namespace",
+                "name": namespace.get_name(reg),
+                "jsdoc": jsdoc,
+            }));
+        }
+    }
+    for class_id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+            continue;
+        };
+        if class.declaring_file_id != file_sig_id {
+            continue;
+        }
+        if let Some(jsdoc) = jsdoc_value(class.base.metadata.as_ref()) {
+            let namespace = class
+                .declaring_namespace_sig_id
+                .and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize))
+                .map(|namespace| namespace.get_name(reg));
+            entries.push(serde_json::json!({
+                "kind": "class",
+                "name": class.get_name(reg),
+                "namespace": namespace,
+                "jsdoc": jsdoc,
+            }));
+        }
+        for method in class.get_methods(reg, true) {
+            let Some(jsdoc) = jsdoc_value(method.base.metadata.as_ref()) else {
+                continue;
+            };
+            let Some(signature) = method.get_signature(reg) else {
+                continue;
+            };
+            entries.push(serde_json::json!({
+                "kind": "method",
+                "className": class.get_name(reg),
+                "namespace": class
+                    .declaring_namespace_sig_id
+                    .and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize))
+                    .map(|namespace| namespace.get_name(reg)),
+                "name": signature.method_sub_signature.method_name,
+                "parameterCount": signature.method_sub_signature.parameters.len(),
+                "jsdoc": jsdoc,
+            }));
+        }
+    }
+    serde_json::Value::Array(entries).to_string()
+}

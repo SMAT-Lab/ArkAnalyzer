@@ -352,3 +352,13 @@ native `file.getNamespaces()` 会把嵌套命名空间也平铺返回，之前�
 
 效果：`MergeIdempotency` **7/7 通过**；`rta`/Validator/pta 无回归；`callgraph` parity
 **162/132 → 158/128**；强制 `on` **11 → 10 失败（1674 通过，5/141 文件）**。
+
+## JSDoc 与语句注释通道落地（2026-12-15）
+
+- Rust 新增 `file_jsdoc_json(file)`：按命名空间/类/方法导出 JsDocBlock（描述、params、tags、returns、throws）；
+- napi `NativeFile.getFileJsDoc()` 暴露该 JSON；`buildSceneFromProjectDir` 的 optionsJson 现在接收
+  `enableJSDoc/enableLeadingComments/enableTrailingComments`，并在 flags 之后应用（此前被 flags 覆写）；
+- 注释选项开启时强制保留源码文本；镜像用 `IRUtils.setComments` + 原生 stmt 位置（以「上一行行尾」为
+  前导 trivia 起点、按分号位置计算 trailing）补齐语句注释。
+
+效果：`ArkMetadata` **5/5 通过**；强制 `on` **10 → 5 失败（1679 通过，4/142 文件）**。

@@ -4,7 +4,7 @@ use napi_derive::napi;
 
 use crate::convert::source::{ExportDto, ImportDto, export_dto, import_dto};
 use crate::error::{guard, not_found};
-use crate::shared::{SharedScene, with_scene_ref};
+use crate::shared::{SharedScene, with_scene, with_scene_ref};
 
 #[napi]
 pub struct NativeFile {
@@ -33,6 +33,13 @@ impl NativeFile {
                 Ok(file.get_file_signature(&scene.registry).project_name.clone())
             })
         })
+    }
+
+    #[napi(js_name = "getFileJsDoc")]
+    pub fn get_file_jsdoc(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("file.getFileJsDoc", move || with_scene(&scene, |scene| Ok(arkanalyzer::file_jsdoc_json(scene, id))))
     }
 
     #[napi(getter)]

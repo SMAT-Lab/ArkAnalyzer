@@ -18,6 +18,9 @@ import { ArkClass } from '../core/model/ArkClass';
 import { ArkField } from '../core/model/ArkField';
 import { ArkFile, Language } from '../core/model/ArkFile';
 import { ArkNamespace } from '../core/model/ArkNamespace';
+import { ArkMetadataKind, JSDocMetadata } from '../core/model/ArkMetadata';
+import { IRUtils } from '../core/common/IRUtils';
+import * as ohosTs from 'ohos-typescript';
 import { NamespaceSignature } from '../core/model/ArkSignature';
 import ts from 'ohos-typescript';
 import { ArkMethod } from '../core/model/ArkMethod';
@@ -377,6 +380,100 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBo
     return hydrated;
 }
 
+interface JsDocEntry {
+    kind: 'namespace' | 'class' | 'method';
+    name: string;
+    namespace?: string | null;
+    className?: string;
+    parameterCount?: number;
+    jsdoc: Array<{ description: string; params?: never[]; tags?: never[]; returns?: never[]; throws?: never[] }>;
+}
+
+function findNamespaceByPath(arkFile: ArkFile, path: string): ArkNamespace | undefined {
+    let current: ArkNamespace | undefined;
+    for (const segment of path.split('.')) {
+        const pool = current === undefined ? arkFile.getNamespaces() : current.getNamespaces();
+        current = pool.find(candidate => candidate.getName() === segment);
+        if (current === undefined) {
+            return undefined;
+        }
+    }
+    return current;
+}
+
+function findClassInFile(arkFile: ArkFile, namespace: string | null | undefined, className: string): ArkClass | null {
+    if (namespace !== undefined && namespace !== null && namespace !== '') {
+        return findNamespaceByPath(arkFile, namespace)?.getClassWithName(className) ?? null;
+    }
+    return arkFile.getClassWithName(className);
+}
+
+function buildJsDocMetadata(blocks: JsDocEntry['jsdoc']): JSDocMetadata[] {
+    return blocks.map(block => new JSDocMetadata(block.description, block.params ?? [], block.tags ?? [], block.returns ?? [], block.throws ?? []));
+}
+
+function applyJsDoc(arkFile: ArkFile, raw: string): void {
+    let entries: JsDocEntry[];
+    try {
+        entries = JSON.parse(raw) as JsDocEntry[];
+    } catch {
+        return;
+    }
+    for (const entry of entries) {
+        const metadata = buildJsDocMetadata(entry.jsdoc);
+        if (entry.kind === 'namespace') {
+            findNamespaceByPath(arkFile, entry.name)?.setMetadata(ArkMetadataKind.JSDOC, metadata);
+        } else if (entry.kind === 'class') {
+            findClassInFile(arkFile, entry.namespace, entry.name)?.setMetadata(ArkMetadataKind.JSDOC, metadata);
+        } else {
+            const arkClass = findClassInFile(arkFile, entry.namespace, entry.className ?? '');
+            const method = arkClass?.getMethods().find(candidate => candidate.getName() === entry.name && candidate.getParameters().length === (entry.parameterCount ?? 0));
+            method?.setMetadata(ArkMetadataKind.JSDOC, metadata);
+        }
+    }
+}
+
+function applyStmtComments(arkFile: ArkFile): void {
+    const options = arkFile.getScene()?.getOptions();
+    if (options === undefined || (!options.enableLeadingComments && !options.enableTrailingComments)) {
+        return;
+    }
+    const text = arkFile.getCode();
+    if (text === '') {
+        return;
+    }
+    const sourceFile = ohosTs.createSourceFile(arkFile.getName(), text, ohosTs.ScriptTarget.Latest, true);
+    const offsets = [0];
+    for (let index = 0; index < text.length; index++) {
+        if (text.charCodeAt(index) === 10) {
+            offsets.push(index + 1);
+        }
+    }
+    for (const arkClass of arkFile.getClasses()) {
+        for (const method of arkClass.getMethods()) {
+            const cfg = method.getCfg();
+            if (cfg === undefined) {
+                continue;
+            }
+            for (const block of cfg.getBlocks()) {
+                let previousEnd = 0;
+                for (const stmt of block.getStmts()) {
+                    const position = stmt.getOriginFullPosition();
+                    if (position === undefined || position.getFirstLine() <= 0) {
+                        continue;
+                    }
+                    const lineStart = offsets[position.getFirstLine() - 1] ?? 0;
+                    const lineEnd = offsets[position.getFirstLine()] ?? text.length;
+                    const semicolon = text.slice(lineStart, lineEnd).indexOf(';');
+                    const node = { pos: previousEnd, end: semicolon >= 0 ? lineStart + semicolon + 1 : lineEnd } as ohosTs.Node;
+                    IRUtils.setComments(stmt, node, sourceFile, options);
+                    previousEnd = lineEnd;
+                }
+            }
+        }
+    }
+}
+
 function methodKey(className: string, methodName: string, parameterCount: number): string {
     return `${className}#${methodName}#${parameterCount}`;
 }
@@ -546,6 +643,9 @@ export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): N
         }
         const positions = callNative(() => nativeScene.getFileStmtPositions(file.id));
         hydrated += hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(file.id)), true, positions);
+        if (typeof file.getFileJsDoc === 'function') {
+            applyJsDoc(arkFile, callNative(() => file.getFileJsDoc()));
+        }
     }
     return hydrated;
 }
@@ -634,7 +734,13 @@ export function buildSceneFromNative(
     const addon = loadNativeAddon();
     const nativeScene = new addon.NativeScene();
     const sdkInputs = sdks?.map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName ?? null }));
-    const optionsJson = JSON.stringify({ sdkGlobalFolders: options?.sdkGlobalFolders ?? [] });
+    const sceneOptionsForNative = scene.getOptions();
+    const optionsJson = JSON.stringify({
+        sdkGlobalFolders: options?.sdkGlobalFolders ?? [],
+        enableJSDoc: sceneOptionsForNative.enableJSDoc ?? false,
+        enableLeadingComments: sceneOptionsForNative.enableLeadingComments ?? false,
+        enableTrailingComments: sceneOptionsForNative.enableTrailingComments ?? false,
+    });
     callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null, optionsJson));
     const globalFolders = options?.sdkGlobalFolders ?? [];
     const sceneOptions = scene.getOptions();
@@ -660,6 +766,10 @@ export function buildSceneFromNative(
         const arkFile = buildFile(projectName, scene, projectFile);
         const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
         hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)), false, positions);
+        if (typeof projectFile.getFileJsDoc === 'function') {
+            applyJsDoc(arkFile, callNative(() => projectFile.getFileJsDoc()));
+        }
+        applyStmtComments(arkFile);
         scene.setFile(arkFile);
     }
     applyTopologicalFileOrder(scene, nativeScene, projectName);

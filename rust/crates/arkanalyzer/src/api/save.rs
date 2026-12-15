@@ -57,3 +57,8 @@ pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<St
 pub fn method_signature_json(scene: &Scene, id: i32, temp_id: Option<u32>) -> String {
     arkanalyzer_core::save::json::method_signature_json(scene, id, temp_id)
 }
+
+/// Serialises the JSDoc metadata of a file (namespaces, classes, methods).
+pub fn file_jsdoc_json(scene: &Scene, file_sig_id: i32) -> String {
+    arkanalyzer_core::save::json::file_jsdoc_json(scene, file_sig_id)
+}

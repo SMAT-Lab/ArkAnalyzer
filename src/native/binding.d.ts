@@ -118,6 +118,7 @@ export interface NativeFile {
     readonly id: number;
     readonly name: string;
     getProjectName(): string;
+    getFileJsDoc(): string;
     readonly path: string;
     readonly projectDir: string;
     readonly language: number;

@@ -1,5 +1,7 @@
 # 架构
 
+分层、模块和 Scene 数据流见 [implementation-architecture.md](implementation-architecture.md)。
+
 ```text
 TS 公共 API
     -> src/native
