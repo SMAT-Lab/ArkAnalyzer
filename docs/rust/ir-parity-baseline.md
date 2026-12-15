@@ -477,3 +477,10 @@ IR 仍是 `%dflt.%innerFunction1$outerFunction1`——推断阶段的 `resolve_s
 `public a: number = 123` 的默认值现在作为**字段初始化语句**进入 `%instInit`（`this.a = 123`），构造器仍按
 参数赋值；可选参数属性（`public d?: string`）的构造器赋值放到默认参数 if 的**合并块**开头，与 TS 的
 「`label2` 先赋值 d」一致。`model` **8/3 → 7/1**。
+
+### Sdk 跨文件枚举类型是 TS 侧未解析（2026-12-16）
+
+`align: HorizontalAlign` 在 TS 基线里就是**裸名**（未跨文件解析），我们尝试在推断期把 d.ts 环境类型
+（同名类在 `*.d.ts`）回填到字段类型后，输出变成 `@Sdk/api/.../enums.d.ts: HorizontalAlign`，反而与
+TS 基线不同（`Sdk` 保持 253/264，diff 行含义变了）。结论：Sdk 这一簇不要追「更解析」，TS 基线本身
+选择保留 unclear；回填尝试已回退。
