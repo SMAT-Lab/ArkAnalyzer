@@ -384,6 +384,7 @@ pub(crate) fn hydrate_invoke_signatures(scene: &mut Scene) {
 }
 
 fn resolve_array_callback_parameters(scene: &mut Scene) {
+    let unknown_type = scene.registry.unknown_type_id();
     let mut updates: Vec<(u32, Vec<u32>)> = Vec::new();
     let mut invokes = Vec::new();
     for value in &scene.ir_arena.values {
@@ -422,14 +423,47 @@ fn resolve_array_callback_parameters(scene: &mut Scene) {
         updates.push((callback_id as u32, vec![element_type, number_type_id, base_type]));
     }
     for (callback_id, types) in updates {
+        let types_for_locals = types.clone();
         if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
             for (index, type_id) in types.into_iter().enumerate() {
                 if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index) {
-                    if is_unclear(parameter.type_id) {
+                    if is_unclear(parameter.type_id) || parameter.type_id == unknown_type {
                         parameter.type_id = type_id;
                     }
                 }
             }
+        }
+        sync_callback_parameter_locals(scene, callback_id as usize, &types_for_locals);
+    }
+}
+
+fn sync_callback_parameter_locals(scene: &mut Scene, callback_id: usize, types: &[u32]) {
+    let Some(method) = scene.registry.method_sig_canonicalizer.get_model(callback_id).cloned() else {
+        return;
+    };
+    let Some(body) = method.get_body() else {
+        return;
+    };
+    let Some(signature) = method.get_signature(&scene.registry) else {
+        return;
+    };
+    let parameter_types: Vec<(String, u32)> = signature
+        .method_sub_signature
+        .parameters
+        .iter()
+        .enumerate()
+        .map(|(index, parameter)| (parameter.name.clone(), types.get(index).copied().unwrap_or(parameter.type_id)))
+        .collect();
+    let locals = body.get_locals().clone();
+    let mut updates = Vec::new();
+    for (name, value_id) in locals {
+        if let Some((_, type_id)) = parameter_types.iter().find(|(parameter_name, _)| parameter_name == &name) {
+            updates.push((value_id, *type_id));
+        }
+    }
+    for (value_id, type_id) in updates {
+        if let ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
+            local.type_id = type_id;
         }
     }
 }
@@ -557,7 +591,7 @@ fn resolve_callback_parameters(scene: &mut Scene) {
             .collect();
         if let Some(callback) = scene.registry.method_sig_canonicalizer.get_mut(callback_id as usize) {
             let offset = callback.method_sub_signature.parameters.len().saturating_sub(resolved.len());
-            for (index, type_id) in resolved.into_iter().enumerate() {
+            for (index, type_id) in resolved.iter().copied().enumerate() {
                 if let Some(parameter) = callback.method_sub_signature.parameters.get_mut(index + offset) {
                     if is_unclear(parameter.type_id) {
                         parameter.type_id = type_id;
@@ -565,6 +599,7 @@ fn resolve_callback_parameters(scene: &mut Scene) {
                 }
             }
         }
+        sync_callback_parameter_locals(scene, callback_id as usize, &resolved);
     }
 }
 
@@ -928,7 +963,8 @@ fn resolve_instance_field_refs(scene: &mut Scene) {
         candidates.push((index, base_type, field.clone(), *dynamic));
     }
     for (index, base_type, field, dynamic) in candidates {
-        let Some((field_sig_id, type_id)) = resolve_instance_field(scene, base_type, &field, dynamic) else {
+        let resolved = resolve_instance_field(scene, base_type, &field, dynamic);
+        let Some((field_sig_id, type_id)) = resolved else {
             continue;
         };
         if let ValueData::InstanceFieldRef { field: value_field, .. } = &mut scene.ir_arena.values[index] {

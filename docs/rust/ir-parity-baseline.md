@@ -25,7 +25,7 @@
 | `inferType` | 67 / 65 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 18 / 16 | source/IR 输出 |
+| `save` | 16 / 14 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -510,3 +510,9 @@ TS 的 IR 类型里是 unknown，而 Rust 的枚举静态字段类型是 number�
 `sort` 调用能取到 real generics（`[LrcEntry]`，函数参数类型为 Function 97），但回调方法签名里的参数类型
 既不是 unclear 也不是 Unknown，现有的「unclear → 代入」条件不会覆盖，放宽条件仍未生效（说明写入的不是
 回调实际使用的那个签名实例）。需要沿函数类型 → 回调方法 → 参数签名的实际 id 追踪。
+
+## 回调参数局部类型同步（2026-12-16）
+
+`Array<T>.sort` 等回调的签名参数已能代入 `T`，但方法体里的同名局部仍保留构建期的 `unknown`/旧类型，
+导致 `a.lineStartTime` 解析失败。新增 `sync_callback_parameter_locals`：在回调签名代入后，按参数名把
+局部局部值类型同步为签名参数类型。`save` **18/16 → 16/14**（`lineStartTime` 两行对齐），其他目录不变。
