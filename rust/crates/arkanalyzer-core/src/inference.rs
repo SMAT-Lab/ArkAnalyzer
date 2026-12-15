@@ -57,6 +57,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:cast-expr", resolve_cast_exprs);
     timed(scene, "infer:import-instances", resolve_default_import_instances);
     timed(scene, "infer:propagate", propagate_assigned_types);
+    timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
     timed(scene, "infer:accessor-refs", resolve_accessor_refs);
@@ -1192,6 +1193,84 @@ fn resolve_default_import_instances(scene: &mut Scene) {
         }
     }
     for (value_id, type_id) in assigned {
+        if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
+            local.type_id = type_id;
+        }
+    }
+}
+
+fn resolve_function_reference_locals(scene: &mut Scene) {
+    let mut updates: Vec<(u32, u32)> = Vec::new();
+    for file in scene.get_files() {
+        let Some(default_class) = file.get_default_class(&scene.registry) else {
+            continue;
+        };
+        let mut functions: std::collections::HashMap<String, i32> = std::collections::HashMap::new();
+        for method in default_class.get_methods(&scene.registry, true) {
+            let name = method.get_name(&scene.registry);
+            if name.starts_with('%') || name == crate::common::ts_const::CONSTRUCTOR_NAME {
+                continue;
+            }
+            if let Some(signature_id) = method.get_method_sig_id() {
+                functions.entry(name).or_insert(signature_id as i32);
+            }
+        }
+        if functions.is_empty() {
+            continue;
+        }
+        for class in file.get_classes(&scene.registry) {
+            for method in class.get_methods(&scene.registry, true) {
+                let Some(cfg_id) = method.get_cfg_id() else {
+                    continue;
+                };
+                let Some(cfg) = scene.cfgs.get(cfg_id as usize) else {
+                    continue;
+                };
+                for block in &cfg.blocks {
+                    for stmt_id in &block.stmts {
+                        let stmt = scene.ir_arena.stmt(*stmt_id);
+                        let mut values: Vec<u32> = Vec::new();
+                        match stmt.kind {
+                            crate::base::ir::StmtKind::Assign { left, right } => values.extend([left, right]),
+                            crate::base::ir::StmtKind::Invoke { invoke_expr } => match scene.ir_arena.value(invoke_expr) {
+                                crate::base::ir::ValueData::InstanceInvokeExpr { base, invoke } => {
+                                    values.push(*base);
+                                    values.extend(invoke.args.iter().copied());
+                                }
+                                crate::base::ir::ValueData::PtrInvokeExpr { ptr, invoke } => {
+                                    values.push(*ptr);
+                                    values.extend(invoke.args.iter().copied());
+                                }
+                                crate::base::ir::ValueData::StaticInvokeExpr { invoke } => {
+                                    values.extend(invoke.args.iter().copied());
+                                }
+                                _ => {}
+                            },
+                            _ => {}
+                        }
+                        for value_id in values {
+                            let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value(value_id) else {
+                                continue;
+                            };
+                            let unknown =
+                                crate::utils::type_utils::is_unclear(local.type_id) || matches!(scene.registry.type_canonicalizer.get(local.type_id), Some(crate::base::r#type::TypeData::Unknown));
+                            if !unknown {
+                                continue;
+                            }
+                            if let Some(&signature_id) = functions.get(&local.name) {
+                                updates.push((value_id, signature_id as u32));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (value_id, signature_id) in updates {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(signature_id as usize) else {
+            continue;
+        };
+        let type_id = scene.registry.function_type_id(&signature, None);
         if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
             local.type_id = type_id;
         }

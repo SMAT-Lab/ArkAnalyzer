@@ -532,3 +532,14 @@ NewExpr 路径、`taskgroup.addTask(...)` 依赖前者解析出的类型，本�
 效果：`taskpool` 的 `new Task/TaskGroup`、`.addTask`、`taskpool.execute(task1/taskgroup)` 均解析；
 但 PTA 的 `vTmp/vTmp2/vTmp3` 仍无 PAG 节点（`pointTo` 断言失败），说明还需 SDK `execute` 参数上的
 回调绑定；强制 `on` 维持 **18 失败 / 约 1666-1667 通过**（有一次运行少 1 个通过，属既有抖动）。
+
+## 函数引用局部变量的类型
+
+`taskpool.execute(thread1, v)` 里的 `thread1` 在 native 侧是一个类型未知的 `Local`（TS 侧是函数引用），
+PAG 因此不把回调函数当作 `FunctionType` 绑定，`vTmp*` 没有节点。
+
+新增推断 pass `infer:function-reference-locals`：对文件名内与 `%dflt` 方法同名的 unclear/unknown
+局部变量，写入该方法的 `FunctionType`。
+
+效果：`thread1/thread3` 已为 FunctionType，`taskpool` **1/3 → 2/3 通过**；强制 `on` **18 → 17 失败
+（1667 通过，9/137 文件）**。`thread2` 仍 unknown（其 Local 未被扫描到，待查）。
