@@ -325,3 +325,9 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
    当前逻辑跳过，未生效（已回退）。
 2. **DummyStmtInitializer 的伪分支**：多字段初始化流被构造成 `label-1` + `if true != false goto label-1 label-1`
    + 自环 `goto label-1`，而 TS 是单块 `if true != false` 无 goto；属于字段初始化 dummy 语句的 CFG 构造缺陷。
+
+### 按名回填字段类型尝试（2026-12-16）
+
+针对 `staticRef`/`number` 字段缺失类型，尝试「赋值语句 → 字段名 → 全局字段模型」回填（含 temp 字段签名
+与 Local 赋值链），`model` 输出无变化——说明这些字段的模型类型并非 `Unknown` 或字段名无法从 temp
+签名取得（`field_name_for_ref` 对 temp 返回空）。需要先把 temp 字段签名解析到类字段模型，再做类型回填。
