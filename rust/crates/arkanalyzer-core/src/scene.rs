@@ -37,6 +37,7 @@ pub struct Scene {
     pub module_path_to_id: std::collections::HashMap<String, i32>,
     pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
     pub unhandled_file_paths: Vec<String>,
+    pub syntax_error_file_paths: Vec<String>,
     pub statistics: StageStatistics,
     pub class_name_index: std::collections::HashMap<String, Vec<crate::base::ids::ClassId>>,
     pub method_name_index: std::collections::HashMap<String, Vec<crate::base::ids::MethodId>>,
@@ -78,6 +79,7 @@ impl Scene {
             module_path_to_id: std::collections::HashMap::new(),
             module_dep_graph: None,
             unhandled_file_paths: Vec::new(),
+            syntax_error_file_paths: Vec::new(),
             statistics: StageStatistics::new(false),
             class_name_index: std::collections::HashMap::new(),
             method_name_index: std::collections::HashMap::new(),
@@ -978,6 +980,7 @@ impl Scene {
                     project_file, diagnostic.start, diagnostic.end, diagnostic.message, diagnostic.code
                 )));
             }
+            self.syntax_error_file_paths.push(project_file.to_string());
         }
         let (ast, root) = parsed.into_parts();
         crate::base::position::clear_line_starts_cache();
@@ -1081,6 +1084,10 @@ impl Scene {
         method.set_body(body);
         method.captured_globals = globals;
         self.registry.register_method(default_method_sig_id, method);
+    }
+
+    pub fn get_syntax_error_file_paths(&self) -> &[String] {
+        &self.syntax_error_file_paths
     }
 
     pub fn get_unhandled_file_paths(&self) -> &[String] {

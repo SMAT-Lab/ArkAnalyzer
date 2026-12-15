@@ -2584,6 +2584,10 @@ impl Parser {
     fn parse_index_signature_declaration(&mut self, pos: u32, modifiers: Vec<NodeId>) -> NodeId {
         let parameters = self.parse_bracketed_list(Self::parse_parameter, 22, 23);
         let ty = self.parse_type_annotation();
+        if ty.is_none() {
+            let at = self.get_node_pos();
+            self.parse_diagnostics.push((at, at));
+        }
         self.parse_type_member_semicolon();
         let id = self.arena.alloc(K::INDEX_SIGNATURE.0, pos, pos);
         if !modifiers.is_empty() {

@@ -301,6 +301,9 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
     for (const blockDto of dto.cfg.blocks) {
         const block = new BasicBlock(blockDto.id);
         for (const stmtDto of blockDto.stmts) {
+            if ((stmtDto as { _?: string; kind?: string })._ === 'UnhandledStmt' || (stmtDto as { kind?: string }).kind === 'UnhandledStmt') {
+                continue;
+            }
             block.addStmt(deserializeStmt(stmtDto, locals));
         }
         blocks.set(blockDto.id, block);

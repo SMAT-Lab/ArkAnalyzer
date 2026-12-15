@@ -299,6 +299,8 @@ export interface NativeScene {
     sdkFileNames(): string[];
     getFiles(): NativeFile[];
     getSdkFiles(): NativeFile[];
+    getUnhandledFilePaths(): string[];
+    getSyntaxErrorFilePaths(): string[];
     getFileById(id: number): NativeFile | null;
     getFileByPath(path: string): NativeFile | null;
     getFileByName(name: string): NativeFile | null;

@@ -233,6 +233,16 @@ impl NativeScene {
         })
     }
 
+    #[napi(js_name = "getUnhandledFilePaths")]
+    pub fn get_unhandled_file_paths(&self) -> napi::Result<Vec<String>> {
+        with_scene_ref(&self.inner, |scene| Ok(scene.get_unhandled_file_paths().to_vec()))
+    }
+
+    #[napi(js_name = "getSyntaxErrorFilePaths")]
+    pub fn get_syntax_error_file_paths(&self) -> napi::Result<Vec<String>> {
+        with_scene_ref(&self.inner, |scene| Ok(scene.get_syntax_error_file_paths().to_vec()))
+    }
+
     #[napi(js_name = "getSdkFiles")]
     pub fn get_sdk_files(&self) -> napi::Result<Vec<crate::api::file::NativeFile>> {
         with_scene_ref(&self.inner, |scene| {

@@ -128,6 +128,7 @@ export class Scene {
     private statsReportWritten: boolean = false;
 
     private unhandledFilePaths: Set<string> = new Set<string>();
+    private nativeUnhandledFilePaths: Set<string> = new Set<string>();
     private unhandledSdkFilePaths: string[] = [];
 
     /**
@@ -301,6 +302,7 @@ export class Scene {
                     throw error;
                 }
                 this.nativeScene = undefined;
+                this.clearNativeUnhandledFilePaths();
                 this.nativeFallbackReason = error instanceof Error ? error.message : String(error);
                 SignatureCanonicalizerRegistry.dispose();
                 this.builtFileOrder = [];
@@ -634,10 +636,23 @@ export class Scene {
      * Returns the absolute file paths that cannot be handled currently.
      */
     public getUnhandledFilePaths(): string[] {
-        return Array.from(this.unhandledFilePaths);
+        const nativePaths = Array.from(this.nativeUnhandledFilePaths);
+        return Array.from(new Set([...this.unhandledFilePaths, ...nativePaths]));
+    }
+
+    /** @internal */
+    public addNativeUnhandledFilePaths(paths: string[]): void {
+        for (const filePath of paths) {
+            this.nativeUnhandledFilePaths.add(filePath);
+        }
     }
 
     /** @internal 原始引用（Set）：构建期上下文作防环工作集复用（成功 delete、失败残留）。 */
+    /** @internal */
+    public clearNativeUnhandledFilePaths(): void {
+        this.nativeUnhandledFilePaths.clear();
+    }
+
     public getUnhandledFileSet(): Set<string> {
         return this.unhandledFilePaths;
     }

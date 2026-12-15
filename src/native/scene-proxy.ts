@@ -805,6 +805,12 @@ export function buildSceneFromNative(
     }
     SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
 
+    if (typeof nativeScene.getUnhandledFilePaths === 'function') {
+        scene.addNativeUnhandledFilePaths(callNative(() => nativeScene.getUnhandledFilePaths()));
+    }
+    if (typeof nativeScene.getSyntaxErrorFilePaths === 'function') {
+        scene.addNativeUnhandledFilePaths(callNative(() => nativeScene.getSyntaxErrorFilePaths()));
+    }
     for (const projectFile of callNative(() => nativeScene.getFiles())) {
         const arkFile = buildFile(projectName, scene, projectFile);
         const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
