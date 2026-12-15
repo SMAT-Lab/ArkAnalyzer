@@ -47,6 +47,7 @@ pub struct ArkClass {
     pub top_static_field_sig_ids: Vec<u32>,
     pub anonymous_method_number: u32,
     pub index_signature_number: u32,
+    pub parameter_property_defaults: IndexMap<String, u32>,
 }
 
 impl Default for ArkClass {
@@ -71,6 +72,7 @@ impl Default for ArkClass {
             top_static_field_sig_ids: Vec::new(),
             anonymous_method_number: 0,
             index_signature_number: 0,
+            parameter_property_defaults: IndexMap::new(),
         }
     }
 }

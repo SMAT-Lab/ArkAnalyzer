@@ -112,9 +112,15 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             dynamic: false,
         });
         let assign = ir_arena.add_stmt(StmtKind::Assign { left: field_ref, right: parameter });
-        cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
-        cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(starting_block));
-        offset += 1;
+        if field.get_question_token() && cfg.blocks.len() > 1 {
+            let last = cfg.blocks.len() - 1;
+            cfg.blocks[last].stmts.insert(0, assign);
+            cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(last as u32));
+        } else {
+            cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
+            cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(starting_block));
+            offset += 1;
+        }
     }
 }
 

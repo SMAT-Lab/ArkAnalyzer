@@ -471,3 +471,9 @@ IR 仍是 `%dflt.%innerFunction1$outerFunction1`——推断阶段的 `resolve_s
 方法体构建前收集 AST 中的嵌套函数名（`nested_function_names`），`handle_local_invoke` 对「本方法内声明的
 嵌套函数」按当前类 + 外层方法名合成签名；`resolve_static_invokes` 在目标为非默认类且签名含 `$` 时保留
 调用点签名，不再被全局按名解析覆盖。`model` **9/4 → 8/3**，其他目录不变。
+
+## 参数属性默认值（2026-12-16）
+
+`public a: number = 123` 的默认值现在作为**字段初始化语句**进入 `%instInit`（`this.a = 123`），构造器仍按
+参数赋值；可选参数属性（`public d?: string`）的构造器赋值放到默认参数 if 的**合并块**开头，与 TS 的
+「`label2` 先赋值 d」一致。`model` **8/3 → 7/1**。

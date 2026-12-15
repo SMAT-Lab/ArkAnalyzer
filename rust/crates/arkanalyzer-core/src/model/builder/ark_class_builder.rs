@@ -26,7 +26,7 @@ fn is_class_method(kind: u16) -> bool {
     matches!(kind, 173 | 174 | 176 | 177 | 178 | 179 | 180)
 }
 
-fn build_parameter_property_fields(reg: &mut Registry, ast: &Arena, constructor: NodeId, text: &[u16], cls: &mut ArkClass) {
+fn build_parameter_property_fields(reg: &mut Registry, ir_arena: &mut IrArena, ast: &Arena, constructor: NodeId, text: &[u16], cls: &mut ArkClass) {
     for parameter in ast.get(constructor).nodes_field("parameters") {
         let modifiers = build_modifiers(ast, parameter);
         if modifiers == 0 {
@@ -58,6 +58,20 @@ fn build_parameter_property_fields(reg: &mut Registry, ast: &Arena, constructor:
         }
         field.set_signature(reg, &FieldSignature::new_class(&name, cls.get_class_sig_id(), type_id, false, None));
         cls.add_field(&field);
+        if let Some(initializer) = ast.get(parameter).node_field("initializer") {
+            let kind = ast.get(initializer).kind;
+            let raw = arkanalyzer_parser::utilities::get_text(ast, initializer, text);
+            let constant = match kind {
+                8 => Some(crate::base::constant::Constant::number(&raw, reg.number_type_id())),
+                10 => Some(crate::base::constant::Constant::string(raw.trim_matches('\'').trim_matches('"'), reg.string_type_id())),
+                9 | 14 => Some(crate::base::constant::Constant::boolean(kind == 14, reg.boolean_type_id())),
+                _ => None,
+            };
+            if let Some(constant) = constant {
+                let value = ir_arena.add_value(crate::base::ir::ValueData::Constant(constant));
+                cls.parameter_property_defaults.insert(name, value);
+            }
+        }
     }
 }
 
@@ -289,7 +303,7 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
     for &member in &members {
         if is_class_method(ast.get(member).kind) {
             if ast.get(member).kind == 176 {
-                build_parameter_property_fields(reg, ast, member, text, cls);
+                build_parameter_property_fields(reg, ir_arena, ast, member, text, cls);
             }
             let mtd = build_ark_method_signature_from_class(reg, ast, member, text, cls, None);
             deferred_methods.push((member, mtd));
@@ -407,6 +421,30 @@ pub fn build_ark_class_members(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
         }
     }
     if is_class_like {
+        let defaults: Vec<(String, u32)> = cls.parameter_property_defaults.iter().map(|(name, value)| (name.clone(), *value)).collect();
+        if !defaults.is_empty() {
+            if let Some(vt) = instance_vt.as_ref() {
+                for (name, value) in defaults {
+                    let Some(field) = cls.get_field_with_name(reg, &name) else {
+                        continue;
+                    };
+                    let field_sig_id = field.get_field_sig_id();
+                    let field_type = field.get_type_id(reg);
+                    let field_ref = ir_arena.add_value(crate::base::ir::ValueData::InstanceFieldRef {
+                        base: vt.this_local,
+                        field: crate::base::ir::FieldRefData {
+                            field_sig_id,
+                            temp_field_sig_id: None,
+                            real_generic_type_ids: None,
+                            instantiated_type_id: Some(field_type),
+                        },
+                        dynamic: false,
+                    });
+                    let assign = ir_arena.add_stmt(StmtKind::Assign { left: field_ref, right: value });
+                    instance_init_stmts.push(assign);
+                }
+            }
+        }
         if let Some(sig_id) = cls.instance_init_method_sig_id {
             if let Some(vt) = instance_vt {
                 build_init_method(reg, ir_arena, cfgs, sig_id, instance_init_stmts, vt.locals, vt.this_local, class_type_id);
