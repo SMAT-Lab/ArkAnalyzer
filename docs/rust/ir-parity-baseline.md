@@ -193,3 +193,14 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 按「`namespace_alias_index: (ns_id, name) → alias` + 命名空间成员注册 + 限定名按文件内命名空间查表」实现后：
 `exports` 22/19 → **26/17**（`Constructor` 仍未解析），`type`/`model`/`save` 不变。说明仅建索引还不够——
 别名 original type（对象字面量）的构建或命名空间识别仍有缺口，且注册范围扩大引入新差异。已回退。
+
+### 命名空间别名：构建顺序与泛型约束（2026-12-16）
+
+继续追查 `ComponentService.Constructor`：
+
+- 别名**能**注册：`REG-ALIAS ns=201`（`(ns_id, "Constructor")` 已写入索引）；
+- 但限定名在**类 `dfs` 的方法签名**处解析时 `QALIAS found=None`——类先于命名空间构建，
+  别名尚未注册；随后它作为 **类型参数约束**（`T extends …`）存在，推断阶段的局部/参数收敛不会
+  重访泛型约束，因此始终未解析；
+- 结论：需要「延迟类签名构建到命名空间之后」或「专门的泛型约束收敛 pass」，仅建索引不够。
+  本轮实验已全部回退。
