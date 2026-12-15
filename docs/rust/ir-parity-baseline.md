@@ -25,7 +25,7 @@
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 28 / 25 | source/IR 输出 |
-| `exports` | 19 / 14 | 导出/默认导入 |
+| `exports` | 18 / 13 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
@@ -99,3 +99,11 @@
 （甚至 Unknown）。新增 `infer:async-return-promises`：对 **async 且非 generator** 的方法，在返回类型为
 Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回值则 `void`）合成
 `Promise<T>`。`exports` **20/15 → 19/14**，`save` 保持 28/25。
+
+## 动态 import 成员解析补充（2026-12-15）
+
+动态 `import()` 的模块成员此前只接受「导出子句名」或默认类上的**静态**方法；`export function testing()`
+在默认类上是普通方法，导致 `a.testing` 未解析。现在同时查默认类的普通方法。`exports` **19/14 → 18/13**。
+
+`export {default}` 的打印规律仍无法用统一规则收口：TS 对 `export default new X()` 输出该行、对
+`export default class` 不输出；尝试按「无别名 default」抑制会误删前者，保持现状。

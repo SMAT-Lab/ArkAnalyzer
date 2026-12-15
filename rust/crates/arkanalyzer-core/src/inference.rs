@@ -1562,7 +1562,9 @@ fn resolve_dynamic_import_members(scene: &mut Scene) {
         let Some(default_class) = file.get_default_class(&scene.registry) else {
             continue;
         };
-        let exported = file.get_export_infos().iter().any(|info| info.get_export_clause_name() == name) || default_class.get_static_method_with_name(&scene.registry, &name).is_some();
+        let exported = file.get_export_infos().iter().any(|info| info.get_export_clause_name() == name)
+            || default_class.get_static_method_with_name(&scene.registry, &name).is_some()
+            || default_class.get_method_with_name(&scene.registry, &name).is_some();
         if !exported {
             continue;
         }
