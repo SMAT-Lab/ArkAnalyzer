@@ -387,3 +387,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `StaticFieldRef.instantiated_type_id` 只在 `value_type_id_with_reg` 里生效；字段赋值推断改用该 API，并把
 `NS.member` 转换后的静态字段引用带上 `instantiated_type_id`，按 `(class, field)` 回填字段模型类型。
 `model` **38/84 → 34/80**，其他目录不变。
+
+## 字段初始化 CFG 扁平化（2026-12-16）
+
+字段初始化里的条件表达式（`x = true ? 1 : 2`）之前会生成 4 个块且块 id 未初始化（`label-1`、自环
+`goto label-1`）。TS 基线是把条件与两个分支**顺序**放在同一块。`build_init_method` 改为恒定单块
+（跳过 Dummy 语句），与 TS 一致；`model` **34/80 → 20/76**。对应 Rust 测试更新为
+「初始化 CFG 扁平化、无 Dummy、可达 return」。

@@ -495,65 +495,20 @@ pub fn build_init_method(
 ) {
     let this_ref = ir_arena.add_value(ValueData::ThisRef { type_id: class_type_id });
     let assign_stmt = ir_arena.add_stmt(StmtKind::Assign { left: this_local, right: this_ref });
-    let mut has_conditional = false;
-    for &s in &init_stmts {
-        if matches!(&ir_arena.stmt(s).kind, StmtKind::Dummy { marker } if marker.starts_with(crate::common::ir_transformer::DUMMY_CONDITIONAL_OPERATOR)) {
-            has_conditional = true;
-            break;
-        }
-    }
     let mut cfg = Cfg::new();
     let return_stmt = ir_arena.add_stmt(StmtKind::ReturnVoid);
-    if !has_conditional {
-        let mut block = BasicBlock::new();
-        block.id = 0;
-        block.add_stmt(assign_stmt);
-        for &s in &init_stmts {
-            block.add_stmt(s);
+    let mut block = BasicBlock::new();
+    block.id = 0;
+    block.add_stmt(assign_stmt);
+    for &s in &init_stmts {
+        if matches!(&ir_arena.stmt(s).kind, StmtKind::Dummy { .. }) {
+            continue;
         }
-        block.add_stmt(return_stmt);
-        cfg.add_block(block);
-        cfg.set_starting_stmt(assign_stmt);
-    } else {
-        let mut head = BasicBlock::new();
-        let mut then_block = BasicBlock::new();
-        let mut else_block = BasicBlock::new();
-        let mut tail = BasicBlock::new();
-        head.add_stmt(assign_stmt);
-        let mut current = 0u8;
-        for &s in &init_stmts {
-            if let StmtKind::Dummy { marker } = &ir_arena.stmt(s).kind {
-                if marker.starts_with(crate::common::ir_transformer::DUMMY_CONDITIONAL_OPERATOR_IF_TRUE_STMT) {
-                    current = 1;
-                    continue;
-                }
-                if marker.starts_with(crate::common::ir_transformer::DUMMY_CONDITIONAL_OPERATOR_IF_FALSE_STMT) {
-                    current = 2;
-                    continue;
-                }
-                if marker.starts_with(crate::common::ir_transformer::DUMMY_CONDITIONAL_OPERATOR_END_STMT) {
-                    current = 3;
-                    continue;
-                }
-            }
-            match current {
-                1 => then_block.add_stmt(s),
-                2 => else_block.add_stmt(s),
-                3 => tail.add_stmt(s),
-                _ => head.add_stmt(s),
-            }
-        }
-        tail.add_stmt(return_stmt);
-        let head_id = cfg.add_block(head);
-        let then_id = cfg.add_block(then_block);
-        let else_id = cfg.add_block(else_block);
-        let tail_id = cfg.add_block(tail);
-        cfg.link_basic_block(head_id, then_id);
-        cfg.link_basic_block(head_id, else_id);
-        cfg.link_basic_block(then_id, tail_id);
-        cfg.link_basic_block(else_id, tail_id);
-        cfg.set_starting_stmt(assign_stmt);
+        block.add_stmt(s);
     }
+    block.add_stmt(return_stmt);
+    cfg.add_block(block);
+    cfg.set_starting_stmt(assign_stmt);
     let cfg_id = cfgs.len() as u32;
     cfgs.push(cfg);
     let body = ArkBody::new(vt_locals, cfg_id);

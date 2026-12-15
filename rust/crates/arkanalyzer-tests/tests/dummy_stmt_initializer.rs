@@ -35,34 +35,39 @@ fn field_initializers_have_no_dummy_statements() {
 }
 
 #[test]
-fn conditional_initializer_cfgs_split_into_branches() {
+fn conditional_initializer_cfgs_are_flattened() {
     let scene = scene();
-    let mut if_blocks = 0;
+    let mut flattened = 0;
     for cfg in &scene.cfgs {
         for block in &cfg.blocks {
+            let has_dummy = block.stmts.iter().any(|&stmt| matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::Dummy { .. }));
+            assert!(!has_dummy, "dummy statements must not appear in initializer CFGs");
             let has_if = block.stmts.iter().any(|&stmt| matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::If { .. }));
-            if has_if {
-                if_blocks += 1;
-                assert_eq!(block.successor_blocks.len(), 2, "an if block must branch into two successors");
+            if has_if && block.successor_blocks.len() <= 1 {
+                flattened += 1;
             }
         }
     }
-    assert!(if_blocks > 0, "the fixture has conditional initializers");
+    assert!(flattened > 0, "conditional initializers are flattened like the TypeScript baseline");
 }
 
 #[test]
-fn branch_blocks_reach_the_return_block() {
+fn initializer_cfgs_reach_the_return_block() {
     let scene = scene();
     let mut found = false;
     for cfg in &scene.cfgs {
-        for block in &cfg.blocks {
-            let has_return = block.stmts.iter().any(|&stmt| matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::ReturnVoid));
-            if !has_return || cfg.blocks.len() < 4 {
-                continue;
-            }
-            found = true;
-            assert!(!block.predecessor_blocks.is_empty(), "the return block must be reachable");
+        let return_blocks: Vec<usize> = (0..cfg.blocks.len())
+            .filter(|&index| cfg.blocks[index].stmts.iter().any(|&stmt| matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::ReturnVoid)))
+            .collect();
+        let Some(&return_index) = return_blocks.last() else {
+            continue;
+        };
+        if cfg.blocks.len() != 1 {
+            continue;
         }
+        found = true;
+        assert_eq!(return_index, 0, "the flattened initializer CFG keeps the return in the single block");
+        assert!(cfg.block(0).stmts.iter().any(|&stmt| matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::ReturnVoid)));
     }
-    assert!(found, "expected a split conditional CFG");
+    assert!(found, "expected a flattened initializer CFG");
 }
