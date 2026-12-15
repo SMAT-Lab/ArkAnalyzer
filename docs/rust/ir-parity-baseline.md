@@ -170,3 +170,12 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `lineTime: RegExpMatchArray | null` 这类联合类型里的 unclear 成员不会被解析。现在对所有局部变量调用
 `resolve_unclear_type_at`（内部递归 Union/Intersection/Array/Alias），成员按 sdk 全局类收敛。
 `save` **25/22 → 24/21**；`callgraph` 也随上一轮数组回调修复降到 156/126。
+
+## `save` 剩余差异分类（2026-12-16）
+
+- `T[]` 注解：TS 建成 `Class Array<T>`，Rust 仍是 `ArrayType`（打印 `LrcEntry[]`）；
+- `lineTime[j]`：期望合成 `RegExpMatchArray.j`（索引签名元素访问）；尝试在字段解析里对含
+  `INDEX_SIGNATURE` 的类合成同名字段，未生效（基类型来自 union 的传递/解析时机），已回退；
+- `newarray (unknown)`：TS 未推断字面量元素类型，Rust 推成 `number`（属于 Rust 更强推断）；
+- `ViewTreeNodeType.systemComponent`：枚举成员静态字段未解析；
+- `ObjectConstructor.entries()`：SDK 静态调用签名未解析（参数列表为空）。
