@@ -836,7 +836,17 @@ export class Scene {
         // Fallback: closure-rebuilt signatures may not be registered as models yet —
         // resolve via the declaring class's local traversal (isMatch-based). Read-only:
         // no interning and no model back-fill (query paths must not write).
-        return this.getClass(methodSignature.getDeclaringClassSignature())?.getMethod(methodSignature) ?? null;
+        const arkClass = this.getClass(methodSignature.getDeclaringClassSignature());
+        const resolved = arkClass?.getMethod(methodSignature) ?? null;
+        if (resolved !== null || arkClass === null || arkClass === undefined) {
+            return resolved;
+        }
+        if (arkClass.getDeclaringArkFile()?.isProjectFile() !== false) {
+            return null;
+        }
+        const subSignature = methodSignature.getMethodSubSignature();
+        const parameterCount = subSignature.getParameters().length;
+        return arkClass.getMethods().find(candidate => candidate.getName() === subSignature.getMethodName() && candidate.getParameters().length === parameterCount) ?? null;
     }
 
     /**

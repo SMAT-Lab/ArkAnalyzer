@@ -270,3 +270,14 @@ ClassType DTO 带上完整文件/项目信息再谈 `then` 的 SDK 排名。
    `scene.getMethod(executeSig/constructorSig)` 终于命中。
 
 `taskpool` **3/3**；强制 `on` **15 → 14 失败（1670 通过，7/139 文件）**；`pta` parity 保持 111/107。
+
+## SDK 方法按名兜底解析（2026-12-15）
+
+RTA 的 `Promise.then`/`PromiseConstructor.resolve` 在 IR 里已解析，但调用图查不到方法模型（镜像 Function
+类型缺少方法签名细节，方法签名身份不一致），导致 SDK 派发门禁用例没有边。`Scene.getMethod` 增加兜底：
+**仅当声明类是 SDK 文件** 且精确签名未命中时，按「方法名 + 参数个数」在类内匹配。
+
+效果：`rta.test.ts` **3 → 2 失败**（SDK 派发门禁通过）；强制 `on` **14 → 13 失败（1671 通过，7/139 文件）**。
+
+尝试过的项目命名空间镜像（把 SDK 命名空间方案推广到项目文件）会触发 `CanonicalizerValidator` 7 项、
+`rta` 3 项、`MergeIdempotency` 1 项回归，已回退。
