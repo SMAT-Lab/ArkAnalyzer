@@ -394,3 +394,11 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `goto label-1`）。TS 基线是把条件与两个分支**顺序**放在同一块。`build_init_method` 改为恒定单块
 （跳过 Dummy 语句），与 TS 一致；`model` **34/80 → 20/76**。对应 Rust 测试更新为
 「初始化 CFG 扁平化、无 Dummy、可达 return」。
+
+### 嵌套命名空间的变量访问（2026-12-16）
+
+`OuterNS.InnerNS.innerGlobalClassField` 期望 `OuterNS.InnerNS.[static]...`（包含 InnerNS 本身也是
+`OuterNS.[static]InnerNS`）。尝试把侧表键改成完整路径（`OuterNS.InnerNS`）并按访问链（Local 定义链）
+匹配，路径能算出且表能命中，但**默认类解析失败**（InnerNS 的 `get_default_class` 在推断期为空/路径
+`namespace_path_of` 取不到父命名空间），因此仍未改写。需要从文件命名空间树构建 子→父 映射，
+或在 InnerNS 默认类建立后再解析。
