@@ -268,3 +268,14 @@ diff 行数暂未变化。
 在构建期解析不到目标文件，留下 unclear 类签名。现在 `infer_type` 的 `resolve_new_exprs` 阶段用已构建的
 命名空间模型（namespace → class）按 `Namespace.Class` 名回填 NewExpr 的类类型。`inferType`
 **73/71 → 70/68**。（同一场景下的构造调用/字段访问仍未解析。）
+
+### 构造调用与命名空间静态化尝试（2026-12-16）
+
+- 放开 `resolve_instance_invokes` 对 `constructor` 的过滤：MySpace 场景 +2 行，但 `localClass` 固定基线
+  回归（匿名类 `Shadow$Outer-n` 构造被解析成自身而非外层 `Shadow`）；
+- 把 `MySpace.funcTarget()` 从 instanceinvoke 改写成 staticinvoke（namespace 默认类）：inferType 再 +1，
+  但 `type`/`exports`/`save` 全面回归（type 76→87、exports 21→36），因为「与命名空间同名的局部变量」
+  被误当成命名空间；
+- 「构造函数声明类限定到首个同名带命名空间类」的修正在其他目录同样误命中（callgraph 156→195）。
+
+两项均回退；命名空间调用/构造需要**基于导入关系限定**（file/alias 作用域）而不是全局按名匹配。
