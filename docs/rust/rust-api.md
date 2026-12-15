@@ -125,6 +125,15 @@ let text = arkanalyzer::dump_project_text(&mut scene);
 - `dump_file_to_dot` / `dump_project_dot`：返回 CFG DOT。
 - `DumpFormat` + `dump_file` / `dump_project`：按格式输出。
 
+## 源码回写与统计
+
+- `dump_file_to_source` / `dump_project_source`：声明层 + 控制流语句（if/else、while/for、try/catch/finally、switch）与
+  **Phi**（渲染为 `phi(a, b)`）回写。
+- 统计：`Scene::statistics_report()`（需 `SceneOptions.enable_statistics`）返回 builder / builderSdk / builderFiles /
+  builderBodies / inferTypes 阶段与 peak RSS；CLI 侧使用 `arkanalyzer-cli --statistics`。
+- 工具：`IntMap` / `PackedSparseMap` / `SparseBitVector`，以及轻量 `Logger`（`ARKANALYZER_LOG_LEVEL`、
+  `ARKANALYZER_LOG_FILE`）。
+
 ## 当前限制
 
 - `Scene::infer_types` 已有初版 pass（局部/字段/参数/invoke/return），但尚未与 TS 推理链逐 IR 对齐。
