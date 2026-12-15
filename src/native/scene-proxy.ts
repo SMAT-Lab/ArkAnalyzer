@@ -48,6 +48,8 @@ import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPo
 import { deserializeMethodSignature, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
 import { ModifierType } from '../core/model/ArkBaseModel';
+import { Decorator } from '../core/base/Decorator';
+import { buildViewTree } from '../core/graph/builder/ViewTreeBuilder';
 import { ExportInfo } from '../core/model/ArkExport';
 import { ImportInfo, ImportType } from '../core/model/ArkImport';
 import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
@@ -194,6 +196,9 @@ function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass): Ar
     const arkClass = new ArkClass(arkFile.getFileSigID(), undefined, classSig);
     arkClass.setCategory(classCategoryOf(callNative(() => cls.getCategory())));
     arkClass.setModifiers(callNative(() => cls.getModifiers()));
+    for (const decorator of callNative(() => cls.getDecorators())) {
+        arkClass.addDecorator(new Decorator(decorator.kind));
+    }
     const superName = callNative(() => cls.getSuperClassName());
     if (superName !== '') {
         arkClass.addHeritageClassName(superName);
@@ -506,6 +511,18 @@ function applyTopologicalFileOrder(scene: Scene, nativeScene: { getFiles(): Nati
     }
 }
 
+function attachComponentViewTrees(scene: Scene): void {
+    for (const arkClass of scene.getClasses()) {
+        if (!arkClass.hasComponentDecorator() || arkClass.hasViewTree()) {
+            continue;
+        }
+        const build = arkClass.getMethodWithName('build');
+        if (build !== null && build !== undefined && build.getCfg() !== undefined) {
+            arkClass.setViewTree(buildViewTree(build));
+        }
+    }
+}
+
 function linkClassHeritage(scene: Scene): void {
     for (const arkClass of scene.getClasses()) {
         const superName = arkClass.getSuperClassName();
@@ -557,5 +574,6 @@ export function buildSceneFromNative(
     }
     applyTopologicalFileOrder(scene, nativeScene, projectName);
     linkClassHeritage(scene);
+    attachComponentViewTrees(scene);
     return nativeScene;
 }

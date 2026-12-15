@@ -430,3 +430,15 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 `ArkFileTest.handled files` 失败。只重排 `builtFileOrder` 后这两个用例不受影响。
 
 强制 `on`：**25 → 24 失败（1660 通过，13/133 文件）**。
+
+## 类装饰器与 Component ViewTree
+
+镜像类此前不携带装饰器，`hasComponentDecorator()` 恒 false，`getViewTree()` 永远 undefined。
+现在：
+
+- `buildClass` 把 native `getDecorators()` 写入 `arkClass.addDecorator(new Decorator(kind))`；
+- 场景构建完成后 `attachComponentViewTrees`：对 `@Component` 类且有 `build()` 的类调用
+  `arkClass.setViewTree(buildViewTree(build))`（与 TS `ArkMethodBuilder` 的 class-level 分支一致）。
+
+`ViewTreeRecursion` **2/2 通过**，`ViewTree.test.ts` **38 passed / 1 skipped**；强制 `on` **24 → 23 失败
+（1662 通过，13/134 文件）**。
