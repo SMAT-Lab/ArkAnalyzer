@@ -17,7 +17,7 @@
 | 目录 | add / del | 主要方向 |
 |---|---|---|
 | `Sdk` | 327 / 338 | SDK 类型与成员解析 |
-| `viewtree` | 184 / 142 | ViewTree 生成 |
+| `viewtree` | 175 / 133 | ViewTree 生成 |
 | `callgraph` | 158 / 128 | 调用图边与成员解析 |
 | `pta` | 111 / 107 | 指针分析 |
 | `type` | 97 / 87 | 类型推导 |
@@ -25,7 +25,7 @@
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 28 / 25 | source/IR 输出 |
-| `exports` | 21 / 16 | 导出/默认导入 |
+| `exports` | 20 / 15 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
@@ -57,3 +57,9 @@
 已落地的小改动：`resolve_instance_invokes` 在 `method_name` 为空时从 `invoke.signature`
 取名；`resolve_class` 失败时按 temp/unclear 类型名做同名校内成员兜底（对现有目录无 diff 变化，
 门禁保持全绿）。
+
+## 结构化类型参与成员解析（2026-12-15）
+
+`is_unclear` 会把 Array/Tuple/Union/Intersection 这类结构化类型的 temp 编码也视为 unclear，导致
+`for..of` 生成的 `animateItems[Symbol.iterator]()` 在 `resolve_instance_invokes` 被早退跳过。现在对
+结构化类型放宽该判断，`exports` **21/16 → 20/15**、`viewtree` **184/142 → 175/133**，其余目录不变。

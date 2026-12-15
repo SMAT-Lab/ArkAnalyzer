@@ -1371,7 +1371,11 @@ fn resolve_instance_invokes(scene: &mut Scene) {
                 continue;
             };
             let unclear_name = unclear_reference_name(&scene.registry, base_type);
-            if unclear_name.is_none() && is_unclear(base_type) {
+            let structural_type = matches!(
+                scene.registry.type_canonicalizer.get(base_type),
+                Some(TypeData::Array { .. }) | Some(TypeData::Tuple { .. }) | Some(TypeData::Union { .. }) | Some(TypeData::Intersection { .. })
+            );
+            if unclear_name.is_none() && is_unclear(base_type) && !structural_type {
                 continue;
             }
             candidates.push((index, base_type, name, unclear_name));
