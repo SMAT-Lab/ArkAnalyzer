@@ -22,10 +22,10 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 66 / 64 | 类型推导 |
+| `inferType` | 67 / 65 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 19 / 17 | source/IR 输出 |
+| `save` | 18 / 16 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -498,3 +498,8 @@ TS 基线不同（`Sdk` 保持 253/264，diff 行含义变了）。结论：Sdk 
 TS 的 IR 类型里是 unknown，而 Rust 的枚举静态字段类型是 number。若要让数组元素变 unknown，需要把枚举
 成员字段类型也改为 unknown（影响面待评估）；另尝试「类名静态字段访问解析」未命中
 `ViewTreeNodeType.systemComponent`（TS 也保留该访问为实例字段访问），已回退。
+
+## 枚举成员类型（2026-12-16）
+
+枚举类的字段类型改为 `unknown`（TS 的枚举成员值在 IR 里就是 unknown）。`save` **19/17 → 18/16**
+（`newarray (unknown)` 对齐），`inferType` 66/64 → 67/65（一个派生差异），其余目录不变。
