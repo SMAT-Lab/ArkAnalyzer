@@ -484,3 +484,10 @@ IR 仍是 `%dflt.%innerFunction1$outerFunction1`——推断阶段的 `resolve_s
 （同名类在 `*.d.ts`）回填到字段类型后，输出变成 `@Sdk/api/.../enums.d.ts: HorizontalAlign`，反而与
 TS 基线不同（`Sdk` 保持 253/264，diff 行含义变了）。结论：Sdk 这一簇不要追「更解析」，TS 基线本身
 选择保留 unclear；回填尝试已回退。
+
+### Object 方法在未解析基值上的取舍（2026-12-16）
+
+`rowCount.toString()` 期望保持 `%unk`（TS 不解析），但 `DEFAULT_ARK_CLASS_NAME.toString()` 在 `type`
+目录期望解析到 `Object.toString`。尝试「基值 Unknown/未命名类时跳过 Object 方法解析」：`viewtree`
+165→153（好转），但 `type` 76→93、`exports`/`inferType` 略好、`pta` 略差，净收益为负，已回退。
+需要更细的作用域判据（基值标识符是否可解析为类/常量），而不是按类型分类。
