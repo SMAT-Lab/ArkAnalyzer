@@ -42,7 +42,7 @@ describe('native protocol', () => {
         const savedMode = process.env[NATIVE_MODE_ENV];
         delete process.env[NATIVE_ENABLE_ENV];
         delete process.env[NATIVE_MODE_ENV];
-        expect(nativeMode()).toBe('auto');
+        expect(nativeMode()).toBe('on');
         expect(nativeCoreEnabled()).toBe(true);
         process.env[NATIVE_MODE_ENV] = 'off';
         expect(nativeCoreEnabled()).toBe(false);
@@ -67,7 +67,7 @@ describe('native protocol', () => {
         for (const key of keys) {
             delete process.env[key];
         }
-        expect(nativeMode()).toBe('auto');
+        expect(nativeMode()).toBe('on');
         expect(nativeCoreEnabled()).toBe(true);
         process.env[NATIVE_ENABLE_ENV] = '1';
         expect(nativeMode()).toBe('on');

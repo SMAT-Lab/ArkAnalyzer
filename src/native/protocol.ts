@@ -65,7 +65,7 @@ export function nativeMode(): NativeMode {
     if (process.env[NATIVE_ENABLE_ENV] === '1') {
         return 'on';
     }
-    return 'auto';
+    return 'on';
 }
 
 export function nativeCoreEnabled(): boolean {
