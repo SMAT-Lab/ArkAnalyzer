@@ -58,6 +58,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:import-instances", resolve_default_import_instances);
     timed(scene, "infer:propagate", propagate_assigned_types);
     timed(scene, "infer:unclear-locals", resolve_unclear_locals);
+    timed(scene, "infer:async-return-promises", infer_async_return_promises);
     timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
@@ -1203,6 +1204,63 @@ fn resolve_default_import_instances(scene: &mut Scene) {
     for (value_id, type_id) in assigned {
         if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
             local.type_id = type_id;
+        }
+    }
+}
+
+fn infer_async_return_promises(scene: &mut Scene) {
+    let Some(SdkGlobal::Class(promise_class_id)) = crate::sdk::get_sdk_global(&scene.registry, crate::common::ts_const::PROMISE) else {
+        return;
+    };
+    let Some(promise_signature) = scene.registry.class_sig_canonicalizer.get(promise_class_id as usize) else {
+        return;
+    };
+    let void_type_id = scene.registry.type_canonicalizer.get_or_create_id(&crate::base::r#type::TypeData::Void, false);
+    let mut updates: Vec<(usize, u32)> = Vec::new();
+    for id in 0..scene.registry.method_sig_canonicalizer.size() {
+        let Some(model) = scene.registry.method_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        if model.get_modifiers() & crate::model::ark_base_model::modifier_type::ASYNC == 0 || model.get_asterisk_token() {
+            continue;
+        }
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        let return_type_id = signature.method_sub_signature.return_type_id;
+        let needs_promise = match scene.registry.type_canonicalizer.get(return_type_id) {
+            Some(TypeData::Unknown) | None => true,
+            Some(TypeData::Class {
+                class_sig_id,
+                real_generic_type_ids: None,
+                ..
+            }) => scene
+                .registry
+                .class_sig_canonicalizer
+                .get(class_sig_id.max(0) as usize)
+                .map(|signature| signature.class_name == crate::common::ts_const::PROMISE)
+                .unwrap_or(false),
+            _ => false,
+        };
+        if needs_promise {
+            let returned = model.get_body().and_then(|body| {
+                body.get_cfg().and_then(|cfg_id| scene.cfgs.get(cfg_id as usize)).and_then(|cfg| {
+                    cfg.get_stmts().into_iter().find_map(|stmt_id| match &scene.ir_arena.stmt(stmt_id).kind {
+                        crate::base::ir::StmtKind::Return { op } if *op != 0 => {
+                            let type_id = crate::common::value_transformer::value_type_id(&scene.ir_arena, *op);
+                            (!is_unknown_type(scene, type_id)).then_some(type_id)
+                        }
+                        _ => None,
+                    })
+                })
+            });
+            let inner = returned.unwrap_or(void_type_id);
+            updates.push((id, scene.registry.class_type_id(&promise_signature, Some(vec![inner]))));
+        }
+    }
+    for (id, type_id) in updates {
+        if let Some(signature) = scene.registry.method_sig_canonicalizer.get_mut(id) {
+            signature.method_sub_signature.return_type_id = type_id;
         }
     }
 }

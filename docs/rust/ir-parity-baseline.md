@@ -25,7 +25,7 @@
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 28 / 25 | source/IR 输出 |
-| `exports` | 20 / 15 | 导出/默认导入 |
+| `exports` | 19 / 14 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` / `reachingDef` | 5 / 5 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 1 / 1 | 单行 |
@@ -92,3 +92,10 @@
 `FieldValue::Node(None)` —— 字段存在但为空。parser 的 `parse_method_declaration` 只在有返回类型时
 `set_node("type", Some(ty))`，因此这个 `Node(None)` 来自另一条写入路径（需要下一步二分定位），
 `build_return_type` 于是拿到 `None` → Unknown → 后续签名合并补成无实参的 `Promise`。
+
+## async 方法返回类型推断（2026-12-15）
+
+`async dynamicImport()` 源码没有返回类型注解，TS 推断为 `Promise<void>`；Rust 之前得到裸 `Promise`
+（甚至 Unknown）。新增 `infer:async-return-promises`：对 **async 且非 generator** 的方法，在返回类型为
+Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回值则 `void`）合成
+`Promise<T>`。`exports` **20/15 → 19/14**，`save` 保持 28/25。
