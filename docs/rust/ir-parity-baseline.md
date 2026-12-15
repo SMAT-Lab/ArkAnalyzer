@@ -535,3 +535,12 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 `lineTime[j]` 在 TS 侧是 `RegExpMatchArray.j` 的合成字段访问。现在实例字段解析失败时，若基类是库内
 **Array 系**类，则合成同名字段（unknown 类型），并保留 `route_field_signature` 返回的 temp id，
 避免打印成空字段名。`save` **16/14 → 14/12**，其他目录不变。
+
+### 联合类型顺序与 Iterator.done（2026-12-16）
+
+`next()` 的返回联合在 Rust 里成员顺序是 `IteratorReturnResult, IteratorYieldResult`（TS 源顺序相反），
+`done` 字段解析因此选到 ReturnResult。尝试：
+- 联合/交叉类型改为**保序去重**：所有目录大幅回归（`Sdk` 253→328、`save` 14→29），因为 canonical 身份
+  依赖排序，已回退；
+- 在字段打分里优先 YieldResult/降权 ReturnResult：`save` 14→17、`exports` 21→22，且目标行未变，已回退。
+`ObjectConstructor.entries` 的形参缺失（`entries()` vs es2017 签名）仍是 builtin 方法重载问题。
