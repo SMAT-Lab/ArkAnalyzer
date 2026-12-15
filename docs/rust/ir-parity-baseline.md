@@ -21,10 +21,10 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 110 / 106 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 76 / 74 | 类型推导 |
+| `inferType` | 73 / 71 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 22 / 19 | source/IR 输出 |
+| `save` | 20 / 18 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -226,3 +226,10 @@ TS 对接口不打印 `export {Interface};`（声明层已输出 `export interfa
 - `ExportInfo.ark_export` 指向 `INTERFACE` 类；
 - 或导出名能在同文件找到同名 `INTERFACE` 类（无 `ark_export` 时），
   都跳过导出子句。`inferType` **78/74 → 76/74**（`TestInterface`/`Ineterface2` 类行消除）。
+
+## 泛型约束/默认值收敛（2026-12-16）
+
+新增 `infer:generic-constraints`：遍历方法签名参数/返回类型与**方法自身的泛型参数**，把 `Generic` 的
+`constraint`/`default` 里 unclear 的引用按方法所在文件作用域收敛，并重建 Generic 类型。
+`inferType` **76/74 → 73/71**（`T extends TestInterface = InterfaceImpl` 带文件限定），`save`
+**22/19 → 20/18**。
