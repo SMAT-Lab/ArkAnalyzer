@@ -516,3 +516,10 @@ TS 的 IR 类型里是 unknown，而 Rust 的枚举静态字段类型是 number�
 `Array<T>.sort` 等回调的签名参数已能代入 `T`，但方法体里的同名局部仍保留构建期的 `unknown`/旧类型，
 导致 `a.lineStartTime` 解析失败。新增 `sync_callback_parameter_locals`：在回调签名代入后，按参数名把
 局部局部值类型同步为签名参数类型。`save` **18/16 → 16/14**（`lineStartTime` 两行对齐），其他目录不变。
+
+### 无类型标注回调参数的 any/unknown（2026-12-16）
+
+viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `any`，Rust 是 `unknown`。尝试
+「箭头/函数表达式无标注参数默认 any」：viewtree 165→179、save 16→21、model 7→11、inferType 67→73 等
+全面回归——多数场景 TS 仍是 unknown。TS 的 any 属于该处上下文类型推断失败的局部结果，不能按语法类别
+统一处理。已回退。
