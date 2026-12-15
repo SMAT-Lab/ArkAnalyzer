@@ -3480,6 +3480,19 @@ fn find_method_across_named_classes(reg: &Registry, class_name: &str, method_nam
 }
 
 fn find_method_signature_by_class_and_name(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    if let Some(entries) = reg.sdk_global_map.get(class_name) {
+        for entry in entries {
+            if let crate::common::registry::SdkGlobal::Class(class_id) = entry {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(*class_id as usize) else {
+                    continue;
+                };
+                let method = class.get_method_with_name(reg, method_name).or_else(|| class.get_static_method_with_name(reg, method_name));
+                if let Some(signature) = method.and_then(|method| method.get_signature(reg).cloned()) {
+                    return Some(signature);
+                }
+            }
+        }
+    }
     let size = reg.method_sig_canonicalizer.size();
     for id in 0..size {
         let Some(signature) = reg.method_sig_canonicalizer.get(id) else {

@@ -57,6 +57,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:cast-expr", resolve_cast_exprs);
     timed(scene, "infer:import-instances", resolve_default_import_instances);
     timed(scene, "infer:propagate", propagate_assigned_types);
+    timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
     timed(scene, "infer:instance-field-refs", resolve_instance_field_refs);
@@ -1193,6 +1194,34 @@ fn resolve_default_import_instances(scene: &mut Scene) {
         }
     }
     for (value_id, type_id) in assigned {
+        if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
+            local.type_id = type_id;
+        }
+    }
+}
+
+fn resolve_unclear_locals(scene: &mut Scene) {
+    let mut updates: Vec<(u32, u32)> = Vec::new();
+    let candidates: Vec<(u32, u32)> = scene
+        .ir_arena
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| match value {
+            crate::base::ir::ValueData::Local(local) if matches!(scene.registry.type_canonicalizer.get(local.type_id), Some(crate::base::r#type::TypeData::UnclearReference { .. })) => {
+                Some((index as u32, local.type_id))
+            }
+            _ => None,
+        })
+        .collect();
+    for (index, type_id) in candidates {
+        if let Some(resolved) = resolve_unclear_type_at(scene, type_id, 0, None) {
+            if !is_unclear(resolved) && resolved != type_id {
+                updates.push((index, resolved));
+            }
+        }
+    }
+    for (value_id, type_id) in updates {
         if let crate::base::ir::ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
             local.type_id = type_id;
         }

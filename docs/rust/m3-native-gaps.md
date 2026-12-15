@@ -224,3 +224,12 @@ TS IR：`staticinvoke <@etsSdk/api/@ohos.taskpool.d.ts: taskpool.%dflt.execute(.
 
 强制 `on` 维持 **16 失败 / 1668 通过**；`Promise.test` 仍失败（`Promise<AVPlayer>` 仍是 unclear 引用，
 推断阶段没有把 `%0` 的类型收敛成 `@internal Promise`，需要进一步查 unclear 收敛路径）。
+
+## unclear 引用收敛（部分）
+
+新增推断 pass `infer:unclear-locals`：把 `UnclearReference` 类型的局部变量经 `resolve_unclear_type_at`
+收敛为真实类/数组类型；`find_method_signature_by_class_and_name` 也优先使用排名后的 SDK 全局类。
+
+强制 `on` 维持 **16 失败 / 1668 通过**；`Promise` 仍未解决：镜像里 `%0` 仍是 `UnclearReferenceType`
+（native `TypeDto` 可能缺少 class 声明文件信息，镜像 `typeIdFromDto` 回退成 unclear），需要先让
+ClassType DTO 带上完整文件/项目信息再谈 `then` 的 SDK 排名。
