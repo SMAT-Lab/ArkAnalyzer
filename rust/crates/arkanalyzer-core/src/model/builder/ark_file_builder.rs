@@ -279,7 +279,8 @@ fn build_file_variable_fields(reg: &mut Registry, ast: &Arena, statement: NodeId
         let type_id = match ast.get(declaration).node_field("type") {
             Some(type_node) => {
                 let scope = [class_sig_id.max(0) as u32];
-                let ctx = crate::model::builder::ts_node2_type::TypeBuildContext::class(&scope).with_declaring(ark_file.get_file_sig_id(), None);
+                let mut ctx = crate::model::builder::ts_node2_type::TypeBuildContext::class(&scope).with_declaring(ark_file.get_file_sig_id(), None);
+                ctx.declaring_class_sig_id = class_sig_id;
                 crate::model::builder::ts_node2_type::ts_node2_type(reg, ast, type_node, text, &ctx, None)
             }
             None => reg.unknown_type_id(),

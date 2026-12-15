@@ -475,3 +475,17 @@ Rust 文件级 `declare var` 之前完全不建模（`Promise` 等全局变量�
 剩余问题：该 `Local` 的类型仍是 `UnclearReference(PromiseConstructor)`（未解析成 ClassType），因此
 `getSdkGlobalMemberClasses('Promise')` 还拿不到 es2021 的 `PromiseConstructor.any`；
 `InferArray version 2021` 仍失败。强制 `on` 维持 **19 失败 / 1665 通过**。
+
+### SDK 变量类型解析
+
+`build_type_from_type_reference` 之前只解析导入/命名空间类，**同文件类名**一律落到
+`UnclearReference`。现在增加「同文件类」解析：按 `declaring_file_id` 扫描已注册类，命中即
+`class_type_id`。为避免影响项目 IR（嵌套同名类需要作用域解析），该分支**仅在默认类上下文**
+（`declaring_class_sig_id == %dflt`）生效——SDK 全局变量正是这种情况。
+
+- `SdkUtils.getSdkGlobal('Promise')` 的 `Local` 类型变成
+  `@built-in/lib.es2015.promise.d.ts: PromiseConstructor`，`getSdkGlobalMemberClasses('Promise')`
+  能命中 es2021 的 `PromiseConstructor.any`；
+- `InferArray` **68/68** 通过；`photos_equivalence` **109** 与 `save_baseline` 继续通过；
+- `callgraph` parity **167/137 → 162/132**（前缀解析更准确），`save` 仅 +1 行；
+- 强制 `on` **19 → 18 失败（1666 通过，9/137 文件）**。

@@ -263,6 +263,28 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
         if let Some(type_id) = resolve_namespace_class_type(reg, ctx, &name, real_generic_type_ids.clone()) {
             return type_id;
         }
+        let default_class_context = ctx.declaring_class_sig_id >= 0
+            && reg
+                .class_sig_canonicalizer
+                .get_model(ctx.declaring_class_sig_id as usize)
+                .map(|class| class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME)
+                .unwrap_or(false);
+        if ctx.declaring_file_id >= 0 && default_class_context {
+            let mut found = None;
+            for class_id in 0..reg.class_sig_canonicalizer.size() {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+                    continue;
+                };
+                if class.declaring_file_id == ctx.declaring_file_id && class.get_name(reg) == name {
+                    found = Some(class.clone());
+                    break;
+                }
+            }
+            if let Some(class) = found {
+                let signature = class.get_signature(reg).clone();
+                return reg.class_type_id(&signature, real_generic_type_ids.clone());
+            }
+        }
         reg.unclear_reference_type_id(&name, real_generic_type_ids)
     }
 }
