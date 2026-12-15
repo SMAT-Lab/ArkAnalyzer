@@ -563,3 +563,10 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
   （`ts-dump` 统计：`Tmp.paramA1` 9 次、`Case1.Tmp` 10 次），不是单向前缀规则。
 - `export default new MathUtils()` 在 `exportClassInstanceWithNewIndependent.ts` 里 TS 不输出
   `export {default}`，而 `exportSample.ts` 会输出；差异与源码其它导出/类的组合有关，不能按单一规则抑制。
+
+### `arkIRTransformer` 的两类差异（2026-12-16）
+
+- 匿名方法命名：期望 `%AM7$returnFunc1`，Rust 为 `%AM6`（匿名编号与嵌套后缀不一致）；
+- 数组元素复合赋值：TS 打印 `%7[0] = %7[0] + 5`，Rust 先 `%8 = %7[0]` 再 `%7[0] = %8 + 5`
+  （复合赋值左侧 ArrayRef 被临时化）。尝试在 `compound_assignment_to_value_and_stmts` 里折叠该临时，
+  未生效（临时值与左值不是同一 ValueId/Local 名称匹配也未命中），已回退。
