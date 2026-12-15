@@ -187,3 +187,9 @@ Unknown/裸 Promise 时，按方法体 `return` 表达式的类型（无返回�
 `ViewTreeNodeType.<systemComponent>` 恢复；推断阶段对 `dynamic` 字段在建类上合成同名字段，
 `User.%5` 一类 `keyof` 动态访问也恢复。`save` **24/21 → 22/19**，`reachingDef` **7/7 → 6/6**
 （`lineTime.<RegExpMatchArray.j>` 仍未恢复，基类型是 union 且字段解析时机仍偏早）。
+
+### 命名空间别名索引试验（2026-12-16）
+
+按「`namespace_alias_index: (ns_id, name) → alias` + 命名空间成员注册 + 限定名按文件内命名空间查表」实现后：
+`exports` 22/19 → **26/17**（`Constructor` 仍未解析），`type`/`model`/`save` 不变。说明仅建索引还不够——
+别名 original type（对象字面量）的构建或命名空间识别仍有缺口，且注册范围扩大引入新差异。已回退。
