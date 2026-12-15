@@ -344,3 +344,10 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 按 ValueId 建「左值 → 右值」并用 4 跳链回填字段类型后：`model` 仍无变化（`staticRef` 依旧无类型），
 `inferType` 反而 69/67 → 71/69。全局 `by_name` 映射在跨类同名字段上误命中。需要按
 `(class, field)` 限定并先确认为什么 canonical field sig 的类型更新没有反映到类字段模型。已回退。
+
+### 导入命名空间字段类型仍未定型（2026-12-16）
+
+`Case7.staticRef = %0` 的 `%0` 最终指向 `ImportedGlobalNS.nsGlobalClassField`；即使按 `(class, name)` 回填，
+`staticRef` 仍无类型，因为**源字段本身**（导入命名空间里的 `nsGlobalClassField`）在模型里也是 Unknown。
+根因前移：导入命名空间的静态字段访问没有把类型带到本地字段。需要先解析
+`ImportedGlobalNS.nsGlobalClassField` 的字段类型，再做字段赋值回填。
