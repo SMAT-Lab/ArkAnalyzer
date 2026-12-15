@@ -351,3 +351,12 @@ Unclear/Unknown 的实例调用做静态化。`inferType` **70/68 → 69/67**，
 `staticRef` 仍无类型，因为**源字段本身**（导入命名空间里的 `nsGlobalClassField`）在模型里也是 Unknown。
 根因前移：导入命名空间的静态字段访问没有把类型带到本地字段。需要先解析
 `ImportedGlobalNS.nsGlobalClassField` 的字段类型，再做字段赋值回填。
+
+### 命名空间变量的字段模型（2026-12-16）
+
+`ImportedGlobalNS.nsGlobalClassField` 访问未解析的根因是**项目文件不构建命名空间变量字段**：
+`build_namespace_variable_fields` 在 `building_project_file` 时直接返回（因为 TS 侧不把命名空间变量
+打印为类字段）。访问因此没有静态字段模型可挂。尝试放开该 early return 并在初始化器推断字段类型：
+`model` 略好（44/90 → 41/84）但 `save` 19/17 → 24/17、`inferType` 69/67 → 70/65、`callgraph`
+156/126 → 158/126，因为多出了 TS 没有的字段声明。已回退。
+需要的是**不打印字段、但可解析**的旁路模型（或在访问处直接按命名空间变量表解析）。
