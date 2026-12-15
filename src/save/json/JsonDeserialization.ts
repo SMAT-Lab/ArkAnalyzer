@@ -437,3 +437,12 @@ function normalizeConstructorInvokes(method: import('../../core/model/ArkMethod'
         }
     }
 }
+
+export function deserializeStmtList(json: string): { cfg: import('../../core/graph/Cfg').Cfg; stmts: import('../../core/base/Stmt').Stmt[] } {
+    const body = deserializeMethodBody(JSON.parse(json) as MethodBodyDto);
+    const cfg = body.getCfg();
+    for (const stmt of cfg.getStmts()) {
+        stmt.setCfg(cfg);
+    }
+    return { cfg, stmts: cfg.getStmts() };
+}

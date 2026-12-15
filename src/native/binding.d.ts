@@ -183,6 +183,7 @@ export interface NativeField {
     getModifiers(): number;
     getSignatureText(): string;
     getComments(): CommentDto[];
+    getInitializerJson(): string | null;
 }
 
 export interface NativeNamespace {

@@ -21,7 +21,9 @@ npx vitest run --exclude tests/unit/cppCore
 | 测试文件 | 139 passed / 3 skipped | **64 failed / 79 passed** |
 | 用例 | 1636 passed | **619 failed / 987 passed** |
 
-> 2026-12-15 复查（类装饰器与 ViewTree 之后）：**13 文件 / 23 用例失败**（通过 1662）。
+> 2026-12-15 复查（字段初始化语句之后）：**10 文件 / 19 用例失败**（通过 1665）。
+
+> 更早复查（类装饰器与 ViewTree 之后）：13 文件 / 23 用例失败（通过 1662）。
 
 > 更早复查（builtFileOrder 拓扑序之后）：13 文件 / 24 用例失败（通过 1660）。
 

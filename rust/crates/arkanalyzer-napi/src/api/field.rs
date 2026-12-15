@@ -6,6 +6,7 @@ use napi_derive::napi;
 use crate::convert::TypeDto;
 use crate::convert::r#type::type_dto;
 use crate::error::{guard, not_found};
+use crate::shared::with_scene;
 use crate::shared::{SharedScene, with_scene_ref};
 
 fn locate_field(scene: &Scene, field_sig_id: i32) -> Option<arkanalyzer::ArkField> {
@@ -125,5 +126,15 @@ impl NativeField {
                 Ok(field.to_string_repr(&scene.registry))
             })
         })
+    }
+}
+
+#[napi]
+impl NativeField {
+    #[napi(js_name = "getInitializerJson")]
+    pub fn get_initializer_json(&self) -> napi::Result<Option<String>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("field.getInitializerJson", move || with_scene(&scene, |scene| Ok(arkanalyzer::field_initializer_json(scene, id))))
     }
 }

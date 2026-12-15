@@ -665,3 +665,21 @@ pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<StmtPositionE
     }
     entries
 }
+
+pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<String> {
+    let field = scene.registry.field_sig_canonicalizer.get_model(field_sig_id.max(0) as usize)?.clone();
+    if field.get_initializer().is_empty() {
+        return None;
+    }
+    let string_type_id = scene.registry.string_type_id();
+    let stmts: Vec<Value> = field
+        .get_initializer()
+        .iter()
+        .map(|&id| serialize_stmt(&scene.registry, &scene.ir_arena, &scene.cfgs, string_type_id, id))
+        .collect();
+    let body = json!({
+        "locals": [],
+        "cfg": { "blocks": [ { "id": 0, "successors": [], "predecessors": [], "stmts": stmts } ] },
+    });
+    Some(body.to_string())
+}

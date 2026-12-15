@@ -45,7 +45,7 @@ import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonica
 import { SdkUtils } from '../core/common/SdkUtils';
 import { Scene } from '../Scene';
 import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
-import { deserializeMethodSignature, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
+import { deserializeMethodSignature, deserializeStmtList, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
 import { ModifierType } from '../core/model/ArkBaseModel';
 import { Decorator } from '../core/base/Decorator';
@@ -186,6 +186,10 @@ function buildField(projectName: string, classSigId: number, field: NativeField)
     const dto = callNative(() => field.getType());
     const fieldSig = new FieldSignature(field.name, classSigId, typeIdFromDto(projectName, dto), callNative(() => field.isStatic()));
     const arkField = new ArkField(classSigId, fieldSig);
+    const initializerJson = callNative(() => field.getInitializerJson());
+    if (initializerJson !== null) {
+        arkField.setInitializer(deserializeStmtList(initializerJson).stmts);
+    }
     arkField.setCategory(callNative(() => field.getCategory()) as never);
     arkField.setModifiers(callNative(() => field.getModifiers()));
     return arkField;

@@ -442,3 +442,14 @@ TS 对**纯标识符**默认导出不输出 `export {...}` 行（`dump_export` �
 
 `ViewTreeRecursion` **2/2 通过**，`ViewTree.test.ts` **38 passed / 1 skipped**；强制 `on` **24 → 23 失败
 （1662 通过，13/134 文件）**。
+
+## 字段初始化语句
+
+Rust `ArkField.initializer` 早已保存语句 id，但 napi 未暴露，镜像字段的 `getInitializer()` 永远为空。
+
+实现：`field_initializer_json(fieldSigId)` 把初始化语句序列化为 **body 形状** JSON
+（`{locals:[],cfg:{blocks:[{stmts:[...]}]}}`），napi `NativeField.getInitializerJson()` 暴露；
+`buildField` 用 `deserializeStmtList` 反序列化并 `field.setInitializer(stmts)`（每条语句已 `setCfg`）。
+
+效果：`DummyStmtInitializer` **2/2**，`DummyMainTest3 case3` 也随之通过；强制 `on` **23 → 19 失败
+（1665 通过，10/136 文件）**。

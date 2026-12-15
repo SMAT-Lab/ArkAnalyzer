@@ -47,3 +47,8 @@ pub fn dump_project(scene: &mut Scene, format: DumpFormat) -> Result<String> {
 pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<arkanalyzer_core::save::json::StmtPositionEntry> {
     arkanalyzer_core::save::json::file_stmt_positions(scene, file_sig_id)
 }
+
+/// Returns the initializer statements of a field in a JSON body shape.
+pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<String> {
+    arkanalyzer_core::save::json::field_initializer_json(scene, field_sig_id)
+}
