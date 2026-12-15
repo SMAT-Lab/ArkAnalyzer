@@ -2,7 +2,7 @@
 
 > 2026-12-16 实测。逐目录命令：`NODE_BIN=... bash rust/scripts/compare-ts-ir.sh tests/resources/<dir> 1`，
 > 统计 diff 的增删行数（add/del）；0/0 表示 text IR 完全一致。整体口径：
-> `cargo xtask parity --json <path>` 当前 **30/44 个目录逐字节一致**（2026-12-16）。
+> `cargo xtask parity --json <path>` 当前 **31/44 个目录逐字节一致**（2026-12-16）。
 
 ## 完全一致（0/0）
 
@@ -11,7 +11,7 @@
 `closure`、`sdkGlobalProbe`、`scene`、`ssa`、`scc`、`reverseTopo`、`originalCfg`、
 `validator`、`visiblevalue`、`typeCanonicalizerIntegration`、`moduleMainEntry`、
 `thirdModule`、`lottieModule`、`nsAnonNumbering`、`nsAnonObject`、`perf`、`sample`、
-`typeInference`（1/1）等 20+ 个目录。
+`typeInference` 等 30+ 个目录。
 
 ## 仍有 diff（按 add 降序）
 
@@ -30,7 +30,7 @@
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
 | `reachingDef` | 6 / 6 | 闭包参数类型、临时变量编号 |
-| `typeInference` | 1 / 1 | 单行 |
+| `typeInference` | 0 / 0 | 单行 |
 
 ## 本轮修复
 
@@ -523,3 +523,9 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 「箭头/函数表达式无标注参数默认 any」：viewtree 165→179、save 16→21、model 7→11、inferType 67→73 等
 全面回归——多数场景 TS 仍是 unknown。TS 的 any 属于该处上下文类型推断失败的局部结果，不能按语法类别
 统一处理。已回退。
+
+## 模块命名空间下的类构造调用（2026-12-16）
+
+`import * as XX from './MyComponent'` 后 `XX.MyComponent({...})` 期望解析为 `MyComponent.constructor(string)`
+的实例调用；新增 pass 按「命名空间导入（`NAMESPACE_IMPORT`）→ 目标文件同名类 → constructor」改写签名。
+`typeInference` **1/1 → 0/0**，整体 **31/44** 逐字节一致。

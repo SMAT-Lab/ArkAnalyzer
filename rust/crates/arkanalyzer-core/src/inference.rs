@@ -62,6 +62,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:namespace-var-accesses", resolve_namespace_var_accesses);
     timed(scene, "infer:field-assignment-types", resolve_field_assignment_types);
     timed(scene, "infer:namespace-import-invokes", resolve_namespace_import_invokes);
+    timed(scene, "infer:namespace-class-constructors", resolve_namespace_class_constructors);
     timed(scene, "infer:async-return-promises", infer_async_return_promises);
     timed(scene, "infer:function-reference-locals", resolve_function_reference_locals);
     timed(scene, "infer:instance-invokes", resolve_instance_invokes);
@@ -1577,6 +1578,65 @@ fn field_ref_path(
             None
         }
         _ => None,
+    }
+}
+
+fn resolve_namespace_class_constructors(scene: &mut Scene) {
+    let mut updates: Vec<(u32, crate::base::ir::InvokeExprData)> = Vec::new();
+    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+        let ValueData::InstanceInvokeExpr { base, invoke } = value else {
+            continue;
+        };
+        let ValueData::Local(local) = scene.ir_arena.value(*base) else {
+            continue;
+        };
+        let name = invoke
+            .method_name
+            .clone()
+            .or_else(|| invoke.signature.as_ref().map(|signature| signature.method_sub_signature.method_name.clone()))
+            .unwrap_or_default();
+        if name.is_empty() {
+            continue;
+        }
+        for file in scene.get_files() {
+            for info in file.get_import_infos() {
+                if info.get_import_clause_name() != local.name {
+                    continue;
+                }
+                if info.get_import_type_tag() != crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+                    continue;
+                }
+                let Some(from) = info.get_from() else {
+                    continue;
+                };
+                let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, from) else {
+                    continue;
+                };
+                let Some(class) = target.get_classes(&scene.registry).into_iter().find(|class| class.get_name(&scene.registry) == name) else {
+                    continue;
+                };
+                let Some(mut signature) = class
+                    .get_method_with_name(&scene.registry, "constructor")
+                    .and_then(|method| method.get_signature(&scene.registry).cloned())
+                else {
+                    continue;
+                };
+                signature.declaring_class_sig_id = class.get_class_sig_id();
+                signature.declaring_class_temp_sig_id = None;
+                let (method_sig_id, temp_method_sig_id) = scene.registry.route_method_signature(&signature);
+                let mut invoke_expr = invoke.clone();
+                invoke_expr.signature = Some(signature);
+                invoke_expr.method_name = Some("constructor".to_string());
+                invoke_expr.method_sig_id = method_sig_id;
+                invoke_expr.temp_method_sig_id = temp_method_sig_id;
+                updates.push((index as u32, invoke_expr));
+            }
+        }
+    }
+    for (index, invoke_expr) in updates {
+        if let ValueData::InstanceInvokeExpr { invoke, .. } = &mut scene.ir_arena.values[index as usize] {
+            *invoke = invoke_expr;
+        }
     }
 }
 
