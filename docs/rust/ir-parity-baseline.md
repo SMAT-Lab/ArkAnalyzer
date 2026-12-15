@@ -253,3 +253,11 @@ SDK 全局 `Array` 且带泛型实参时直接返回 `array_type_id(T)`。`save`
 `route_method_signature(&build.signature)`，body 使用 canonical id。`simpleAliasType` 的签名头
 （`%dflt.simpleAliasType()#StringAliasType`）已对齐；参数局部仍打印裸名（别名在推断期被重建），
 diff 行数暂未变化。
+
+### 参数局部别名的限定名（2026-12-16）
+
+方法体已用 canonical 签名 id（上一轮），签名头别名已带 `%dflt.simpleAliasType()#`，但**参数局部**
+`param = parameter0: StringAliasType|...` 仍为裸名。尝试在推断期把局部联合类型里的 unclear/alias 成员
+替换为 canonical 别名（含递归 Union/Array），无效果——局部类型既不是 `UnclearReference` 也不是
+`method_sig_id==0` 的 AliasType，说明它的别名实例来自签名构建阶段且仍持有另一份未定型方法签名。
+需要先定位该实例的生产点（签名构建时的 alias_map 条目）。本轮尝试已回退。
