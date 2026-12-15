@@ -199,3 +199,17 @@ TS IR：`staticinvoke <@etsSdk/api/@ohos.taskpool.d.ts: taskpool.%dflt.execute(.
 
 结论：需要把「命名导入 + re-export 命名空间 + 命名空间类注册」作为整体能力实现，并同时处理
 `CanonicalizerValidator` 对未注册命名空间 id 的校验；分片改动都会引入回归。
+
+## taskpool case1 与 Promise 的 SDK 优先级（2026-12-15 探针）
+
+**taskpool case1**（`taskpool.execute(func, v)`）：
+
+- `thread1/2/3` 现在都是 `FunctionType`，`taskpool` 已 **2/3** 通过；
+- `vTmp` 仍无 PAG 节点（`COUNTS vTmp=none,vTmp2=1,vTmp3=1`）。`PagBuilder.addStaticPagCallEdge`
+  在 `calleeNode.isSdkMethod()` 处直接返回，函数实参不会入 worklist；尝试在该分支里对 FunctionType 实参
+  `buildFuncPagAndAddToWorklist` + `addCallParamPagEdge` **没有效果**（SDK 调用点在更早的 plugin 路径被
+  处理），已回退。
+
+**Promise**：native 把 `Promise<AVPlayer>` 解析到内置 `lib.es5.d.ts: Promise`，基线要求
+`@es2015/api/@internal/Promise.d.ts: Promise`（media.d.ts 没有 import Promise，依赖 SDK 里的全局声明）。
+需要在 SDK 全局查询里让 **@es2015 SDK 声明优先于 built-in lib**，属于全局解析优先级问题。
