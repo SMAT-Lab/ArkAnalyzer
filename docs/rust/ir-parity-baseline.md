@@ -21,7 +21,7 @@
 | `callgraph` | 156 / 126 | 调用图边与成员解析 |
 | `pta` | 110 / 106 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 73 / 71 | 类型推导 |
+| `inferType` | 70 / 68 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 19 / 17 | source/IR 输出 |
@@ -261,3 +261,10 @@ diff 行数暂未变化。
 替换为 canonical 别名（含递归 Union/Array），无效果——局部类型既不是 `UnclearReference` 也不是
 `method_sig_id==0` 的 AliasType，说明它的别名实例来自签名构建阶段且仍持有另一份未定型方法签名。
 需要先定位该实例的生产点（签名构建时的 alias_map 条目）。本轮尝试已回退。
+
+## 导入命名空间类的 NewExpr 后置解析（2026-12-16）
+
+`import { MySpace } from './Target'` 时，若 `Target.ets` 尚未构建（文件顺序），`new MySpace.ClassTarget()`
+在构建期解析不到目标文件，留下 unclear 类签名。现在 `infer_type` 的 `resolve_new_exprs` 阶段用已构建的
+命名空间模型（namespace → class）按 `Namespace.Class` 名回填 NewExpr 的类类型。`inferType`
+**73/71 → 70/68**。（同一场景下的构造调用/字段访问仍未解析。）

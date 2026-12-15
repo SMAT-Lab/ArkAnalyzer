@@ -1768,6 +1768,24 @@ fn resolve_new_exprs(scene: &mut Scene) {
             _ => None,
         })
         .collect();
+    let mut namespace_member_types: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for id in 0..scene.registry.namespace_sig_canonicalizer.size() {
+        let Some(namespace) = scene.registry.namespace_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        let namespace_name = namespace.get_name(&scene.registry);
+        for class in namespace.get_classes(&scene.registry) {
+            let class_name = class.get_name(&scene.registry);
+            if class_name.is_empty() {
+                continue;
+            }
+            if let Some(signature) = scene.registry.class_sig_canonicalizer.get(class.get_class_sig_id() as usize) {
+                namespace_member_types
+                    .entry(format!("{namespace_name}.{class_name}"))
+                    .or_insert_with(|| scene.registry.class_type_id(&signature, None));
+            }
+        }
+    }
     let local_types: std::collections::HashMap<String, u32> = scene
         .ir_arena
         .values
@@ -1778,6 +1796,22 @@ fn resolve_new_exprs(scene: &mut Scene) {
         })
         .collect();
     for (index, class_type_id) in candidates {
+        let temp_name = match scene.registry.type_canonicalizer.get(class_type_id) {
+            Some(TypeData::Class {
+                temp_sig_id: Some(temp_id),
+                class_sig_id,
+                ..
+            }) if class_sig_id <= 0 => scene.registry.temp_class_sig_canonicalizer.get(temp_id as usize).map(|signature| signature.class_name.clone()),
+            _ => None,
+        };
+        if let Some(name) = temp_name.as_deref() {
+            if let Some(&resolved_type) = namespace_member_types.get(name) {
+                if let ValueData::NewExpr { class_type_id } = &mut scene.ir_arena.values[index] {
+                    *class_type_id = resolved_type;
+                }
+                continue;
+            }
+        }
         let resolved = resolve_class(scene, class_type_id).or_else(|| {
             let name = match scene.registry.type_canonicalizer.get(class_type_id) {
                 Some(TypeData::Class { temp_sig_id: Some(temp_id), .. }) => scene.registry.temp_class_sig_canonicalizer.get(temp_id as usize).map(|signature| signature.class_name.clone()),
