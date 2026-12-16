@@ -102,3 +102,16 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/nati
 未变化：同一 canonical 类型在别处先以相反顺序创建，`or_insert` 保留的是首次顺序，而 TS 的打印顺序取决于
 **每一处类型引用**（同一结构类型在不同声明中可打印不同顺序）。因此仅靠注册表级顺序无法对齐，需要按
 出现位置保存顺序（或改变类型身份为有序），但后者会引入大量重复类型与推断比较问题。
+
+## 9. 剩余差异的优先级建议
+
+| 目录 | 可修复性 | 建议 |
+|---|---|---|
+| `save` / `reachingDef` / `cfg` | 高（少量行，均为 `Iterator.done`/`Object.toString`/联合顺序） | 先补「按引用顺序打印」的显示层，再处理 `done` 当前类型 |
+| `model` | 高（1 行：CompilationErrorFile） | 按 AST 缺失判定是否构建默认体，勿用「无执行语句」一刀切 |
+| `type` | 中（交叉类型顺序 + `keyof typeof` 变量） | 依赖联合顺序方案；`typeof` 变量需 AST 变量表 |
+| `exports` / `classTransformer` | 中（导出语句、sendable 转换命名） | 需逐 fixture 对齐 TS 转换语义 |
+| `Sdk` / `viewtree` | 低（大量 TS 基线未解析/上下文类名） | 不建议继续追，除非 HomeGraph 侧反馈具体需求 |
+| `arkIRTransformer` / `callgraph` / `pta` | 低-中（闭包环境实参、匿名编号） | 需要闭包 lowering 的整体重构 |
+
+结论：剩余差异已从「系统性缺口」转为「长尾 + TS 基线特性」，继续投入收益递减；建议以本报告为收口依据，按业务需求选择上表中「高」优先级项。
