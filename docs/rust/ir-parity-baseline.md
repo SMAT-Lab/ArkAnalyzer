@@ -25,7 +25,7 @@
 | `inferType` | 66 / 64 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 14 / 12 | source/IR 输出 |
+| `save` | 13 / 11 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -618,3 +618,9 @@ viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数�
 字段类型为 unknown。字符字面量类（`%AC9$...`）的字段赋值在 `resolve_field_assignment_types` 中回溯到的
 右侧最终值是 `this.popupBuilder` 的字段引用，其类型仍 unknown（方法引用未转成函数类型），因此未写入字段类型。
 尝试补 temp 类归属无变化，已回退；需要在右侧为方法引用字段时用方法的函数签名类型。
+
+## 枚举小写成员访问（2026-12-16）
+
+`ViewTreeNodeType.systemComponent` 期望解析为枚举类实例字段。新增：当实例字段解析失败、基类是项目内**枚举**，
+且字段名首字母大写后正好同名静态枚举成员（`SystemComponent`）时，合成同名实例字段（unknown 类型）。
+`save` **14/12 → 13/11**，其他目录不变。

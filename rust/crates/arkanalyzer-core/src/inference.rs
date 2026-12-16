@@ -975,7 +975,16 @@ fn resolve_instance_field_refs(scene: &mut Scene) {
                         .get_model(class.get_declaring_file_id().max(0) as usize)
                         .map(|file| !file.is_project_file())
                         .unwrap_or(false);
-                    if is_library && class.get_name(&scene.registry).contains("Array") {
+                    let is_enum = class.get_category() == crate::model::ark_class::class_category::ENUM;
+                    let capitalized = {
+                        let mut chars = field_name.chars();
+                        match chars.next() {
+                            Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                            None => String::new(),
+                        }
+                    };
+                    let has_member = is_enum && !is_library && class.get_static_field_with_name(&mut scene.registry, &capitalized).is_some();
+                    if (is_library && class.get_name(&scene.registry).contains("Array")) || has_member {
                         let unknown = scene.registry.unknown_type_id();
                         let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class.get_class_sig_id(), unknown, false, None);
                         let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
