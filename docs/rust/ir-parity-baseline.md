@@ -630,3 +630,10 @@ viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数�
 新增 `sync_signature_parameter_locals`：把方法签名参数类型写回方法体同名局部，保证签名推导后的类型
 （如泛型约束/别名）出现在 `parameterN` 赋值行。`callgraph` **155/125 → 152/122**；`save` 的
 `T extends Lengthwise` 仍为裸名（该泛型实例的 constraint 未解析，属另一路径）。
+
+### 泛型参数 constraint 已解析但局部仍是旧实例（2026-12-16）
+
+`loggingIdentity<T extends Lengthwise>`：`resolve_generic_in_type` 对该参数返回了新 Generic（constraint 已
+解析为类 3888），方法签名参数也更新；但 IR 的 `arg = parameter0: T extends Lengthwise` 仍打印裸名。
+说明该行打印的 `Local` 与 `body.locals` 里的同名 Local 不是同一个 ValueId（同名 Local 多实例问题）。
+需要在创建参数局部时复用同一 Local，或在同步时按「方法内 Local 名称」定位实际值节点。
