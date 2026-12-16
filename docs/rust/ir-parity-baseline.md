@@ -21,7 +21,7 @@
 | `viewtree` | 165 / 123 | ViewTree 生成 |
 | `callgraph` | 155 / 125 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
-| `type` | 71 / 61 | 类型推导 |
+| `type` | 69 / 59 | 类型推导 |
 | `inferType` | 66 / 64 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
@@ -605,3 +605,9 @@ cooked 字符串数组（`newarray (string)` + 元素赋值）、表达式数组
 类型查询（`typeof GenericClass<...>`）里的本地类名现在解析为类签名文本（含文件/命名空间限定），打印时
 不再截断最后一个 `.` 段。`type` **76/66 → 71/61**，其他目录不变。函数名与泛型参数顺序（
 `functionWithGeneric<number>(number)`）仍未对齐。
+
+## `typeof` 函数限定与泛型参数（2026-12-16）
+
+`typeof functionWithGeneric<number>` 现在解析为函数签名文本：`@type/...: %dflt.functionWithGeneric<number>(number)`
+（类限定 + 泛型实参 + 形参，泛型形参按实参替换），`type` **71/61 → 69/59**；`keyof typeof person`
+（变量）与交叉类型顺序仍未对齐。

@@ -444,6 +444,7 @@ fn build_type_from_type_query(reg: &mut Registry, arena: &Arena, node: NodeId, t
     } else {
         None
     };
+    let mut generic_type_ids = generic_type_ids;
     let op_name = if op_is_local && ctx.declaring_file_id > 0 {
         let mut found = None;
         for class_id in 0..reg.class_sig_canonicalizer.size() {
@@ -452,6 +453,43 @@ fn build_type_from_type_query(reg: &mut Registry, arena: &Arena, node: NodeId, t
             };
             if class.get_name(reg) == op_name && class.get_declaring_file_id() == ctx.declaring_file_id {
                 found = Some(class.get_signature(reg).to_string_repr(reg));
+                break;
+            }
+        }
+        if found.is_none() {
+            for class_id in 0..reg.class_sig_canonicalizer.size() {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(class_id).cloned() else {
+                    continue;
+                };
+                if class.get_declaring_file_id() != ctx.declaring_file_id {
+                    continue;
+                }
+                let Some(method) = class.get_method_with_name(reg, &op_name) else {
+                    continue;
+                };
+                let Some(method_signature) = method.get_signature(reg).cloned() else {
+                    continue;
+                };
+                let reals = generic_type_ids.clone().unwrap_or_default();
+                let generic_text = if reals.is_empty() {
+                    String::new()
+                } else {
+                    format!("<{}>", reals.iter().map(|&id| crate::base::r#type::type_to_string(reg, id)).collect::<Vec<_>>().join(", "))
+                };
+                let params: Vec<String> = method_signature
+                    .method_sub_signature
+                    .parameters
+                    .iter()
+                    .map(|parameter| match reg.type_canonicalizer.get(parameter.type_id) {
+                        Some(crate::base::r#type::TypeData::Generic { index, .. }) => reals
+                            .get(index as usize)
+                            .map(|&real| crate::base::r#type::type_to_string(reg, real))
+                            .unwrap_or_else(|| crate::base::r#type::type_to_string(reg, parameter.type_id)),
+                        _ => crate::base::r#type::type_to_string(reg, parameter.type_id),
+                    })
+                    .collect();
+                found = Some(format!("{}.{}{}({})", class.get_signature(reg).to_string_repr(reg), op_name, generic_text, params.join(", ")));
+                generic_type_ids = None;
                 break;
             }
         }
