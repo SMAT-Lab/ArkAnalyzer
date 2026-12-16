@@ -5,6 +5,9 @@
 
 ## 1. 总体结论
 
+> 最终 parity 复跑（2026-12-16，`cargo xtask parity --json`）：**31/44 exact，13 with diff**。
+
+
 - 默认路径已切到 native（`nativeMode()` 默认 `on`，`ARKANALYZER_LEGACY_TS=1` 可回滚）；强制 native 门禁
   **0 failed / 1684 passed（146 个文件）**。
 - `tests/resources` 的 text IR 逐字节对比：**31/44 目录完全一致（≈70.5%）**，13 个目录仍有差异。
