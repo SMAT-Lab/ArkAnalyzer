@@ -1,0 +1,33 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/CircularDependency/file2.ts: %dflt
+      return
+  }
+}
+import {Class3} from './file3';
+export class Class2 {
+  class3: @dependency/exampleProject/CircularDependency/file3.ts: Class3
+
+  constructor(): @dependency/exampleProject/CircularDependency/file2.ts: Class2 {
+    label0:
+      this = this: @dependency/exampleProject/CircularDependency/file2.ts: Class2
+      instanceinvoke this.<@dependency/exampleProject/CircularDependency/file2.ts: Class2.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/CircularDependency/file2.ts: Class2
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/CircularDependency/file2.ts: Class2
+      %0 = new @dependency/exampleProject/CircularDependency/file3.ts: Class3
+      %0 = instanceinvoke %0.<@dependency/exampleProject/CircularDependency/file3.ts: Class3.constructor()>()
+      this.<@dependency/exampleProject/CircularDependency/file2.ts: Class2.class3> = %0
+      return
+  }
+}

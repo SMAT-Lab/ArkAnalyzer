@@ -1,0 +1,81 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: %dflt
+      return
+  }
+}
+export class C {
+  %instInit(): void {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: C
+      return
+  }
+
+  constructor(): @condExprTempBranch/mainModule/main.ts: C {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: C
+      instanceinvoke this.<@condExprTempBranch/mainModule/main.ts: C.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: C
+      return
+  }
+
+  m(flag: boolean): @condExprTempBranch/mainModule/main.ts: %AC1$C-m {
+    label0:
+      flag = parameter0: boolean
+      this = this: @condExprTempBranch/mainModule/main.ts: C
+      if flag != false goto label1 label2
+
+    label1:
+      %0 = new @condExprTempBranch/mainModule/main.ts: %AC0$C-m
+      %0 = instanceinvoke %0.<@condExprTempBranch/mainModule/main.ts: %AC0$C-m.constructor()>()
+      %0.<@condExprTempBranch/mainModule/main.ts: %AC0$C-m.a> = 1
+      o = %0
+
+    label2:
+      %2 = new @condExprTempBranch/mainModule/main.ts: %AC1$C-m
+      %2 = instanceinvoke %2.<@condExprTempBranch/mainModule/main.ts: %AC1$C-m.constructor()>()
+      %2.<@condExprTempBranch/mainModule/main.ts: %AC1$C-m.b> = 2
+      o = %2
+
+    label3:
+      return o
+  }
+}
+object %AC0$C-m {
+  a: number
+
+  %instInit(): void {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: %AC0$C-m
+      return
+  }
+
+  constructor(): @condExprTempBranch/mainModule/main.ts: %AC0$C-m {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: %AC0$C-m
+      instanceinvoke this.<@condExprTempBranch/mainModule/main.ts: %AC0$C-m.%instInit()>()
+      return this
+  }
+}
+object %AC1$C-m {
+  b: number
+
+  %instInit(): void {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: %AC1$C-m
+      return
+  }
+
+  constructor(): @condExprTempBranch/mainModule/main.ts: %AC1$C-m {
+    label0:
+      this = this: @condExprTempBranch/mainModule/main.ts: %AC1$C-m
+      instanceinvoke this.<@condExprTempBranch/mainModule/main.ts: %AC1$C-m.%instInit()>()
+      return this
+  }
+}

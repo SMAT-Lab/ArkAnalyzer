@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo="$(git rev-parse --show-toplevel)"
+if ! git diff --cached --name-only --diff-filter=ACM | grep -Eq '^rust/.*\.rs$'; then
+    exit 0
+fi
+
+cd "$repo/rust"
+cargo fmt --all -- --check

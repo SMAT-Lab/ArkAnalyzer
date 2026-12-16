@@ -1,0 +1,46 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/BBB.ets: %dflt
+      return
+  }
+}
+import {UIContext} from '@kit.ArkUI';
+import {typenode} from '@ohos.arkui.node';
+struct BBB extends CustomComponent {
+  %instInit(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/BBB.ets: BBB
+      return
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/BBB.ets: BBB
+      return
+  }
+
+  constructor(##storage?: LocalStorage): @dummyMain/entry_methods_order/BBB.ets: BBB {
+    label0:
+      ##storage = parameter0: LocalStorage
+      this = this: @dummyMain/entry_methods_order/BBB.ets: BBB
+      instanceinvoke this.<@dummyMain/entry_methods_order/BBB.ets: BBB.%instInit()>()
+      return this
+  }
+
+  goo(context: UIContext): void {
+    label0:
+      context = parameter0: UIContext
+      this = this: @dummyMain/entry_methods_order/BBB.ets: BBB
+      node = instanceinvoke typeNode.<@%unk/%unk: %unk.createNode()>(context, 'Image')
+      %0 = node.<@%unk/%unk: %unk.attribute>
+      instanceinvoke %0.<@%unk/%unk: %unk.onClick()>(%AM0$goo)
+      return node
+  }
+
+  %AM0$goo(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/BBB.ets: BBB
+      return
+  }
+}

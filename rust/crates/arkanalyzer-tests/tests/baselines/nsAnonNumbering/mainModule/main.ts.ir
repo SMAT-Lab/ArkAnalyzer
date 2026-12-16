@@ -1,0 +1,77 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @nsAnonNumbering/mainModule/main.ts: %dflt
+      return
+  }
+}
+export namespace A {
+  class %dflt {
+    %dflt(): void {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: A.%dflt
+        return
+    }
+
+    export f(): @nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: A.%dflt
+        %0 = new @nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f
+        %0 = instanceinvoke %0.<@nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f.constructor()>()
+        %0.<@nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f.a> = 1
+        o = %0
+        return o
+    }
+  }
+  object %AC0$%dflt-f {
+    a: number
+
+    %instInit(): void {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f
+        return
+    }
+
+    constructor(): @nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f
+        instanceinvoke this.<@nsAnonNumbering/mainModule/main.ts: A.%AC0$%dflt-f.%instInit()>()
+        return this
+    }
+  }
+}
+export namespace B {
+  class %dflt {
+    %dflt(): void {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: B.%dflt
+        return
+    }
+
+    export g(): @nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: B.%dflt
+        %0 = new @nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g
+        %0 = instanceinvoke %0.<@nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g.constructor()>()
+        %0.<@nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g.b> = 2
+        p = %0
+        return p
+    }
+  }
+  object %AC0$%dflt-g {
+    b: number
+
+    %instInit(): void {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g
+        return
+    }
+
+    constructor(): @nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g {
+      label0:
+        this = this: @nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g
+        instanceinvoke this.<@nsAnonNumbering/mainModule/main.ts: B.%AC0$%dflt-g.%instInit()>()
+        return this
+    }
+  }
+}

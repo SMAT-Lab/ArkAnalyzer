@@ -1,0 +1,2582 @@
+{
+    "generatedFrom": "shared viewtree case manifest (single source of truth for TypeScript and Rust)",
+    "scenes": {
+        "root": {
+            "kind": "projectDir",
+            "dir": "."
+        },
+        "control-lazyforeach": {
+            "kind": "projectDir",
+            "dir": "control-lazyforeach"
+        },
+        "control-repeat": {
+            "kind": "projectDir",
+            "dir": "control-repeat"
+        },
+        "builder": {
+            "kind": "projectDir",
+            "dir": "builder"
+        },
+        "builderparam": {
+            "kind": "projectDir",
+            "dir": "builderparam"
+        },
+        "normal": {
+            "kind": "projectDir",
+            "dir": "normal"
+        },
+        "project": {
+            "kind": "projectJson",
+            "config": "project/test-config.json"
+        }
+    },
+    "cases": [
+        {
+            "id": "normal/CommonTest",
+            "scene": "root",
+            "file": "CommonTest.ets",
+            "namespace": null,
+            "class": "CommonTest",
+            "method": null,
+            "expectation": "CommonTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "View",
+                "children": [
+                    {
+                        "name": "Column",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ]
+                    }
+                ],
+                "attributes": [
+                    "create",
+                    "pop",
+                    "width",
+                    "height"
+                ]
+            }
+        },
+        {
+            "id": "normal/ControlCenterComponent",
+            "scene": "root",
+            "file": "ControlCenterComponent.ets",
+            "namespace": null,
+            "class": "ControlCenterComponent",
+            "method": null,
+            "expectation": "ControlCenterComponent_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Column",
+                                        "children": [
+                                            {
+                                                "name": "Column",
+                                                "children": [],
+                                                "stateValues": [
+                                                    "style"
+                                                ]
+                                            },
+                                            {
+                                                "name": "Row",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "View",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Grid",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "ForEach",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "GridItem",
+                                                                                        "children": []
+                                                                                    }
+                                                                                ],
+                                                                                "stateValues": [
+                                                                                    "mComplexToggleLayout"
+                                                                                ]
+                                                                            }
+                                                                        ],
+                                                                        "stateValues": [
+                                                                            "mComplexToggleLayout",
+                                                                            "style"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "name": "Column",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "View",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Grid",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "ForEach",
+                                                                                        "children": [
+                                                                                            {
+                                                                                                "name": "GridItem",
+                                                                                                "children": []
+                                                                                            }
+                                                                                        ],
+                                                                                        "stateValues": [
+                                                                                            "mSimpleToggleLayout"
+                                                                                        ]
+                                                                                    }
+                                                                                ],
+                                                                                "stateValues": [
+                                                                                    "mSimpleToggleLayout",
+                                                                                    "mColumnCount",
+                                                                                    "style"
+                                                                                ]
+                                                                            }
+                                                                        ],
+                                                                        "stateValues": [
+                                                                            "mSimpleToggleColumnCount"
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "name": "Column",
+                                                                        "children": [],
+                                                                        "stateValues": [
+                                                                            "style"
+                                                                        ]
+                                                                    }
+                                                                ],
+                                                                "stateValues": [
+                                                                    "style"
+                                                                ]
+                                                            }
+                                                        ],
+                                                        "stateValues": [
+                                                            "style"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Column",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "mIsEditSimpleToggleLayout"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "normal/ParentComponent",
+            "scene": "root",
+            "file": "ParentComponent.ets",
+            "namespace": null,
+            "class": "ParentComponent",
+            "method": null,
+            "expectation": "ParentComponent_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": [],
+                        "stateValues": [
+                            "countDownStartValue"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ],
+                        "stateValues": [
+                            "countDownStartValue"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ],
+                        "stateValues": [
+                            "countDownStartValue"
+                        ]
+                    },
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": [],
+                                                        "stateValues": [
+                                                            "count"
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "count"
+                                        ]
+                                    },
+                                    {
+                                        "name": "Button",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "count"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "countDownStartValue"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "normal/ControlCenterComplexToggleLayout",
+            "scene": "root",
+            "file": "ControlCenterComponent.ets",
+            "namespace": null,
+            "class": "ControlCenterComplexToggleLayout",
+            "method": null,
+            "expectation": "ControlCenterComplexToggleLayout_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Grid",
+                "children": [
+                    {
+                        "name": "ForEach",
+                        "children": [
+                            {
+                                "name": "GridItem",
+                                "children": []
+                            }
+                        ],
+                        "stateValues": [
+                            "mComplexToggleLayout"
+                        ]
+                    }
+                ],
+                "stateValues": [
+                    "mComplexToggleLayout",
+                    "style"
+                ]
+            }
+        },
+        {
+            "id": "normal/SelfDepends",
+            "scene": "root",
+            "file": "SelfDepends.ets",
+            "namespace": null,
+            "class": "SelfDepends",
+            "method": null,
+            "expectation": "SelfDepends_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": [],
+                        "stateValues": [
+                            "item"
+                        ]
+                    },
+                    {
+                        "name": "WaterFlow",
+                        "children": [
+                            {
+                                "name": "LazyForEach",
+                                "children": [
+                                    {
+                                        "name": "FlowItem",
+                                        "children": [
+                                            {
+                                                "name": "View",
+                                                "children": [],
+                                                "skip": true
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-contentslot/ContentSlotTest",
+            "scene": "root",
+            "file": "ContentSlotTest.ets",
+            "namespace": null,
+            "class": "ContentSlotTest",
+            "method": null,
+            "expectation": "ContentSlotTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "ContentSlot",
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-foreach/ForEachTest1",
+            "scene": "root",
+            "file": "ForEachTest1.ets",
+            "namespace": null,
+            "class": "ForEachTest1",
+            "method": null,
+            "expectation": "ForEachTest1_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "ForEach",
+                        "children": [
+                            {
+                                "name": "View",
+                                "children": [
+                                    {
+                                        "name": "Row",
+                                        "children": [
+                                            {
+                                                "name": "Column",
+                                                "children": [
+                                                    {
+                                                        "name": "Builder",
+                                                        "children": [
+                                                            {
+                                                                "name": "Row",
+                                                                "children": [],
+                                                                "attributes": [
+                                                                    "width",
+                                                                    "height",
+                                                                    "backgroundColor",
+                                                                    "create",
+                                                                    "pop"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "Column",
+                                                "children": [
+                                                    {
+                                                        "name": "Builder",
+                                                        "children": [
+                                                            {
+                                                                "name": "Row",
+                                                                "children": [],
+                                                                "attributes": [
+                                                                    "width",
+                                                                    "height",
+                                                                    "backgroundColor",
+                                                                    "create",
+                                                                    "pop"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "name": "Builder",
+                                                        "children": [
+                                                            {
+                                                                "name": "Row",
+                                                                "children": [],
+                                                                "attributes": [
+                                                                    "width",
+                                                                    "height",
+                                                                    "backgroundColor",
+                                                                    "create",
+                                                                    "pop"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "attributes": [
+                                            "create",
+                                            "pop",
+                                            "padding",
+                                            "borderRadius",
+                                            "backgroundColor",
+                                            "height",
+                                            "width",
+                                            "justifyContent"
+                                        ]
+                                    }
+                                ],
+                                "attributes": [
+                                    "margin",
+                                    "create",
+                                    "pop"
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "simpleList"
+                        ]
+                    }
+                ],
+                "attributes": [
+                    "create",
+                    "padding",
+                    "width",
+                    "height",
+                    "pop"
+                ]
+            }
+        },
+        {
+            "id": "control-foreach/ForEachTest2",
+            "scene": "root",
+            "file": "ForEachTest2.ets",
+            "namespace": null,
+            "class": "ForEachTest2",
+            "method": null,
+            "expectation": "ForEachTest2_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "List",
+                        "children": [
+                            {
+                                "name": "ForEach",
+                                "children": [
+                                    {
+                                        "name": "ListItem",
+                                        "children": [
+                                            {
+                                                "name": "View",
+                                                "children": [
+                                                    {
+                                                        "name": "Row",
+                                                        "children": [
+                                                            {
+                                                                "name": "Image",
+                                                                "children": []
+                                                            },
+                                                            {
+                                                                "name": "Column",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Text",
+                                                                        "children": [],
+                                                                        "stateValues": [
+                                                                            "article"
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "name": "Text",
+                                                                        "children": [],
+                                                                        "stateValues": [
+                                                                            "article"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "articleList"
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "isListReachEnd",
+                            "articleList"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-foreach/ForEachTest3",
+            "scene": "root",
+            "file": "ForEachTest3.ets",
+            "namespace": null,
+            "class": "ForEachTest3",
+            "method": null,
+            "expectation": "ForEachTest3_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Row",
+                "children": [
+                    {
+                        "name": "Column",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": [],
+                                "stateValues": [
+                                    "simpleList"
+                                ]
+                            },
+                            {
+                                "name": "ForEach",
+                                "children": [
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "View",
+                                                        "children": [
+                                                            {
+                                                                "name": "Text",
+                                                                "children": [],
+                                                                "stateValues": [
+                                                                    "item"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "switch"
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "simpleList"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-foreach/ForEachSort",
+            "scene": "root",
+            "file": "ForEachSort.ets",
+            "namespace": null,
+            "class": "ForEachSort",
+            "method": null,
+            "expectation": "ForEachSort_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Row",
+                "children": [
+                    {
+                        "name": "List",
+                        "children": [
+                            {
+                                "name": "ForEach",
+                                "children": [
+                                    {
+                                        "name": "ListItem",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "arr"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-ifelse/IfElseTest1",
+            "scene": "root",
+            "file": "IfElseTest1.ets",
+            "namespace": null,
+            "class": "IfElseTest1",
+            "method": null,
+            "expectation": "IfElseTest1_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": []
+                    },
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "toggleColor"
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "toggleColor"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "toggle"
+                        ]
+                    },
+                    {
+                        "name": "Text",
+                        "children": []
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "toggle"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "toggleColor"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-ifelse/IfElseTest2",
+            "scene": "root",
+            "file": "IfElseTest2.ets",
+            "namespace": null,
+            "class": "IfElseTest2",
+            "method": null,
+            "expectation": "IfElseTest2_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "View",
+                                        "children": [
+                                            {
+                                                "name": "Row",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    },
+                                                    {
+                                                        "name": "Button",
+                                                        "children": [],
+                                                        "stateValues": [
+                                                            "counter"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "View",
+                                        "children": [
+                                            {
+                                                "name": "Row",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    },
+                                                    {
+                                                        "name": "Button",
+                                                        "children": [],
+                                                        "stateValues": [
+                                                            "counter"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "toggle"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "toggle"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-ifelse/IfElseTest3",
+            "scene": "root",
+            "file": "IfElseTest3.ets",
+            "namespace": null,
+            "class": "IfElseTest3",
+            "method": null,
+            "expectation": "IfElseTest3_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": [],
+                        "stateValues": [
+                            "count"
+                        ]
+                    },
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "If",
+                                "children": [
+                                    {
+                                        "name": "IfBranch",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "IfBranch",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "count"
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "count"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "count"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-ifelse/TernaryIfElseTest",
+            "scene": "root",
+            "file": "TernaryIfElseTest.ets",
+            "namespace": null,
+            "class": "TernaryIfElseTest",
+            "method": null,
+            "expectation": "TernaryIfElseTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "flag"
+                        ]
+                    },
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": []
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "flag"
+                        ]
+                    },
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ],
+                                        "stateValues": [
+                                            "nested"
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "flag"
+                        ]
+                    },
+                    {
+                        "name": "If",
+                        "children": [
+                            {
+                                "name": "IfBranch",
+                                "children": []
+                            },
+                            {
+                                "name": "IfBranch",
+                                "children": []
+                            }
+                        ],
+                        "stateValues": [
+                            "flag"
+                        ]
+                    },
+                    {
+                        "name": "Text",
+                        "children": []
+                    },
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "If",
+                                "children": [
+                                    {
+                                        "name": "IfBranch",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "IfBranch",
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ],
+                        "stateValues": [
+                            "flag"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-lazyforeach/LazyForEachTest",
+            "scene": "control-lazyforeach",
+            "file": "LazyForEachTest.ets",
+            "namespace": null,
+            "class": "LazyForEachTest",
+            "method": null,
+            "expectation": "LazyForEachTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "List",
+                "children": [
+                    {
+                        "name": "LazyForEach",
+                        "children": [
+                            {
+                                "name": "ListItem",
+                                "children": [
+                                    {
+                                        "name": "View",
+                                        "children": [
+                                            {
+                                                "name": "Row",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": [],
+                                                        "stateValues": [
+                                                            "data"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "data"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-repeat/RepeatTest1",
+            "scene": "control-repeat",
+            "file": "RepeatTest1.ets",
+            "namespace": null,
+            "class": "RepeatTest1",
+            "method": null,
+            "expectation": "RepeatTest1_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Row",
+                "children": [
+                    {
+                        "name": "Column",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": [],
+                                "stateValues": [
+                                    "simpleList"
+                                ]
+                            },
+                            {
+                                "name": "Repeat",
+                                "children": [
+                                    {
+                                        "name": "View",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": [],
+                                                "stateValues": [
+                                                    "item"
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "simpleList"
+                                ],
+                                "attributes": [
+                                    "create",
+                                    "key"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "control-repeat/RepeatTest2",
+            "scene": "control-repeat",
+            "file": "RepeatTest2.ets",
+            "namespace": null,
+            "class": "RepeatTest2",
+            "method": null,
+            "expectation": "RepeatTest2_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Row",
+                "children": [
+                    {
+                        "name": "Column",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": [],
+                                "stateValues": [
+                                    "simpleList"
+                                ]
+                            },
+                            {
+                                "name": "Repeat",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "View",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": [],
+                                                "stateValues": [
+                                                    "item"
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "stateValues": [
+                                    "simpleList"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builder/BuilderTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": null,
+            "class": "BuilderTest",
+            "method": null,
+            "expectation": "BuilderTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Row",
+                                "children": [
+                                    {
+                                        "name": "Column",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            },
+                                            {
+                                                "name": "View",
+                                                "children": [
+                                                    {
+                                                        "name": "Row",
+                                                        "children": [
+                                                            {
+                                                                "name": "Text",
+                                                                "children": [],
+                                                                "stateValues": [
+                                                                    "message"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Row",
+                                                        "children": [
+                                                            {
+                                                                "name": "Column",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Text",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "View",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Row",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "Text",
+                                                                                        "children": [],
+                                                                                        "stateValues": [
+                                                                                            "message"
+                                                                                        ]
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "name": "Builder",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Row",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "Column",
+                                                                                        "children": [
+                                                                                            {
+                                                                                                "name": "Text",
+                                                                                                "children": []
+                                                                                            },
+                                                                                            {
+                                                                                                "name": "View",
+                                                                                                "children": [
+                                                                                                    {
+                                                                                                        "name": "Row",
+                                                                                                        "children": [
+                                                                                                            {
+                                                                                                                "name": "Text",
+                                                                                                                "children": [],
+                                                                                                                "stateValues": [
+                                                                                                                    "message"
+                                                                                                                ]
+                                                                                                            }
+                                                                                                        ]
+                                                                                                    }
+                                                                                                ]
+                                                                                            }
+                                                                                        ]
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "label"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "label"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builder/Case1.BuilderTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": "Case1",
+            "class": "BuilderTest",
+            "method": null,
+            "expectation": "Case1_BuilderTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "View",
+                                "children": [
+                                    {
+                                        "name": "Row",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": [],
+                                                "stateValues": [
+                                                    "bundleName"
+                                                ]
+                                            },
+                                            {
+                                                "name": "Text",
+                                                "children": [],
+                                                "stateValues": []
+                                            }
+                                        ],
+                                        "stateValues": []
+                                    }
+                                ],
+                                "stateValues": [
+                                    "bundleName",
+                                    "height",
+                                    "lastAppInfo"
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Row",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "label"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "label"
+                        ]
+                    }
+                ],
+                "stateValues": [
+                    "scale",
+                    "animateScale"
+                ],
+                "total": [
+                    "label",
+                    "height",
+                    "bundleName",
+                    "scale",
+                    "lastAppInfo",
+                    "animateScale"
+                ]
+            }
+        },
+        {
+            "id": "builder/Case2.BuilderTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": "Case2",
+            "class": "BuilderTest",
+            "method": null,
+            "expectation": "Case2_BuilderTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Row",
+                                "children": [
+                                    {
+                                        "name": "Column",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            },
+                                            {
+                                                "name": "View",
+                                                "children": [
+                                                    {
+                                                        "name": "Row",
+                                                        "children": [
+                                                            {
+                                                                "name": "Text",
+                                                                "children": [],
+                                                                "stateValues": [
+                                                                    "message"
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "label"
+                        ]
+                    },
+                    {
+                        "name": "Button",
+                        "children": [],
+                        "stateValues": [
+                            "label"
+                        ]
+                    }
+                ],
+                "total": [
+                    "label"
+                ]
+            }
+        },
+        {
+            "id": "builder/Case3.BuilderTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": "Case3",
+            "class": "BuilderTest",
+            "method": null,
+            "expectation": "Case3_BuilderTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Row",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "label"
+                        ]
+                    }
+                ],
+                "total": [
+                    "label"
+                ]
+            }
+        },
+        {
+            "id": "builder/WaterFlowTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": null,
+            "class": "WaterFlowTest",
+            "method": null,
+            "expectation": "WaterFlowTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "WaterFlow",
+                        "children": [
+                            {
+                                "name": "Builder",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builder/ComplexStateValueTest",
+            "scene": "builder",
+            "file": "BuilderTest.ets",
+            "namespace": null,
+            "class": "ComplexStateValueTest",
+            "method": null,
+            "expectation": "Case_ComplexStateValueTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": [],
+                                        "stateValues": [
+                                            "data"
+                                        ]
+                                    },
+                                    {
+                                        "name": "Text",
+                                        "children": [],
+                                        "stateValues": [
+                                            "index"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "arrayData",
+                            "viewData",
+                            "n"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builder/method:moreRootBuilderTest",
+            "scene": "builder",
+            "file": "Builder.ets",
+            "namespace": null,
+            "class": null,
+            "method": "moreRootBuilderTest",
+            "expectation": "Case_moreRootBuilderTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": "tests/resources/viewtree/builder has no Builder.ets, so the TypeScript test returns before asserting",
+            "expect": {
+                "name": "Builder",
+                "children": [
+                    {
+                        "name": "Column",
+                        "children": []
+                    },
+                    {
+                        "name": "Column",
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builderparam/BuilderParamTest",
+            "scene": "builderparam",
+            "file": "BuilderParamTest.ets",
+            "namespace": null,
+            "class": "BuilderParamTest",
+            "method": null,
+            "expectation": "BuilderParamTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": [],
+                                        "stateValues": [
+                                            "header"
+                                        ]
+                                    },
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Column",
+                                                "children": [
+                                                    {
+                                                        "name": "Builder",
+                                                        "children": [
+                                                            {
+                                                                "name": "Column",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Text",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "Text",
+                                                                        "children": []
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ],
+                                                "stateValues": [
+                                                    "text"
+                                                ]
+                                            }
+                                        ],
+                                        "builderParam": "closer"
+                                    }
+                                ]
+                            }
+                        ],
+                        "stateValues": [
+                            "text"
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builderparam/Case1.BuilderParamTest",
+            "scene": "builderparam",
+            "file": "BuilderParamTest.ets",
+            "namespace": "Case1",
+            "class": "BuilderParamTest",
+            "method": null,
+            "expectation": "Case1_BuilderParamTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builderparam/Case2.BuilderParamTest",
+            "scene": "builderparam",
+            "file": "BuilderParamTest.ets",
+            "namespace": "Case2",
+            "class": "BuilderParamTest",
+            "method": null,
+            "expectation": "Case2_BuilderParamTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "builderparam/Case3.BuilderParamTest",
+            "scene": "builderparam",
+            "file": "BuilderParamTest.ets",
+            "namespace": "Case3",
+            "class": "BuilderParamTest",
+            "method": null,
+            "expectation": "Case3_BuilderParamTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Builder",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Column",
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/TabbarTest",
+            "scene": "root",
+            "file": "TabbarTest.ets",
+            "namespace": null,
+            "class": "TabbarTest",
+            "method": null,
+            "expectation": "TabbarTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Tabs",
+                        "stateValues": [
+                            "selectIndex"
+                        ],
+                        "children": [
+                            {
+                                "name": "TabContent",
+                                "stateValues": [
+                                    "selectIndex"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Behavior",
+                                        "stateValues": [
+                                            "selectIndex"
+                                        ],
+                                        "children": [
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "If",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    }
+                                                                ],
+                                                                "stateValues": [
+                                                                    "selectIndex"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "name": "Text",
+                                                                "children": []
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "TabContent",
+                                "stateValues": [
+                                    "selectIndex"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Behavior",
+                                        "stateValues": [
+                                            "selectIndex"
+                                        ],
+                                        "children": [
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "If",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    }
+                                                                ],
+                                                                "stateValues": [
+                                                                    "selectIndex"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "name": "Text",
+                                                                "children": []
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "TabContent",
+                                "stateValues": [
+                                    "selectIndex"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Behavior",
+                                        "stateValues": [
+                                            "selectIndex"
+                                        ],
+                                        "children": [
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "If",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    }
+                                                                ],
+                                                                "stateValues": [
+                                                                    "selectIndex"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "name": "Text",
+                                                                "children": []
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "TabContent",
+                                "stateValues": [
+                                    "selectIndex"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Text",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Behavior",
+                                        "stateValues": [
+                                            "selectIndex"
+                                        ],
+                                        "children": [
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "If",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    },
+                                                                    {
+                                                                        "name": "IfBranch",
+                                                                        "children": []
+                                                                    }
+                                                                ],
+                                                                "stateValues": [
+                                                                    "selectIndex"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "name": "Text",
+                                                                "children": []
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/bindContextMenuTest",
+            "scene": "root",
+            "file": "bindContextMenuTest.ets",
+            "namespace": null,
+            "class": "bindContextMenuTest",
+            "method": null,
+            "expectation": "bindContextMenuTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": []
+                    },
+                    {
+                        "name": "Behavior",
+                        "children": [
+                            {
+                                "name": "Builder",
+                                "children": [
+                                    {
+                                        "name": "Flex",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            },
+                                            {
+                                                "name": "Divider",
+                                                "children": []
+                                            },
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/bindMenuTest",
+            "scene": "root",
+            "file": "bindMenuTest.ets",
+            "namespace": null,
+            "class": "bindMenuTest",
+            "method": null,
+            "expectation": "bindMenuTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "stateValues": [
+                            "listData"
+                        ],
+                        "children": [
+                            {
+                                "name": "Behavior",
+                                "stateValues": [
+                                    "listData"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Flex",
+                                                "children": [
+                                                    {
+                                                        "name": "ForEach",
+                                                        "stateValues": [
+                                                            "listData"
+                                                        ],
+                                                        "children": [
+                                                            {
+                                                                "name": "Column",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Row",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Image",
+                                                                                "children": []
+                                                                            },
+                                                                            {
+                                                                                "name": "Text",
+                                                                                "children": []
+                                                                            }
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "name": "If",
+                                                                        "stateValues": [
+                                                                            "listData"
+                                                                        ],
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "IfBranch",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "Divider",
+                                                                                        "children": []
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/navDestinationTest",
+            "scene": "root",
+            "file": "navDestinationTest.ets",
+            "namespace": null,
+            "class": "navDestinationTest",
+            "method": null,
+            "expectation": "navDestinationTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Navigation",
+                "stateValues": [
+                    "stack"
+                ],
+                "children": [
+                    {
+                        "name": "Behavior",
+                        "stateValues": [
+                            "stack"
+                        ],
+                        "children": [
+                            {
+                                "name": "Builder",
+                                "children": [
+                                    {
+                                        "name": "If",
+                                        "children": [
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "View",
+                                                        "children": [
+                                                            {
+                                                                "name": "Column",
+                                                                "children": []
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "name": "IfBranch",
+                                                "children": [
+                                                    {
+                                                        "name": "If",
+                                                        "children": [
+                                                            {
+                                                                "name": "IfBranch",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "View",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Row",
+                                                                                "children": []
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/bindContentCoverTest",
+            "scene": "root",
+            "file": "bindContentCoverTest.ets",
+            "namespace": null,
+            "class": "bindContentCoverTest",
+            "method": null,
+            "expectation": "bindContentCoverTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "stateValues": [
+                    "isScale1"
+                ],
+                "children": [
+                    {
+                        "name": "Button",
+                        "stateValues": [
+                            "isShow",
+                            "isScale2",
+                            "isShow2"
+                        ],
+                        "children": [
+                            {
+                                "name": "Behavior",
+                                "stateValues": [
+                                    "isShow",
+                                    "isScale2",
+                                    "isShow2"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Column",
+                                                "stateValues": [
+                                                    "isScale2"
+                                                ],
+                                                "children": [
+                                                    {
+                                                        "name": "Button",
+                                                        "stateValues": [
+                                                            "isShow2"
+                                                        ],
+                                                        "children": [
+                                                            {
+                                                                "name": "Behavior",
+                                                                "stateValues": [
+                                                                    "isShow2"
+                                                                ],
+                                                                "children": [
+                                                                    {
+                                                                        "name": "Builder",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Column",
+                                                                                "children": [
+                                                                                    {
+                                                                                        "name": "Button",
+                                                                                        "stateValues": [
+                                                                                            "isShow2"
+                                                                                        ],
+                                                                                        "children": []
+                                                                                    }
+                                                                                ]
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "name": "Button",
+                                                        "stateValues": [
+                                                            "isShow"
+                                                        ],
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/bindPopupTest",
+            "scene": "root",
+            "file": "bindPopupTest.ets",
+            "namespace": null,
+            "class": "bindPopupTest",
+            "method": null,
+            "expectation": "bindPopupTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Flex",
+                "children": [
+                    {
+                        "name": "Button",
+                        "stateValues": [
+                            "handlePopup"
+                        ],
+                        "children": []
+                    },
+                    {
+                        "name": "Button",
+                        "stateValues": [
+                            "customPopup"
+                        ],
+                        "children": [
+                            {
+                                "name": "Behavior",
+                                "stateValues": [
+                                    "customPopup"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Builder",
+                                        "children": [
+                                            {
+                                                "name": "Row",
+                                                "children": [
+                                                    {
+                                                        "name": "Text",
+                                                        "children": []
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "other/BindSheetDemo",
+            "scene": "root",
+            "file": "BindSheet.ets",
+            "namespace": null,
+            "class": "BindSheetDemo",
+            "method": null,
+            "expectation": "bindSheetTest_Expect_ViewTree",
+            "dotHash": null,
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "children": [
+                    {
+                        "name": "Text",
+                        "children": []
+                    },
+                    {
+                        "name": "Column",
+                        "children": [
+                            {
+                                "name": "Row",
+                                "stateValues": [
+                                    "isShowSheet"
+                                ],
+                                "children": [
+                                    {
+                                        "name": "Row",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Column",
+                                        "children": [
+                                            {
+                                                "name": "Text",
+                                                "children": []
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "name": "Blank",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Row",
+                                        "children": []
+                                    },
+                                    {
+                                        "name": "Behavior",
+                                        "stateValues": [
+                                            "isShowSheet"
+                                        ],
+                                        "children": [
+                                            {
+                                                "name": "Builder",
+                                                "children": [
+                                                    {
+                                                        "name": "Column",
+                                                        "children": [
+                                                            {
+                                                                "name": "Flex",
+                                                                "children": [
+                                                                    {
+                                                                        "name": "ForEach",
+                                                                        "children": [
+                                                                            {
+                                                                                "name": "Text",
+                                                                                "children": []
+                                                                            }
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": "project/Page",
+            "scene": "project",
+            "file": "Page.ets",
+            "namespace": null,
+            "class": "Page",
+            "method": null,
+            "expectation": "Project_Page_Expect_ViewTree",
+            "dotHash": "gA9b_8g9pqxGE0JjQkK19eC-Rq5LANgG6DuDtq_X8Fo",
+            "skipReason": null,
+            "expect": {
+                "name": "Column",
+                "attributes": [
+                    "create",
+                    "pop",
+                    "width"
+                ],
+                "children": [
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "name": "View",
+                        "children": [
+                            {
+                                "name": "Text",
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}

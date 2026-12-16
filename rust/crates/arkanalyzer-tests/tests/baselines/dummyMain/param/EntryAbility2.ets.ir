@@ -1,0 +1,72 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility2.ets: %dflt
+      return
+  }
+}
+import {AbilityConstant, UIAbility, Want} from '@kit.AbilityKit';
+import {hilog} from '@kit.PerformanceAnalysisKit';
+import {window} from '@kit.ArkUI';
+export class EntryAbility2 extends UIAbility {
+  %instInit(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility2.ets: EntryAbility2
+      return
+  }
+
+  constructor(): @dummyMain/param/EntryAbility2.ets: EntryAbility2 {
+    label0:
+      this = this: @dummyMain/param/EntryAbility2.ets: EntryAbility2
+      instanceinvoke this.<@dummyMain/param/EntryAbility2.ets: EntryAbility2.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dummyMain/param/EntryAbility2.ets: EntryAbility2
+      return
+  }
+
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam, c: @dummyMain/param/EntryAbility2.ets: A.C): void {
+    label0:
+      want = parameter0: Want
+      launchParam = parameter1: AbilityConstant.LaunchParam
+      c = parameter2: @dummyMain/param/EntryAbility2.ets: A.C
+      this = this: @dummyMain/param/EntryAbility2.ets: EntryAbility2
+      instanceinvoke hilog.<@%unk/%unk: %unk.info()>(0x0000, 'testTag', '%{public}s', 'Ability onCreate')
+      return
+  }
+}
+export namespace A {
+  class %dflt {
+    %dflt(): void {
+      label0:
+        this = this: @dummyMain/param/EntryAbility2.ets: A.%dflt
+        return
+    }
+  }
+  class C {
+    public p: number
+
+    constructor(): @dummyMain/param/EntryAbility2.ets: A.C {
+      label0:
+        this = this: @dummyMain/param/EntryAbility2.ets: A.C
+        instanceinvoke this.<@dummyMain/param/EntryAbility2.ets: A.C.%instInit()>()
+        return this
+    }
+
+    static %statInit(): void {
+      label0:
+        this = this: @dummyMain/param/EntryAbility2.ets: A.C
+        return
+    }
+
+    %instInit(): void {
+      label0:
+        this = this: @dummyMain/param/EntryAbility2.ets: A.C
+        this.<@dummyMain/param/EntryAbility2.ets: A.C.p> = 0
+        return
+    }
+  }
+}

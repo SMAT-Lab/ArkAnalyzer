@@ -1,0 +1,12 @@
+ArkAnalyzer Rust workspace
+
+This product includes software derived from:
+
+- ArkAnalyzer (Apache-2.0)
+- ohos-typescript / TypeScript parser sources (Apache-2.0)
+- TypeScript standard library declaration files under
+  crates/arkanalyzer-core/assets/sdk (Apache-2.0, Microsoft Corporation)
+
+The original copyright and license headers in the upstream files are retained
+where present. See the repository LICENSE and upstream project notices for the
+full license text.

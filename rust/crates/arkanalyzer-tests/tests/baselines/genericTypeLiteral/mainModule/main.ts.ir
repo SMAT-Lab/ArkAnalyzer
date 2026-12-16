@@ -1,0 +1,52 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @genericTypeLiteral/mainModule/main.ts: %dflt
+      type @genericTypeLiteral/mainModule/main.ts: %dflt.[static]%dflt()#Ctor<S = @genericTypeLiteral/mainModule/main.ts: %AC1> = S = @genericTypeLiteral/mainModule/main.ts: %AC1
+      return
+  }
+}
+export namespace Ns {
+  class %dflt {
+    %dflt(): void {
+      label0:
+        this = this: @genericTypeLiteral/mainModule/main.ts: Ns.%dflt
+        return
+    }
+
+    export assign<T extends @genericTypeLiteral/mainModule/main.ts: Ns.%AC0>(target: T extends @genericTypeLiteral/mainModule/main.ts: Ns.%AC0): T extends @genericTypeLiteral/mainModule/main.ts: Ns.%AC0 {
+      label0:
+        target = parameter0: T extends @genericTypeLiteral/mainModule/main.ts: Ns.%AC0
+        this = this: @genericTypeLiteral/mainModule/main.ts: Ns.%dflt
+        return target
+    }
+  }
+  typeliteral %AC0 {
+  }
+}
+typeliteral %AC0 {
+}
+export class Box<T extends @genericTypeLiteral/mainModule/main.ts: %AC0> {
+  value: T extends @genericTypeLiteral/mainModule/main.ts: %AC0
+
+  %instInit(): void {
+    label0:
+      this = this: @genericTypeLiteral/mainModule/main.ts: Box
+      return
+  }
+
+  constructor(): @genericTypeLiteral/mainModule/main.ts: Box {
+    label0:
+      this = this: @genericTypeLiteral/mainModule/main.ts: Box
+      instanceinvoke this.<@genericTypeLiteral/mainModule/main.ts: Box.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @genericTypeLiteral/mainModule/main.ts: Box
+      return
+  }
+}
+typeliteral %AC1 {
+}

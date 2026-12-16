@@ -1,0 +1,27 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: %dflt
+      return
+  }
+}
+export class Lib1 {
+  %instInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: Lib1
+      return
+  }
+
+  constructor(): @dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: Lib1 {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: Lib1
+      instanceinvoke this.<@dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: Lib1.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/lib1/src/main/ets/lib1/Lib1.ets: Lib1
+      return
+  }
+}

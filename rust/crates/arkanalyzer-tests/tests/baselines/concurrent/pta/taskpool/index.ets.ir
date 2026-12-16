@@ -1,0 +1,61 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @concurrent/pta/taskpool/index.ets: %dflt
+      return
+  }
+
+  @Concurrent
+  thread1(vTmp: @concurrent/pta/taskpool/Vector.ets: Vector): void {
+    label0:
+      vTmp = parameter0: @concurrent/pta/taskpool/Vector.ets: Vector
+      this = this: @concurrent/pta/taskpool/index.ets: %dflt
+      instanceinvoke vTmp.<@concurrent/pta/taskpool/Vector.ets: Vector.add()>()
+      return
+  }
+
+  @Concurrent
+  thread2(vTmp2: @concurrent/pta/taskpool/Vector.ets: Vector): void {
+    label0:
+      vTmp2 = parameter0: @concurrent/pta/taskpool/Vector.ets: Vector
+      this = this: @concurrent/pta/taskpool/index.ets: %dflt
+      instanceinvoke vTmp2.<@concurrent/pta/taskpool/Vector.ets: Vector.add()>()
+      return
+  }
+
+  @Concurrent
+  thread3(vTmp3: @concurrent/pta/taskpool/Vector.ets: Vector): void {
+    label0:
+      vTmp3 = parameter0: @concurrent/pta/taskpool/Vector.ets: Vector
+      this = this: @concurrent/pta/taskpool/index.ets: %dflt
+      instanceinvoke vTmp3.<@concurrent/pta/taskpool/Vector.ets: Vector.add()>()
+      return
+  }
+
+  main(): void {
+    label0:
+      this = this: @concurrent/pta/taskpool/index.ets: %dflt
+      %0 = new @concurrent/pta/taskpool/Vector.ets: Vector
+      %0 = instanceinvoke %0.<@concurrent/pta/taskpool/Vector.ets: Vector.constructor()>()
+      v = %0
+      %1 = new @concurrent/pta/taskpool/Vector.ets: Vector
+      %1 = instanceinvoke %1.<@concurrent/pta/taskpool/Vector.ets: Vector.constructor()>()
+      v2 = %1
+      %2 = new @concurrent/pta/taskpool/Vector.ets: Vector
+      %2 = instanceinvoke %2.<@concurrent/pta/taskpool/Vector.ets: Vector.constructor()>()
+      v3 = %2
+      instanceinvoke taskpool.<@%unk/%unk: %unk.execute()>(thread1, v)
+      %3 = new @%unk/%unk: taskpool.Task
+      %3 = instanceinvoke %3.<@%unk/%unk: taskpool.Task.constructor()>(thread2, v2)
+      task1 = %3
+      instanceinvoke taskpool.<@%unk/%unk: %unk.execute()>(task1)
+      %4 = new @%unk/%unk: taskpool.TaskGroup
+      %4 = instanceinvoke %4.<@%unk/%unk: taskpool.TaskGroup.constructor()>()
+      taskgroup = %4
+      instanceinvoke taskgroup.<@%unk/%unk: %unk.addTask()>(thread3, v3)
+      instanceinvoke taskpool.<@%unk/%unk: %unk.execute()>(taskgroup)
+      return
+  }
+}
+import {Vector} from './Vector';
+import {taskpool} from '@kit.ArkTS';
