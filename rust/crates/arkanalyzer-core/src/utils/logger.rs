@@ -115,6 +115,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn writes_to_configured_file() {
+        let path = std::env::temp_dir().join(format!("arkanalyzer-logger-{}.log", std::process::id()));
+        unsafe { std::env::set_var("ARKANALYZER_LOG_FILE", &path) };
+        set_log_level(LogLevel::Info);
+        Logger::new("file-test").error("written to file");
+        unsafe { std::env::remove_var("ARKANALYZER_LOG_FILE") };
+        let content = std::fs::read_to_string(&path).expect("log file");
+        let _ = std::fs::remove_file(&path);
+        assert!(content.contains("[ERROR] [file-test] written to file"), "unexpected log: {content}");
+    }
+
+    #[test]
     fn level_parsing_and_gate() {
         assert_eq!(LogLevel::parse("debug"), Some(LogLevel::Debug));
         assert_eq!(LogLevel::parse("verbose"), None);
