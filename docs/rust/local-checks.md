@@ -27,9 +27,11 @@ cargo xtask parity --max-diff 13
 cargo xtask parity --json /tmp/parity.json
 cargo xtask parity --baseline /tmp/parity.json
 
-# 构建 + 推断的阶段耗时 / RSS 报告（参数透传给 profile_scene）
+# Rust Scene 构建：缺省 debug；--release 走优化构建并保留行号
 cargo xtask profile tests/resources/viewtree 1
-cargo xtask profile tests/resources/viewtree 1 --retain-source
+cargo xtask profile --release tests/resources/viewtree 1 --retain-source
+# 已登记仓库（目前 photos）：克隆 fixtures/<name>，并和 baseline/<name>.json 对比
+cargo xtask profile photos 1
 ```
 
 `parity` 需要 `bash` 与 `NODE_BIN` 指向的 node（默认 `node`）。

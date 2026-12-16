@@ -67,7 +67,7 @@ npx vitest run --exclude tests/unit/cppCore
 > `PtrCallExpr`、`UnhandledStmt`、`TupleType`、`CaughtExceptionRef` 与 5 次 native panic。
 > `isUnclear` 回退根因已定位（字段签名 -1 哨兵），但修复会让 native 场景提前启用并暴露 IR 差异
 > （失败 307→342），因此在剩余 DTO 覆盖完成前保留整场景回退。
-> 场景回退原因已分类记录（见 m3-ir-json-feasibility），按 `isUnclear`/`GenericType`/`PtrCallExpr` 顺序补齐。
+> 场景回退按 `isUnclear`/`GenericType`/`PtrCallExpr` 顺序补齐。
 
 > 更早复查（body hydrate 落地后）：52 文件 / 311 用例失败（此前 63 文件 / 657）。
 > `getBody()` 不再为空：scene-proxy 通过 `getFileJson` + `hydrateMethodBody` 把 native JSON 注入镜像方法，
@@ -119,8 +119,7 @@ npx vitest run --exclude tests/unit/cppCore
 
 `save::json::dump_file_to_json` 与 TS `JsonPrinter` 在 `defUseChain` 上**逐字节一致**
 （12590 字节、0 处结构化差异），并已通过新增的 `getFileJson` + native 测试固化为门禁。
-因此「镜像」路线不需要协议/序列化改造，可直接进入「JSON → TS 模型」反序列化；
-详见 [m3-ir-json-feasibility.md](m3-ir-json-feasibility.md)。
+因此「镜像」路线不需要协议/序列化改造，可直接进入「JSON → TS 模型」反序列化。
 
 ## 达到 `on` 的前置清单
 

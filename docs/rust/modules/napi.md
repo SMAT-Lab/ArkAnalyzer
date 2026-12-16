@@ -2,7 +2,7 @@
 
 路径：`rust/crates/arkanalyzer-napi/src/`。
 
-Node 适配器。参数、锁、调用、结果转换。不承载分析。`Native*` 类型只出现在生成的 binding 里，TS 公共类手写包装。
+Node 适配器。参数、锁、调用、结果转换。不承载分析。`Native*` 类型只出现在 `src/native/binding.d.ts` 里，TS 公共类手写包装。仓库根上接到 `.node` 的两处是 [src/native](#src-native) 和 [packages/arkanalyzer-native](#native-package)。
 
 目标是只依赖 `arkanalyzer`。当前 `api/scene.rs`、`convert/source.rs` 仍直接引用 `arkanalyzer_core`，见 [architecture.md](../architecture.md)。
 
@@ -24,7 +24,7 @@ pub fn assert_native_api_version(expected: u32) -> napi::Result<()>; // JS 名 a
 
 子对象不复制数据。文件、类、方法、字段、命名空间、语句、值、类型、块都是 `(scene, kind, id)`。`NativeScene` 持有 `Arc<Mutex<Scene>>`。Scene dispose 之后 handle 失效，方法返回明确错误。每个 worker 使用自己的 Scene。
 
-TS 侧 `src/native/handles.ts` 用 `WeakRef` 保证同一个 handle 得到同一个 wrapper。
+TS 侧 `src/native/handles.ts` 的 `HandleStore` 用 `Map` 按 `kind:id` 复用 wrapper。公共 `Scene` 不走这张表，见 [src/native](#src-native)。
 
 ### 1.2 架构
 
@@ -357,9 +357,7 @@ cargo build -p arkanalyzer-napi --release
 
 `ARKANALYZER_PROFILE=release`（默认）走 `--release`；设成别的值则编 debug。`CARGO_TARGET_DIR` 默认 `rust/target`，`CARGO_HOME` 默认仓库根的 `.cargo-home`。
 
-`src/native/loader.ts` 按这个顺序找文件：`ARKANALYZER_NATIVE_PATH`、`require.resolve('arkanalyzer-native')`、仓库里的 `packages/arkanalyzer-native/bin`、`node_modules/arkanalyzer-native/bin`、`rust/target/release`、`rust/target/debug`。加载后核对 `nativeApiVersion()` 与 `assertNativeApiVersion`，当前 ABI 是 1。对不上就失败，避免主包和平台包各跑各的。
-
-平台包自己的 `index.js` 只认 `bin/arkanalyzer-${platform}-${arch}.node`。没有对应文件时抛 `ARK_E_IO`。
+查找顺序、ABI 核对和两条调用路径见 [src/native](#src-native)。平台包 `index.js` 的加载规则见 [packages/arkanalyzer-native](#native-package)。
 
 ### 14.2 测试
 
@@ -372,11 +370,11 @@ cargo build -p arkanalyzer-napi --release
 
 CI 的 `build-addon` 在每个 runner 上 `cargo build -p arkanalyzer-napi --release`，再跑 `build.js` 和 `smoke.js`，把 `bin/*.node` 上传为 `arkanalyzer-native-<platform>-<arch>`。`npm-tests` 在 Ubuntu 上编 debug 版，然后 `tsc` 和 `vitest`（排除 `tests/unit/cppCore`）。
 
-启用 TS 门面走 `ARKANALYZER_NATIVE=1`。指定某个 `.node` 用 `ARKANALYZER_NATIVE_PATH`。
+公共 `Scene` 的切换见 [切换 TypeScript 与 native](#ts-native-switch)。指定某个 `.node` 用 `ARKANALYZER_NATIVE_PATH`。
 
 ### 14.3 测评方案
 
-`tests/unit` 不用改测试代码。`Scene.buildSceneFromProjectDir` 读 `ARKANALYZER_NATIVE_MODE`：不是 `off` 就先加载 `.node` 走 napi，失败再退回 TypeScript。`tests/unit/cppCore` 不参加这套测评。缺口分类见 [m3-native-gaps.md](../m3-native-gaps.md)，命令说明见 [local-checks.md](../local-checks.md)。
+`tests/unit` 不用改测试代码。`Scene.buildSceneFromProjectDir` 读 `ARKANALYZER_NATIVE_MODE`：不是 `off` 就先加载 `.node` 走 napi，失败再退回 TypeScript。取值优先级、哪些 API 会跟着切、哪些仍走 TypeScript，见 [切换 TypeScript 与 native](#ts-native-switch)。`tests/unit/cppCore` 不参加这套测评。缺口分类见 [m3-native-gaps.md](../m3-native-gaps.md)，命令说明见 [local-checks.md](../local-checks.md)。
 
 先编 debug addon，再强制整套单测走 native。darwin 拷 `libarkanalyzer_napi.dylib`，linux 拷 `libarkanalyzer_napi.so`，win32 拷 `arkanalyzer_napi.dll`。
 
@@ -425,4 +423,275 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
 npm publish packages/arkanalyzer-native --access public --provenance
 ```
 
-凭证是仓库 Secret `NPM_TOKEN`。主包 `package.json` 用 `optionalDependencies` 固定 `arkanalyzer-native@0.1.0-beta.3`。目录设计稿曾要求它成为主包的普通依赖；当前发布关系就是这条 optionalDependency。Rust crate 的发布顺序见 [release.md](../release.md)，`.node` 排在三个 crate 之后、npm 主包之前。
+凭证是仓库 Secret `NPM_TOKEN`。主包 `package.json` 用 `optionalDependencies` 固定 `arkanalyzer-native@0.1.0-beta.3`。目录设计稿曾要求它成为主包的普通依赖；当前发布关系就是这条 optionalDependency。包内各文件的运行时职责见 [packages/arkanalyzer-native](#native-package)。Rust crate 的发布顺序见 [release.md](../release.md)，`.node` 排在三个 crate 之后、npm 主包之前。
+
+<a id="src-native"></a>
+
+## 15. src/native
+
+路径：仓库根 `src/native/`。不从 `src/index.ts` 导出。
+
+这里是 TypeScript 接到 `.node` 的全部代码。分析在 Rust 里完成。本目录负责找到二进制、核对 ABI、把 napi 错误收成带 `code` 的异常，并把 native 结果变成现有的 `Scene` / `ArkFile`，或变成给单测和 smoke 用的 `NativeSceneFacade`。
+
+有两条入口，共用同一个加载器。
+
+公共 `Scene` 走 `src/Scene.ts`。`buildSceneFromProjectDir` 先读 `protocol.nativeMode()`。`off` 直接走原来的 TypeScript 构建。`auto` 和 `on` 调用 `scene-proxy.buildSceneFromNative`。成功后 `Scene` 上留着这次的 `NativeScene`，后面的 `inferTypes` 也走它。失败时：`on` 且 `ARKANALYZER_NATIVE_STRICT=1` 把异常抛出去；其余情况清掉这次的 native 状态，`on` 再 `emitWarning`，然后回到 TypeScript 构建。失败原因留在 `Scene.getNativeFallbackReason()`。
+
+直接门面走 `index.ts` 的 `createNativeScene()`。它加载 addon，`new NativeScene()`，再包成 `NativeSceneFacade`。`tests/unit/native` 和 `script/native/smoke.js` 用这条，不经过 `Scene` 的模式开关。addon 缺失时调用方看到 `NativeLoadError`。
+
+### 15.1 特性
+
+| 文件 | 作用 |
+|---|---|
+| `protocol.ts` | ABI 常量、错误码、运行开关。`NATIVE_API_VERSION = 1` |
+| `loader.ts` | 解析 `.node` 路径、进程内缓存、加载后核对 ABI |
+| `binding.d.ts` | addon 的 TypeScript 形状：`NativeScene`、`NativeFile` 等接口和 DTO。仓库内 `require` 的结果按这里标注 |
+| `errors.ts` | `NativeLoadError` 表示加载失败；`ArkNativeError` 表示调用失败。`callNative` 把抛出的异常收成后者 |
+| `handles.ts` | `HandleStore`：`Map`，键是 `` `${kind}:${id}` ``，同一 handle 返回同一个 wrapper |
+| `convert.ts` | `NativeSceneFacade`。JSON 快照在这里 `JSON.parse`；二进制快照原样返回 `Uint8Array` |
+| `arkb.ts` | 把 `*Binary` 返回的字节解成与 JSON 快照相同的对象 |
+| `scene-proxy.ts` | 调 `NativeScene.buildSceneFromProjectDir`，再建成现有的 `ArkFile` / `ArkClass` / `ArkMethod` |
+| `index.ts` | 上面这些导出，以及 `createNativeScene` / `createNativeSceneIfEnabled` |
+
+`binding.d.ts` 比 npm 包的 `index.d.ts` 宽。快照、PTA、模块、编辑都在这份仓库内声明里。npm 包那份声明见 [第 16 节](#native-package)。
+
+`HandleKind` 与 Rust `kind` 对齐：`FILE=1`、`CLASS=2`、`METHOD=3`、`FIELD=4`、`NAMESPACE=5`、`STMT=6`、`VALUE=7`、`TYPE=8`、`BLOCK=9`。`Handle` 只有 `kind` 和 `id`，键里没有 scene id。一张 `HandleStore` 服务一个调用方；公共 `Scene` 不使用它，对象身份就是建出来的 `Ark*` 实例。
+
+### 15.2 架构
+
+加载在 `loadNativeAddon`，结果缓存在模块级变量里。`resetNativeAddonCache()` 清掉缓存。`ARKANALYZER_NATIVE_PATH` 有值时只认这个路径，文件不存在就抛 `NativeLoadError`（`ARK_E_IO`），不再做后面的查找。未设置时先 `require.resolve('arkanalyzer-native')`，解析到的是包的 `index.js`。再按目录和文件名搜索，命中即停：
+
+| 顺序 | 目录 |
+|---|---|
+| 1 | `packages/arkanalyzer-native/bin` |
+| 2 | `node_modules/arkanalyzer-native/bin` |
+| 3 | `packages/arkanalyzer-native` |
+| 4 | `native` |
+| 5 | `rust/target/release` |
+| 6 | `rust/target/debug` |
+
+每个目录里依次找 `arkanalyzer-${platform}-${arch}.node`、`arkanalyzer.${platform}-${arch}.node`、`libarkanalyzer_napi.node`、`arkanalyzer.node`。`require` 失败是 `ARK_E_INTERNAL`。加载后读 `nativeApiVersion()`，必须等于 `NATIVE_API_VERSION`，再调用 `assertNativeApiVersion`。版本不一致是 `ARK_E_VERSION_MISMATCH`，不写入缓存。
+
+`callNative` 看异常消息。已经是 `ArkNativeError` 就原样抛出。消息以 `ARK_E_` 开头并且含 `": "` 时，冒号前是 `code`、后面是正文。其余收成 `ARK_E_INTERNAL`。
+
+运行开关都在 `protocol.ts`，Rust 不读这些环境变量。
+
+| 条件 | `nativeMode()` |
+|---|---|
+| `ARKANALYZER_LEGACY_TS=1` | `off`，优先于其它开关 |
+| `ARKANALYZER_NATIVE_MODE` 为 `off` / `auto` / `on` | 该值 |
+| 未设置 mode，且 `ARKANALYZER_NATIVE=1` | `on` |
+| 都未设置 | `auto` |
+
+`protocol.nativeCoreEnabled()` 为真表示 mode 不是 `off`。`createNativeSceneIfEnabled` 用它：mode 为 `off` 返回 `undefined`；`auto` 下加载失败也返回 `undefined`；`on` 下加载失败向外抛。
+
+`scene-proxy.ts` 里另有一个同名的 `nativeCoreEnabled`。它为真的条件是未设置 `ARKANALYZER_LEGACY_TS=1`，且 `ARKANALYZER_NATIVE=1`。`Scene.buildSceneFromProjectDir` 不调用这个函数，它读的是 `protocol.nativeMode()`。
+
+公共构建在 `buildSceneFromNative`：
+
+```text
+loadNativeAddon → new NativeScene
+  → buildSceneFromProjectDir(projectDir, ohosSdkHome, sdks, optionsJson)
+  → SDK 文件建成 ArkFile，交给 SdkUtils
+  → 项目文件建成 ArkFile，用 getFileJson 灌方法体，用 getFileStmtPositions 填位置
+  → ohos-typescript 检查源码是否有语法错误，有则记入 unhandled
+  → 按相对 import 排文件顺序
+  → 连接继承，给带 build() 的组件类挂 ViewTree
+```
+
+`optionsJson` 带上 `sdkGlobalFolders`、`enableJSDoc`、`enableLeadingComments`、`enableTrailingComments`，以及 `blockOrder: true`。SDK 列表来自 `SceneConfig`。文件类是本文件私有的 `NativeArkFile`：源码来自 `getCode()`，`getAST()` 仍用 `ohos-typescript` 按源码懒解析，不用 Rust AST 冒充 `ts.SourceFile`。方法体走现有的 JSON 反序列化（`save/json/JsonDeserialization`）。`TypeDto.kind` 在这里映回 `AnyType`、`ClassType` 等现有类型和签名表。
+
+`Scene.inferTypes` 在持有 `nativeScene` 时调用 native 的 `inferTypes`，然后 `refreshMirrorSignatures` 按文件 JSON 更新方法签名，`refreshHydratedBodies` 按同一份 JSON 和语句位置重灌方法体。
+
+`NativeSceneFacade` 是直接门面用的薄包装。构建、推导、查询、调用图、PTA、ViewTree、模块驱逐和删除都转发到 `NativeScene`，异常经过 `callNative`。字符串快照在门面里 `JSON.parse`。`*Binary` 方法把字节交回调用方，由 `decodeArkb` 解码。
+
+`decodeArkb` 要求前 4 字节是 `ARKB`（`0x41 0x52 0x4b 0x42`），第 5 字节版本为 1。其后是小端标记值：null、bool、i64、f64、带长度的 UTF-8、数组、对象。截断、magic 不对、版本不是 1、标记未知或末尾还有剩余字节，都抛 `ArkbDecodeError`。
+
+### 15.3 关键接口
+
+```typescript
+function nativeMode(): 'off' | 'auto' | 'on';
+function nativeCoreEnabled(): boolean; // protocol.ts：mode !== 'off'
+function nativeStrictEnabled(): boolean; // ARKANALYZER_NATIVE_STRICT=1
+function legacyTsForced(): boolean;
+
+function loadNativeAddon(): NativeAddon;
+function resetNativeAddonCache(): void;
+
+function createNativeScene(): NativeSceneFacade;
+function createNativeSceneIfEnabled(): NativeSceneFacade | undefined;
+function nativeAddonAvailable(): boolean;
+
+function callNative<T>(action: () => T): T;
+function toArkNativeError(error: unknown): ArkNativeError;
+function decodeArkb<T = unknown>(bytes: Uint8Array): T;
+
+class HandleStore<W extends HandleOwner> {
+    wrap(handle: Handle, factory: (handle: Handle) => W): W;
+    get(handle: Handle): W | undefined;
+    clear(): void;
+}
+
+function buildSceneFromNative(scene: Scene, projectName: string, projectDir: string, ohosSdkHome?: string, sdks?: Array<{ name: string; path: string; moduleName?: string }>, options?: { sdkGlobalFolders?: string[] }): NativeScene;
+function refreshMirrorSignatures(scene: Scene, nativeScene: NativeScene): number;
+function refreshHydratedBodies(scene: Scene, nativeScene: NativeScene): number;
+```
+
+`NativeSceneFacade` 上与测评、对拍直接相关的方法：`build`、`buildAsync`、`inferTypes`、`projectFiles`、`fileIr`、`sceneSnapshot`、`sceneSnapshotBinary`、`callGraphSnapshot`、`ptaSnapshot`、`viewTree`、`buildByModule`、`disposeModule`、`removeFile`。二进制快照还有 file / class / method / namespace / module / delta 和调用图的 `*Binary`。JSON 与二进制的字段约定在 [napi-protocol.md](../napi-protocol.md)。
+
+<a id="ts-native-switch"></a>
+
+### 15.4 切换 TypeScript 与 native
+
+`ARKANALYZER_NATIVE_MODE` 只在 `src/native/protocol.ts` 的 `nativeMode()` 里读取。Rust、`loader.ts`、`scene-proxy.ts` 都不解析这个变量。每次调用都读当前的 `process.env`，导入模块时不缓存模式。
+
+读到模式之后，真正用来分支的生产代码有两处：
+
+| 调用点 | 做什么 |
+|---|---|
+| `src/Scene.ts` 的 `buildSceneFromProjectDir` | 公共 API 的切换。`import { Scene } from 'arkanalyzer'` 走这里 |
+| `src/native/index.ts` 的 `createNativeSceneIfEnabled` | `protocol.nativeCoreEnabled()` 为假时直接返回 `undefined`；为真时再按 `auto` / `on` 决定加载失败是吞掉还是抛出 |
+
+`cargo xtask native-on` 不解释这个变量。它给 vitest 子进程写入 `ARKANALYZER_NATIVE_MODE=on`，以及 `ARKANALYZER_NATIVE_PATH`（默认 `/tmp/ark-native-test.node`）。单测 `tests/unit/native/protocol.test.ts` 和 `scene-fallback.test.ts` 会改这个环境变量来覆盖上面的分支。
+
+优先级在 `nativeMode()` 里是固定的：
+
+1. `ARKANALYZER_LEGACY_TS=1` 得到 `off`。此时 `ARKANALYZER_NATIVE_MODE=on` 和 `ARKANALYZER_NATIVE=1` 都不生效。
+2. `ARKANALYZER_NATIVE_MODE` 的值恰好是 `off`、`auto` 或 `on` 时，用这个值。其它字符串忽略，继续往下看。
+3. 未命中上一步，且 `ARKANALYZER_NATIVE=1`，得到 `on`。
+4. 都没有，得到 `auto`。
+
+`ARKANALYZER_NATIVE_STRICT` 不改变模式。它只在模式已经是 `on`、并且 native 构建抛错时，让 `Scene` 把异常抛出去。
+
+`buildSceneFromProjectDir` 的结果：
+
+| 模式 | native 构建成功 | 加载或构建抛错 |
+|---|---|---|
+| `off` | 不尝试加载。`getNativeFallbackReason()` 保持 `undefined` | 同左，直接走 TypeScript |
+| `auto` | 留下 `nativeScene`，fallback reason 为 `undefined` | 静默退回 TypeScript。reason 写成错误消息，不 `emitWarning` |
+| `on` | 留下 `nativeScene` | `emitWarning` 后走 TypeScript，reason 写成错误消息 |
+| `on` 且 `ARKANALYZER_NATIVE_STRICT=1` | 留下 `nativeScene` | 抛出原错误，不建 TypeScript Scene |
+
+退回时会丢掉这次的 `nativeScene`，调用 `SignatureCanonicalizerRegistry.dispose()`，并清空 `builtFileOrder`，然后执行原来的 `buildBasicInfo` 和 `genArkFiles`。成功时 `Scene` 上的文件、类、方法已经是 `scene-proxy` 建好的对象；之后 `getFiles`、`getClasses` 等查询不再读环境变量。
+
+同一条 `Scene` 上，环境变量还会再影响一次的是 `inferTypes`：`nativeScene` 还在就调用 native 的 `inferTypes`，接着 `refreshMirrorSignatures` 和 `refreshHydratedBodies`。构建已经退回 TypeScript 时，`inferTypes` 走 `InferenceManager`。`inferTypes` 本身不再读 `ARKANALYZER_NATIVE_MODE`。
+
+下面这些入口不看这个变量：
+
+- `Scene.buildSceneFromFiles` 始终是 TypeScript 构建。
+- `createNativeScene()` 始终加载 addon 并返回 `NativeSceneFacade`。`tests/unit/native` 和 `script/native/smoke.js` 用它。对拍用的纯 TypeScript `Scene` 由用例自己设 `ARKANALYZER_LEGACY_TS=1`，这样同进程里的 `buildSceneFromProjectDir` 走 TypeScript，而 `createNativeScene()` 仍加载 `.node`。
+- `scene-proxy.ts` 里同名的 `nativeCoreEnabled` 只看 `ARKANALYZER_NATIVE=1`，并且要求没有 `ARKANALYZER_LEGACY_TS=1`。`Scene` 不调用它。
+
+本地切到 native，先让加载器能找到 `.node`（`ARKANALYZER_NATIVE_PATH`，或 `packages/arkanalyzer-native/bin` 里已有暂存文件），再设模式：
+
+```bash
+# 公共 Scene：能加载就用 native，失败退回 TypeScript，不告警
+ARKANALYZER_NATIVE_MODE=auto npx vitest run tests/unit/native/scene-fallback.test.ts
+
+# 公共 Scene：强制先走 native。失败告警并退回。用来看缺口
+ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node \
+ARKANALYZER_NATIVE_MODE=on \
+npx vitest run --exclude tests/unit/cppCore
+
+# 同一条路径，失败即抛错，不退回
+ARKANALYZER_NATIVE_MODE=on ARKANALYZER_NATIVE_STRICT=1 \
+npx vitest run tests/unit/native/scene-fallback.test.ts
+
+# 强制 TypeScript。同时设 MODE=on 也仍然走 TypeScript
+ARKANALYZER_LEGACY_TS=1 ARKANALYZER_NATIVE_MODE=on \
+npx vitest run tests/unit/native/scene-fallback.test.ts
+```
+
+`auto` 在 addon 缺失时也会得到一份完整的 TypeScript Scene，所以它不能用来判断 native 缺口。测缺口用 `on`，卡门禁用 `on` 加 `STRICT=1`。全量命令和 `cargo xtask native-on` 的 `--json` / `--baseline` 见 [14.3](#构建测试与发布)。
+
+加载器有进程内缓存。同一次进程里换 `ARKANALYZER_NATIVE_PATH` 之前要调用 `resetNativeAddonCache()`，否则仍用上一次 `require` 的 addon。只改 `ARKANALYZER_NATIVE_MODE` 时，下一次 `buildSceneFromProjectDir` 会读到新值；`off` 不会去碰缓存里的 addon。
+
+<a id="native-package"></a>
+
+## 16. packages/arkanalyzer-native
+
+路径：仓库根 `packages/arkanalyzer-native/`。npm 包名 `arkanalyzer-native`。
+
+这个包只负责把 `arkanalyzer-napi` 的 cdylib 放成 Node 能 `require` 的文件。它没有分析代码，也没有 `Scene` 包装。主包把它列为 `optionalDependencies` 的 `0.1.0-beta.3`。未安装或当前平台没有二进制时，`src/native/loader.ts` 在 `auto` 下失败并退回 TypeScript；包自己的 `index.js` 在被直接 `require` 且找不到文件时抛 `ARK_E_IO`。
+
+### 16.1 特性
+
+| 文件 | 作用 |
+|---|---|
+| `package.json` | `main` 是 `index.js`，`types` 是 `index.d.ts`。`files` 只发布这三项和 `bin/`。`engines.node` 为 `>=18`。`os` 为 darwin / linux / win32，`cpu` 为 x64 / arm64 |
+| `index.js` | 按当前 `process.platform` 和 `process.arch` 加载一个 `.node`，并把 addon 的导出原样交出 |
+| `index.d.ts` | 发布给 `import 'arkanalyzer-native'` 的声明。当前是一份较短的 `NativeScene`：构建、推导、文件与类查询、文本 / JSON dump、诊断 |
+| `script/build.js` | 在仓库里编译并拷贝 cdylib。`.npmignore` 排除 `script/`，发布包里没有它 |
+| `bin/` | `arkanalyzer-<platform>-<arch>.node`。`bin/*.node` 被 gitignore，由构建或 CI 放进来 |
+
+仓库里的调用方不读这份 `index.d.ts`。`src/native/binding.d.ts` 才是主包加载 addon 时用的类型。两份声明目前不一致：binding 含快照、PTA、模块和编辑，发布用的 `index.d.ts` 还停在查询和 dump。
+
+一个包携带多个平台的 `.node`。`index.js` 在运行时按 `process.platform` 和 `process.arch` 选文件。CI 把五个平台的产物合并进同一个 `bin/` 再发布，见 [14.4](#构建测试与发布)。
+
+### 16.2 架构
+
+```text
+require('arkanalyzer-native')
+  → index.js
+  → bin/arkanalyzer-${platform}-${arch}.node
+  → addon.nativeApiVersion / addon.NativeScene
+```
+
+`src/native/loader.ts` 在未设置 `ARKANALYZER_NATIVE_PATH` 时，`require.resolve('arkanalyzer-native')` 会先落到这个 `index.js`，再由它加载 `bin/` 里的文件。设置了路径，或解析包名失败时，加载器改为直接搜索 `bin/` 和 `rust/target` 下的 `.node`，不再经过 `index.js`。
+
+`index.js` 不做 ABI 检查。版本核对在加载器 `require` 成功之后。因此直接 `require('arkanalyzer-native')` 的脚本要自己调用 `nativeApiVersion()`。
+
+`script/build.js` 的步骤：
+
+1. 在 `rust/` 下执行 `cargo build -p arkanalyzer-napi`。`ARKANALYZER_PROFILE=release`（默认）带 `--release`，其它值编 debug。
+2. `CARGO_TARGET_DIR` 默认 `rust/target`，`CARGO_HOME` 默认仓库根 `.cargo-home`。
+3. 从 `target/<profile>/` 取当前平台的库：darwin 为 `libarkanalyzer_napi.dylib`，linux 为 `libarkanalyzer_napi.so`，win32 为 `arkanalyzer_napi.dll`。
+4. 复制到 `bin/arkanalyzer-${platform}-${arch}.node`。
+
+本地测评可以只跑这个脚本，让加载器从 `packages/arkanalyzer-native/bin` 找到文件，不必再设 `ARKANALYZER_NATIVE_PATH`。命令见 [14.3](#构建测试与发布)。
+
+### 16.3 关键接口
+
+`index.js` 的导出就是 addon 本身：
+
+```javascript
+module.exports = require(`bin/arkanalyzer-${platform}-${arch}.node`);
+```
+
+找不到该文件时抛出的 `Error` 带 `code = 'ARK_E_IO'`，消息里写明平台、期望路径和原始原因。
+
+`index.d.ts` 当前导出：
+
+```typescript
+declare class NativeScene {
+    constructor();
+    buildSceneFromProjectDir(project: string, ohosSdkHome?: string | null): void;
+    buildSceneFromProjectDirAsync(project: string, ohosSdkHome?: string | null): Promise<void>;
+    buildSceneFromConfig(configPath: string): void;
+    inferTypes(times?: number): void;
+    readonly fileCount: number;
+    projectFileNames(): string[];
+    sdkFileNames(): string[];
+    getFiles(): unknown[];
+    getSdkFiles(): unknown[];
+    getFileById(id: number): unknown | null;
+    getFileByPath(path: string): unknown | null;
+    getFileByName(name: string): unknown | null;
+    getClasses(): unknown[];
+    getNamespaces(): unknown[];
+    getClassWithName(name: string): unknown | null;
+    getNamespaceWithName(name: string): unknown | null;
+    getMethodWithName(name: string): unknown | null;
+    getType(typeId: number): TypeDto;
+    dumpFileToIr(id: number): string;
+    dumpProjectText(): string;
+    dumpProjectJson(): string;
+    takeDiagnostics(): DiagnosticDto[];
+    clear(): void;
+}
+
+declare function nativeApiVersion(): number;
+declare function assertNativeApiVersion(expected: number): void;
+```
+
+构建脚本没有单独的编程接口，入口是 `node packages/arkanalyzer-native/script/build.js`，或该包的 `npm run build`。
