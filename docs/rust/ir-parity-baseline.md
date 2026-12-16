@@ -19,7 +19,7 @@
 |---|---|---|
 | `Sdk` | 253 / 264 | SDK 类型与成员解析 |
 | `viewtree` | 165 / 123 | ViewTree 生成 |
-| `callgraph` | 155 / 125 | 调用图边与成员解析 |
+| `callgraph` | 152 / 122 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 69 / 59 | 类型推导 |
 | `inferType` | 66 / 64 | 类型推导 |
@@ -624,3 +624,9 @@ viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数�
 `ViewTreeNodeType.systemComponent` 期望解析为枚举类实例字段。新增：当实例字段解析失败、基类是项目内**枚举**，
 且字段名首字母大写后正好同名静态枚举成员（`SystemComponent`）时，合成同名实例字段（unknown 类型）。
 `save` **14/12 → 13/11**，其他目录不变。
+
+## 方法签名参数类型同步到局部（2026-12-16）
+
+新增 `sync_signature_parameter_locals`：把方法签名参数类型写回方法体同名局部，保证签名推导后的类型
+（如泛型约束/别名）出现在 `parameterN` 赋值行。`callgraph` **155/125 → 152/122**；`save` 的
+`T extends Lengthwise` 仍为裸名（该泛型实例的 constraint 未解析，属另一路径）。

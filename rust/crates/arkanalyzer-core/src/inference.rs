@@ -59,6 +59,7 @@ pub fn infer_types(scene: &mut Scene, times: u32) {
     timed(scene, "infer:propagate", propagate_assigned_types);
     timed(scene, "infer:unclear-locals", resolve_unclear_locals);
     timed(scene, "infer:generic-constraints", resolve_generic_constraints);
+    timed(scene, "infer:signature-locals", sync_signature_parameter_locals);
     timed(scene, "infer:namespace-var-accesses", resolve_namespace_var_accesses);
     timed(scene, "infer:field-assignment-types", resolve_field_assignment_types);
     timed(scene, "infer:namespace-import-invokes", resolve_namespace_import_invokes);
@@ -1737,6 +1738,34 @@ fn resolve_namespace_var_accesses(scene: &mut Scene) {
                 instantiated_type_id: Some(type_id),
             },
         };
+    }
+}
+
+fn sync_signature_parameter_locals(scene: &mut Scene) {
+    let mut updates: Vec<(u32, u32)> = Vec::new();
+    for id in 0..scene.registry.method_sig_canonicalizer.size() {
+        let Some(method) = scene.registry.method_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        let Some(body) = method.get_body() else {
+            continue;
+        };
+        let Some(signature) = method.get_signature(&scene.registry) else {
+            continue;
+        };
+        let locals = body.get_locals().clone();
+        for parameter in &signature.method_sub_signature.parameters {
+            if let Some(&value_id) = locals.get(&parameter.name) {
+                updates.push((value_id, parameter.type_id));
+            }
+        }
+    }
+    for (value_id, type_id) in updates {
+        if let ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
+            if local.type_id != type_id {
+                local.type_id = type_id;
+            }
+        }
     }
 }
 
