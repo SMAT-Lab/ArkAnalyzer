@@ -611,3 +611,10 @@ cooked 字符串数组（`newarray (string)` + 元素赋值）、表达式数组
 `typeof functionWithGeneric<number>` 现在解析为函数签名文本：`@type/...: %dflt.functionWithGeneric<number>(number)`
 （类限定 + 泛型实参 + 形参，泛型形参按实参替换），`type` **71/61 → 69/59**；`keyof typeof person`
 （变量）与交叉类型顺序仍未对齐。
+
+### 对象字面量的函数引用字段（2026-12-16）
+
+viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数签名 `bindPopupTest.popupBuilder()`，Rust
+字段类型为 unknown。字符字面量类（`%AC9$...`）的字段赋值在 `resolve_field_assignment_types` 中回溯到的
+右侧最终值是 `this.popupBuilder` 的字段引用，其类型仍 unknown（方法引用未转成函数类型），因此未写入字段类型。
+尝试补 temp 类归属无变化，已回退；需要在右侧为方法引用字段时用方法的函数签名类型。
