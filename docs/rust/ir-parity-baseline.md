@@ -662,3 +662,16 @@ constraint 为 temp id；IR 打印的是后者。把签名同步 pass 放到推�
 签名为 popupBuilder/class 2515）。按两阶段回填并以 base 类找方法、再按类模型字段写回后输出仍无变化，
 说明类型写入的字段实例与声明打印所用实例又不是同一模型（或方法查找落空）。与参数局部双实例属于同类问题，
 需要在构建期统一对象字面量字段/方法引用的签名实例。
+
+### `ObjectConstructor.entries` 参数与 `reachingDef` 组合（2026-12-16）
+
+按类名 `ObjectConstructor` + 方法名 + 实参个数补回退后，`save` 的 `entries` 已带上 es2017 形参，但联合顺序
+变成 `ArrayLike<T>|%AC2`（TS 为 `%AC2|ArrayLike<T>`），diff 行数 +1，已回退。
+`reachingDef` 的 6/6 由三类组成：`Iterator.done` 联合顺序、未知基值上的 `Object.toString` 过度解析、
+catch 回调参数 `err` 期望 `Error` 而 Rust 为 `unknown`。
+
+### 全量验证（2026-12-16）
+
+- `npx tsc --noEmit` 通过；TS 默认套件 **1646 passed / 39 skipped**；native 套件 **59 passed**
+- Rust workspace `cargo test --locked` **839 passed / 0 failed**；`fmt`/`clippy -D warnings` 通过
+- 强制 native 门禁 **0 failed / 1684 passed（146 文件）**
