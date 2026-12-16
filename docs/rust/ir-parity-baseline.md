@@ -637,3 +637,9 @@ viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数�
 解析为类 3888），方法签名参数也更新；但 IR 的 `arg = parameter0: T extends Lengthwise` 仍打印裸名。
 说明该行打印的 `Local` 与 `body.locals` 里的同名 Local 不是同一个 ValueId（同名 Local 多实例问题）。
 需要在创建参数局部时复用同一 Local，或在同步时按「方法内 Local 名称」定位实际值节点。
+
+### 参数局部双实例的进一步验证（2026-12-16）
+
+在同一场景打印所有名为 `arg` 的 Local：`body.locals` 指向的实例 constraint 为 None，另一个实例
+constraint 为 temp id；IR 打印的是后者。把签名同步 pass 放到推断末尾再跑一次，输出仍为裸名，说明
+问题在**构建期生成了两个 Local**（其中一个未进 body.locals），不是推断顺序问题。已回退额外同步。
