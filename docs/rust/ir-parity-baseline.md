@@ -22,10 +22,10 @@
 | `callgraph` | 152 / 122 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 69 / 59 | 类型推导 |
-| `inferType` | 66 / 64 | 类型推导 |
+| `inferType` | 64 / 62 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
-| `save` | 13 / 11 | source/IR 输出 |
+| `save` | 12 / 10 | source/IR 输出 |
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
@@ -643,3 +643,9 @@ viewtree 的 `{ builder: this.popupBuilder, ... }` 期望字段类型是函数�
 在同一场景打印所有名为 `arg` 的 Local：`body.locals` 指向的实例 constraint 为 None，另一个实例
 constraint 为 temp id；IR 打印的是后者。把签名同步 pass 放到推断末尾再跑一次，输出仍为裸名，说明
 问题在**构建期生成了两个 Local**（其中一个未进 body.locals），不是推断顺序问题。已回退额外同步。
+
+## 参数 ParameterRef 与签名同步（2026-12-16）
+
+签名参数同步现在也更新 `parameterN` 赋值语句里的 `ParameterRef.param_type_id`（否则收敛阶段会用它把局部
+重置回旧 temp 泛型）；无约束的 Generic 参数跳过同步，避免把回调参数从 `unknown` 改成 `T`。`save`
+**13/11 → 12/10**、`inferType` **66/64 → 64/62**，固定 IR 基线保持通过。

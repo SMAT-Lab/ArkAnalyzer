@@ -1742,6 +1742,14 @@ fn resolve_namespace_var_accesses(scene: &mut Scene) {
 }
 
 fn sync_signature_parameter_locals(scene: &mut Scene) {
+    let mut param_refs: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    for stmt in &scene.ir_arena.stmts {
+        if let StmtKind::Assign { left, right } = &stmt.kind {
+            if matches!(scene.ir_arena.value(*right), ValueData::ParameterRef { .. }) {
+                param_refs.entry(*left).or_insert(*right);
+            }
+        }
+    }
     let mut updates: Vec<(u32, u32)> = Vec::new();
     for id in 0..scene.registry.method_sig_canonicalizer.size() {
         let Some(method) = scene.registry.method_sig_canonicalizer.get_model(id) else {
@@ -1755,16 +1763,22 @@ fn sync_signature_parameter_locals(scene: &mut Scene) {
         };
         let locals = body.get_locals().clone();
         for parameter in &signature.method_sub_signature.parameters {
+            if matches!(scene.registry.type_canonicalizer.get(parameter.type_id), Some(TypeData::Generic { constraint_id: None, .. })) {
+                continue;
+            }
             if let Some(&value_id) = locals.get(&parameter.name) {
                 updates.push((value_id, parameter.type_id));
+                if let Some(&param_ref) = param_refs.get(&value_id) {
+                    updates.push((param_ref, parameter.type_id));
+                }
             }
         }
     }
     for (value_id, type_id) in updates {
-        if let ValueData::Local(local) = scene.ir_arena.value_mut(value_id) {
-            if local.type_id != type_id {
-                local.type_id = type_id;
-            }
+        match scene.ir_arena.value_mut(value_id) {
+            ValueData::Local(local) if local.type_id != type_id => local.type_id = type_id,
+            ValueData::ParameterRef { param_type_id, .. } if *param_type_id != type_id => *param_type_id = type_id,
+            _ => {}
         }
     }
 }
