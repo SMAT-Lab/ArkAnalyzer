@@ -90,7 +90,7 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/nati
 
 在包含并发开发改动（perf/profile、context restore 等）的工作区上复跑：
 
-- `cargo test --workspace --locked`：**852 passed / 0 failed**
+- `cargo test --workspace --locked`：**854 passed / 0 failed**
 - `cargo xtask native-on`：**0 failed / 1684 passed（146 文件）**
 - `npx tsc --noEmit` 通过；TS 默认套件 **1646 passed / 39 skipped**；native **59 passed**
 
