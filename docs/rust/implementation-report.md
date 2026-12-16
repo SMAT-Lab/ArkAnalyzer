@@ -82,3 +82,10 @@ npx tsc --noEmit
 npx vitest run --exclude tests/unit/cppCore
 ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/native
 ```
+
+## 7. 联合/交叉类型顺序的实验
+
+尝试在 `Registry` 里为类型 id 记录**首次构建顺序**，打印时按该顺序渲染（canonical 身份仍排序）。实测输出
+未变化：同一 canonical 类型在别处先以相反顺序创建，`or_insert` 保留的是首次顺序，而 TS 的打印顺序取决于
+**每一处类型引用**（同一结构类型在不同声明中可打印不同顺序）。因此仅靠注册表级顺序无法对齐，需要按
+出现位置保存顺序（或改变类型身份为有序），但后者会引入大量重复类型与推断比较问题。
