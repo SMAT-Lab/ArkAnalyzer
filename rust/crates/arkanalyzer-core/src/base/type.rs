@@ -444,7 +444,11 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             if *op_is_local && op_name.is_empty() {
                 "typeof unknown".to_string()
             } else {
-                let display_name = op_name.rsplit('.').next().unwrap_or(op_name);
+                let display_name = if op_name.contains(": ") {
+                    op_name.clone()
+                } else {
+                    op_name.rsplit('.').next().unwrap_or(op_name).to_string()
+                };
                 format!("typeof {}{}", display_name, generics_suffix(reg, generic_type_ids, visited, ","))
             }
         }

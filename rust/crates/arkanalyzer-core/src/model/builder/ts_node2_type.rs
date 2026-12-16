@@ -444,6 +444,21 @@ fn build_type_from_type_query(reg: &mut Registry, arena: &Arena, node: NodeId, t
     } else {
         None
     };
+    let op_name = if op_is_local && ctx.declaring_file_id > 0 {
+        let mut found = None;
+        for class_id in 0..reg.class_sig_canonicalizer.size() {
+            let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+                continue;
+            };
+            if class.get_name(reg) == op_name && class.get_declaring_file_id() == ctx.declaring_file_id {
+                found = Some(class.get_signature(reg).to_string_repr(reg));
+                break;
+            }
+        }
+        found.unwrap_or(op_name)
+    } else {
+        op_name
+    };
     reg.type_query_type_id(op_is_local, &op_name, ctx.declaring_key, generic_type_ids)
 }
 
