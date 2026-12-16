@@ -3133,6 +3133,26 @@ impl ValueTransformer {
                     l.type_id = unified;
                 }
             }
+            if let (Some(declared_sig_id), Some(actual_sig_id)) = (function_method_id_of_type(reg, declaration_type_id), function_method_id_of_type(reg, right_type_id)) {
+                if declared_sig_id != actual_sig_id {
+                    let declared_params = reg
+                        .method_sig_canonicalizer
+                        .get(declared_sig_id as usize)
+                        .map(|signature| signature.method_sub_signature.parameters.clone())
+                        .unwrap_or_default();
+                    if !declared_params.is_empty() {
+                        if let Some(actual) = reg.method_sig_canonicalizer.get_mut(actual_sig_id as usize) {
+                            for (index, parameter) in actual.method_sub_signature.parameters.iter_mut().enumerate() {
+                                if let Some(declared_parameter) = declared_params.get(index) {
+                                    if parameter.type_id == unknown_id || parameter.type_id == 0 {
+                                        parameter.type_id = declared_parameter.type_id;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if self.declaring_method_name.as_deref() == Some(crate::common::consts::DEFAULT_ARK_METHOD_NAME) {
                 let unknown_id = reg.unknown_type_id();
                 let name = match arena.value(left_result.value) {
@@ -3647,6 +3667,17 @@ impl ValueTransformer {
         }));
         stmts
     }
+}
+
+fn function_method_id_of_type(reg: &Registry, mut type_id: u32) -> Option<i32> {
+    for _ in 0..4 {
+        match reg.type_canonicalizer.get(type_id)? {
+            TypeData::AliasType { original_type_id, .. } => type_id = original_type_id,
+            TypeData::Function { method_sig_id, .. } | TypeData::Closure { method_sig_id, .. } if method_sig_id >= 0 => return Some(method_sig_id),
+            _ => return None,
+        }
+    }
+    None
 }
 
 fn unify_declared_type_with_initializer(reg: &mut Registry, declared_id: u32, initializer_id: u32) -> u32 {

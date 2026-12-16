@@ -29,7 +29,7 @@
 | `exports` | 21 / 16 | 导出/默认导入 |
 | `classTransformer` | 11 / 9 | 类变换 |
 | `cfg` | 3 / 3 |
-| `reachingDef` | 6 / 6 | 闭包参数类型、临时变量编号 |
+| `reachingDef` | 3 / 3 | 闭包参数类型、临时变量编号 |
 | `typeInference` | 0 / 0 | 单行 |
 
 ## 本轮修复
@@ -675,3 +675,8 @@ catch 回调参数 `err` 期望 `Error` 而 Rust 为 `unknown`。
 - `npx tsc --noEmit` 通过；TS 默认套件 **1646 passed / 39 skipped**；native 套件 **59 passed**
 - Rust workspace `cargo test --locked` **839 passed / 0 failed**；`fmt`/`clippy -D warnings` 通过
 - 强制 native 门禁 **0 failed / 1684 passed（146 文件）**
+
+## 声明函数类型驱动的回调参数（2026-12-16）
+
+`type Handler2 = (err: Error) => void; const fn2: Handler2 = (err) => ...` 现在把声明类型的函数签名参数
+（`err: Error`）复制到实际箭头方法签名的 unknown/0 参数上。`reachingDef` **6/6 → 3/3**，其他目录不变。
