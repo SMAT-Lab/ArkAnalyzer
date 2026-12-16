@@ -83,7 +83,16 @@ npx vitest run --exclude tests/unit/cppCore
 ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/native
 ```
 
-## 7. 联合/交叉类型顺序的实验
+## 7. 当前工作区健康检查（2026-12-16）
+
+在包含并发开发改动（perf/profile、context restore 等）的工作区上复跑：
+
+- `cargo test --workspace --locked`：**846 passed / 0 failed**
+- `cargo xtask native-on`：**0 failed / 1684 passed（146 文件）**
+
+说明并发改动与既有能力兼容；这些改动未纳入本会话的提交。
+
+## 8. 联合/交叉类型顺序的实验
 
 尝试在 `Registry` 里为类型 id 记录**首次构建顺序**，打印时按该顺序渲染（canonical 身份仍排序）。实测输出
 未变化：同一 canonical 类型在别处先以相反顺序创建，`or_insert` 保留的是首次顺序，而 TS 的打印顺序取决于
