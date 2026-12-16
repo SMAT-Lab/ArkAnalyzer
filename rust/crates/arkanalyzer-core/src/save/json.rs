@@ -165,6 +165,7 @@ fn serialize_body(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id:
 }
 
 fn serialize_cfg(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: u32, cfg: &Cfg) -> Value {
+    let creation_order: Vec<u32> = cfg.get_blocks().iter().map(|&id| cfg.blocks[id as usize].id.max(0) as u32).collect();
     let mut blocks: Vec<&BasicBlock> = cfg.get_blocks().iter().map(|&id| &cfg.blocks[id as usize]).collect();
     blocks.sort_by_key(|block| block.id);
     let id_of = |index: u32| -> u32 { cfg.blocks.get(index as usize).map(|block| block.id.max(0) as u32).unwrap_or(index) };
@@ -182,7 +183,11 @@ fn serialize_cfg(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: 
         })
         .collect();
     let _ = cfgs;
-    json!({ "blocks": blocks })
+    if reg.emit_block_order {
+        json!({ "blocks": blocks, "blockOrder": creation_order })
+    } else {
+        json!({ "blocks": blocks })
+    }
 }
 
 fn serialize_stmt(reg: &Registry, arena: &IrArena, cfgs: &[Cfg], string_type_id: u32, id: u32) -> Value {
@@ -544,6 +549,11 @@ fn invoke_signature(reg: &Registry, invoke: &crate::base::ir::InvokeExprData) ->
     method_signature(reg, invoke.method_sig_id, invoke.temp_method_sig_id)
 }
 
+pub fn method_signature_json(scene: &Scene, id: i32, temp_id: Option<u32>) -> String {
+    let signature = method_signature(&scene.registry, id, temp_id);
+    method_signature_value(&scene.registry, &scene.ir_arena, &signature).to_string()
+}
+
 fn method_signature(reg: &Registry, id: i32, temp_id: Option<u32>) -> MethodSignature {
     if id >= 0 {
         if let Some(sig) = reg.method_sig_canonicalizer.get(id as usize) {
@@ -605,4 +615,174 @@ fn serialize_export(info: &ExportInfo) -> Value {
     opt(&mut map, "nameBeforeAs", info.get_name_before_as().map(|value| json!(value)));
     map.insert("modifiers".to_string(), json!(info.base.get_modifiers()));
     Value::Object(map)
+}
+
+#[derive(Clone, Debug)]
+pub struct StmtPositionEntry {
+    pub class_name: String,
+    pub method_name: String,
+    pub parameter_count: u32,
+    pub block_index: u32,
+    pub stmt_index: u32,
+    pub first_line: u32,
+    pub first_col: u32,
+    pub last_line: u32,
+    pub last_col: u32,
+}
+
+pub fn file_stmt_positions(scene: &Scene, file_sig_id: i32) -> Vec<StmtPositionEntry> {
+    let reg = &scene.registry;
+    let mut entries = Vec::new();
+    for class_id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+            continue;
+        };
+        if class.declaring_file_id != file_sig_id {
+            continue;
+        }
+        let class_name = class.get_name(reg);
+        for method in class.get_methods(reg, true) {
+            let Some(cfg_id) = method.get_cfg_id() else {
+                continue;
+            };
+            let Some(cfg) = scene.cfgs.get(cfg_id as usize) else {
+                continue;
+            };
+            let Some(signature) = method.get_signature(reg) else {
+                continue;
+            };
+            let method_name = signature.method_sub_signature.method_name.clone();
+            let parameter_count = signature.method_sub_signature.parameters.len() as u32;
+            for (block_index, block) in cfg.blocks.iter().enumerate() {
+                for (stmt_index, stmt_id) in block.stmts.iter().enumerate() {
+                    let Some(position) = scene.ir_arena.stmt(*stmt_id).common.origin_full_position.as_ref() else {
+                        continue;
+                    };
+                    entries.push(StmtPositionEntry {
+                        class_name: class_name.clone(),
+                        method_name: method_name.clone(),
+                        parameter_count,
+                        block_index: block_index as u32,
+                        stmt_index: stmt_index as u32,
+                        first_line: position.get_first_line().max(0) as u32,
+                        first_col: position.get_first_col().max(0) as u32,
+                        last_line: position.get_last_line().max(0) as u32,
+                        last_col: position.get_last_col().max(0) as u32,
+                    });
+                }
+            }
+        }
+    }
+    entries
+}
+
+pub fn field_initializer_json(scene: &mut Scene, field_sig_id: i32) -> Option<String> {
+    let field = scene.registry.field_sig_canonicalizer.get_model(field_sig_id.max(0) as usize)?.clone();
+    if field.get_initializer().is_empty() {
+        return None;
+    }
+    let string_type_id = scene.registry.string_type_id();
+    let stmts: Vec<Value> = field
+        .get_initializer()
+        .iter()
+        .map(|&id| serialize_stmt(&scene.registry, &scene.ir_arena, &scene.cfgs, string_type_id, id))
+        .collect();
+    let body = json!({
+        "locals": [],
+        "cfg": { "blocks": [ { "id": 0, "successors": [], "predecessors": [], "stmts": stmts } ] },
+    });
+    Some(body.to_string())
+}
+
+fn jsdoc_value(metadata: Option<&crate::model::ark_metadata::ArkMetadata>) -> Option<serde_json::Value> {
+    let blocks = match metadata?.get(crate::model::ark_metadata::ArkMetadataKind::JsDoc)? {
+        crate::model::ark_metadata::ArkMetadataType::JsDoc(blocks) => blocks,
+        _ => return None,
+    };
+    let values: Vec<serde_json::Value> = blocks
+        .iter()
+        .map(|block| {
+            serde_json::json!({
+                "description": block.description,
+                "params": block.params.iter().map(|param| serde_json::json!({
+                    "name": param.name,
+                    "type": param.type_,
+                    "description": param.description,
+                })).collect::<Vec<_>>(),
+                "tags": block.tags.iter().map(|tag| serde_json::json!({
+                    "name": tag.name,
+                    "description": tag.description,
+                })).collect::<Vec<_>>(),
+                "returns": block.returns.iter().map(|item| serde_json::json!({
+                    "type": item.type_,
+                    "description": item.description,
+                })).collect::<Vec<_>>(),
+                "throws": block.throws.iter().map(|item| serde_json::json!({
+                    "type": item.type_,
+                    "description": item.description,
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Some(serde_json::Value::Array(values))
+}
+
+pub fn file_jsdoc_json(scene: &Scene, file_sig_id: i32) -> String {
+    let reg = &scene.registry;
+    let mut entries: Vec<serde_json::Value> = Vec::new();
+    for namespace_id in 0..reg.namespace_sig_canonicalizer.size() {
+        let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(namespace_id) else {
+            continue;
+        };
+        if namespace.declaring_file_id != file_sig_id {
+            continue;
+        }
+        if let Some(jsdoc) = jsdoc_value(namespace.base.metadata.as_ref()) {
+            entries.push(serde_json::json!({
+                "kind": "namespace",
+                "name": namespace.get_name(reg),
+                "jsdoc": jsdoc,
+            }));
+        }
+    }
+    for class_id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+            continue;
+        };
+        if class.declaring_file_id != file_sig_id {
+            continue;
+        }
+        if let Some(jsdoc) = jsdoc_value(class.base.metadata.as_ref()) {
+            let namespace = class
+                .declaring_namespace_sig_id
+                .and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize))
+                .map(|namespace| namespace.get_name(reg));
+            entries.push(serde_json::json!({
+                "kind": "class",
+                "name": class.get_name(reg),
+                "namespace": namespace,
+                "jsdoc": jsdoc,
+            }));
+        }
+        for method in class.get_methods(reg, true) {
+            let Some(jsdoc) = jsdoc_value(method.base.metadata.as_ref()) else {
+                continue;
+            };
+            let Some(signature) = method.get_signature(reg) else {
+                continue;
+            };
+            entries.push(serde_json::json!({
+                "kind": "method",
+                "className": class.get_name(reg),
+                "namespace": class
+                    .declaring_namespace_sig_id
+                    .and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize))
+                    .map(|namespace| namespace.get_name(reg)),
+                "name": signature.method_sub_signature.method_name,
+                "parameterCount": signature.method_sub_signature.parameters.len(),
+                "jsdoc": jsdoc,
+            }));
+        }
+    }
+    serde_json::Value::Array(entries).to_string()
 }

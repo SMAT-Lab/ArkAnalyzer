@@ -1,0 +1,26 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @ssa/main.ts: %dflt
+      return
+  }
+
+  ssa(): number {
+    label0:
+      this = this: @ssa/main.ts: %dflt
+      v = 3
+      a = undefined
+      if v > 0 goto label1 label2
+
+    label1:
+      a = 10
+      goto label3
+
+    label3:
+      return a
+
+    label2:
+      a = -10
+      goto label3
+  }
+}

@@ -8,7 +8,7 @@ use crate::base::r#type::TypeData;
 use crate::common::registry::Registry;
 use crate::common::ts_const::CONSTRUCTOR_NAME;
 use crate::graph::cfg::Cfg;
-use crate::model::ark_class::ArkClass;
+use crate::model::ark_class::{ArkClass, class_category};
 use crate::model::ark_method::ArkMethod;
 use crate::model::ark_signature::{ClassSignature, FieldSignature, MethodSignature, MethodSubSignature};
 use crate::model::builder::ark_class_builder::build_class_expression_to_ark_class;
@@ -95,10 +95,11 @@ pub struct ValueTransformer {
     pub this_local: ValueId,
     pub temp_local_no: u32,
     pub globals: Option<IndexMap<String, ValueId>>,
-    pub line_starts: Vec<u32>,
+    pub line_starts: std::rc::Rc<Vec<u32>>,
     pub conditional_operator_no: u32,
     pub declaring_class: Option<ArkClass>,
     pub declaring_method_name: Option<String>,
+    pub nested_function_names: std::collections::HashSet<String>,
     pub declaring_method_sig_id: Option<u32>,
     pub alias_map: IndexMap<String, u32>,
     pub pending_nested: Vec<(ArkMethod, Cfg)>,
@@ -148,10 +149,11 @@ impl ValueTransformer {
             this_local,
             temp_local_no: 0,
             globals: None,
-            line_starts: Vec::new(),
+            line_starts: std::rc::Rc::new(Vec::new()),
             conditional_operator_no: 0,
             declaring_class: None,
             declaring_method_name: None,
+            nested_function_names: std::collections::HashSet::new(),
             declaring_method_sig_id: None,
             alias_map: IndexMap::new(),
             pending_nested: Vec::new(),
@@ -169,6 +171,28 @@ impl ValueTransformer {
         self.declaring_method_name = declaring_method_name;
     }
 
+    pub(crate) fn restore_model_context(&mut self, arena: &IrArena, reg: &mut Registry) {
+        if self.declaring_class.is_some() && self.declaring_method_name.is_some() {
+            return;
+        }
+        if let Some(sig_id) = self.declaring_method_sig_id {
+            if let Some(sig) = reg.method_sig_canonicalizer.get(sig_id as usize) {
+                if self.declaring_method_name.is_none() {
+                    self.declaring_method_name = Some(sig.method_sub_signature.method_name.clone());
+                }
+                if self.declaring_class.is_none() {
+                    self.declaring_class = declaring_class_from_method_signature(reg, &sig);
+                }
+            }
+        }
+        if self.declaring_class.is_none() {
+            self.declaring_class = declaring_class_from_this(arena, reg, self.this_local);
+        }
+        if self.declaring_class.is_none() {
+            self.declaring_class = Some(unknown_declaring_class(reg));
+        }
+    }
+
     pub fn drain_pending_nested(&mut self) -> Vec<(ArkMethod, Cfg)> {
         std::mem::take(&mut self.pending_nested)
     }
@@ -182,9 +206,10 @@ impl ValueTransformer {
     }
 
     pub fn callable_node_to_value_and_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> ValueAndStmts {
+        self.restore_model_context(arena, reg);
         let mut cls = match self.declaring_class.take() {
             Some(c) => c,
-            None => panic!("arrow/function expression requires declaringClass context (set_model_context)"),
+            None => unknown_declaring_class(reg),
         };
         let this_type_id = match arena.value(self.this_local) {
             ValueData::Local(l) => l.type_id,
@@ -331,6 +356,90 @@ impl ValueTransformer {
             value,
             positions: vec![self.node_position(ast, node, text)],
             stmts: Vec::new(),
+        }
+    }
+
+    pub fn tagged_template_expression_to_value_and_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> ValueAndStmts {
+        let n = ast.get(node);
+        let Some(tag_node) = n.node_field("tag") else {
+            return ValueAndStmts::new(self.undefined_const(arena, reg), vec![FullPosition::DEFAULT]);
+        };
+        let Some(template) = n.node_field("template") else {
+            return ValueAndStmts::new(self.undefined_const(arena, reg), vec![FullPosition::DEFAULT]);
+        };
+        let tag = self.ts_node_to_value_and_stmts(arena, reg, ast, tag_node, text);
+        let mut stmts = tag.stmts;
+        let tag_name = match arena.value(tag.value) {
+            ValueData::Local(local) => local.name.clone(),
+            ValueData::GlobalRef { name, .. } => name.clone(),
+            _ => String::new(),
+        };
+        let mut cooked: Vec<String> = Vec::new();
+        if let Some(head) = ast.get(template).node_field("head") {
+            cooked.push(cook_template_literal(&arkanalyzer_parser::utilities::get_text(ast, head, text), true, false));
+        }
+        let mut expressions = Vec::new();
+        for span in ast.get(template).nodes_field("templateSpans") {
+            if let Some(expression) = ast.get(span).node_field("expression") {
+                let expression_value = self.ts_node_to_single_address_value_and_stmts(arena, reg, ast, expression, text);
+                stmts.extend(expression_value.stmts);
+                expressions.push(expression_value.value);
+            }
+            if let Some(literal) = ast.get(span).node_field("literal") {
+                let kind = ast.get(literal).kind;
+                let raw = arkanalyzer_parser::utilities::get_text(ast, literal, text);
+                cooked.push(cook_template_literal(&raw, false, kind == 17));
+            }
+        }
+        let string_type = reg.string_type_id();
+        let string_values: Vec<ValueId> = cooked.iter().map(|value| arena.add_value(ValueData::Constant(Constant::string(value, string_type)))).collect();
+        let string_count = string_values.len();
+        let string_size = arena.add_value(ValueData::Constant(Constant::number(&string_count.to_string(), reg.number_type_id())));
+        let position = self.node_position(ast, node, text);
+        let strings = self.generate_array_expr_and_stmts(arena, reg, string_type, string_size, string_count, &string_values, &[], stmts, position, true);
+        let mut stmts = strings.stmts;
+        let any_type = reg.any_type_id();
+        let expression_count = expressions.len();
+        let expression_size = arena.add_value(ValueData::Constant(Constant::number(&expression_count.to_string(), reg.number_type_id())));
+        let expression_array = self.generate_array_expr_and_stmts(arena, reg, any_type, expression_size, expression_count, &expressions, &[], stmts, position, true);
+        stmts = expression_array.stmts;
+        let any_array = reg.array_type_id(any_type, 1, None);
+        let parameters = vec![
+            crate::model::ark_signature::MethodParameter {
+                name: String::new(),
+                type_id: any_type,
+                optional: false,
+                rest_flag: false,
+                obj_elements: Vec::new(),
+                array_elements: Vec::new(),
+            },
+            crate::model::ark_signature::MethodParameter {
+                name: String::new(),
+                type_id: any_array,
+                optional: false,
+                rest_flag: false,
+                obj_elements: Vec::new(),
+                array_elements: Vec::new(),
+            },
+        ];
+        let mut signature = ArkSignatureBuilder::build_method_signature_from_method_name(&tag_name, false);
+        signature.method_sub_signature = crate::model::ark_signature::MethodSubSignature::new(&tag_name, parameters, any_type, false);
+        let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&signature);
+        let invoke = InvokeExprData {
+            signature: Some(signature),
+            method_name: Some(tag_name),
+            method_sig_id,
+            temp_method_sig_id,
+            args: vec![strings.value, expression_array.value],
+            real_generic_type_ids: None,
+            instantiated_type_id: None,
+            spread_flags: None,
+        };
+        let invoke_value = arena.add_value(ValueData::StaticInvokeExpr { invoke });
+        ValueAndStmts {
+            value: invoke_value,
+            positions: vec![position],
+            stmts,
         }
     }
 
@@ -618,14 +727,19 @@ impl ValueTransformer {
             enum_info.last_field_name = field_name.to_string();
             v
         };
-        let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(field_sig);
+        let mut field_sig = field_sig.clone();
+        let init_type_id = value_type_id_with_reg(arena, reg, init_value);
+        if init_type_id == reg.number_type_id() || init_type_id == reg.string_type_id() {
+            field_sig.type_id = init_type_id;
+        }
+        let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(&field_sig);
         let field_ref = arena.add_value(ValueData::InstanceFieldRef {
             base: self.this_local,
             field: FieldRefData {
                 field_sig_id,
                 temp_field_sig_id,
                 real_generic_type_ids: None,
-                instantiated_type_id: None,
+                instantiated_type_id: Some(init_type_id),
             },
             dynamic: false,
         });
@@ -637,7 +751,7 @@ impl ValueTransformer {
         }
     }
 
-    pub fn set_line_starts(&mut self, line_starts: Vec<u32>) {
+    pub fn set_line_starts(&mut self, line_starts: std::rc::Rc<Vec<u32>>) {
         self.line_starts = line_starts;
     }
 
@@ -662,10 +776,16 @@ impl ValueTransformer {
         local
     }
 
-    pub fn get_or_create_local(&mut self, arena: &mut IrArena, name: &str, type_id: u32) -> ValueId {
+    pub fn get_or_create_local(&mut self, arena: &mut IrArena, reg: &mut crate::common::registry::Registry, name: &str, type_id: u32) -> ValueId {
         if let Some(&local) = self.locals.get(name) {
             return local;
         }
+        let type_id = self
+            .declaring_class
+            .as_ref()
+            .and_then(|class| reg.file_scope_types.get(&class.declaring_file_id))
+            .and_then(|types| types.get(name).copied())
+            .unwrap_or(type_id);
         let local = self.add_new_local(arena, name, type_id);
         self.globals.get_or_insert_with(IndexMap::new).insert(name.to_string(), local);
         local
@@ -719,9 +839,12 @@ impl ValueTransformer {
         let value = if name == "undefined" {
             arena.add_value(ValueData::Constant(Constant::new("undefined", reg.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false))))
         } else if variable_def_flag {
-            self.add_new_local(arena, name, reg.unknown_type_id())
+            match self.locals.get(name) {
+                Some(&local) => local,
+                None => self.add_new_local(arena, name, reg.unknown_type_id()),
+            }
         } else {
-            self.get_or_create_local(arena, name, reg.unknown_type_id())
+            self.get_or_create_local(arena, reg, name, reg.unknown_type_id())
         };
         ValueAndStmts::new(value, vec![self.node_position(ast, node, text)])
     }
@@ -774,33 +897,121 @@ impl ValueTransformer {
         None
     }
 
-    fn resolve_namespace_member_file(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_file::ArkFile> {
-        let cls = self.declaring_class.as_ref()?;
-        let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
-        for info in file.get_import_infos() {
-            if info.get_import_clause_name() != namespace_alias || info.get_import_type_tag() != crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+    fn resolve_exported_namespace(&self, reg: &Registry, target: &crate::model::ark_file::ArkFile, name: &str) -> Option<crate::model::ark_namespace::ArkNamespace> {
+        for namespace in target.get_namespaces(reg) {
+            if namespace.get_name(reg) == name {
+                return Some(namespace);
+            }
+        }
+        for info in target.get_export_infos() {
+            if info.get_export_clause_name() != name {
                 continue;
             }
-            let from = info.get_from()?;
-            return crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            if let Some(crate::model::ark_export::ExportRef::Namespace(nid)) = info.ark_export.as_ref() {
+                if let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(*nid as usize) {
+                    return Some(namespace.clone());
+                }
+            }
+            if let Some(from) = info.get_from() {
+                if let Some(next) = crate::model::builder::ark_method_builder::resolve_import_file(reg, target, from) {
+                    if let Some(namespace) = self.resolve_exported_namespace(reg, &next, &info.get_origin_name()) {
+                        return Some(namespace);
+                    }
+                }
+            }
+        }
+        for import in target.get_import_infos() {
+            if import.get_import_clause_name() != name {
+                continue;
+            }
+            let Some(from) = import.get_from() else {
+                continue;
+            };
+            let Some(next) = crate::model::builder::ark_method_builder::resolve_import_file(reg, target, from) else {
+                continue;
+            };
+            for namespace in next.get_namespaces(reg) {
+                if namespace.get_name(reg) == import.get_origin_name() {
+                    return Some(namespace);
+                }
+            }
+            for export in next.get_export_infos() {
+                if !export.is_default() {
+                    continue;
+                }
+                for namespace in next.get_namespaces(reg) {
+                    if namespace.get_name(reg) == export.get_origin_name() {
+                        return Some(namespace);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn resolve_namespace_member_default_class(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_class::ArkClass> {
+        let cls = self.declaring_class.as_ref()?;
+        let (declaring_path, matched) = {
+            let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
+            let matched: Vec<(String, u32, String)> = file
+                .import_infos
+                .values()
+                .filter(|info| info.get_import_clause_name() == namespace_alias)
+                .filter_map(|info| Some((info.get_from()?.to_string(), info.get_import_type_tag(), info.get_origin_name())))
+                .collect();
+            (file.get_absolute_file_path().to_string(), matched)
+        };
+        for (from, tag, origin) in matched {
+            let Some(target_id) = crate::model::builder::ark_method_builder::resolve_import_file_id(reg, &declaring_path, &from) else {
+                continue;
+            };
+            let Some(target) = reg.file_sig_canonicalizer.get_model(target_id) else {
+                continue;
+            };
+            if tag == crate::model::ark_import::import_type::NAMESPACE_IMPORT {
+                return target.get_default_class(reg);
+            }
+            if let Some(namespace) = self.resolve_exported_namespace(reg, target, &origin) {
+                return namespace.get_default_class(reg);
+            }
+        }
+        None
+    }
+
+    fn resolve_imported_namespace(&self, reg: &Registry, namespace_alias: &str) -> Option<crate::model::ark_namespace::ArkNamespace> {
+        let cls = self.declaring_class.as_ref()?;
+        let (declaring_path, matched) = {
+            let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
+            let matched: Vec<(String, String)> = file
+                .import_infos
+                .values()
+                .filter(|info| info.get_import_clause_name() == namespace_alias)
+                .filter_map(|info| Some((info.get_from()?.to_string(), info.get_origin_name())))
+                .collect();
+            (file.get_absolute_file_path().to_string(), matched)
+        };
+        for (from, origin) in matched {
+            let Some(target_id) = crate::model::builder::ark_method_builder::resolve_import_file_id(reg, &declaring_path, &from) else {
+                continue;
+            };
+            let Some(target) = reg.file_sig_canonicalizer.get_model(target_id) else {
+                continue;
+            };
+            if let Some(namespace) = self.resolve_exported_namespace(reg, target, &origin) {
+                return Some(namespace);
+            }
+            if let Some(namespace) = target.get_namespaces(reg).into_iter().find(|namespace| namespace.get_name(reg) == origin) {
+                return Some(namespace);
+            }
         }
         None
     }
 
     fn resolve_namespace_member_class(&self, reg: &Registry, namespace_alias: &str, member: &str) -> Option<crate::model::ark_class::ArkClass> {
-        let cls = self.declaring_class.as_ref()?;
-        let file = reg.file_sig_canonicalizer.get_model(cls.get_declaring_file_id().max(0) as usize)?;
-        for info in file.get_import_infos() {
-            if info.get_import_clause_name() != namespace_alias || info.get_import_type_tag() != crate::model::ark_import::import_type::NAMESPACE_IMPORT {
-                continue;
-            }
-            let from = info.get_from()?;
-            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from)?;
-            if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(reg, &target_file, member) {
-                return Some(class);
-            }
-        }
-        None
+        self.resolve_imported_namespace(reg, namespace_alias)?
+            .get_classes(reg)
+            .into_iter()
+            .find(|class| class.get_name(reg) == member)
     }
 
     fn resolve_imported_class(&self, reg: &Registry, name: &str) -> Option<crate::model::ark_class::ArkClass> {
@@ -815,7 +1026,8 @@ impl ValueTransformer {
                 continue;
             }
             let from = info.get_from()?;
-            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from)?;
+            let target_file = crate::model::builder::ark_method_builder::resolve_import_file(reg, file, from);
+            let target_file = target_file?;
             let target_cls = if info.is_default() {
                 crate::model::builder::ark_method_builder::find_default_export_class(reg, &target_file)
             } else {
@@ -1200,8 +1412,10 @@ impl ValueTransformer {
         let position = self.node_position(ast, node, text);
         let declaring_file_id = self.declaring_class.as_ref().map(|class| class.get_declaring_file_id()).unwrap_or(0);
         let declaring_namespace_id = self.declaring_class.as_ref().and_then(|class| class.get_declaring_namespace_sig_id());
-        let class_sig = if let Some(signature) = find_class_signature_by_name(reg, component_name) {
+        let class_sig = if let Some(signature) = find_class_signature_scoped(reg, component_name, declaring_file_id, declaring_namespace_id) {
             signature
+        } else if let Some(imported) = self.resolve_imported_class(reg, component_name) {
+            imported.get_signature(reg).clone()
         } else if class_exists_in_file(reg, declaring_file_id, component_name) {
             crate::model::ark_signature::ClassSignature::new(component_name, declaring_file_id, declaring_namespace_id)
         } else {
@@ -1542,14 +1756,50 @@ impl ValueTransformer {
             _ => false,
         };
         let is_ptr_invoke = !is_global || callee_is_function || callee_name == "import";
-        let method_sig = ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false);
+        let nested_signature = self.declaring_method_name.as_ref().and_then(|declaring| {
+            let class = self.declaring_class.as_ref()?;
+            if class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME {
+                return None;
+            }
+            let nested_name = crate::model::builder::method_builder::build_nested_method_name(&callee_name, declaring);
+            class.get_method_with_name(reg, &nested_name)?.get_signature(reg).cloned()
+        });
+        let call_args = args.arg_values.clone();
+        let method_sig = match nested_signature {
+            Some(signature) => signature,
+            None => {
+                let fallback = ArkSignatureBuilder::build_method_signature_from_method_name(&callee_name, false);
+                let current_class = self.declaring_class.as_ref();
+                let current_is_default = current_class.map(|class| class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME).unwrap_or(true);
+                let is_local_nested = self.nested_function_names.contains(&callee_name);
+                match (current_class, self.declaring_method_name.as_deref()) {
+                    (Some(class), Some(declaring)) if is_local_nested && !current_is_default => {
+                        let nested_name = crate::model::builder::method_builder::build_nested_method_name(&callee_name, declaring);
+                        let mut parameters = Vec::new();
+                        for (index, &arg) in args.arg_values.iter().enumerate() {
+                            parameters.push(crate::model::ark_signature::MethodParameter {
+                                name: format!("parameter{index}"),
+                                type_id: crate::common::value_transformer::value_type_id_with_reg(arena, reg, arg),
+                                optional: false,
+                                rest_flag: false,
+                                obj_elements: Vec::new(),
+                                array_elements: Vec::new(),
+                            });
+                        }
+                        let sub = crate::model::ark_signature::MethodSubSignature::new(&nested_name, parameters, reg.unknown_type_id(), false);
+                        crate::model::ark_signature::MethodSignature::new(class.get_class_sig_id(), sub, None)
+                    }
+                    _ => fallback,
+                }
+            }
+        };
         let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&method_sig);
         let invoke = InvokeExprData {
             signature: Some(method_sig.clone()),
             method_name: Some(callee_name.clone()),
             method_sig_id,
             temp_method_sig_id,
-            args: args.arg_values.clone(),
+            args: call_args,
             real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
             instantiated_type_id: None,
             spread_flags: args.spread_flags.clone().map(Box::new),
@@ -1681,6 +1931,48 @@ impl ValueTransformer {
         } else {
             let mut msig = MethodSignature::new(0, sub, None);
             let base_type_id = value_type_id(arena, base_local);
+            let base_class = match reg.type_canonicalizer.get(base_type_id) {
+                Some(TypeData::Class { class_sig_id, .. }) if class_sig_id > 0 => reg.class_sig_canonicalizer.get_model(class_sig_id as usize).cloned(),
+                _ => self.declaring_class.clone(),
+            };
+            if let Some(base_class) = base_class {
+                if let Some(field) = base_class.get_field_with_name(reg, &method_name) {
+                    let field_type_id = field.get_type_id(reg);
+                    let function_signature = match reg.type_canonicalizer.get(field_type_id) {
+                        Some(TypeData::Function { method_sig_id, temp_sig_id, .. }) => {
+                            let direct = if method_sig_id >= 0 { reg.method_sig_canonicalizer.get(method_sig_id as usize) } else { None };
+                            direct.or_else(|| temp_sig_id.and_then(|id| reg.temp_method_sig_canonicalizer.get(id as usize)))
+                        }
+                        _ => None,
+                    };
+                    if let Some(mut signature) = function_signature {
+                        signature.declaring_class_temp_sig_id = None;
+                        let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&signature);
+                        let invoke = InvokeExprData {
+                            signature: Some(signature),
+                            method_name: Some(method_name.clone()),
+                            method_sig_id,
+                            temp_method_sig_id,
+                            args: args.arg_values.clone(),
+                            real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                            instantiated_type_id: None,
+                            spread_flags: args.spread_flags.clone().map(Box::new),
+                        };
+                        let field_value = arena.add_value(ValueData::InstanceFieldRef {
+                            base: base_local,
+                            field: crate::base::ir::FieldRefData {
+                                field_sig_id: field.get_field_sig_id(),
+                                temp_field_sig_id: None,
+                                real_generic_type_ids: None,
+                                instantiated_type_id: None,
+                            },
+                            dynamic: false,
+                        });
+                        let v = arena.add_value(ValueData::PtrInvokeExpr { ptr: field_value, invoke });
+                        return (v, vec![invoke_position]);
+                    }
+                }
+            }
             let base_class_sig_id = match reg.type_canonicalizer.get(base_type_id) {
                 Some(TypeData::Class { class_sig_id, .. }) => Some(class_sig_id),
                 _ => None,
@@ -1691,7 +1983,7 @@ impl ValueTransformer {
                     let candidate = reg
                         .class_sig_canonicalizer
                         .get_model(base_class_sig_id as usize)
-                        .and_then(|cls| cls.method_name_index.get(&method_name).and_then(|ids| if ids.len() == 1 { Some(ids[0]) } else { None }));
+                        .and_then(|cls| cls.method_name_index.get(&method_name).and_then(|ids| if ids.len() == 1 { Some(ids[0].get()) } else { None }));
                     if let Some(id) = candidate {
                         if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
                             if m.get_declare_sig_ids().is_none() && m.implement_sig_id.is_some() {
@@ -1702,6 +1994,64 @@ impl ValueTransformer {
                         }
                     }
                 }
+            }
+            let named_class_sig: Option<MethodSignature> = {
+                let mut wanted: Vec<String> = Vec::new();
+                match reg.type_canonicalizer.get(base_type_id) {
+                    Some(TypeData::Class { class_sig_id, temp_sig_id, .. }) => {
+                        if class_sig_id > 0 {
+                            if let Some(signature) = reg.class_sig_canonicalizer.get(class_sig_id as usize) {
+                                wanted.push(signature.class_name.clone());
+                            }
+                        } else if let Some(temp_id) = temp_sig_id {
+                            if let Some(signature) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
+                                wanted.push(signature.class_name.clone());
+                            }
+                        }
+                    }
+                    Some(TypeData::UnclearReference { name, .. }) => wanted.push(name.clone()),
+                    _ => {}
+                }
+                wanted.push(base_name.clone());
+                let mut candidates: Vec<String> = Vec::new();
+                for name in wanted {
+                    if name.is_empty() {
+                        continue;
+                    }
+                    if !candidates.contains(&name) {
+                        candidates.push(name.clone());
+                    }
+                    let ctor = format!("{name}Constructor");
+                    if !candidates.contains(&ctor) {
+                        candidates.push(ctor);
+                    }
+                }
+                let mut found: Option<MethodSignature> = None;
+                for candidate in candidates {
+                    if let Some(signature) = find_method_across_named_classes(reg, &candidate, &method_name) {
+                        found = Some(signature);
+                        break;
+                    }
+                }
+                found
+            };
+            if let Some(mut signature) = named_class_sig {
+                signature.declaring_class_temp_sig_id = None;
+                let (fn_id, fn_temp) = reg.route_method_signature(&signature);
+                let invoke = InvokeExprData {
+                    signature: Some(signature),
+                    method_name: Some(method_name.clone()),
+                    method_sig_id: fn_id,
+                    temp_method_sig_id: fn_temp,
+                    args: args.arg_values.clone(),
+                    real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                    instantiated_type_id: None,
+                    spread_flags: args.spread_flags.clone().map(Box::new),
+                };
+                let v = arena.add_value(ValueData::InstanceInvokeExpr { base: base_local, invoke });
+                let mut pos = vec![invoke_position];
+                pos.extend(base_positions);
+                return (v, pos);
             }
             let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&msig);
             let invoke = InvokeExprData {
@@ -1714,30 +2064,59 @@ impl ValueTransformer {
                 instantiated_type_id: None,
                 spread_flags: args.spread_flags.clone().map(Box::new),
             };
-            if let Some(target_file) = self.resolve_namespace_member_file(reg, &base_name) {
-                if let Some(default_class) = target_file.get_default_class(reg) {
-                    if let Some(method) = default_class
-                        .get_method_with_name(reg, &method_name)
-                        .or_else(|| default_class.get_static_method_with_name(reg, &method_name))
+            if let Some(default_class) = self.resolve_namespace_member_default_class(reg, &base_name) {
+                let arg_count = args.arg_values.len();
+                let mut method = default_class
+                    .get_method_with_name(reg, &method_name)
+                    .or_else(|| default_class.get_static_method_with_name(reg, &method_name));
+                let matches_arity = |candidate: &crate::model::ark_method::ArkMethod| {
+                    candidate
+                        .get_signature(reg)
+                        .map(|signature| signature.method_sub_signature.parameters.len() == arg_count)
+                        .unwrap_or(false)
+                };
+                if method.as_ref().map(|candidate| !matches_arity(candidate)).unwrap_or(false) {
+                    if let Some(candidate) = default_class
+                        .get_methods(reg, true)
+                        .into_iter()
+                        .find(|candidate| candidate.get_name(reg) == method_name && matches_arity(candidate))
                     {
-                        if let Some(mut signature) = method.get_signature(reg).cloned() {
-                            signature.declaring_class_sig_id = default_class.get_class_sig_id();
-                            signature.declaring_class_temp_sig_id = None;
-                            let (fn_id, fn_temp) = reg.route_method_signature(&signature);
-                            let invoke = InvokeExprData {
-                                signature: Some(signature),
-                                method_name: Some(method_name.clone()),
-                                method_sig_id: fn_id,
-                                temp_method_sig_id: fn_temp,
-                                args: args.arg_values.clone(),
-                                real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
-                                instantiated_type_id: None,
-                                spread_flags: args.spread_flags.clone().map(Box::new),
-                            };
-                            let v = arena.add_value(ValueData::StaticInvokeExpr { invoke });
-                            return (v, vec![invoke_position]);
-                        }
+                        method = Some(candidate);
                     }
+                }
+                let mut chosen_signature = method.as_ref().and_then(|candidate| candidate.get_signature(reg).cloned());
+                if chosen_signature.as_ref().map(|signature| signature.method_sub_signature.parameters.len() != arg_count).unwrap_or(false) {
+                    let mut declare_signatures: Vec<MethodSignature> = method
+                        .as_ref()
+                        .and_then(|candidate| candidate.get_declare_sig_ids())
+                        .map(|ids| ids.iter().filter_map(|id| reg.method_sig_canonicalizer.get(*id as usize)).collect())
+                        .unwrap_or_default();
+                    declare_signatures.sort_by_key(|signature| signature.method_sub_signature.parameters.len());
+                    chosen_signature = declare_signatures
+                        .iter()
+                        .find(|signature| {
+                            let parameters = &signature.method_sub_signature.parameters;
+                            parameters.len() >= arg_count && parameters[arg_count..].iter().all(|parameter| parameter.optional)
+                        })
+                        .cloned()
+                        .or_else(|| declare_signatures.iter().find(|signature| signature.method_sub_signature.parameters.len() >= arg_count).cloned());
+                }
+                if let Some(mut signature) = chosen_signature {
+                    signature.declaring_class_sig_id = default_class.get_class_sig_id();
+                    signature.declaring_class_temp_sig_id = None;
+                    let (fn_id, fn_temp) = reg.route_method_signature(&signature);
+                    let invoke = InvokeExprData {
+                        signature: Some(signature),
+                        method_name: Some(method_name.clone()),
+                        method_sig_id: fn_id,
+                        temp_method_sig_id: fn_temp,
+                        args: args.arg_values.clone(),
+                        real_generic_type_ids: args.real_generic_type_ids.clone().map(Box::new),
+                        instantiated_type_id: None,
+                        spread_flags: args.spread_flags.clone().map(Box::new),
+                    };
+                    let v = arena.add_value(ValueData::StaticInvokeExpr { invoke });
+                    return (v, vec![invoke_position]);
                 }
             }
             if let Some(target) = self.resolve_namespace_member_class(reg, &base_name, &method_name) {
@@ -1811,6 +2190,14 @@ impl ValueTransformer {
         };
         let is_array_or_string = matches!(reg.type_canonicalizer.get(base_type_id), Some(TypeData::Array { .. }) | Some(TypeData::String));
         let method_name = if is_array_or_string {
+            // The TS transformer materialises the index argument (consuming a temp id) and then drops
+            // the assignment for Array/String callees. Keeping the counter step keeps temp ids aligned.
+            let arg_inner = self.ts_node_to_value_and_stmts(arena, reg, ast, argument, text);
+            stmts.extend(arg_inner.stmts);
+            if more_than_one_address(arena.value(arg_inner.value)) {
+                self.generate_assign_stmt_for_value_into(arena, arg_inner.value, &arg_inner.positions, stmts);
+                stmts.pop();
+            }
             get_text(ast, argument, text)
         } else {
             let arg_inner = self.ts_node_to_value_and_stmts(arena, reg, ast, argument, text);
@@ -2431,6 +2818,46 @@ impl ValueTransformer {
             },
             _ => None,
         });
+        let local_namespace_sig = if class_name.contains('.') {
+            let mut segments: Vec<&str> = class_name.split('.').collect();
+            let member = segments.pop().unwrap_or("");
+            let mut parent: Option<i32> = None;
+            let mut found_namespace = None;
+            for segment in segments {
+                let mut next = None;
+                for id in 0..reg.namespace_sig_canonicalizer.size() {
+                    let Some(namespace) = reg.namespace_sig_canonicalizer.get_model(id) else {
+                        continue;
+                    };
+                    if namespace.declaring_file_id != declaring_file_id || namespace.get_name(reg) != segment {
+                        continue;
+                    }
+                    if namespace.declaring_namespace_sig_id != parent {
+                        continue;
+                    }
+                    next = Some(id as i32);
+                    break;
+                }
+                found_namespace = next;
+                parent = next;
+                if found_namespace.is_none() {
+                    break;
+                }
+            }
+            found_namespace.and_then(|id| reg.namespace_sig_canonicalizer.get_model(id as usize)).and_then(|namespace| {
+                namespace
+                    .get_classes(reg)
+                    .into_iter()
+                    .find(|class| class.get_name(reg) == member)
+                    .and_then(|class| reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize))
+            })
+        } else {
+            None
+        };
+        let namespace_member_sig = class_name.split_once('.').and_then(|(alias, member)| {
+            self.resolve_namespace_member_class(reg, alias, member)
+                .and_then(|class| reg.class_sig_canonicalizer.get(class.get_class_sig_id() as usize))
+        });
         let class_sig = if is_object {
             crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_OBJECT)
         } else if let Some(signature) = sdk_class_sig {
@@ -2439,13 +2866,15 @@ impl ValueTransformer {
             signature
         } else if let Some(signature) = nested_class_sig {
             signature
+        } else if let Some(signature) = local_namespace_sig {
+            signature
+        } else if let Some(signature) = namespace_member_sig {
+            signature
         } else if let Some(imported) = self.resolve_imported_class(reg, &class_name) {
             reg.class_sig_canonicalizer
                 .get(imported.get_class_sig_id() as usize)
                 .unwrap_or_else(|| ClassSignature::new(&class_name, 0, None))
-        } else if class_exists_in_file(reg, declaring_file_id, &class_name) {
-            ClassSignature::new(&class_name, declaring_file_id, declaring_namespace_id)
-        } else if let Some(signature) = find_class_signature_by_name(reg, &class_name) {
+        } else if let Some(signature) = find_class_signature_scoped(reg, &class_name, declaring_file_id, declaring_namespace_id) {
             signature
         } else {
             ClassSignature::new(&class_name, 0, None)
@@ -2482,10 +2911,21 @@ impl ValueTransformer {
         };
         let ctor_sub = ArkSignatureBuilder::build_method_sub_signature_from_method_name(CONSTRUCTOR_NAME, false);
         let declared_ctor_sig = if ctor_class_sig_id >= 0 {
-            reg.class_sig_canonicalizer
+            let direct = reg
+                .class_sig_canonicalizer
                 .get_model(ctor_class_sig_id as usize)
-                .and_then(|class| class.get_method_with_name(reg, "constructor").or_else(|| class.get_method_with_name(reg, "construct-signature")))
-                .and_then(|method| method.get_signature(reg).cloned())
+                .and_then(|class| class.get_method_with_name(reg, "construct-signature").or_else(|| class.get_method_with_name(reg, "constructor")))
+                .and_then(|method| method.get_signature(reg).cloned());
+            direct.or_else(|| {
+                let ctor_class_name = reg.class_sig_canonicalizer.get_model(ctor_class_sig_id as usize)?.get_name(reg);
+                (0..reg.class_sig_canonicalizer.size()).find_map(|id| {
+                    let class = reg.class_sig_canonicalizer.get_model(id)?;
+                    if class.get_name(reg) != ctor_class_name {
+                        return None;
+                    }
+                    class.get_method_with_name(reg, "construct-signature").and_then(|method| method.get_signature(reg).cloned())
+                })
+            })
         } else {
             None
         };
@@ -2568,7 +3008,7 @@ impl ValueTransformer {
                     target_local = if ek == 208 {
                         self.add_new_local(arena, &element_name, reg.unknown_type_id())
                     } else {
-                        self.get_or_create_local(arena, &element_name, reg.unknown_type_id())
+                        self.get_or_create_local(arena, reg, &element_name, reg.unknown_type_id())
                     };
                 }
                 let array_sig = crate::common::type_inference::builtin_class_signature(crate::common::type_inference::BUILTIN_ARRAY);
@@ -2604,7 +3044,7 @@ impl ValueTransformer {
                     }
                     l
                 } else {
-                    self.get_or_create_local(arena, &item_name, reg.unknown_type_id())
+                    self.get_or_create_local(arena, reg, &item_name, reg.unknown_type_id())
                 };
                 stmts.push(arena.add_stmt(StmtKind::Assign { left: target_local, right: array_ref }));
             }
@@ -2667,7 +3107,7 @@ impl ValueTransformer {
                 }
                 l
             } else {
-                self.get_or_create_local(arena, &target_name, reg.unknown_type_id())
+                self.get_or_create_local(arena, reg, &target_name, reg.unknown_type_id())
             };
             stmts.push(arena.add_stmt(StmtKind::Assign { left: target_local, right: field_ref }));
         }
@@ -2735,6 +3175,38 @@ impl ValueTransformer {
                     l.type_id = unified;
                 }
             }
+            if let (Some(declared_sig_id), Some(actual_sig_id)) = (function_method_id_of_type(reg, declaration_type_id), function_method_id_of_type(reg, right_type_id)) {
+                if declared_sig_id != actual_sig_id {
+                    let declared_params = reg
+                        .method_sig_canonicalizer
+                        .get(declared_sig_id as usize)
+                        .map(|signature| signature.method_sub_signature.parameters.clone())
+                        .unwrap_or_default();
+                    if !declared_params.is_empty() {
+                        if let Some(actual) = reg.method_sig_canonicalizer.get_mut(actual_sig_id as usize) {
+                            for (index, parameter) in actual.method_sub_signature.parameters.iter_mut().enumerate() {
+                                if let Some(declared_parameter) = declared_params.get(index) {
+                                    if parameter.type_id == unknown_id || parameter.type_id == 0 {
+                                        parameter.type_id = declared_parameter.type_id;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if self.declaring_method_name.as_deref() == Some(crate::common::consts::DEFAULT_ARK_METHOD_NAME) {
+                let unknown_id = reg.unknown_type_id();
+                let name = match arena.value(left_result.value) {
+                    ValueData::Local(l) => Some(l.name.clone()),
+                    _ => None,
+                };
+                if let (Some(file_id), Some(name)) = (self.declaring_class.as_ref().map(|class| class.declaring_file_id), name) {
+                    if unified != unknown_id && unified != 0 {
+                        reg.file_scope_types.entry(file_id).or_default().insert(name, unified);
+                    }
+                }
+            }
         }
         let assign_stmt = arena.add_stmt(StmtKind::Assign {
             left: left_result.value,
@@ -2749,8 +3221,11 @@ impl ValueTransformer {
             stmts.push(assign_stmt);
             stmts.extend(left_result.stmts);
         } else {
-            stmts.extend(left_result.stmts);
-            stmts.push(assign_stmt);
+            let mut ordered = Vec::with_capacity(left_result.stmts.len() + stmts.len() + 1);
+            ordered.extend(left_result.stmts);
+            ordered.extend(stmts);
+            ordered.push(assign_stmt);
+            stmts = ordered;
         }
         let _ = right_positions;
         ValueAndStmts {
@@ -2845,15 +3320,7 @@ impl ValueTransformer {
             condition_value = v;
             condition_positions = p;
         }
-        let condition_type = value_type_id_with_reg(arena, reg, condition_value);
-        let false_value = if condition_type == reg.boolean_type_id() {
-            Constant::boolean(false, reg.boolean_type_id())
-        } else if condition_type == 0 {
-            Constant::new("undefined", reg.type_canonicalizer.get_or_create_id(&TypeData::Undefined, false))
-        } else {
-            Constant::number("0", reg.number_type_id())
-        };
-        let zero = arena.add_value(ValueData::Constant(false_value));
+        let zero = arena.add_value(ValueData::Constant(Constant::number("0", reg.number_type_id())));
         let binop = BinopExprData {
             op1: condition_value,
             op2: zero,
@@ -2964,10 +3431,44 @@ impl ValueTransformer {
         end: usize,
         stmts: Vec<StmtId>,
     ) -> ValueAndStmts {
+        let unknown_element = reg.unknown_type_id();
+        let mut defines: std::collections::HashMap<ValueId, ValueId> = std::collections::HashMap::new();
+        for &stmt_id in &stmts {
+            if let StmtKind::Assign { left, right } = &arena.stmt(stmt_id).kind {
+                if matches!(arena.value(*left), ValueData::Local(_)) {
+                    defines.entry(*left).or_insert(*right);
+                }
+            }
+        }
         let mut unique: Vec<u32> = Vec::new();
-        for &t in &element_types[start..end] {
-            if !unique.contains(&t) {
-                unique.push(t);
+        for (offset, &t) in element_types[start..end].iter().enumerate() {
+            let mut element_type = t;
+            let mut value = element_values[start + offset];
+            for _ in 0..4 {
+                let Some(&next) = defines.get(&value) else {
+                    break;
+                };
+                value = next;
+            }
+            if let ValueData::StaticFieldRef { field } = arena.value(value) {
+                let class_id = if field.field_sig_id >= 0 {
+                    reg.field_sig_canonicalizer.get(field.field_sig_id as usize).and_then(|signature| signature.declaring_class_sig_id)
+                } else {
+                    field
+                        .temp_field_sig_id
+                        .and_then(|id| reg.temp_field_sig_canonicalizer.get(id as usize))
+                        .and_then(|signature| signature.declaring_class_sig_id)
+                };
+                if let Some(class_id) = class_id {
+                    if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id.max(0) as usize) {
+                        if class.get_category() == crate::model::ark_class::class_category::ENUM {
+                            element_type = unknown_element;
+                        }
+                    }
+                }
+            }
+            if !unique.contains(&element_type) {
+                unique.push(element_type);
             }
         }
         let base_type_id = if unique.is_empty() {
@@ -3077,8 +3578,31 @@ impl ValueTransformer {
             })
         } else {
             let str_id = reg.string_type_id();
-            let field_name = arena.value_to_string(reg, argument_value, str_id);
-            let field_sig = ArkSignatureBuilder::build_field_signature_from_field_name(&field_name, false);
+            let field_name = match arena.value(argument_value) {
+                ValueData::Constant(constant) if matches!(reg.type_canonicalizer.get(constant.get_type_id()), Some(TypeData::String)) => constant.get_value().to_string(),
+                _ => arena.value_to_string(reg, argument_value, str_id),
+            };
+            let declaring_class_id = {
+                let pick = |type_id: u32| -> Option<i32> {
+                    match reg.type_canonicalizer.get(type_id) {
+                        Some(TypeData::Class { class_sig_id, .. }) if class_sig_id > 0 => Some(class_sig_id),
+                        Some(TypeData::UnclearReference { name, .. }) => match crate::sdk::get_sdk_global(reg, &name) {
+                            Some(crate::common::registry::SdkGlobal::Class(class_id)) => Some(class_id),
+                            _ => None,
+                        },
+                        _ => None,
+                    }
+                };
+                match reg.type_canonicalizer.get(base_type_id) {
+                    Some(TypeData::Union { type_ids, .. }) => type_ids.iter().find_map(|id| pick(*id)),
+                    Some(TypeData::Class { .. }) => pick(base_type_id),
+                    _ => None,
+                }
+            };
+            let field_sig = match declaring_class_id {
+                Some(class_sig_id) => crate::model::ark_signature::FieldSignature::new_class(&field_name, class_sig_id, reg.unknown_type_id(), false, None),
+                None => ArkSignatureBuilder::build_field_signature_from_field_name(&field_name, false),
+            };
             let (field_sig_id, temp_field_sig_id) = reg.route_field_signature(&field_sig);
             let field = FieldRefData {
                 field_sig_id,
@@ -3138,6 +3662,7 @@ impl ValueTransformer {
             210 => self.object_literal_expression_to_value_and_stmts(arena, reg, ast, node, text),
             232 => self.class_expression_to_value_and_stmts(arena, reg, ast, node, text),
             229 => self.template_expression_to_value_and_stmts(arena, reg, ast, node, text),
+            215 => self.tagged_template_expression_to_value_and_stmts(arena, reg, ast, node, text),
             224 => self.await_expression_to_value_and_stmts(arena, reg, ast, node, text),
             230 => self.yield_expression_to_value_and_stmts(arena, reg, ast, node, text),
             221 => self.delete_expression_to_value_and_stmts(arena, reg, ast, node, text),
@@ -3160,7 +3685,7 @@ impl ValueTransformer {
                     return vs;
                 }
                 let name = get_text(ast, node, text);
-                let value = self.get_or_create_local(arena, &name, reg.unknown_type_id());
+                let value = self.get_or_create_local(arena, reg, &name, reg.unknown_type_id());
                 ValueAndStmts::new(value, vec![self.node_position(ast, node, text)])
             }
         }
@@ -3187,6 +3712,85 @@ impl ValueTransformer {
         }));
         stmts
     }
+}
+
+fn function_method_id_of_type(reg: &Registry, mut type_id: u32) -> Option<i32> {
+    for _ in 0..4 {
+        match reg.type_canonicalizer.get(type_id)? {
+            TypeData::AliasType { original_type_id, .. } => type_id = original_type_id,
+            TypeData::Function { method_sig_id, .. } | TypeData::Closure { method_sig_id, .. } if method_sig_id >= 0 => return Some(method_sig_id),
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn declaring_class_from_method_signature(reg: &mut Registry, sig: &MethodSignature) -> Option<ArkClass> {
+    if sig.declaring_class_sig_id > 0 {
+        let class_id = sig.declaring_class_sig_id as usize;
+        if let Some(cls) = reg.class_sig_canonicalizer.get_model(class_id).cloned() {
+            return Some(cls);
+        }
+        if let Some(class_sig) = reg.class_sig_canonicalizer.get(class_id) {
+            return Some(class_from_signature(reg, &class_sig));
+        }
+    }
+    let temp_id = sig.declaring_class_temp_sig_id?;
+    let replacement = reg.temp_class_sig_canonicalizer.get_replacement(temp_id as usize);
+    if replacement > 0 {
+        if let Some(cls) = reg.class_sig_canonicalizer.get_model(replacement as usize).cloned() {
+            return Some(cls);
+        }
+        if let Some(class_sig) = reg.class_sig_canonicalizer.get(replacement as usize) {
+            return Some(class_from_signature(reg, &class_sig));
+        }
+    }
+    let class_sig = reg.temp_class_sig_canonicalizer.get(temp_id as usize)?;
+    Some(class_from_signature(reg, &class_sig))
+}
+
+fn declaring_class_from_this(arena: &IrArena, reg: &mut Registry, this_local: ValueId) -> Option<ArkClass> {
+    let mut type_id = match arena.value(this_local) {
+        ValueData::Local(local) => local.type_id,
+        _ => return None,
+    };
+    for _ in 0..4 {
+        let (class_sig_id, temp_sig_id) = match reg.type_canonicalizer.get(type_id) {
+            Some(TypeData::AliasType { original_type_id, .. }) => {
+                type_id = original_type_id;
+                continue;
+            }
+            Some(TypeData::Class { class_sig_id, temp_sig_id, .. }) => (class_sig_id, temp_sig_id),
+            _ => return None,
+        };
+        if class_sig_id > 0 {
+            if let Some(cls) = reg.class_sig_canonicalizer.get_model(class_sig_id as usize).cloned() {
+                return Some(cls);
+            }
+            if let Some(class_sig) = reg.class_sig_canonicalizer.get(class_sig_id as usize) {
+                return Some(class_from_signature(reg, &class_sig));
+            }
+        }
+        if let Some(temp_id) = temp_sig_id {
+            if let Some(class_sig) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
+                return Some(class_from_signature(reg, &class_sig));
+            }
+        }
+        return None;
+    }
+    None
+}
+
+fn class_from_signature(reg: &mut Registry, class_sig: &ClassSignature) -> ArkClass {
+    let mut cls = ArkClass::new(class_sig.declaring_file_sig_id, class_sig.declaring_namespace_sig_id);
+    cls.set_signature(reg, class_sig);
+    cls.set_category(class_category::CLASS);
+    cls
+}
+
+fn unknown_declaring_class(reg: &mut Registry) -> ArkClass {
+    let class_sig = ClassSignature::new(crate::common::consts::UNKNOWN_CLASS_NAME, 0, None);
+    class_from_signature(reg, &class_sig)
 }
 
 fn unify_declared_type_with_initializer(reg: &mut Registry, declared_id: u32, initializer_id: u32) -> u32 {
@@ -3219,6 +3823,16 @@ fn unify_declared_type_with_initializer(reg: &mut Registry, declared_id: u32, in
                 declared_id
             }
         }
+        (
+            Some(TypeData::Function { method_sig_id: declared_id_, .. }) | Some(TypeData::Closure { method_sig_id: declared_id_, .. }),
+            Some(TypeData::Function { method_sig_id: initializer_id_, .. }) | Some(TypeData::Closure { method_sig_id: initializer_id_, .. }),
+        ) => {
+            if declared_id_ != initializer_id_ {
+                initializer_id
+            } else {
+                declared_id
+            }
+        }
         _ => declared_id,
     }
 }
@@ -3236,7 +3850,110 @@ fn find_class_signature_by_prefix(reg: &Registry, prefix: &str) -> Option<ClassS
     None
 }
 
+fn find_method_across_named_classes(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    let key = (class_name.to_string(), method_name.to_string());
+    let cached = METHOD_LOOKUP_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        sync_method_lookup_index(reg, &mut cache);
+        cache.entries.get(&key).cloned()
+    });
+    if let Some(found) = cached {
+        return found;
+    }
+    let found = find_method_across_named_classes_scan(reg, class_name, method_name);
+    METHOD_LOOKUP_CACHE.with(|slot| {
+        slot.borrow_mut().entries.insert((class_name.to_string(), method_name.to_string()), found.clone());
+    });
+    found
+}
+
+fn find_method_across_named_classes_scan(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    if let Some(entries) = reg.sdk_global_map.get(class_name) {
+        for entry in entries {
+            if let crate::common::registry::SdkGlobal::Class(class_id) = entry {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(*class_id as usize) else {
+                    continue;
+                };
+                let method = class.get_method_with_name(reg, method_name).or_else(|| class.get_static_method_with_name(reg, method_name));
+                if let Some(signature) = method.and_then(|method| method.get_signature(reg).cloned()) {
+                    return Some(signature);
+                }
+            }
+        }
+    }
+    let ids = METHOD_LOOKUP_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        sync_method_lookup_index(reg, &mut cache);
+        cache.by_name.get(class_name).cloned().unwrap_or_default()
+    });
+    for id in ids {
+        let Some(class) = reg.class_sig_canonicalizer.get_model(id) else {
+            continue;
+        };
+        let method = class.get_method_with_name(reg, method_name).or_else(|| class.get_static_method_with_name(reg, method_name));
+        if let Some(signature) = method.and_then(|method| method.get_signature(reg).cloned()) {
+            return Some(signature);
+        }
+    }
+    None
+}
+
+fn sync_method_lookup_index(reg: &Registry, cache: &mut MethodLookupCache) {
+    let token = reg.identity();
+    let class_len = reg.class_sig_canonicalizer.size();
+    let sdk_len = reg.sdk_global_map.len();
+    if cache.token != token || sdk_len != cache.sdk_len || class_len < cache.class_len {
+        cache.entries.clear();
+        cache.by_name.clear();
+        cache.token = token;
+        cache.sdk_len = sdk_len;
+        cache.class_len = 0;
+    }
+    if cache.class_len == class_len {
+        return;
+    }
+    for id in cache.class_len..class_len {
+        if let Some(class) = reg.class_sig_canonicalizer.get_model(id) {
+            let name = class.get_signature(reg).class_name.clone();
+            cache.by_name.entry(name).or_default().push(id);
+        }
+    }
+    cache.entries.retain(|_, found| found.is_some());
+    cache.class_len = class_len;
+}
+
+struct MethodLookupCache {
+    token: u64,
+    class_len: usize,
+    sdk_len: usize,
+    by_name: std::collections::HashMap<String, Vec<usize>>,
+    entries: std::collections::HashMap<(String, String), Option<MethodSignature>>,
+}
+
+thread_local! {
+    static METHOD_LOOKUP_CACHE: std::cell::RefCell<MethodLookupCache> = std::cell::RefCell::new(MethodLookupCache {
+        token: 0,
+        class_len: 0,
+        sdk_len: 0,
+        by_name: std::collections::HashMap::new(),
+        entries: std::collections::HashMap::new(),
+    });
+}
+
 fn find_method_signature_by_class_and_name(reg: &Registry, class_name: &str, method_name: &str) -> Option<MethodSignature> {
+    if let Some(entries) = reg.sdk_global_map.get(class_name) {
+        for entry in entries {
+            if let crate::common::registry::SdkGlobal::Class(class_id) = entry {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(*class_id as usize) else {
+                    continue;
+                };
+                let method = class.get_method_with_name(reg, method_name).or_else(|| class.get_static_method_with_name(reg, method_name));
+                if let Some(signature) = method.and_then(|method| method.get_signature(reg).cloned()) {
+                    return Some(signature);
+                }
+            }
+        }
+    }
     let size = reg.method_sig_canonicalizer.size();
     for id in 0..size {
         let Some(signature) = reg.method_sig_canonicalizer.get(id) else {
@@ -3251,6 +3968,30 @@ fn find_method_signature_by_class_and_name(reg: &Registry, class_name: &str, met
         }
     }
     None
+}
+
+fn find_class_signature_scoped(reg: &Registry, name: &str, file_id: i32, namespace_id: Option<i32>) -> Option<ClassSignature> {
+    let size = reg.class_sig_canonicalizer.size();
+    let mut same_file: Option<ClassSignature> = None;
+    let mut any: Option<ClassSignature> = None;
+    for id in 0..size {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if signature.class_name != name {
+            continue;
+        }
+        if file_id > 0 && signature.declaring_file_sig_id == file_id && namespace_id.is_some() && signature.declaring_namespace_sig_id == namespace_id {
+            return Some(signature);
+        }
+        if file_id > 0 && signature.declaring_file_sig_id == file_id && same_file.is_none() {
+            same_file = Some(signature.clone());
+        }
+        if any.is_none() {
+            any = Some(signature);
+        }
+    }
+    same_file.or(any)
 }
 
 fn find_class_signature_by_name(reg: &Registry, name: &str) -> Option<ClassSignature> {
@@ -3490,5 +4231,41 @@ fn binop_type_id(reg: &mut Registry, arena: &IrArena, op1: ValueId, op2: ValueId
             }
         }
         _ => unknown_id,
+    }
+}
+
+fn cook_template_literal(raw: &str, is_head: bool, is_tail: bool) -> String {
+    let mut value = raw;
+    if is_head {
+        value = value.strip_prefix('`').unwrap_or(value);
+    } else {
+        value = value.strip_prefix('}').unwrap_or(value);
+    }
+    if is_tail {
+        value = value.strip_suffix('`').unwrap_or(value);
+    } else {
+        value = value.strip_suffix("${").unwrap_or(value);
+    }
+    value.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::registry::Registry;
+
+    #[test]
+    fn template_literal_cooking() {
+        assert_eq!(cook_template_literal("`raw text3, ${", true, false), "raw text3, ");
+        assert_eq!(cook_template_literal("} raw text4 ${", false, false), " raw text4 ");
+        assert_eq!(cook_template_literal("}.`", false, true), ".");
+    }
+
+    #[test]
+    fn non_function_declared_type_is_kept() {
+        let mut reg = Registry::default();
+        let declared = reg.number_type_id();
+        let initializer = reg.string_type_id();
+        assert_eq!(unify_declared_type_with_initializer(&mut reg, declared, initializer), declared);
     }
 }

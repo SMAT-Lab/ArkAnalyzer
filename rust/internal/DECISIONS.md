@@ -55,3 +55,32 @@ Status: accepted (2026-11-30)
 Context: 两个入口纯内存态；可观察输出 = CLI ir 的 IR dump（text/json/dot）+ stdout 摘要。tests/resources 41 项小项目；applications_photos+SDK6.1 真实负载；72 个 vitest 入口测试 + save 黄金 IR。
 Decision: 原 CLI arkanalyzer ir 录 text/json/dot dump + stdout 摘要。语料：(i) 冒烟 tests/resources 小项目（scene/model/type/inferType/cfg/save/reverseTopo/viewtree/Sdk）；(ii) 真实 applications_photos+OH SDK6.1；(iii) 错误路径（坏配置/缺目录/语法错误文件）。覆盖两条配置路径（buildFromJson 显式 SDK / buildSceneConfigFromProject 自动探测）+ inferTypes(1)/(2)。双跑归一化噪声（时间戳/绝对路径/日志/顺序）；symlink EPERM 按基线噪声。72 个 vitest 入口测试 + save 黄金 IR 作单元级补充。
 Consequences: buildFromJson 路径需一个录制 harness（镜像 dumpProjectToReadableIR 但用 buildFromJson + 可配 infer 轮数），因原 CLI ir 仅走 buildSceneConfigFromProject。噪声归一化在 record 侧，不在 port 侧。
+## ADR-010: crate 形态 = 三 crate，不合并
+Status: accepted (2026-12-16)
+Context: `arkanalyzer-core` 44,050 行、`arkanalyzer-parser` 7,667 行；core 依赖 parser，且 core 的 19 个测试文件直接调 `parser::parse_with_full_options`。三 crate 发布顺序与 index 轮询已在 `.github/workflows/crates-publish.yml` 与 release.md 固化。
+Decision: 保持 `arkanalyzer` / `arkanalyzer-core` / `arkanalyzer-parser` 三个发布 crate，parser 不并入 core，core 不并入门面。门面继续 `pub use arkanalyzer_parser as parser`，但该 re-export 属于待收敛项（ADR-014）。
+Consequences: 每次发布需按 parser → core → 门面顺序并轮询 index；parser 可独立复用、编译单元更小。若发布摩擦成为常态，再评估合并，届时改动为纯模块路径重写。
+
+## ADR-011: C++ / ABC 不进入 2.1.0
+Status: accepted (2026-12-16)
+Context: Rust 侧 C++ 前端 0 实现，仅有 cpp-frontend-integration.md 方案稿（复用 Clang dumper，边界在 `.ast.flat` 与批量 runner）；LLVM 四平台构建矩阵会主导发布节奏。TS 侧 cppFrontend 继续可用。
+Decision: M4.9 移出 2.1.0，记入 2.2 或独立产品线候选；ABC/ArkTS1.2 同样不作承诺。2.1.0 只承诺 ArkTS/TS 内核稳定与 native 默认。
+Consequences: 扩展名仍识别 CXX，但 Scene 构建继续交给 ArkTS parser（与原行为一致）。启动时先做「解码 + 最小模型」独立立项，不直接对标 TS cppFrontend 全量等价。
+
+## ADR-012: napi 异步与取消语义
+Status: accepted (2026-12-16)
+Context: 现有唯一异步入口 `buildSceneFromProjectDirAsync` 通过 `AsyncTask<BuildTask>` 在 libuv 线程池执行，`compute` 内整段持有 `Arc<Mutex<Scene>>`；无进度、无取消。M6 已把「超预算 → 返回 BudgetOutcome::Exceeded，由调用方降级」定为预算语义。
+Decision: 不新增通用取消 API，也不引入 tokio 运行时。中断语义 = 构建期在文件边界检查 M6 预算，返回 `BudgetOutcome::Exceeded`；同一 scene 的并发调用按锁排队，语义为串行。
+Consequences: 长构建无法中途 abort，只能等待文件边界检查点；跨场景并发由调用方各自持 Scene 实例解决。若后续需要进度回调，走列式快照轮询而非新增 ABI。
+
+## ADR-013: 本轮不发布 crates.io
+Status: accepted (2026-12-16)
+Context: 缺 `CARGO_REGISTRY_TOKEN`；公共 API 未按 ADR-014 冻结，`0.1.0-beta.3` 的签名若发布不可撤回。
+Decision: 本轮只执行三个 `cargo publish --dry-run` 作为发布演练，不打 `rust-v*` tag；npm beta 待凭证与平台包形态确认后另定。正式发布与 2.1.0 / API 冻结对齐。
+Consequences: 下游无法经 registry 拉取验证，集成验证继续走本地 path 依赖与 `packages/arkanalyzer-native` 本地构建。dry-run 纳入发布前检查清单。
+
+## ADR-014: 公共 API 冻结范围 = 白名单
+Status: accepted (2026-12-16)
+Context: 门面 `lib.rs` 除 `api::*` 外还通配 `pub use arkanalyzer_core::{base, common, graph, model, save, utils}` 并 re-export parser；这等于把 44k 行内部实现写进公共契约（architecture.md §6 已记录该偏差），且会让 M1.7 布局不变量与 M6 改造全部成为 breaking。
+Decision: 2.1.0 冻结范围 = `api::*` + `prelude` 白名单，冻结清单以实际导出项为基线写入 api-reference.md，并在 CI 加 `cargo public-api` 对比。2.1.0 前完成：移除 core 通配 re-export；`arkanalyzer_parser as parser` 收进 `api::parser` 并标注 unstable；`arkanalyzer-napi` 去掉对 `arkanalyzer-core` 的直接依赖。
+Consequences: 内部重排不再构成 breaking；代价是 napi 需要一次性改走门面，且部分 core 类型要新增门面再导出。`SignatureCanonicalizerRegistry::getInstance()` 2.1.0 保留、2.2 弃用并给静态替代。

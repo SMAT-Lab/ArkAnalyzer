@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { FullPosition, LineColPosition } from '../base/Position';
+import { FullPosition, getColNo, getLineNo, LineCol, LineColPosition, setLineCol } from '../base/Position';
 import type { Stmt } from '../base/Stmt';
 import { EMPTY_STMTS } from '../base/Value';
 import { ArkClass, ClassCategory } from './ArkClass';
@@ -61,11 +61,13 @@ export class ArkField extends ArkBaseModel {
     /** @internal Formal FieldSigID of this field. -1 = not yet set. */
     private fieldSigID: number = -1;
 
-    /** The full position (start/end line/col) of this field in the source file. */
-    private originFullPosition!: FullPosition;
+    /** Packed line/col word of the field start. */
+    private startPosPacked?: LineCol;
+    /** Packed line/col word of the field end. */
+    private endPosPacked?: LineCol;
     private sourceCode?: string;
 
-    private initializer?: Stmt[];
+    private initializer?: Stmt[] | Stmt;
 
     /**
      * @deprecated Construct with the declaring class ID and (optionally) the signature
@@ -83,6 +85,9 @@ export class ArkField extends ArkBaseModel {
     constructor(declaringClassID: number, fieldSig?: FieldSignature);
     constructor(declaringClassID?: number, fieldSig?: FieldSignature) {
         super();
+        this.startPosPacked = undefined;
+        this.endPosPacked = undefined;
+        this.initializer = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
@@ -124,7 +129,7 @@ export class ArkField extends ArkBaseModel {
         if (this.sourceCode !== undefined) {
             return this.sourceCode;
         }
-        const code = this.getDeclaringArkClass().getDeclaringArkFile().getSourceTextByFullPosition(this.originFullPosition);
+        const code = this.getDeclaringArkClass().getDeclaringArkFile().getSourceTextByFullPosition(this.getOriginFullPosition());
         if (code !== undefined) {
             this.sourceCode = code;
             return code;
@@ -212,17 +217,47 @@ export class ArkField extends ArkBaseModel {
      * @returns An array of statements used for initialization.
      */
     public getInitializer(): Stmt[] {
-        return this.initializer ?? EMPTY_STMTS;
+        const current = this.initializer;
+        if (current === undefined) {
+            return EMPTY_STMTS;
+        }
+        return Array.isArray(current) ? current : [current];
     }
 
-    public setInitializer(initializer: Stmt[]): void {
-        this.initializer = initializer;
+    /** @internal Appends statements to the initializer, promoting the inline single entry on demand. */
+    public addInitializerStmts(stmts: Stmt[]): void {
+        if (stmts.length === 0) {
+            return;
+        }
+        const current = this.initializer;
+        if (current === undefined) {
+            this.initializer = stmts.length === 1 ? stmts[0] : stmts.slice();
+        } else if (Array.isArray(current)) {
+            current.push(...stmts);
+        } else {
+            this.initializer = [current, ...stmts];
+        }
+    }
+
+    public setInitializer(initializer: Stmt | Stmt[]): void {
+        if (!Array.isArray(initializer)) {
+            this.initializer = initializer;
+            return;
+        }
+        if (initializer.length === 0) {
+            this.initializer = undefined;
+        } else if (initializer.length === 1) {
+            this.initializer = initializer[0];
+        } else {
+            this.initializer = initializer;
+        }
     }
 
     /** @internal Reclaims redundant memory occupied by this field once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this.initializer !== undefined && this.initializer.length > 0) {
-            this.initializer = this.initializer.slice();
+        const current = this.initializer;
+        if (current !== undefined && Array.isArray(current) && current.length > 0) {
+            this.initializer = current.slice();
         }
     }
 
@@ -255,7 +290,9 @@ export class ArkField extends ArkBaseModel {
      * @param position - The LineColPosition to set.
      */
     public setOriginPosition(position: LineColPosition): void {
-        this.originFullPosition = new FullPosition(position.getLineNo(), position.getColNo(), position.getLineNo(), position.getColNo());
+        const packed = setLineCol(position.getLineNo(), position.getColNo());
+        this.startPosPacked = packed;
+        this.endPosPacked = packed;
     }
 
     /**
@@ -263,7 +300,10 @@ export class ArkField extends ArkBaseModel {
      * @returns The original position of the field at source code.
      */
     public getOriginPosition(): LineColPosition {
-        return new LineColPosition(this.originFullPosition.getFirstLine(), this.originFullPosition.getFirstCol());
+        if (this.startPosPacked === undefined) {
+            return LineColPosition.DEFAULT;
+        }
+        return new LineColPosition(getLineNo(this.startPosPacked), getColNo(this.startPosPacked));
     }
 
     /**
@@ -271,7 +311,8 @@ export class ArkField extends ArkBaseModel {
      * @param position - The full position in the source code to set.
      */
     public setOriginFullPosition(position: FullPosition): void {
-        this.originFullPosition = position;
+        this.startPosPacked = position.getFirstPacked();
+        this.endPosPacked = position.getLastPacked();
     }
 
     /**
@@ -279,7 +320,28 @@ export class ArkField extends ArkBaseModel {
      * @returns The full position of this field in the source code.
      */
     public getOriginFullPosition(): FullPosition {
-        return this.originFullPosition;
+        const start = this.startPosPacked;
+        const end = this.endPosPacked;
+        if (start === undefined || end === undefined) {
+            return FullPosition.DEFAULT;
+        }
+        return FullPosition.fromPacked(start, end);
+    }
+
+    /** @internal Raw packed line/col word of the field start. */
+    public getStartPositionPacked(): LineCol | undefined {
+        return this.startPosPacked;
+    }
+
+    /** @internal Raw packed line/col word of the field end. */
+    public getEndPositionPacked(): LineCol | undefined {
+        return this.endPosPacked;
+    }
+
+    /** @internal Sets the origin span from raw packed line/col words. */
+    public setOriginPositionPacked(start: LineCol, end: LineCol): void {
+        this.startPosPacked = start;
+        this.endPosPacked = end;
     }
 
     public validate(): ArkError {

@@ -1,0 +1,155 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @localClass/localClass.ts: %dflt
+      return
+  }
+}
+class Shadow {
+  public top: number
+
+  constructor(): @localClass/localClass.ts: Shadow {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow
+      instanceinvoke this.<@localClass/localClass.ts: Shadow.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow
+      this.<@localClass/localClass.ts: Shadow.top> = 100
+      return
+  }
+}
+class Outer {
+  %instInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      return
+  }
+
+  constructor(): @localClass/localClass.ts: Outer {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      instanceinvoke this.<@localClass/localClass.ts: Outer.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      return
+  }
+
+  public m(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      %0 = new @localClass/localClass.ts: Local$Outer-m
+      %0 = instanceinvoke %0.<@localClass/localClass.ts: Local$Outer-m.constructor()>()
+      v = %0
+      v.<@localClass/localClass.ts: Local$Outer-m.x> = 3
+      return
+  }
+
+  public n(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      %0 = new @localClass/localClass.ts: Shadow$Outer-n
+      %0 = instanceinvoke %0.<@localClass/localClass.ts: Shadow.constructor()>()
+      s = %0
+      s.<@localClass/localClass.ts: Shadow$Outer-n.inner> = 2
+      return
+  }
+
+  public p(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      f = %AM0$p
+      ptrinvoke f<@localClass/localClass.ts: Outer.%AM0$p()>()
+      return
+  }
+
+  %AM0$p(): @localClass/localClass.ts: Inner$Outer-p {
+    label0:
+      this = this: @localClass/localClass.ts: Outer
+      %0 = new @localClass/localClass.ts: Inner$Outer-p
+      %0 = instanceinvoke %0.<@localClass/localClass.ts: Inner$Outer-p.constructor()>()
+      return %0
+  }
+}
+class Local$Outer-m {
+  public x: number
+
+  constructor(): @localClass/localClass.ts: Local$Outer-m {
+    label0:
+      this = this: @localClass/localClass.ts: Local$Outer-m
+      instanceinvoke this.<@localClass/localClass.ts: Local$Outer-m.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Local$Outer-m
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Local$Outer-m
+      this.<@localClass/localClass.ts: Local$Outer-m.x> = 1
+      return
+  }
+}
+class Shadow$Outer-n {
+  public inner: number
+
+  constructor(): @localClass/localClass.ts: Shadow$Outer-n {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow$Outer-n
+      instanceinvoke this.<@localClass/localClass.ts: Shadow$Outer-n.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow$Outer-n
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Shadow$Outer-n
+      this.<@localClass/localClass.ts: Shadow$Outer-n.inner> = 2
+      return
+  }
+}
+class Inner$Outer-p {
+  public y: number
+
+  constructor(): @localClass/localClass.ts: Inner$Outer-p {
+    label0:
+      this = this: @localClass/localClass.ts: Inner$Outer-p
+      instanceinvoke this.<@localClass/localClass.ts: Inner$Outer-p.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Inner$Outer-p
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @localClass/localClass.ts: Inner$Outer-p
+      this.<@localClass/localClass.ts: Inner$Outer-p.y> = 1
+      return
+  }
+}

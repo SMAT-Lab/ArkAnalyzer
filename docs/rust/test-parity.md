@@ -67,8 +67,8 @@
 | `SignatureModelCanonicalizer.test.ts` | `signatures_types.rs` |
 | `Type.test.ts` | `signatures_types.rs` |
 | `TypeCanonicalizer.test.ts` | `signatures_types.rs` |
-| `core/graph/BasicBlock.test.ts` | `cfg_ir.rs` |
-| `core/graph/Cfg.test.ts` | `cfg_ir.rs` |
+| `core/graph/BasicBlock.test.ts` | `basic_block.rs` |
+| `core/graph/Cfg.test.ts` | `cfg_blocks.rs` |
 | `core/model/ArkBodyTest.test.ts` | `model_graph.rs / cfg_ir.rs` |
 | `core/model/ArkClass.test.ts` | `model_graph.rs / scene_build.rs` |
 | `core/model/ArkField.test.ts` | `model_graph.rs / signatures_types.rs` |
@@ -79,7 +79,24 @@
 | `save/JsonPrinter.test.ts` | `save_output.rs` |
 | `save/PrinterBuilder.test.ts` | `save_output.rs` |
 
-### 4.2 可补未覆盖
+### 4.2 CFG 块级用例对齐
+
+`core/graph/Cfg.test.ts` 的 12 组 `testBlocks`（共 128 个方法）已整体移植到 Rust：
+
+- 用例数据：`rust/crates/arkanalyzer-tests/tests/cfg_expect/blocks.json`，由 TS 的 `tests/resources/cfg/*/*Expect.ts` 生成（导出名 → 方法名的映射在这里固化）。
+- 生成命令（Node ≥ 22.6，仓库脚本已按 Node 24 验证）：
+  `node --experimental-strip-types rust/scripts/gen-cfg-blocks-expect.mjs`
+- Rust 用例：`rust/crates/arkanalyzer-tests/tests/cfg_blocks.rs`，逐块比较 `id` / `stmts` / `preds` / `succes` / `exceptionalPreds` / `exceptionalSucces`，并校验块数量。
+- 构建方式对齐 TS UT：**关闭 builtin SDK 且不做类型推导**（TS 的 `buildFromProjectDir` 不加载 SDK）。TS 期望里的 `@%unk` 与 Rust 打开 SDK 后的正式签名因此不同，测试必须在同一配置下比较。
+- 已知的 4 处「构建期 vs 推导期」差异按等价形式归一（仅影响 `loop/case1`、`loop/case2`、`labeledStatement/labelForOf`）：
+  - for-of 的 `next` 签名：TS UT 为 `%unk.next()`，Rust 构建期直接解析为 `Iterator.next(...)`；
+  - for-of 元素的 cast：TS UT 为 `<unknown>`，Rust 构建期直接细化到 `<number>` 等原始类型。
+  - 二者在 `--infer 1` 门禁下与 TS 完全一致（Rust 把 TS 的推导期工作提前到了构建期），因此测试对这两类字符串做归一后比较其余部分。
+- TS `testBlocks` 里的 `getStmts().length === getStmtToBlock().size` 断言未移植：Rust 在场景构建完成后清空 `stmt_to_block`（内存优化），不影响块级比较。
+- `case11` 的 finally 副本源码行断言（TS 的 `getOriginFullPosition()?.getFirstLine() == 21`）移到 `try_finally_copies_keep_their_source_line`；`case2` 的 `getOperandOriginalPosition()` 断言暂不可移植——Rust 语句只保存 `origin_full_position`，没有逐操作数位置。
+- `core/graph/BasicBlock.test.ts` 的语句/前驱/后继/异常边用例已移植到 `basic_block.rs`；`validate()`、`toString()`、`setPredecessorBlock()/setSuccessorBlock()` 等 Rust 未移植的 API 不在此列（见 [ts-vs-rust-api.md](ts-vs-rust-api.md) §3.9）。
+
+### 4.3 可补未覆盖
 
 | TS 用例 | 备注 |
 |---|---|
@@ -109,7 +126,7 @@
 | `reproduce_issues.test.ts` | 历史 bug 回归，需逐条确认 Rust 是否复现 |
 | `save/PrinterUtils.test.ts` | 待评估 |
 
-### 4.3 受阻
+### 4.4 受阻
 
 | 分组 | 数量 | 文件 |
 |---|---|---|

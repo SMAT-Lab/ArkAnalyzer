@@ -274,11 +274,11 @@ export class TypeInference {
             }
         }
         const cfg = body.getCfg();
-        for (const block of cfg.getBlocks()) {
+        cfg.forEachBlock(block => {
             for (const stmt of block.getStmts()) {
                 this.resolveStmt(stmt, arkMethod);
             }
-        }
+        });
         signatures.forEach(s => this.inferSignatureReturnType(s, arkMethod));
     }
 
@@ -310,11 +310,11 @@ export class TypeInference {
             return;
         }
         const cfg = body.getCfg();
-        for (const block of cfg.getBlocks()) {
+        cfg.forEachBlock(block => {
             for (const stmt of block.getStmts()) {
                 TypeInference.inferSimpleTypeInStmt(stmt);
             }
-        }
+        });
     }
 
     /**

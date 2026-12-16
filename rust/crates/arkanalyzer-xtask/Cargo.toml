@@ -7,3 +7,8 @@ license.workspace = true
 repository.workspace = true
 description = "Build and maintenance tasks for ArkAnalyzer Rust"
 publish = false
+
+[dependencies]
+rustc-demangle = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true

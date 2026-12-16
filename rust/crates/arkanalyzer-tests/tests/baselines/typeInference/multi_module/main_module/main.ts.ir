@@ -1,0 +1,15 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @typeInference/multi_module/main_module/main.ts: %dflt
+      return
+  }
+
+  main(): void {
+    label0:
+      this = this: @typeInference/multi_module/main_module/main.ts: %dflt
+      staticinvoke <@typeInference/multi_module/main_module/Foo.ts: %dflt.foo()>()
+      return
+  }
+}
+import {foo} from './Foo';

@@ -1,0 +1,14 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @scene/mainModule/main.ts: %dflt
+      return
+  }
+
+  main(): void {
+    label0:
+      this = this: @scene/mainModule/main.ts: %dflt
+      i = 0
+      return
+  }
+}

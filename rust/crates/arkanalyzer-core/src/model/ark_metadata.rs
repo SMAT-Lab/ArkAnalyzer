@@ -40,16 +40,19 @@ pub struct JsDocThrowItem {
     pub description: String,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct JsDocBlock {
+    pub description: String,
+    pub params: Vec<JsDocParamItem>,
+    pub tags: Vec<JsDocTagItem>,
+    pub returns: Vec<JsDocReturnItem>,
+    pub throws: Vec<JsDocThrowItem>,
+}
+
 #[derive(Clone, Debug)]
 pub enum ArkMetadataType {
     Comments(Vec<CommentItem>),
-    JsDoc {
-        description: String,
-        params: Vec<JsDocParamItem>,
-        tags: Vec<JsDocTagItem>,
-        returns: Vec<JsDocReturnItem>,
-        throws: Vec<JsDocThrowItem>,
-    },
+    JsDoc(Vec<JsDocBlock>),
     EnumInitTypeUser(bool),
 }
 

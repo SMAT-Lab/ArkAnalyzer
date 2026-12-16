@@ -44,7 +44,9 @@ pub fn build_method_signature(
     line_starts: &[u32],
 ) -> MethodSignatureBuild {
     let n = arena.get(node);
+    let modifiers_started = std::time::Instant::now();
     let modifiers = build_modifiers(arena, node);
+    crate::common::build_counters::add("build.sig_modifiers", modifiers_started.elapsed().as_nanos() as u64);
     let is_static = modifiers & modifier_type::STATIC != 0;
     let initial_method_ctx = TypeBuildContext::method(&[], class_generics).with_declaring(declaring_class_sig.declaring_file_sig_id, declaring_class_sig.declaring_namespace_sig_id);
     let generic_type_ids = build_type_parameters(reg, arena, &n.nodes_field("typeParameters"), text, &initial_method_ctx);
@@ -62,12 +64,18 @@ pub fn build_method_signature(
         .with_method_suffix(&declaring_class_sig.class_name, &method_name)
         .with_class_sig_id(declaring_class_sig_id);
     let mut params_position = IndexMap::new();
+    let params_started = std::time::Instant::now();
     let parameters = build_parameters(reg, arena, &n.nodes_field("parameters"), text, &method_ctx, line_starts, &mut params_position);
+    crate::common::build_counters::add("build.sig_params", params_started.elapsed().as_nanos() as u64);
+    let return_started = std::time::Instant::now();
     let mut return_type_id = build_return_type(reg, arena, n.node_field("type"), text, &method_ctx, Some(declaring_class_sig), Some(class_generics.to_vec()));
+    crate::common::build_counters::add("build.sig_return", return_started.elapsed().as_nanos() as u64);
     if method_name == CONSTRUCTOR_NAME && n.node_field("type").is_none() {
         return_type_id = reg.class_type_id(declaring_class_sig, None);
     }
+    let generic_started = std::time::Instant::now();
     let return_type_id = build_generic_type(reg, return_type_id, &method_ctx);
+    crate::common::build_counters::add("build.sig_generic", generic_started.elapsed().as_nanos() as u64);
     let sub_signature = MethodSubSignature::new(&method_name, parameters, return_type_id, is_static);
     let signature = MethodSignature::new(declaring_class_sig_id, sub_signature, declaring_class_temp_sig_id);
     MethodSignatureBuild {

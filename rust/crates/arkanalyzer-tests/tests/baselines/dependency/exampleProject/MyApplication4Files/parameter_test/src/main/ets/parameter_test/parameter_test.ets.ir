@@ -1,0 +1,27 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: %dflt
+      return
+  }
+}
+export default class ParameterTest {
+  %instInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: ParameterTest
+      return
+  }
+
+  constructor(): @dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: ParameterTest {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: ParameterTest
+      instanceinvoke this.<@dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: ParameterTest.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @dependency/exampleProject/MyApplication4Files/parameter_test/src/main/ets/parameter_test/parameter_test.ets: ParameterTest
+      return
+  }
+}

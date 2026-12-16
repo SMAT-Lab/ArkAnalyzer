@@ -27,3 +27,10 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# `cargo xtask profile --release` builds the measured Scene binary with this profile.
+# Release optimizations, with line tables kept so sample(1) can name functions.
+[profile.perf]
+inherits = "release"
+debug = "line-tables-only"
+strip = "none"

@@ -95,7 +95,7 @@ fn project_namespace_variables_are_not_modelled_as_fields() {
 
 #[test]
 fn starting_block_is_always_available() {
-    let mut scene = build();
+    let scene = build();
     let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "base.ts").expect("base.ts");
     let mut checked = 0;
     for class in file.get_classes(&scene.registry) {
@@ -112,4 +112,110 @@ fn starting_block_is_always_available() {
         }
     }
     assert!(checked > 0);
+}
+
+#[test]
+fn source_printer_emits_declarations() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "base.ts").expect("base.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("export class Account {"), "{source}");
+    assert!(source.contains("class Animal {"), "{source}");
+    assert!(source.contains("class Snake extends Animal {"), "{source}");
+    assert!(source.contains("class User extends Account {"), "{source}");
+    assert!(source.contains("  id: string"), "{source}");
+    assert!(source.contains("move(distance: number) {"), "{source}");
+    assert!(source.contains("constructor(id: string) {"), "{source}");
+    assert!(source.contains("get accountID(): string {"), "{source}");
+    assert!(source.trim_end().ends_with('}'), "{source}");
+}
+
+#[test]
+fn source_printer_emits_imports_and_exports() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "reexport.ts").expect("reexport.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("export { ZipCodeValidator }"), "{source}");
+    assert!(source.contains("export { ZipCodeValidator as mainValidator }"), "{source}");
+    let dynamic = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "dynamic.ts").expect("dynamic.ts");
+    let dynamic_source = dump_file_to_source(&mut scene, &dynamic);
+    assert!(dynamic_source.contains("export class Loader {"), "{dynamic_source}");
+    assert!(dynamic_source.contains("async load()"), "{dynamic_source}");
+}
+
+#[test]
+fn source_printer_emits_straight_line_bodies() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "equals.ts").expect("equals.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("add(a: number, b: number): number {"), "{source}");
+    assert!(source.contains("a + b"), "{source}");
+    assert!(source.contains("return a + b;"), "{source}");
+    assert!(!source.contains("%0"), "temporaries must be folded away: {source}");
+}
+
+#[test]
+fn source_printer_folds_calls_and_field_access() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "flow.ts").expect("flow.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("read(): number {"), "{source}");
+    assert!(source.contains("return this.value;"), "{source}");
+    assert!(source.contains("box.read()"), "{source}");
+    assert!(source.contains("second = first + 1;"), "{source}");
+    assert!(source.contains("box.value = second;"), "{source}");
+    assert!(!source.contains("%1"), "temporaries must be folded away: {source}");
+}
+
+#[test]
+fn source_printer_keeps_default_class_functions_at_top_level() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "flow.ts").expect("flow.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("combine(box: Box): number {"), "{source}");
+    assert!(source.contains("cross(box: Box, flag: boolean): number {"), "{source}");
+    assert!(!source.contains("dflt"), "the default method must not be rendered: {source}");
+}
+
+#[test]
+fn source_printer_reconstructs_branches() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "branch.ts").expect("branch.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("classify(value: number): string {"), "{source}");
+    assert!(source.contains("if ("), "{source}");
+    assert!(source.contains("label = 'positive';"), "{source}");
+    assert!(source.contains("label = 'negative';"), "{source}");
+    assert!(source.contains("return label;"), "{source}");
+    let if_count = source.matches("if (").count();
+    assert!(if_count >= 2, "each branch must render once: {source}");
+}
+
+#[test]
+fn source_printer_reconstructs_loops() {
+    use arkanalyzer_core::save::source_printer::dump_file_to_source;
+    let mut scene = build();
+    scene.infer_types(1);
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "loops.ts").expect("loops.ts");
+    let source = dump_file_to_source(&mut scene, &file);
+    assert!(source.contains("sumTo(limit: number): number {"), "{source}");
+    assert!(source.contains("while ("), "{source}");
+    assert!(source.contains("total = total + i;"), "{source}");
+    assert!(source.contains("i = i + 1;"), "{source}");
+    assert!(source.contains("return total;"), "{source}");
+    assert!(source.contains("return count;"), "{source}");
+    let while_count = source.matches("while (").count();
+    assert!(while_count >= 2, "each loop must render once: {source}");
 }

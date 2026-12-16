@@ -1,0 +1,38 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @originalCfg/test.ts: %dflt
+      return
+  }
+
+  originalCfg(): void {
+    label0:
+      this = this: @originalCfg/test.ts: %dflt
+      x = 10
+      %0 = newarray (number)[4]
+      %0[0] = 1
+      %0[1] = 2
+      %0[2] = 11
+      %0[3] = 4
+      a = %0
+      %1 = instanceinvoke a.<@built-in/lib.es2015.iterable.d.ts: Array.Symbol.iterator()>()
+      goto label1
+
+    label1:
+      %2 = instanceinvoke %1.<@built-in/lib.es2015.iterable.d.ts: Iterator.next([TNext = undefined]|[])>()
+      %3 = %2.<@built-in/lib.es2015.iterable.d.ts: IteratorReturnResult.done>
+      if %3 != true goto label2 label4
+
+    label2:
+      %4 = %2.<@built-in/lib.es2015.iterable.d.ts: IteratorYieldResult.value>
+      i = <number>%4
+      if i < x goto label3 label1
+
+    label3:
+      instanceinvoke console.<@%unk/%unk: %unk.log()>(i)
+      goto label1
+
+    label4:
+      return
+  }
+}

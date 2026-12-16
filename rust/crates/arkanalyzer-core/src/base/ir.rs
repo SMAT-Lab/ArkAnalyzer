@@ -340,7 +340,11 @@ impl IrArena {
             ValueData::YieldExpr { yield_value } => format!("yield {}", self.value_to_string(reg, *yield_value, string_type_id)),
             ValueData::TypeOfExpr { op } => format!("typeof {}", self.value_to_string(reg, *op, string_type_id)),
             ValueData::InstanceOfExpr { op, check_type_id } => {
-                format!("{} instanceof {}", self.value_to_string(reg, *op, string_type_id), type_to_string(reg, *check_type_id))
+                let check = match reg.type_canonicalizer.get(*check_type_id) {
+                    Some(crate::base::r#type::TypeData::UnclearReference { name, .. }) => crate::base::r#type::class_string_by_name(reg, &name).unwrap_or_else(|| type_to_string(reg, *check_type_id)),
+                    _ => type_to_string(reg, *check_type_id),
+                };
+                format!("{} instanceof {}", self.value_to_string(reg, *op, string_type_id), check)
             }
             ValueData::CastExpr { op, type_id } => format!("<{}>{}", type_to_string(reg, *type_id), self.value_to_string(reg, *op, string_type_id)),
             ValueData::PhiExpr { args, .. } => {

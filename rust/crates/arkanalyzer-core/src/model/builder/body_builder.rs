@@ -1,7 +1,6 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::base::ir::{IrArena, StmtId, StmtKind};
-use crate::base::position::build_line_starts;
 use crate::common::ir_transformer::IrTransformer;
 use crate::common::registry::Registry;
 use crate::common::value_transformer::more_than_one_address;
@@ -70,18 +69,21 @@ fn build_simple_arrow_body(
     parameters: &[(String, u32)],
     this_type_id: u32,
     declaring_method_sig_id: Option<u32>,
+    declaring_class: Option<&ArkClass>,
 ) -> (Cfg, IndexMap<String, u32>, IndexMap<String, u32>, Vec<(ArkMethod, Cfg)>, Vec<(ArkClass, Vec<Cfg>)>) {
     let mut it = IrTransformer::new(arena, this_type_id);
-    it.vt.set_line_starts(build_line_starts(text));
+    it.vt.set_line_starts(crate::base::position::build_line_starts_shared(text));
     it.vt.declaring_method_sig_id = declaring_method_sig_id;
     it.vt.in_builder_method = is_arkui_builder_method(reg, declaring_method_sig_id);
-    if let Some(sig_id) = declaring_method_sig_id {
-        if let Some(sig) = reg.method_sig_canonicalizer.get(sig_id as usize) {
-            let method_name = sig.method_sub_signature.method_name.clone();
-            if let Some(cls) = reg.class_sig_canonicalizer.get_model(sig.declaring_class_sig_id as usize) {
-                it.vt.set_model_context(cls.clone(), Some(method_name));
-            }
-        }
+    if let Some(cls) = declaring_class {
+        it.vt.set_model_context(cls.clone(), None);
+    } else {
+        it.vt.restore_model_context(arena, reg);
+    }
+    if it.vt.declaring_method_name.is_none() {
+        it.vt.declaring_method_name = declaring_method_sig_id
+            .and_then(|sig_id| reg.method_sig_canonicalizer.get(sig_id as usize))
+            .map(|sig| sig.method_sub_signature.method_name.clone());
     }
     it.pre_register_local_classes(arena, reg, ast, body_node, text);
     let mut stmts: Vec<StmtId> = it.vt.prebuild_stmts(arena, parameters);
@@ -119,6 +121,7 @@ pub fn build_method_body(
     parameters: &[(String, u32)],
     this_type_id: u32,
     declaring_method_sig_id: Option<u32>,
+    declaring_class: Option<&ArkClass>,
 ) -> Option<(
     Cfg,
     indexmap::IndexMap<String, u32>,
@@ -129,17 +132,24 @@ pub fn build_method_body(
     if ast.get(method_node).kind == 219 {
         if let Some(body) = ast.get(method_node).node_field("body") {
             if ast.get(body).kind != 242 {
-                return Some(build_simple_arrow_body(arena, reg, ast, body, text, parameters, this_type_id, declaring_method_sig_id));
+                return Some(build_simple_arrow_body(arena, reg, ast, body, text, parameters, this_type_id, declaring_method_sig_id, declaring_class));
             }
         }
     }
+    let extract_started = std::time::Instant::now();
     let body_stmts = extract_body_stmts(ast, method_node)?;
+    crate::common::build_counters::add("body.extract", extract_started.elapsed().as_nanos() as u64);
     let mut cb = CfgBuilder::new();
     cb.declaring_method_sig_id = declaring_method_sig_id;
+    cb.declaring_class = declaring_class.cloned();
     cb.ast_root = Some(method_node);
     cb.in_builder_method = is_arkui_builder_method(reg, declaring_method_sig_id);
-    cb.line_starts = crate::base::position::build_line_starts(text);
+    cb.line_starts = crate::base::position::build_line_starts_shared(text);
+    let graph_started = std::time::Instant::now();
     cb.build_statement_graph(&body_stmts, ast, text);
+    crate::common::build_counters::add("body.graph", graph_started.elapsed().as_nanos() as u64);
+    let cfg_started = std::time::Instant::now();
     let (cfg, locals, globals) = cb.build_cfg(arena, reg, ast, text, parameters, this_type_id);
+    crate::common::build_counters::add("body.cfg", cfg_started.elapsed().as_nanos() as u64);
     Some((cfg, locals, globals, std::mem::take(&mut cb.nested_methods), std::mem::take(&mut cb.nested_classes)))
 }

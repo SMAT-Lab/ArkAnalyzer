@@ -15,7 +15,8 @@ Run all commands in **project root**.
 | 增量类型检查 | `npx tsc --noEmit --pretty src/<path>` | 单文件，比全量构建快 |
 | 全量测试 | `npm test` 或 `npm run testonce` | 脚本已包含先 build |
 | 单文件测试 | `npx vitest run tests/unit/<path>` | 不构建，直接跑 |
-| 性能测试 | `npm run perf:arkts` | |
+| 性能测试 | `npm run perf:arkts` | 小样例（photos） |
+| 大仓性能测试 | `npm run perf:scene_board` | `scene_board_ext`（~8.7k `.ets`），墙钟与内存都很重 |
 | 文档生成 | `npm run gendoc` | 输出见 `docs/api_docs/` |
 | 构建 C++ 前端 | `npm run build:cpp` | 仅改 `src/frontend/cppFrontend` 时需执行 |
 | 打包 | `npm pack` | 触发 prepack（build + prod tsc），产出 `.tgz` |

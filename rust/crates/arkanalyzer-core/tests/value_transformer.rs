@@ -859,3 +859,21 @@ fn object_binding() {
     }
     assert_eq!(field_ref_count, 2);
 }
+
+#[test]
+fn arrow_function_without_model_context_falls_back() {
+    let mut reg = Registry::new();
+    let mut arena = arkanalyzer_core::base::ir::IrArena::new();
+    let src = "const f = () => { return 1; };";
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let stmt = ast.children(root)[0];
+    let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
+    let decl = ast.get(decl_list).nodes_field("declarations")[0];
+    let expr = ast.get(decl).node_field("initializer").unwrap();
+    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
+    assert!(matches!(arena.value(result.value), arkanalyzer_core::base::ir::ValueData::Local(_)));
+    assert_eq!(vt.pending_nested.len(), 1);
+    assert!(!vt.pending_nested[0].1.blocks.is_empty());
+}

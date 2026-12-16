@@ -1,6 +1,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use crate::base::ir::IrArena;
+use crate::base::r#type::TypeData;
 use crate::common::consts::DEFAULT_ARK_CLASS_NAME;
 use crate::common::registry::Registry;
 use crate::config::{SceneConfig, SceneOptions};
@@ -14,6 +15,7 @@ use crate::model::ark_namespace::ArkNamespace;
 use crate::model::ark_signature::{ClassSignature, FileSignature};
 use crate::model::builder::ark_file_builder::build_ark_file;
 use crate::model::builder::ark_method_builder::wire_nested_into_class;
+use crate::statistics::{STAGE_BUILDER, STAGE_BUILDER_BODIES, STAGE_BUILDER_FILES, STAGE_BUILDER_SDK, STAGE_INFER_TYPES, StageStatistics};
 use crate::utils::file_utils::{extname, get_file_language};
 use std::path::Path;
 
@@ -31,6 +33,16 @@ pub struct Scene {
     pub es_version: String,
     pub tolerant_parse: bool,
     pub parse_diagnostics: Vec<ParseDiagnosticRecord>,
+    pub modules: Vec<crate::model::ark_module::ArkModule>,
+    pub module_path_to_id: std::collections::HashMap<String, i32>,
+    pub module_dep_graph: Option<crate::graph::module_dep_graph::ModuleDepGraph>,
+    pub unhandled_file_paths: Vec<String>,
+    pub syntax_error_file_paths: Vec<String>,
+    pub statistics: StageStatistics,
+    pub class_name_index: std::collections::HashMap<String, Vec<crate::base::ids::ClassId>>,
+    pub anonymous_class_names: Vec<(String, crate::base::ids::ClassId)>,
+    pub method_name_index: std::collections::HashMap<String, Vec<crate::base::ids::MethodId>>,
+    pub type_alias_index: std::collections::HashMap<String, crate::base::ids::TypeId>,
 }
 
 #[derive(Clone, Debug)]
@@ -64,6 +76,16 @@ impl Scene {
             es_version: "ES2021".to_string(),
             tolerant_parse: false,
             parse_diagnostics: Vec::new(),
+            modules: Vec::new(),
+            module_path_to_id: std::collections::HashMap::new(),
+            module_dep_graph: None,
+            unhandled_file_paths: Vec::new(),
+            syntax_error_file_paths: Vec::new(),
+            statistics: StageStatistics::new(false),
+            class_name_index: std::collections::HashMap::new(),
+            anonymous_class_names: Vec::new(),
+            method_name_index: std::collections::HashMap::new(),
+            type_alias_index: std::collections::HashMap::new(),
         }
     }
 
@@ -79,23 +101,40 @@ impl Scene {
     }
 
     pub fn build_scene_from_project_dir(&mut self, config: &SceneConfig) {
+        self.registry.emit_block_order = config.options.emit_block_order;
         let _ = self.build_scene_from_project_dir_inner(config, false);
     }
 
     fn build_scene_from_project_dir_inner(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
+        crate::common::build_counters::set_enabled(config.options.enable_statistics);
+        let result = self.build_scene_from_project_dir_finish(config, strict);
+        for (name, nanos) in crate::common::build_counters::take() {
+            self.statistics.count(&format!("{name}_ms"), (nanos + 500_000) / 1_000_000);
+        }
+        crate::common::build_counters::set_enabled(false);
+        result
+    }
+
+    fn build_scene_from_project_dir_finish(&mut self, config: &SceneConfig, strict: bool) -> crate::error::Result<()> {
         self.build_scene_sdk_only(config);
         self.tolerant_parse = !strict;
+        self.statistics.start_stage(STAGE_BUILDER_FILES);
         self.pre_register_components(config);
         for project_file in config.get_project_files() {
             if let Err(error) = self.try_build_project_file(project_file) {
                 if strict {
                     return Err(error);
                 }
+                self.unhandled_file_paths.push(project_file.to_string());
             }
         }
+        self.statistics.end_stage();
+        self.statistics.start_stage(STAGE_BUILDER_BODIES);
         self.lower_closures();
         self.update_or_add_default_constructors();
+        self.attach_body_traps();
         for cfg in &mut self.cfgs {
+            cfg.cache_starting_block();
             cfg.stmt_to_block.clear();
             cfg.stmt_to_block.shrink_to_fit();
             cfg.block_remap.clear();
@@ -123,6 +162,9 @@ impl Scene {
         crate::inference::resolve_unclear_constructors(self);
         crate::inference::resolve_alias_new_exprs(self);
         crate::inference::hydrate_invoke_signatures(self);
+        self.statistics.record_signature_stats("post-build", &self.registry);
+        self.statistics.end_stage();
+        self.statistics.end_stage();
         Ok(())
     }
 
@@ -500,8 +542,9 @@ impl Scene {
                 let is_static = nested.is_static();
                 let index = if is_static { &mut cls.static_method_name_index } else { &mut cls.method_name_index };
                 if let Some(ids) = index.get_mut(&name) {
-                    if !ids.contains(&new_id) {
-                        *ids = vec![new_id];
+                    let typed = crate::base::ids::MethodId::new(new_id);
+                    if !ids.contains(&typed) {
+                        *ids = vec![typed];
                     }
                 }
                 self.registry.register_class(class_id, cls);
@@ -632,10 +675,19 @@ impl Scene {
             .unwrap_or_else(|_| config.get_target_project_directory().to_string());
         self.options = config.options.clone();
         self.include_dirs = config.include_dirs.clone();
+        self.statistics = StageStatistics::new(self.options.enable_statistics);
+        self.statistics.start();
+        self.statistics.start_stage(STAGE_BUILDER);
+        self.statistics.start_stage(STAGE_BUILDER_SDK);
         self.parse_project_configs();
         self.build_sdk_stage(config);
+        let infer_started = self.statistics.is_enabled().then(std::time::Instant::now);
         crate::common::sdk_inference::infer_sdk_signature_parameters(&mut self.registry);
+        if let Some(infer_started) = infer_started {
+            self.statistics.count("sdk.infer_params_ms", infer_started.elapsed().as_millis() as u64);
+        }
         self.registry.mark_project_file_boundary();
+        self.statistics.end_stage();
     }
 
     fn parse_project_configs(&mut self) {
@@ -712,21 +764,38 @@ impl Scene {
                 let mut ark_file = ArkFile::new(get_file_language(&name));
                 ark_file.set_file_signature(&mut self.registry, &FileSignature::new(crate::sdk::BUILT_IN_NAME, &name));
                 ark_file.set_project_file(false);
-                ark_file.set_source_code(content);
-                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
-                let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
-                crate::base::position::clear_line_starts_cache();
                 let utf16: Vec<u16> = content.encode_utf16().collect();
+                if self.options.save_source_code_by_default {
+                    ark_file.set_source_code(content);
+                }
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
+                let parse_started = self.statistics.is_enabled().then(std::time::Instant::now);
+                let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&name, content, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+                if let Some(parse_started) = parse_started {
+                    self.statistics.count("sdk.builtin_parse_ms", parse_started.elapsed().as_millis() as u64);
+                }
+                crate::base::position::clear_line_starts_cache();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                let build_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(build_started) = build_started {
+                    self.statistics.count("sdk.build_ms", build_started.elapsed().as_millis() as u64);
+                }
                 if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
                     for &id in reg_file.get_top_class_sig_ids() {
-                        ark_file.top_class_sig_ids.insert(id);
+                        std::sync::Arc::make_mut(&mut ark_file.top_class_sig_ids).insert(id);
                     }
                 }
+                if !self.options.save_source_code_by_default {
+                    ark_file.clear_source_code();
+                }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
+                let global_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 crate::sdk::load_global_api(&mut self.registry, &ark_file);
+                if let Some(global_started) = global_started {
+                    self.statistics.count("sdk.global_ms", global_started.elapsed().as_millis() as u64);
+                }
             }
         }
         for sdk in &config.sdks_obj {
@@ -754,28 +823,45 @@ impl Scene {
             let is_ets = relative.ends_with(".ets");
             let is_common = relative == "component/common.d.ts";
             if let Ok(content) = std::fs::read_to_string(&file) {
-                ark_file.set_source_code(&content);
-                ark_file.set_line_starts(crate::base::position::build_line_starts(&content.encode_utf16().collect::<Vec<u16>>()));
+                let utf16: Vec<u16> = content.encode_utf16().collect();
+                if self.options.save_source_code_by_default {
+                    ark_file.set_source_code(&content);
+                }
+                ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
                 let script_kind = if is_ets { 8 } else { 3 };
                 let components: Vec<String> = if is_ets {
                     crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
                 } else {
                     Vec::new()
                 };
+                let parse_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(&file, &content, 99, script_kind, components, String::new(), String::new(), Vec::new());
+                if let Some(parse_started) = parse_started {
+                    self.statistics.count("sdk.parse_ms", parse_started.elapsed().as_millis() as u64);
+                }
                 crate::base::position::clear_line_starts_cache();
-                let utf16: Vec<u16> = content.encode_utf16().collect();
                 let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
                 let this_type_id = self.registry.class_type_id(&dflt_sig, None);
+                let build_started = self.statistics.is_enabled().then(std::time::Instant::now);
                 build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+                if let Some(build_started) = build_started {
+                    self.statistics.count("sdk.build_ms", build_started.elapsed().as_millis() as u64);
+                }
                 if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
                     for &id in reg_file.get_top_class_sig_ids() {
-                        ark_file.top_class_sig_ids.insert(id);
+                        std::sync::Arc::make_mut(&mut ark_file.top_class_sig_ids).insert(id);
                     }
+                }
+                if !self.options.save_source_code_by_default {
+                    ark_file.clear_source_code();
                 }
                 self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
                 if crate::sdk::is_global_path(&file, &self.options.sdk_global_folders) {
+                    let global_started = self.statistics.is_enabled().then(std::time::Instant::now);
                     crate::sdk::load_global_api(&mut self.registry, &ark_file);
+                    if let Some(global_started) = global_started {
+                        self.statistics.count("sdk.global_ms", global_started.elapsed().as_millis() as u64);
+                    }
                 }
                 if is_common {
                     if let Some(crate::common::registry::SdkGlobal::Class(common_cid)) = crate::sdk::get_sdk_global(&self.registry, "CommonMethod") {
@@ -877,7 +963,9 @@ impl Scene {
         } else {
             Vec::new()
         };
+        let parse_started = std::time::Instant::now();
         let parsed = arkanalyzer_parser::parser::parse_with_full_options_result(project_file, &source_text, 99, script_kind, components, String::new(), styles_type, extend_components);
+        crate::common::build_counters::add("project.parse", parse_started.elapsed().as_nanos() as u64);
         for diagnostic in &parsed.diagnostics {
             self.parse_diagnostics.push(ParseDiagnosticRecord {
                 file_path: project_file.to_string(),
@@ -894,6 +982,7 @@ impl Scene {
                     project_file, diagnostic.start, diagnostic.end, diagnostic.message, diagnostic.code
                 )));
             }
+            self.syntax_error_file_paths.push(project_file.to_string());
         }
         let (ast, root) = parsed.into_parts();
         crate::base::position::clear_line_starts_cache();
@@ -901,21 +990,28 @@ impl Scene {
         let mut ark_file = ArkFile::new(get_file_language(project_file));
         ark_file.set_file_path(project_file);
         ark_file.set_project_dir(&self.real_project_dir);
-        ark_file.set_source_code(&source_text);
-        ark_file.set_line_starts(crate::base::position::build_line_starts(&source_text.encode_utf16().collect::<Vec<u16>>()));
+        if self.options.save_source_code_by_default {
+            ark_file.set_source_code(&source_text);
+        }
+        ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
         ark_file.set_file_signature(&mut self.registry, &sig);
         let dflt_sig = ClassSignature::new(DEFAULT_ARK_CLASS_NAME, ark_file.get_file_sig_id(), None);
         let this_type_id = self.registry.class_type_id(&dflt_sig, None);
         self.registry.defer_class_bodies = true;
         self.registry.defer_function_bodies = true;
         self.registry.building_project_file = true;
+        let file_started = std::time::Instant::now();
         build_ark_file(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, root, &utf16, &mut ark_file, this_type_id);
+        crate::common::build_counters::add("project.file", file_started.elapsed().as_nanos() as u64);
         self.registry.building_project_file = false;
         self.registry.defer_class_bodies = false;
         self.registry.defer_function_bodies = false;
         if self.options.enable_method_body_build {
+            let body_started = std::time::Instant::now();
             self.build_default_method_body(&ast, root, &utf16, &mut ark_file, this_type_id);
+            crate::common::build_counters::add("project.default_body", body_started.elapsed().as_nanos() as u64);
         }
+        let deferred_started = std::time::Instant::now();
         let deferred_functions = std::mem::take(&mut self.registry.deferred_function_bodies);
         if !deferred_functions.is_empty() {
             if let Some(mut default_cls) = ark_file.get_default_class(&self.registry) {
@@ -935,15 +1031,24 @@ impl Scene {
                 self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
             }
         }
+        crate::common::build_counters::add("project.deferred", deferred_started.elapsed().as_nanos() as u64);
+        let class_bodies_started = std::time::Instant::now();
         crate::model::builder::ark_class_builder::build_deferred_class_bodies(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ast, &utf16);
+        crate::common::build_counters::add("project.class_bodies", class_bodies_started.elapsed().as_nanos() as u64);
         ark_file.set_project_file(true);
         if let Some(reg_file) = self.registry.file_sig_canonicalizer.get_model(ark_file.get_file_sig_id() as usize) {
             for &id in reg_file.get_top_class_sig_ids() {
-                ark_file.top_class_sig_ids.insert(id);
+                std::sync::Arc::make_mut(&mut ark_file.top_class_sig_ids).insert(id);
             }
             if reg_file.anonymous_class_number > ark_file.anonymous_class_number {
                 ark_file.anonymous_class_number = reg_file.anonymous_class_number;
             }
+        }
+        let metadata_started = std::time::Instant::now();
+        crate::model::builder::metadata_builder::attach_file_metadata(&mut self.registry, &ark_file, &source_text, &self.options);
+        crate::common::build_counters::add("project.metadata", metadata_started.elapsed().as_nanos() as u64);
+        if !self.options.save_source_code_by_default {
+            ark_file.clear_source_code();
         }
         self.registry.register_file(ark_file.get_file_sig_id(), ark_file.clone());
         self.built_file_order.push(ark_file.get_file_sig_id());
@@ -967,7 +1072,8 @@ impl Scene {
         let statements = ast.get(root).nodes_field("statements");
         let mut cb = CfgBuilder::new();
         cb.declaring_method_sig_id = Some(default_method_sig_id);
-        cb.line_starts = crate::base::position::build_line_starts(text);
+        cb.declaring_class = Some(default_cls.clone());
+        cb.line_starts = crate::base::position::build_line_starts_shared(text);
         cb.build_statement_graph(&statements, ast, text);
         let (cfg, locals, globals) = cb.build_cfg(&mut self.ir_arena, &mut self.registry, ast, text, &[], this_type_id);
         let cfg_id = self.cfgs.len() as u32;
@@ -983,11 +1089,52 @@ impl Scene {
         self.registry.register_method(default_method_sig_id, method);
     }
 
+    pub fn get_syntax_error_file_paths(&self) -> &[String] {
+        &self.syntax_error_file_paths
+    }
+
+    pub fn get_unhandled_file_paths(&self) -> &[String] {
+        &self.unhandled_file_paths
+    }
+
+    pub fn unhandled_file_count(&self) -> usize {
+        self.unhandled_file_paths.len()
+    }
+
     pub fn get_file(&self, id: i32) -> Option<ArkFile> {
         if id < 0 {
             return None;
         }
         self.registry.file_sig_canonicalizer.get_model(id as usize).cloned()
+    }
+
+    /// Returns the file registered under `sig`, mirroring `Scene.getFile(FileSignature)`.
+    pub fn get_file_by_sig(&self, sig: &FileSignature) -> Option<ArkFile> {
+        let id = self.registry.file_sig_canonicalizer.find_existing_id(sig);
+        if id < 0 {
+            return None;
+        }
+        self.get_file(id as i32)
+    }
+
+    /// Returns the file whose absolute path equals `path`, or the first file it is a suffix of.
+    pub fn get_file_by_path(&self, path: &str) -> Option<ArkFile> {
+        let target = absolute_lookup_path(path);
+        let mut suffix_match: Option<ArkFile> = None;
+        for file in self.get_files().into_iter().chain(self.get_sdk_files()) {
+            let file_path = absolute_lookup_path(file.get_absolute_file_path());
+            if file_path == target {
+                return Some(file);
+            }
+            if suffix_match.is_none() && file_path.ends_with(&target) {
+                suffix_match = Some(file);
+            }
+        }
+        suffix_match
+    }
+
+    pub fn get_file_by_name(&self, name: &str) -> Option<ArkFile> {
+        self.get_files().into_iter().chain(self.get_sdk_files()).find(|file| file.get_name(&self.registry) == name)
     }
 
     pub fn get_files(&self) -> Vec<ArkFile> {
@@ -1013,9 +1160,23 @@ impl Scene {
     }
 
     pub fn get_classes(&self) -> Vec<ArkClass> {
-        let mut result = Vec::new();
-        for file in self.get_files() {
-            result.extend(file.get_classes(&self.registry));
+        let size = self.registry.class_sig_canonicalizer.size();
+        let mut result: Vec<ArkClass> = Vec::new();
+        let mut seen: std::collections::HashSet<i32> = std::collections::HashSet::new();
+        for id in 0..size {
+            let Some(class) = self.registry.class_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            if !seen.insert(class.class_sig_id) {
+                continue;
+            }
+            let Some(file) = self.registry.file_sig_canonicalizer.get_model(class.declaring_file_id as usize) else {
+                continue;
+            };
+            if !file.project_file {
+                continue;
+            }
+            result.push(class.clone());
         }
         result
     }
@@ -1035,6 +1196,16 @@ impl Scene {
         result
     }
 
+    /// Returns every project class; equivalent to [`Scene::get_classes`].
+    pub fn get_all_classes(&self) -> Vec<ArkClass> {
+        self.get_classes()
+    }
+
+    /// Returns every method of every project class; equivalent to [`Scene::get_methods`].
+    pub fn get_all_methods(&self) -> Vec<ArkMethod> {
+        self.get_methods()
+    }
+
     pub fn get_method(&self, id: u32) -> Option<ArkMethod> {
         self.registry.method_sig_canonicalizer.get_model(id as usize).cloned()
     }
@@ -1047,6 +1218,38 @@ impl Scene {
             result.extend(class.get_methods(&self.registry, true));
         }
         result
+    }
+
+    pub fn get_class_with_name(&self, name: &str) -> Option<ArkClass> {
+        self.get_classes().into_iter().find(|class| class.get_name(&self.registry) == name)
+    }
+
+    pub fn get_method_with_name(&self, name: &str) -> Option<ArkMethod> {
+        for class in self.get_classes() {
+            if let Some(method) = class.get_method_with_name(&self.registry, name) {
+                return Some(method);
+            }
+        }
+        None
+    }
+
+    pub fn get_static_method_with_name(&self, name: &str) -> Option<ArkMethod> {
+        for class in self.get_classes() {
+            if let Some(method) = class.get_static_method_with_name(&self.registry, name) {
+                return Some(method);
+            }
+        }
+        None
+    }
+
+    pub fn get_namespace_with_name(&self, name: &str) -> Option<ArkNamespace> {
+        self.get_namespaces().into_iter().find(|namespace| namespace.get_name(&self.registry) == name)
+    }
+
+    /// Resolves a type id into its canonical type data. Accepts both `u32` and
+    /// [`crate::base::ids::TypeId`].
+    pub fn get_type(&self, type_id: impl Into<crate::base::ids::TypeId>) -> Option<TypeData> {
+        self.registry.type_canonicalizer.get(type_id.into().get())
     }
 
     pub fn get_fields(&self) -> Vec<ArkField> {
@@ -1062,12 +1265,518 @@ impl Scene {
     /// This is an initial Rust implementation; it is not yet byte-for-byte
     /// equivalent to the TypeScript inference pipeline.
     pub fn infer_types(&mut self, times: u32) {
+        self.statistics.start_stage(STAGE_INFER_TYPES);
         crate::inference::infer_types(self, times);
+        self.statistics.record_signature_stats("post-infer", &self.registry);
+        self.statistics.end_stage();
+    }
+
+    /// Returns the stage statistics report, or `None` when statistics are disabled.
+    pub fn statistics_report(&self) -> Option<String> {
+        if !self.statistics.is_enabled() {
+            return None;
+        }
+        let mut report = self.statistics.report_text();
+        let usage = self.memory_usage();
+        report.push_str(&format!(
+            "memory: rss {:.1} MB, values {}, stmts {}, cfgs {}, models {}, strings ~{} B\n",
+            usage.rss_mb(),
+            usage.values,
+            usage.stmts,
+            usage.cfgs,
+            usage.models,
+            usage.strings
+        ));
+        Some(report)
+    }
+
+    /// Returns the live size of the scene: process RSS plus arena and model counts.
+    ///
+    /// `strings` is a coarse estimate (sum of class and method name lengths), which is enough to
+    /// spot name bloat without walking every field and type.
+    pub fn memory_usage(&self) -> crate::statistics::MemoryUsage {
+        let mut models = 0usize;
+        let mut strings = 0usize;
+        for id in 0..self.registry.class_sig_canonicalizer.size() {
+            if let Some(class) = self.registry.class_sig_canonicalizer.get_model(id) {
+                models += 1;
+                strings += class.get_name(&self.registry).len();
+            }
+        }
+        for id in 0..self.registry.method_sig_canonicalizer.size() {
+            if let Some(method) = self.registry.method_sig_canonicalizer.get_model(id) {
+                models += 1;
+                strings += method.get_name(&self.registry).len();
+            }
+        }
+        models += self.registry.file_sig_canonicalizer.size();
+        models += self.registry.field_sig_canonicalizer.size();
+        models += self.registry.namespace_sig_canonicalizer.size();
+        crate::statistics::MemoryUsage {
+            rss_bytes: crate::statistics::current_rss_bytes().unwrap_or(0),
+            values: self.ir_arena.values.len(),
+            stmts: self.ir_arena.stmts.len(),
+            cfgs: self.cfgs.len(),
+            models,
+            strings,
+        }
+    }
+
+    /// Removes a file from the file registry; returns whether it was present.
+    pub fn remove_file(&mut self, file_sig_id: i32) -> bool {
+        if file_sig_id < 0 || self.registry.file_sig_canonicalizer.get_model(file_sig_id as usize).is_none() {
+            return false;
+        }
+        self.registry.file_sig_canonicalizer.remove_model(file_sig_id as usize);
+        self.built_file_order.retain(|&id| id != file_sig_id);
+        true
+    }
+
+    /// Rebuilds the name to class-id index used by the inference passes.
+    pub fn rebuild_class_name_index(&mut self) -> usize {
+        self.class_name_index.clear();
+        self.anonymous_class_names.clear();
+        let delimiter = crate::common::consts::ANONYMOUS_CLASS_DELIMITER;
+        for id in 0..self.registry.class_sig_canonicalizer.size() {
+            let Some(class) = self.registry.class_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            let name = class.get_signature(&self.registry).class_name.clone();
+            if name.contains(delimiter) {
+                self.anonymous_class_names.push((name.clone(), crate::base::ids::ClassId::new(id as i32)));
+            }
+            self.class_name_index.entry(name).or_default().push(crate::base::ids::ClassId::new(id as i32));
+        }
+        self.class_name_index.len()
+    }
+
+    /// Rebuilds the method-name to signature-id index used by the inference passes.
+    pub fn rebuild_method_name_index(&mut self) -> usize {
+        self.method_name_index.clear();
+        for id in 0..self.registry.method_sig_canonicalizer.size() {
+            let Some(signature) = self.registry.method_sig_canonicalizer.get_ref(id) else {
+                continue;
+            };
+            self.method_name_index
+                .entry(signature.method_sub_signature.method_name.clone())
+                .or_default()
+                .push(crate::base::ids::MethodId::new(id as u32));
+        }
+        self.method_name_index.len()
+    }
+
+    pub fn method_ids_by_name(&self, name: &str) -> Option<&Vec<crate::base::ids::MethodId>> {
+        self.method_name_index.get(name)
+    }
+
+    /// Rebuilds the alias-name to type-id index used during inference.
+    pub fn rebuild_type_alias_index(&mut self) -> usize {
+        self.type_alias_index = self.registry.type_alias_defs.clone();
+        for id in 0..self.registry.type_canonicalizer.size() as u32 {
+            if let Some(TypeData::AliasType { alias_name, .. }) = self.registry.type_canonicalizer.get(id) {
+                self.type_alias_index.entry(alias_name).or_insert(crate::base::ids::TypeId::new(id));
+            }
+        }
+        self.type_alias_index.len()
+    }
+
+    pub fn type_alias_id(&self, name: &str) -> Option<crate::base::ids::TypeId> {
+        self.type_alias_index.get(name).copied()
+    }
+
+    pub fn class_ids_by_name(&self, name: &str) -> Option<&Vec<crate::base::ids::ClassId>> {
+        self.class_name_index.get(name)
+    }
+
+    /// Removes a class from its declaring file and from the class registry.
+    pub fn remove_class(&mut self, class_sig_id: i32) -> bool {
+        let Some(class) = self.get_class(class_sig_id) else {
+            return false;
+        };
+        if class.declaring_file_id >= 0 {
+            if let Some(file) = self.registry.file_sig_canonicalizer.get_model_mut(class.declaring_file_id as usize) {
+                std::sync::Arc::make_mut(&mut file.top_class_sig_ids).shift_remove(&(class_sig_id as u32));
+            }
+        }
+        if let Some(namespace_id) = class.declaring_namespace_sig_id {
+            let name = class.get_name(&self.registry);
+            if let Some(ids) = self.registry.class_ns_name_index.get_mut(&(crate::base::ids::NamespaceId::new(namespace_id), name)) {
+                ids.retain(|id| id.get() != class_sig_id);
+            }
+        }
+        self.registry.class_sig_canonicalizer.remove_model(class_sig_id as usize);
+        self.class_name_index.clear();
+        self.anonymous_class_names.clear();
+        true
+    }
+
+    /// Removes a method from its declaring class and from the method registry.
+    pub fn remove_method(&mut self, method_sig_id: u32) -> bool {
+        let Some(method) = self.get_method(method_sig_id) else {
+            return false;
+        };
+        let class_id = method.get_declaring_class_id();
+        if class_id < 0 {
+            self.registry.method_sig_canonicalizer.remove_model(method_sig_id as usize);
+            return true;
+        }
+        let Some(mut class) = self.get_class(class_id) else {
+            return false;
+        };
+        let removed = class.remove_method(&mut self.registry, &method);
+        if removed {
+            self.registry.class_sig_canonicalizer.set_model(class_id as usize, class);
+            self.method_name_index.clear();
+        }
+        removed
+    }
+
+    /// Removes a field from its declaring class and from the field registry.
+    pub fn remove_field(&mut self, field_sig_id: i32) -> bool {
+        let Some(field) = self.registry.field_sig_canonicalizer.get_model(field_sig_id.max(0) as usize).cloned() else {
+            return false;
+        };
+        let class_id = field.get_declaring_class_id();
+        let Some(mut class) = self.get_class(class_id) else {
+            return false;
+        };
+        let removed = class.remove_field(&mut self.registry, &field);
+        if removed {
+            self.registry.class_sig_canonicalizer.set_model(class_id as usize, class);
+        }
+        removed
+    }
+
+    fn attach_body_traps(&mut self) {
+        let mut attached = 0usize;
+        for id in 0..self.registry.method_sig_canonicalizer.size() {
+            let Some(method) = self.registry.method_sig_canonicalizer.get_model(id) else {
+                continue;
+            };
+            let Some(cfg_id) = method.get_cfg_id() else {
+                continue;
+            };
+            let Some(cfg) = self.cfgs.get(cfg_id as usize) else {
+                continue;
+            };
+            if cfg.traps.is_empty() {
+                continue;
+            }
+            let traps = cfg.traps.clone();
+            if let Some(method) = self.registry.method_sig_canonicalizer.get_model_mut(id) {
+                if let Some(body) = method.body.as_mut() {
+                    body.set_traps(traps);
+                    attached += 1;
+                }
+            }
+        }
+        if attached > 0 {
+            self.registry.method_sig_canonicalizer.shrink_to_fit();
+        }
+    }
+
+    /// Trims model and IR indexes after the scene stops being mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        for cfg in &mut self.cfgs {
+            cfg.blocks.shrink_to_fit();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
+        }
+        self.cfgs.shrink_to_fit();
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.built_file_order.shrink_to_fit();
+        for file_id in 0..self.registry.file_sig_canonicalizer.size() {
+            if let Some(file) = self.registry.file_sig_canonicalizer.get_model_mut(file_id) {
+                file.compact_occupied_memory();
+            }
+        }
+        for class_id in 0..self.registry.class_sig_canonicalizer.size() {
+            if let Some(class) = self.registry.class_sig_canonicalizer.get_model_mut(class_id) {
+                class.compact_occupied_memory();
+            }
+        }
+        self.registry.file_sig_canonicalizer.shrink_to_fit();
+        self.registry.class_sig_canonicalizer.shrink_to_fit();
+        self.registry.method_sig_canonicalizer.shrink_to_fit();
+        self.registry.field_sig_canonicalizer.shrink_to_fit();
+        self.registry.namespace_sig_canonicalizer.shrink_to_fit();
+        self.registry.type_canonicalizer.shrink_to_fit();
+    }
+
+    pub fn build_def_use_chains(&mut self) {
+        for cfg in self.cfgs.iter_mut() {
+            cfg.build_def_use_chains(&self.ir_arena, &mut self.registry);
+        }
+    }
+
+    pub fn register_module(&mut self, module: crate::model::ark_module::ArkModule) -> i32 {
+        let module_path = module.get_module_path().to_string();
+        if let Some(&existing) = self.module_path_to_id.get(&module_path) {
+            if let Some(slot) = self.modules.iter_mut().find(|candidate| candidate.get_module_path() == module_path) {
+                *slot = module;
+            }
+            return existing;
+        }
+        let module_id = self.modules.len() as i32;
+        self.module_path_to_id.insert(module_path, module_id);
+        self.modules.push(module);
+        module_id
+    }
+
+    pub fn get_module(&self, module_id: i32) -> Option<&crate::model::ark_module::ArkModule> {
+        if module_id < 0 {
+            return None;
+        }
+        self.modules.get(module_id as usize)
+    }
+
+    pub fn get_module_mut(&mut self, module_id: i32) -> Option<&mut crate::model::ark_module::ArkModule> {
+        if module_id < 0 {
+            return None;
+        }
+        self.modules.get_mut(module_id as usize)
+    }
+
+    pub fn get_module_count(&self) -> usize {
+        self.modules.len()
+    }
+
+    pub fn get_module_id_by_path(&self, module_path: &str) -> Option<i32> {
+        self.module_path_to_id.get(module_path).copied()
+    }
+
+    pub fn get_module_by_path(&self, module_path: &str) -> Option<&crate::model::ark_module::ArkModule> {
+        self.get_module_id_by_path(module_path).and_then(|module_id| self.get_module(module_id))
+    }
+
+    pub fn build_module_dep_graph(&mut self) -> &crate::graph::module_dep_graph::ModuleDepGraph {
+        let mut graph = crate::graph::module_dep_graph::ModuleDepGraph::new();
+        for (index, module) in self.modules.iter().enumerate() {
+            graph.add_module(index as i32, module.clone());
+        }
+        crate::module_builder::link_module_dependencies(&mut graph);
+        self.module_dep_graph = Some(graph);
+        self.module_dep_graph.as_ref().expect("module dependency graph")
+    }
+
+    pub fn get_module_dep_graph(&self) -> Option<&crate::graph::module_dep_graph::ModuleDepGraph> {
+        self.module_dep_graph.as_ref()
+    }
+
+    pub fn module_topo_order(&self) -> Option<Vec<i32>> {
+        self.module_dep_graph.as_ref().and_then(|graph| graph.get_topo_order())
+    }
+
+    pub fn module_build_order(&self) -> Vec<i32> {
+        match self.module_topo_order() {
+            Some(mut order) => {
+                order.reverse();
+                order
+            }
+            None => (0..self.modules.len() as i32).collect(),
+        }
+    }
+
+    pub fn assign_files_to_modules(&mut self) -> usize {
+        let files = self.get_files();
+        let mut assigned = 0;
+        for file in files {
+            let file_path = file.get_absolute_file_path().to_string();
+            let mut owner: Option<i32> = None;
+            let mut owner_len = 0;
+            for (index, module) in self.modules.iter().enumerate() {
+                let module_path = module.get_module_path();
+                let is_prefix = file_path == module_path || file_path.starts_with(&format!("{module_path}/"));
+                if is_prefix && module_path.len() >= owner_len {
+                    owner = Some(index as i32);
+                    owner_len = module_path.len();
+                }
+            }
+            if let Some(module_id) = owner {
+                if let Some(module) = self.modules.get_mut(module_id as usize) {
+                    module.add_file(file.get_file_sig_id());
+                    module.set_load_state(crate::model::ark_module::LOAD_STATE_BODIES);
+                    assigned += 1;
+                }
+            }
+        }
+        assigned
+    }
+
+    pub fn dispose_module(&mut self, module_id: i32) -> usize {
+        let Some(module) = self.modules.get(module_id as usize).cloned() else {
+            return 0;
+        };
+        let mut released = 0;
+        for &file_id in module.get_file_sig_ids() {
+            let Some(file) = self.get_file(file_id) else {
+                continue;
+            };
+            for &class_id in file.get_top_class_sig_ids() {
+                if let Some(class) = self.registry.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    for method in class.get_methods(&self.registry, true) {
+                        if let Some(method_id) = method.get_method_sig_id() {
+                            self.registry.method_sig_canonicalizer.remove_model(method_id as usize);
+                        }
+                    }
+                }
+                self.registry.class_sig_canonicalizer.remove_model(class_id as usize);
+            }
+            self.registry.file_sig_canonicalizer.remove_model(file_id as usize);
+            released += 1;
+        }
+        if let Some(slot) = self.modules.get_mut(module_id as usize) {
+            slot.clear_files();
+            slot.set_load_state(crate::model::ark_module::LOAD_STATE_NOT_LOADED);
+        }
+        if released > 0 {
+            self.rebuild_class_name_index();
+            self.rebuild_method_name_index();
+        }
+        released
+    }
+
+    pub fn dispose_all_modules(&mut self) -> usize {
+        let module_ids: Vec<i32> = (0..self.modules.len() as i32).collect();
+        let released: usize = module_ids.into_iter().map(|module_id| self.dispose_module(module_id)).sum();
+        if released > 0 {
+            self.compact_occupied_memory();
+        }
+        released
     }
 
     pub fn clear(&mut self) {
         *self = Scene::new();
     }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ModuleBuildOptions {
+    pub dispose_modules: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ModuleBuildStats {
+    pub module_id: i32,
+    pub module_name: String,
+    pub files_built: usize,
+    pub files_disposed: usize,
+}
+
+impl Scene {
+    pub fn build_scene_by_module(&mut self, config: &SceneConfig, options: &ModuleBuildOptions) -> Vec<ModuleBuildStats> {
+        self.build_scene_sdk_only(config);
+        self.tolerant_parse = true;
+        self.statistics.start_stage(STAGE_BUILDER_FILES);
+        self.pre_register_components(config);
+        self.prepare_modules(&config.target_project_directory);
+        let project_files: Vec<String> = config.get_project_files().to_vec();
+        let module_of_file: std::collections::HashMap<String, i32> = project_files.iter().map(|file| (file.clone(), self.module_id_for_path(file).unwrap_or(-1))).collect();
+        let build_order: Vec<i32> = self.module_build_order();
+        let mut stats: Vec<ModuleBuildStats> = build_order
+            .iter()
+            .map(|&module_id| ModuleBuildStats {
+                module_id,
+                module_name: self.get_module(module_id).map(|module| module.get_module_name().to_string()).unwrap_or_default(),
+                files_built: 0,
+                files_disposed: 0,
+            })
+            .collect();
+        for project_file in project_files.iter() {
+            let module_id = module_of_file.get(project_file).copied().unwrap_or(-1);
+            if module_id >= 0 {
+                continue;
+            }
+            let _ = self.try_build_project_file(project_file);
+        }
+        for module_id in build_order {
+            let mut module_files: Vec<String> = project_files.iter().filter(|file| module_of_file.get(*file).copied() == Some(module_id)).cloned().collect();
+            module_files.sort();
+            for project_file in &module_files {
+                if let Err(_error) = self.try_build_project_file(project_file) {
+                    continue;
+                }
+                if let Some(entry) = stats.iter_mut().find(|entry| entry.module_id == module_id) {
+                    entry.files_built += 1;
+                }
+                let file_id = self
+                    .get_files()
+                    .iter()
+                    .find(|file| file.get_absolute_file_path() == project_file.as_str())
+                    .map(|file| file.get_file_sig_id());
+                if let Some(file_id) = file_id {
+                    if let Some(module) = self.modules.get_mut(module_id as usize) {
+                        module.add_file(file_id);
+                        module.set_load_state(crate::model::ark_module::LOAD_STATE_BODIES);
+                    }
+                }
+            }
+        }
+        self.statistics.end_stage();
+        self.statistics.start_stage(STAGE_BUILDER_BODIES);
+        self.lower_closures();
+        self.update_or_add_default_constructors();
+        self.attach_body_traps();
+        for cfg in &mut self.cfgs {
+            cfg.cache_starting_block();
+            cfg.stmt_to_block.clear();
+            cfg.stmt_to_block.shrink_to_fit();
+            cfg.block_remap.clear();
+            cfg.block_remap.shrink_to_fit();
+            cfg.for_of_spliced.clear();
+            cfg.for_of_spliced.shrink_to_fit();
+            cfg.blocks.shrink_to_fit();
+            cfg.block_order.shrink_to_fit();
+        }
+        self.ir_arena.values.shrink_to_fit();
+        self.ir_arena.stmts.shrink_to_fit();
+        self.cfgs.shrink_to_fit();
+        crate::inference::resolve_export_aliases(self);
+        crate::inference::expand_export_all(self);
+        crate::inference::resolve_unclear_constructors(self);
+        crate::inference::resolve_alias_new_exprs(self);
+        crate::inference::hydrate_invoke_signatures(self);
+        self.statistics.record_signature_stats("post-build", &self.registry);
+        self.statistics.end_stage();
+        self.statistics.end_stage();
+        if options.dispose_modules {
+            for entry in stats.iter_mut() {
+                entry.files_disposed = self.dispose_module(entry.module_id);
+            }
+        }
+        stats
+    }
+
+    pub fn prepare_modules(&mut self, project_dir: &str) {
+        if self.modules.is_empty() {
+            for module in crate::module_builder::discover_project_modules(std::path::Path::new(project_dir)) {
+                self.register_module(module);
+            }
+        }
+        self.build_module_dep_graph();
+    }
+
+    pub fn module_id_for_path(&self, file_path: &str) -> Option<i32> {
+        let mut owner: Option<i32> = None;
+        let mut owner_len = 0;
+        for (index, module) in self.modules.iter().enumerate() {
+            let module_path = module.get_module_path();
+            let is_prefix = file_path == module_path || file_path.starts_with(&format!("{module_path}/"));
+            if is_prefix && module_path.len() >= owner_len {
+                owner = Some(index as i32);
+                owner_len = module_path.len();
+            }
+        }
+        owner
+    }
+}
+
+fn absolute_lookup_path(path: &str) -> String {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return canonical.to_string_lossy().replace('\\', "/");
+    }
+    path.replace('\\', "/")
 }
 
 fn path_relative(from: &str, to: &str) -> String {

@@ -21,6 +21,7 @@ import { ArkBaseModel, CLASS_SPECIFIC_TAG_SHIFT, ModifierType } from './ArkBaseM
 import { ArkError } from '../common/ArkError';
 import { ArkMetadataKind, CommentsMetadata } from './ArkMetadata';
 import { ArkNamespace } from './ArkNamespace';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 
 export type ExportSignature = NamespaceSignature | ClassSignature | MethodSignature | LocalSignature;
 
@@ -181,7 +182,7 @@ export class ExportInfo extends ArkBaseModel implements FromInfo {
         exportInfo: ExportInfo = new ExportInfo();
 
         public exportClauseName(exportClauseName: string): ArkExportBuilder {
-            this.exportInfo.exportClauseName = exportClauseName;
+            this.exportInfo.exportClauseName = Registry.internString(exportClauseName);
             return this;
         }
 
@@ -191,7 +192,7 @@ export class ExportInfo extends ArkBaseModel implements FromInfo {
         }
 
         public nameBeforeAs(nameBeforeAs: string): ArkExportBuilder {
-            this.exportInfo.nameBeforeAs = nameBeforeAs;
+            this.exportInfo.nameBeforeAs = Registry.internString(nameBeforeAs);
             return this;
         }
 

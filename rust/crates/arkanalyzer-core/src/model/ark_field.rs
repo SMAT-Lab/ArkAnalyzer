@@ -67,6 +67,14 @@ impl ArkField {
         self.declaring_class_id
     }
 
+    pub fn get_declaring_ark_class(&self, reg: &Registry) -> Option<crate::model::ark_class::ArkClass> {
+        reg.class_sig_canonicalizer.get_model(self.declaring_class_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        self.get_declaring_ark_class(reg)?.get_declaring_ark_file(reg)
+    }
+
     pub fn get_signature<'a>(&self, reg: &'a Registry) -> &'a crate::model::ark_signature::FieldSignature {
         if self.field_sig_id >= 0 {
             if let Some(sig) = reg.field_sig_canonicalizer.get_ref(self.field_sig_id as usize) {
@@ -78,6 +86,13 @@ impl ArkField {
 
     pub fn get_name(&self, reg: &Registry) -> String {
         self.get_signature(reg).field_name.clone()
+    }
+
+    pub fn get_language(&self, reg: &Registry) -> i32 {
+        reg.class_sig_canonicalizer
+            .get_model(self.declaring_class_id.max(0) as usize)
+            .map(|class| class.get_language(reg))
+            .unwrap_or(-1)
     }
     pub fn get_type_id(&self, reg: &Registry) -> u32 {
         self.get_signature(reg).type_id
@@ -135,6 +150,26 @@ impl ArkField {
     pub fn set_origin_full_position(&mut self, position: FullPosition) {
         self.origin_full_position = position;
     }
+    pub fn get_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_comments()
+    }
+
+    pub fn get_trailing_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_trailing_comments()
+    }
+
+    pub fn get_jsdoc(&self) -> Vec<crate::model::ark_metadata::JsDocBlock> {
+        self.base.get_jsdoc()
+    }
+
+    pub fn get_code(&self) -> Option<&str> {
+        self.source_code.as_deref()
+    }
+
+    pub fn set_source_code(&mut self, source_code: Option<String>) {
+        self.source_code = source_code;
+    }
+
     pub fn get_origin_full_position(&self) -> FullPosition {
         self.origin_full_position
     }

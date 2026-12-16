@@ -1,0 +1,95 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: %dflt
+      return
+  }
+}
+import * as XX from './MyComponent';
+import {f, MyComponent} from './MyComponent';
+@Component
+struct MyComponent2 {
+  %instInit(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: MyComponent2
+      return
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: MyComponent2
+      return
+  }
+
+  constructor(##storage?: LocalStorage): @typeInference/importType/MyComponent2.ets: MyComponent2 {
+    label0:
+      ##storage = parameter0: LocalStorage
+      this = this: @typeInference/importType/MyComponent2.ets: MyComponent2
+      instanceinvoke this.<@typeInference/importType/MyComponent2.ets: MyComponent2.%instInit()>()
+      return this
+  }
+
+  build(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: MyComponent2
+      %0 = staticinvoke <@%unk/%unk: Row.create()>()
+      %1 = new @typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build
+      %1 = instanceinvoke %1.<@typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build.constructor()>()
+      %1.<@typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build.status1> = 'aaa'
+      %1.<@typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build.status2> = 'bbb'
+      %1.<@typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build.callback> = %AM0$build
+      instanceinvoke XX.<@typeInference/importType/MyComponent.ets: MyComponent.constructor(string)>(%1)
+      %2 = new @typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build
+      %2 = instanceinvoke %2.<@typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build.constructor()>()
+      %2.<@typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build.status1> = 'xxxx'
+      %3 = new @typeInference/importType/MyComponent.ets: MyComponent
+      %3 = instanceinvoke %3.<@typeInference/importType/MyComponent.ets: MyComponent.constructor(string)>(%2)
+      %4 = staticinvoke <@%unk/%unk: View.create()>(%3)
+      staticinvoke <@%unk/%unk: View.pop()>()
+      staticinvoke <@%unk/%unk: Row.pop()>()
+      return
+  }
+
+  %AM0$build(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: MyComponent2
+      instanceinvoke console.<@%unk/%unk: %unk.log()>('cccc')
+      staticinvoke <@typeInference/importType/MyComponent.ets: %dflt.f(string)>('hello')
+      staticinvoke <@typeInference/importType/MyComponent.ets: %dflt.f(string)>('hello2')
+      return
+  }
+}
+object %AC0$MyComponent2-build {
+  status1: string
+  status2: string
+  callback: @typeInference/importType/MyComponent2.ets: MyComponent2.%AM0$build()
+
+  %instInit(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build
+      return
+  }
+
+  constructor(): @typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build
+      instanceinvoke this.<@typeInference/importType/MyComponent2.ets: %AC0$MyComponent2-build.%instInit()>()
+      return this
+  }
+}
+object %AC1$MyComponent2-build {
+  status1: string
+
+  %instInit(): void {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build
+      return
+  }
+
+  constructor(): @typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build {
+    label0:
+      this = this: @typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build
+      instanceinvoke this.<@typeInference/importType/MyComponent2.ets: %AC1$MyComponent2-build.%instInit()>()
+      return this
+  }
+}

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::common::registry::Registry;
 use crate::common::ts_const::ALL;
 use crate::model::ark_export::ExportInfo;
@@ -25,13 +27,13 @@ pub struct ArkFile {
     pub file_sig_id: i32,
     pub default_class_id: i32,
     pub project_file: bool,
-    pub top_class_sig_ids: IndexSet<u32>,
+    pub top_class_sig_ids: Arc<IndexSet<u32>>,
     pub top_namespace_sig_ids: Vec<u32>,
     pub anonymous_class_number: u32,
     pub anonymous_namespace_number: u32,
     pub oh_package_json5_path: Vec<String>,
-    pub import_infos: IndexMap<String, ImportInfo>,
-    pub export_infos: IndexMap<String, ExportInfo>,
+    pub import_infos: Arc<IndexMap<String, ImportInfo>>,
+    pub export_infos: Arc<IndexMap<String, ExportInfo>>,
 }
 
 impl ArkFile {
@@ -45,13 +47,13 @@ impl ArkFile {
             file_sig_id: 0,
             default_class_id: -1,
             project_file: false,
-            top_class_sig_ids: IndexSet::new(),
+            top_class_sig_ids: Arc::new(IndexSet::new()),
             top_namespace_sig_ids: Vec::new(),
             anonymous_class_number: 0,
             anonymous_namespace_number: 0,
             oh_package_json5_path: Vec::new(),
-            import_infos: IndexMap::new(),
-            export_infos: IndexMap::new(),
+            import_infos: Arc::new(IndexMap::new()),
+            export_infos: Arc::new(IndexMap::new()),
         }
     }
 
@@ -83,7 +85,7 @@ impl ArkFile {
     }
 
     pub fn get_top_class_sig_ids(&self) -> &IndexSet<u32> {
-        &self.top_class_sig_ids
+        self.top_class_sig_ids.as_ref()
     }
     pub fn get_top_namespace_sig_ids(&self) -> &[u32] {
         &self.top_namespace_sig_ids
@@ -98,7 +100,7 @@ impl ArkFile {
     pub fn add_ark_class(&mut self, cls: &crate::model::ark_class::ArkClass) {
         let id = cls.get_class_sig_id();
         if id >= 0 {
-            self.top_class_sig_ids.insert(id as u32);
+            Arc::make_mut(&mut self.top_class_sig_ids).insert(id as u32);
         }
     }
     pub fn get_default_class(&self, reg: &Registry) -> Option<crate::model::ark_class::ArkClass> {
@@ -138,6 +140,26 @@ impl ArkFile {
     pub fn get_source_code(&self) -> Option<&str> {
         self.source_code.as_deref()
     }
+
+    /// Mirrors `ArkFile.getCode()`; source text is retained during the build.
+    pub fn get_code(&self) -> Option<&str> {
+        self.get_source_code()
+    }
+
+    /// Returns the source text, re-reading it from disk when the build did not retain it.
+    pub fn load_code(&self) -> Option<String> {
+        if let Some(code) = &self.source_code {
+            return Some(code.clone());
+        }
+        if self.absolute_file_path.is_empty() {
+            return None;
+        }
+        std::fs::read_to_string(&self.absolute_file_path).ok()
+    }
+
+    pub fn clear_source_code(&mut self) {
+        self.source_code = None;
+    }
     pub fn set_line_starts(&mut self, starts: Vec<u32>) {
         self.line_starts = Some(starts);
     }
@@ -147,7 +169,7 @@ impl ArkFile {
 
     pub fn get_classes(&self, reg: &Registry) -> Vec<crate::model::ark_class::ArkClass> {
         let mut result = Vec::new();
-        for &id in &self.top_class_sig_ids {
+        for &id in self.top_class_sig_ids.iter() {
             if let Some(c) = reg.class_sig_canonicalizer.get_model(id as usize) {
                 result.push(c.clone());
             }
@@ -156,14 +178,14 @@ impl ArkFile {
     }
 
     pub fn add_import_info(&mut self, info: ImportInfo) {
-        self.import_infos.insert(info.get_import_clause_name().to_string(), info);
+        Arc::make_mut(&mut self.import_infos).insert(info.get_import_clause_name().to_string(), info);
     }
     pub fn get_import_infos(&self) -> Vec<ImportInfo> {
         self.import_infos.values().cloned().collect()
     }
 
     pub fn add_export_info(&mut self, info: ExportInfo) {
-        self.export_infos.insert(info.get_export_clause_name().to_string(), info);
+        Arc::make_mut(&mut self.export_infos).insert(info.get_export_clause_name().to_string(), info);
     }
     pub fn get_export_infos(&self) -> Vec<ExportInfo> {
         self.export_infos.iter().filter(|(k, v)| k.as_str() != ALL || v.get_from().is_some()).map(|(_, v)| v.clone()).collect()
@@ -174,10 +196,23 @@ impl ArkFile {
             self.top_namespace_sig_ids.push(ns_sig_id as u32);
         }
     }
+    /// Trims the file-side indexes once the model is no longer mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        self.top_namespace_sig_ids.shrink_to_fit();
+    }
+
     pub fn get_namespaces(&self, reg: &Registry) -> Vec<ArkNamespace> {
         self.top_namespace_sig_ids
             .iter()
             .filter_map(|&id| reg.namespace_sig_canonicalizer.get_model(id as usize).cloned())
             .collect()
     }
+}
+
+/// Slices the retained source text of `file` using a model's origin position.
+pub fn slice_file_source(file: &ArkFile, position: &crate::base::position::FullPosition) -> Option<String> {
+    let source = file.load_code()?;
+    let line_starts = file.get_line_starts()?;
+    let text: Vec<u16> = source.encode_utf16().collect();
+    crate::base::position::slice_source_by_full_position(&text, line_starts, position)
 }

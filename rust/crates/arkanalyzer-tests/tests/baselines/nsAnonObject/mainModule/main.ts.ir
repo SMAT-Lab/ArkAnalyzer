@@ -1,0 +1,44 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @nsAnonObject/mainModule/main.ts: %dflt
+      return
+  }
+}
+export namespace AgreementConfig {
+  class %dflt {
+    %dflt(): void {
+      label0:
+        this = this: @nsAnonObject/mainModule/main.ts: AgreementConfig.%dflt
+        return
+    }
+
+    export setAgreed(): @nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed {
+      label0:
+        this = this: @nsAnonObject/mainModule/main.ts: AgreementConfig.%dflt
+        %0 = new @nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed
+        %0 = instanceinvoke %0.<@nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed.constructor()>()
+        %0.<@nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed.time> = 1
+        %0.<@nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed.agreed> = true
+        o = %0
+        return o
+    }
+  }
+  object %AC0$%dflt-setAgreed {
+    time: number
+    agreed: boolean
+
+    %instInit(): void {
+      label0:
+        this = this: @nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed
+        return
+    }
+
+    constructor(): @nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed {
+      label0:
+        this = this: @nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed
+        instanceinvoke this.<@nsAnonObject/mainModule/main.ts: AgreementConfig.%AC0$%dflt-setAgreed.%instInit()>()
+        return this
+    }
+  }
+}

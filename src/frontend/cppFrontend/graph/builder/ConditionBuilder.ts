@@ -13,13 +13,14 @@
  * limitations under the License.
  */
 
+import { LineCol } from '../../../../core/base/Position';
 import { BasicBlock } from '../../../../core/graph/BasicBlock';
+import type { Cfg } from '../../../../core/graph/Cfg';
 import { ArkIRTransformer, DummyStmt } from '../../../../core/common/ArkIRTransformer';
 import { ArkAssignStmt, Stmt } from '../../../../core/base/Stmt';
 import { Local } from '../../../../core/base/Local';
 import { IRUtils } from '../../common/IRUtils';
 import { BlockBuilder } from '../../../../core/graph/builder/CfgBuilder';
-import { FullPosition } from '../../../../core/base/Position';
 
 interface BlockSegment {
     top: BasicBlock;
@@ -35,6 +36,12 @@ interface OperatorGroupResult {
  * Builder for condition in CFG
  */
 export class CxxConditionBuilder {
+    private cfg: Cfg;
+
+    constructor(cfg: Cfg) {
+        this.cfg = cfg;
+    }
+
     public rebuildBlocksContainConditionalOperator(
         blockBuilderToCfgBlock: Map<BlockBuilder, BasicBlock>,
         basicBlockSet: Set<BasicBlock>,
@@ -252,7 +259,7 @@ export class CxxConditionBuilder {
         generatedBottomBlocks: BasicBlock[];
         generatedAllBlocks: BasicBlock[];
     } {
-        const generatedBlock = new BasicBlock();
+        const generatedBlock = new BasicBlock(-1, this.cfg);
         sourceStmts.forEach(stmt => generatedBlock.addStmt(stmt));
         return {
             generatedTopBlock: generatedBlock,
@@ -304,7 +311,7 @@ export class CxxConditionBuilder {
         }
 
         const targetValue = firstStmtInBottom.getLeftOp();
-        const targetValuePosition = firstStmtInBottom.getOperandOriginalPosition(targetValue) ?? undefined;
+        const targetValuePosition = firstStmtInBottom.getOperandOriginalPositionPacked(targetValue);
         const tempResultValue = firstStmtInBottom.getRightOp();
         if (!(targetValue instanceof Local && IRUtils.isTempLocal(tempResultValue))) {
             return [bottomBlock];
@@ -338,7 +345,7 @@ export class CxxConditionBuilder {
         targetLocal: Local,
         tempResultLocal: Local,
         allBlocks: Set<BasicBlock>,
-        targetValuePosition?: FullPosition,
+        targetValuePosition?: LineCol[],
     ): BasicBlock[] {
         const stmts = currBottomBlock.getStmts();
         const stmtsCnt = stmts.length;
@@ -357,9 +364,9 @@ export class CxxConditionBuilder {
             }
             stmt.setLeftOp(targetLocal);
             if (targetValuePosition) {
-                const restPositions = stmt.getOperandOriginalPositions()?.slice(1);
+                const restPositions = stmt.copyOperandPositionsPacked()?.slice(2);
                 if (restPositions) {
-                    stmt.setOperandOriginalPositions([targetValuePosition, ...restPositions]);
+                    stmt.setOperandOriginalPositionsPacked([...targetValuePosition, ...restPositions]);
                 }
             }
         }

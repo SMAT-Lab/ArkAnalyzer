@@ -22,16 +22,20 @@ import { Value } from '../base/Value';
 import { ArkAliasTypeDefineStmt } from '../base/Stmt';
 import { LocalSignature } from './ArkSignature';
 
+const OPERAND_POSITIONS_POOL_MIN_SLOTS = 16;
+
 export class ArkBody {
     private locals: Map<string, Local>;
     private usedGlobals?: Map<string, Value>;
     private cfg: Cfg;
     private aliasTypeMap?: Map<string, [number, ArkAliasTypeDefineStmt]>;
-    private traps?: Trap[];
+    private traps?: Trap | Trap[];
+    /** @internal Body-level arena for packed operand positions; undefined until compacted. */
+    private operandPositionsPool?: Int32Array;
 
-    constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap[]) {
+    constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap | Trap[]) {
         this.cfg = cfg;
-        if (aliasTypeMap !== undefined) {
+        if (aliasTypeMap !== undefined && aliasTypeMap.size > 0) {
             this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
             aliasTypeMap.forEach((entry, name) => {
                 this.aliasTypeMap!.set(name, [internChild(entry[0]), entry[1]]);
@@ -39,7 +43,17 @@ export class ArkBody {
         }
         this.locals = new Map<string, Local>();
         locals.forEach(local => this.locals.set(local.getName(), local));
-        this.traps = traps;
+        if (traps === undefined) {
+            this.traps = undefined;
+        } else if (!Array.isArray(traps)) {
+            this.traps = traps;
+        } else if (traps.length === 0) {
+            this.traps = undefined;
+        } else if (traps.length === 1) {
+            this.traps = traps[0];
+        } else {
+            this.traps = traps;
+        }
     }
 
     public getLocals(): Map<string, Local> {
@@ -71,17 +85,57 @@ export class ArkBody {
         this.cfg = cfg;
     }
 
+    /** @internal Body-level operand positions arena; undefined when not pooled. */
+    public getOperandPositionsPool(): Int32Array | undefined {
+        return this.operandPositionsPool;
+    }
+
+    /**
+     * @internal Pools per-statement operand position arrays into one body-level Int32Array.
+     * Layout per record: [wordCount, first0, last0, first1, last1, ...]; slot 0 is reserved.
+     */
+    public compactAllStmtsOperandPositions(): void {
+        if (this.operandPositionsPool !== undefined) {
+            return;
+        }
+        const stmts = this.cfg.getStmts();
+        let totalSlots = 0;
+        for (const stmt of stmts) {
+            const wordCount = stmt.getOperandPositionsPackedWordCount();
+            totalSlots += wordCount > 0 ? wordCount + 1 : 0;
+        }
+        if (totalSlots < OPERAND_POSITIONS_POOL_MIN_SLOTS) {
+            return;
+        }
+        const pool = new Int32Array(totalSlots + 1);
+        let offset = 1;
+        for (const stmt of stmts) {
+            offset = stmt.compactOperandPositions(pool, offset);
+        }
+        this.operandPositionsPool = pool;
+    }
+
     /** @internal Reclaims redundant memory occupied by this body once it is fully built. */
     public compactOccupiedMemory(): void {
+        this.compactAllStmtsOperandPositions();
         for (const local of this.locals.values()) {
             local.compactOccupiedMemory();
         }
-        if (this.traps !== undefined) {
-            for (const trap of this.traps) {
-                trap.compactOccupiedMemory();
-            }
-            if (this.traps.length > 0) {
-                this.traps = this.traps.slice();
+        const traps = this.traps;
+        if (traps !== undefined) {
+            if (Array.isArray(traps)) {
+                for (const trap of traps) {
+                    trap.compactOccupiedMemory();
+                }
+                if (traps.length === 0) {
+                    this.traps = undefined;
+                } else if (traps.length === 1) {
+                    this.traps = traps[0];
+                } else {
+                    this.traps = traps.slice();
+                }
+            } else {
+                traps.compactOccupiedMemory();
             }
         }
         this.cfg.compactOccupiedMemory();
@@ -127,7 +181,11 @@ export class ArkBody {
     }
 
     public getTraps(): Trap[] | undefined {
-        return this.traps;
+        const traps = this.traps;
+        if (traps === undefined) {
+            return undefined;
+        }
+        return Array.isArray(traps) ? traps : [traps];
     }
 
     public getExportLocalByName(name: string): Local | null {

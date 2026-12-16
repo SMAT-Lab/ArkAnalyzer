@@ -37,6 +37,38 @@ impl NativeMethod {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&method.get_comments()))
+            })
+        })
+    }
+
+    #[napi(js_name = "getJsDoc")]
+    pub fn get_js_doc(&self) -> napi::Result<Vec<crate::convert::metadata::JsDocDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getJsDoc", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                Ok(crate::convert::metadata::jsdoc_dtos(&method.get_jsdoc()))
+            })
+        })
+    }
+
     #[napi(js_name = "getSignature")]
     pub fn get_signature(&self) -> napi::Result<SignatureDto> {
         let scene = self.scene.clone();
@@ -170,7 +202,32 @@ impl NativeMethod {
                         }
                     }
                 }
+                if signatures.is_empty() {
+                    signatures.extend(method.get_signature(&scene.registry).map(|signature| method_signature_dto(scene, signature)));
+                }
+
                 Ok(signatures)
+            })
+        })
+    }
+
+    #[napi(js_name = "getDeclareOriginFullPositions")]
+    pub fn get_declare_origin_full_positions(&self) -> napi::Result<Vec<crate::convert::position::PositionDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("method.getDeclareOriginFullPositions", move || {
+            with_scene_ref(&scene, |scene| {
+                let method = scene
+                    .registry
+                    .method_sig_canonicalizer
+                    .get_model(id as usize)
+                    .ok_or_else(|| not_found(format!("method not found: {id}")))?;
+                let positions: Vec<crate::convert::position::PositionDto> = method
+                    .get_declare_origin_full_positions()
+                    .map(|positions| positions.iter().map(crate::convert::position::position_to_dto).collect())
+                    .or_else(|| method.get_impl_origin_full_position().map(|position| vec![crate::convert::position::position_to_dto(&position)]))
+                    .unwrap_or_default();
+                Ok(positions)
             })
         })
     }
@@ -205,10 +262,7 @@ impl NativeMethod {
                     .method_sig_canonicalizer
                     .get_model(id as usize)
                     .ok_or_else(|| not_found(format!("method not found: {id}")))?;
-                Ok(method
-                    .get_body()
-                    .and_then(|body| body.get_cfg())
-                    .map(|cfg_id| crate::api::cfg::NativeCfg { scene: scene_handle.clone(), cfg_id }))
+                Ok(method.get_cfg_id().map(|cfg_id| crate::api::cfg::NativeCfg { scene: scene_handle.clone(), cfg_id }))
             })
         })
     }

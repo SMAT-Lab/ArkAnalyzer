@@ -2584,6 +2584,10 @@ impl Parser {
     fn parse_index_signature_declaration(&mut self, pos: u32, modifiers: Vec<NodeId>) -> NodeId {
         let parameters = self.parse_bracketed_list(Self::parse_parameter, 22, 23);
         let ty = self.parse_type_annotation();
+        if ty.is_none() {
+            let at = self.get_node_pos();
+            self.parse_diagnostics.push((at, at));
+        }
         self.parse_type_member_semicolon();
         let id = self.arena.alloc(K::INDEX_SIGNATURE.0, pos, pos);
         if !modifiers.is_empty() {
@@ -3482,13 +3486,24 @@ impl Parser {
     fn parse_module_declaration(&mut self, pos: u32, modifiers: Vec<NodeId>) -> NodeId {
         let flags = if self.token() == 144 { 16u32 } else { 0 };
         self.next_token();
-        let name = self.parse_identifier();
-        let body = self.parse_module_block();
+        let mut segments = vec![self.parse_identifier()];
+        while self.token() == 24 {
+            self.next_token();
+            segments.push(self.parse_identifier());
+        }
+        let mut body = self.parse_module_block();
+        for segment in segments.iter().skip(1).rev() {
+            let segment_pos = self.arena.get(*segment).pos;
+            let inner = self.arena.alloc(K::MODULE_DECLARATION.0, segment_pos, segment_pos);
+            self.set_node(inner, "name", Some(*segment));
+            self.set_node(inner, "body", Some(body));
+            body = self.finish(inner, segment_pos);
+        }
         let id = self.arena.alloc(K::MODULE_DECLARATION.0, pos, pos);
         if !modifiers.is_empty() {
             self.set_nodes(id, "modifiers", modifiers);
         }
-        self.set_node(id, "name", Some(name));
+        self.set_node(id, "name", Some(segments[0]));
         self.set_node(id, "body", Some(body));
         let n = self.arena.get_mut(id);
         n.flags |= flags;

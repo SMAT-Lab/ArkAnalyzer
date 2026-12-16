@@ -58,6 +58,22 @@ impl NativeNamespace {
         })
     }
 
+    #[napi(js_name = "getComments")]
+    pub fn get_comments(&self) -> napi::Result<Vec<crate::convert::metadata::CommentDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getComments", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(crate::convert::metadata::comment_dtos(&namespace.get_comments()))
+            })
+        })
+    }
+
     #[napi(js_name = "getNamespaces")]
     pub fn get_namespaces(&self) -> napi::Result<Vec<NativeNamespace>> {
         let scene_handle = self.scene.clone();
@@ -111,7 +127,7 @@ impl NativeNamespace {
                     .namespace_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
-                Ok(namespace.get_export_infos().iter().map(export_dto).collect())
+                Ok(namespace.get_export_infos().iter().map(|info| export_dto(info, &scene.registry)).collect())
             })
         })
     }
@@ -128,6 +144,22 @@ impl NativeNamespace {
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
                 Ok(namespace.get_modifiers())
+            })
+        })
+    }
+
+    #[napi(js_name = "getOriginFullPositions")]
+    pub fn get_origin_full_positions(&self) -> napi::Result<Vec<crate::convert::position::PositionDto>> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("namespace.getOriginFullPositions", move || {
+            with_scene_ref(&scene, |scene| {
+                let namespace = scene
+                    .registry
+                    .namespace_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("namespace not found: {id}")))?;
+                Ok(namespace.origin_full_positions.iter().map(crate::convert::position::position_to_dto).collect())
             })
         })
     }

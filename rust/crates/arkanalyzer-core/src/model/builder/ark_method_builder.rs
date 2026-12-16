@@ -1,7 +1,7 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 
 use crate::base::ir::{InvokeExprData, IrArena, LocalData, StmtKind, ValueData};
-use crate::base::position::{FullPosition, build_line_starts};
+use crate::base::position::{FullPosition, build_line_starts_shared};
 use crate::common::registry::Registry;
 use crate::common::ts_const::CONSTRUCTOR_NAME;
 use crate::graph::cfg::{BasicBlock, Cfg};
@@ -89,7 +89,7 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
         }
     }
     cfg.blocks[starting_block as usize].stmts.insert(index, init_stmt);
-    cfg.stmt_to_block.insert(init_stmt, starting_block);
+    cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(init_stmt), crate::base::ids::BlockId::new(starting_block));
     let mut offset = 1usize;
     for field in cls.get_fields(reg) {
         if field.get_category() != crate::model::ark_field::field_category::PARAMETER_PROPERTY {
@@ -112,9 +112,15 @@ pub fn add_init_in_constructor(reg: &mut Registry, ir_arena: &mut IrArena, cfgs:
             dynamic: false,
         });
         let assign = ir_arena.add_stmt(StmtKind::Assign { left: field_ref, right: parameter });
-        cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
-        cfg.stmt_to_block.insert(assign, starting_block);
-        offset += 1;
+        if field.get_question_token() && cfg.blocks.len() > 1 {
+            let last = cfg.blocks.len() - 1;
+            cfg.blocks[last].stmts.insert(0, assign);
+            cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(last as u32));
+        } else {
+            cfg.blocks[starting_block as usize].stmts.insert(index + offset, assign);
+            cfg.stmt_to_block.insert(crate::base::ids::StmtId::new(assign), crate::base::ids::BlockId::new(starting_block));
+            offset += 1;
+        }
     }
 }
 
@@ -223,7 +229,7 @@ pub fn build_ark_method_from_class(
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
     let class_sig = cls.get_signature(reg).clone();
     let cid = cls.get_class_sig_id();
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     let mut anonymous_counter = cls.anonymous_method_number;
     let build = build_method_signature(
         reg,
@@ -253,9 +259,10 @@ pub fn build_ark_method_from_class(
     let position = full_position_from_node(ast, method_node, text, &line_starts);
     if build.is_implementation {
         let parameters: Vec<(String, u32)> = build.signature.method_sub_signature.parameters.iter().map(|p| (p.name.clone(), p.type_id)).collect();
+        let body_method_sig_id = reg.method_sig_canonicalizer.get_or_create_id(&build.signature) as u32;
         mtd.set_implementation_signature(reg, build.signature);
         mtd.set_impl_origin_full_position(position);
-        if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
+        if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, Some(body_method_sig_id), Some(cls)) {
             let cfg_id = cfgs.len() as u32;
             cfgs.push(cfg);
             let mut body = ArkBody::new(locals, cfg_id);
@@ -284,13 +291,14 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
     let class_generics: Vec<u32> = cls.get_generic_type_ids().unwrap_or(&[]).to_vec();
     let class_sig = cls.get_signature(reg).clone();
     let cid = cls.get_class_sig_id();
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     if let Some(reg_cls) = reg.class_sig_canonicalizer.get_model(cid as usize) {
         if reg_cls.anonymous_method_number > cls.anonymous_method_number {
             cls.anonymous_method_number = reg_cls.anonymous_method_number;
         }
     }
     let mut anonymous_counter = cls.anonymous_method_number;
+    let sig_started = std::time::Instant::now();
     let build = build_method_signature(
         reg,
         ast,
@@ -304,11 +312,16 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
         declaring_method_name,
         &line_starts,
     );
+    crate::common::build_counters::add("build.sig_body", sig_started.elapsed().as_nanos() as u64);
     cls.anonymous_method_number = anonymous_counter;
+    let sync_started = std::time::Instant::now();
     crate::model::builder::ark_class_builder::sync_class_methods_from_registry(reg, cls);
+    crate::common::build_counters::add("build.sig_sync", sync_started.elapsed().as_nanos() as u64);
     let mut mtd = ArkMethod::new(cid);
     mtd.set_modifiers(build.modifiers);
+    let decorator_started = std::time::Instant::now();
     let decorators = build_decorators(ast, method_node, text);
+    crate::common::build_counters::add("build.sig_decorators", decorator_started.elapsed().as_nanos() as u64);
     let is_extend = decorators.iter().any(|decorator| matches!(decorator.get_kind(), "Extend" | "AnimatableExtend"));
     mtd.set_decorators(decorators);
     if !build.generic_type_ids.is_empty() {
@@ -330,9 +343,13 @@ pub fn build_ark_method_signature_from_class(reg: &mut Registry, ast: &Arena, me
         mtd.set_declare_signatures(reg, vec![signature]);
         mtd.set_declare_origin_full_positions(vec![position]);
     }
+    let check_started = std::time::Instant::now();
     check_and_update_method(reg, &mut mtd, cls);
     cls.add_method(reg, &mtd);
+    crate::common::build_counters::add("build.sig_check", check_started.elapsed().as_nanos() as u64);
+    let register_started = std::time::Instant::now();
     reg.register_class(cls.get_class_sig_id(), cls.clone());
+    crate::common::build_counters::add("build.sig_register", register_started.elapsed().as_nanos() as u64);
     mtd
 }
 
@@ -351,7 +368,7 @@ pub fn build_deferred_method_body(
         return;
     }
     let parameters: Vec<(String, u32)> = mtd.get_parameters(reg).iter().map(|p| (p.name.clone(), p.type_id)).collect();
-    if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
+    if let Some((cfg, locals, globals, nested, nested_classes)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id(), Some(cls)) {
         let cfg_id = cfgs.len() as u32;
         cfgs.push(cfg);
         let mut body = ArkBody::new(locals, cfg_id);
@@ -395,7 +412,7 @@ pub fn build_callable_method(
     let mut nested_classes = Vec::new();
     if mtd.implement_sig_id.is_some() {
         let parameters: Vec<(String, u32)> = mtd.get_parameters(reg).iter().map(|p| (p.name.clone(), p.type_id)).collect();
-        if let Some((cfg, locals, g, n, nc)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id()) {
+        if let Some((cfg, locals, g, n, nc)) = build_method_body(ir_arena, reg, ast, method_node, text, &parameters, this_type_id, mtd.get_method_sig_id(), Some(cls)) {
             mtd.set_body(ArkBody::new(locals, 0));
             body_cfg = Some(cfg);
             globals = g;
@@ -505,9 +522,33 @@ pub(crate) fn find_class_in_file(reg: &Registry, file: &crate::model::ark_file::
 }
 
 pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model::ark_file::ArkFile, from: &str) -> Option<crate::model::ark_file::ArkFile> {
+    let id = resolve_import_file_id(reg, declaring_file.get_absolute_file_path(), from)?;
+    reg.file_sig_canonicalizer.get_model(id).cloned()
+}
+
+pub(crate) fn resolve_import_file_id(reg: &Registry, declaring_path: &str, from: &str) -> Option<usize> {
+    if let Some(cached) = cached_import_file_id(reg, declaring_path, from) {
+        return cached;
+    }
+    let resolved = resolve_import_file_id_uncached(reg, declaring_path, from);
+    store_import_file_id(reg, declaring_path, from, resolved);
+    resolved
+}
+
+fn resolve_import_file_id_uncached(reg: &Registry, declaring_path: &str, from: &str) -> Option<usize> {
     let mut module_main: Option<std::path::PathBuf> = None;
+    if from.starts_with('@') {
+        let candidate = format!("{from}.d.ts");
+        for id in 0..reg.file_sig_canonicalizer.size() {
+            if let Some(file) = reg.file_sig_canonicalizer.get_model(id) {
+                if file.get_name(reg).ends_with(&candidate) {
+                    return Some(id);
+                }
+            }
+        }
+    }
     let joined = if from.starts_with('.') {
-        let parent = std::path::Path::new(declaring_file.get_absolute_file_path()).parent()?;
+        let parent = std::path::Path::new(declaring_path).parent()?;
         parent.join(from)
     } else {
         let mut best: Option<(usize, &String)> = None;
@@ -540,16 +581,129 @@ pub(crate) fn resolve_import_file(reg: &Registry, declaring_file: &crate::model:
         joined.join("index.ets"),
         joined.clone(),
     ]);
-    let size = reg.file_sig_canonicalizer.size();
+    remember_import_files(reg);
     for cand in &candidates {
-        if let Ok(canon) = std::fs::canonicalize(cand) {
-            let canon_str = canon.to_string_lossy().to_string();
-            for id in 0..size {
-                if let Some(f) = reg.file_sig_canonicalizer.get_model(id) {
-                    if f.get_absolute_file_path() == canon_str {
-                        return Some(f.clone());
-                    }
+        let Some(canon) = canonicalize_import(cand) else {
+            continue;
+        };
+        let canon_str = canon.to_string_lossy();
+        if let Some(id) = file_id_at_canonical_path(reg, canon_str.as_ref()) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+struct ImportPathCache {
+    token: u64,
+    file_len: usize,
+    missing: std::collections::HashSet<std::path::PathBuf>,
+    canonical: std::collections::HashMap<std::path::PathBuf, std::path::PathBuf>,
+    by_path: std::collections::HashMap<String, usize>,
+    resolved: std::collections::HashMap<(String, String), Option<usize>>,
+}
+
+thread_local! {
+    static IMPORT_PATH_CACHE: std::cell::RefCell<ImportPathCache> = std::cell::RefCell::new(ImportPathCache {
+        token: 0,
+        file_len: 0,
+        missing: std::collections::HashSet::new(),
+        canonical: std::collections::HashMap::new(),
+        by_path: std::collections::HashMap::new(),
+        resolved: std::collections::HashMap::new(),
+    });
+}
+
+fn prepare_import_cache(reg: &Registry, cache: &mut ImportPathCache) {
+    let token = reg.identity();
+    let len = reg.file_sig_canonicalizer.size();
+    if cache.token != token || len < cache.file_len {
+        cache.by_path.clear();
+        cache.missing.clear();
+        cache.canonical.clear();
+        cache.resolved.clear();
+        cache.token = token;
+        cache.file_len = 0;
+        return;
+    }
+    if len > cache.file_len {
+        cache.resolved.retain(|_, id| id.is_some());
+    }
+}
+
+fn cached_import_file_id(reg: &Registry, declaring_path: &str, from: &str) -> Option<Option<usize>> {
+    IMPORT_PATH_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        prepare_import_cache(reg, &mut cache);
+        cache.resolved.get(&(declaring_path.to_string(), from.to_string())).copied()
+    })
+}
+
+fn store_import_file_id(reg: &Registry, declaring_path: &str, from: &str, id: Option<usize>) {
+    IMPORT_PATH_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        prepare_import_cache(reg, &mut cache);
+        cache.resolved.insert((declaring_path.to_string(), from.to_string()), id);
+    })
+}
+
+fn canonicalize_import(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    IMPORT_PATH_CACHE.with(|slot| {
+        let cache = slot.borrow();
+        if cache.missing.contains(path) {
+            return None;
+        }
+        if let Some(canonical) = cache.canonical.get(path) {
+            return Some(canonical.clone());
+        }
+        drop(cache);
+        match std::fs::canonicalize(path) {
+            Ok(canonical) => {
+                slot.borrow_mut().canonical.insert(path.to_path_buf(), canonical.clone());
+                Some(canonical)
+            }
+            Err(_) => {
+                slot.borrow_mut().missing.insert(path.to_path_buf());
+                None
+            }
+        }
+    })
+}
+
+fn remember_import_files(reg: &Registry) {
+    IMPORT_PATH_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        prepare_import_cache(reg, &mut cache);
+        let len = reg.file_sig_canonicalizer.size();
+        if cache.file_len == len {
+            return;
+        }
+        for id in cache.file_len..len {
+            if let Some(file) = reg.file_sig_canonicalizer.get_model(id) {
+                let path = file.get_absolute_file_path().to_string();
+                if let Ok(canonical) = std::fs::canonicalize(&path) {
+                    cache.by_path.insert(canonical.to_string_lossy().into_owned(), id);
                 }
+                cache.by_path.insert(path, id);
+            }
+        }
+        cache.file_len = len;
+    });
+}
+
+fn file_id_at_canonical_path(reg: &Registry, path: &str) -> Option<usize> {
+    let indexed = IMPORT_PATH_CACHE.with(|slot| slot.borrow().by_path.get(path).copied());
+    if let Some(id) = indexed {
+        if let Some(file) = reg.file_sig_canonicalizer.get_model(id) {
+            if file.get_absolute_file_path() == path {
+                return Some(id);
+            }
+        }
+    }
+    for id in 0..reg.file_sig_canonicalizer.size() {
+        if let Some(file) = reg.file_sig_canonicalizer.get_model(id) {
+            if file.get_absolute_file_path() == path {
+                return Some(id);
             }
         }
     }
@@ -591,7 +745,67 @@ fn find_class_in_file_namespaces(reg: &Registry, file: &crate::model::ark_file::
     None
 }
 
+struct SuperClassCache {
+    token: u64,
+    file_len: usize,
+    class_len: usize,
+    by_class: std::collections::HashMap<i32, Option<i32>>,
+}
+
+thread_local! {
+    static SUPER_CLASS_CACHE: std::cell::RefCell<SuperClassCache> = std::cell::RefCell::new(SuperClassCache {
+        token: 0,
+        file_len: 0,
+        class_len: 0,
+        by_class: std::collections::HashMap::new(),
+    });
+}
+
+fn prepare_super_cache(reg: &Registry, cache: &mut SuperClassCache) {
+    let token = reg.identity();
+    let file_len = reg.file_sig_canonicalizer.size();
+    let class_len = reg.class_sig_canonicalizer.size();
+    if cache.token != token || file_len < cache.file_len || class_len < cache.class_len {
+        cache.by_class.clear();
+        cache.token = token;
+        cache.file_len = file_len;
+        cache.class_len = class_len;
+        return;
+    }
+    if file_len > cache.file_len || class_len > cache.class_len {
+        cache.by_class.retain(|_, id| id.is_some());
+        cache.file_len = file_len;
+        cache.class_len = class_len;
+    }
+}
+
+fn cached_super_class(reg: &Registry, class_id: i32) -> Option<Option<i32>> {
+    SUPER_CLASS_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        prepare_super_cache(reg, &mut cache);
+        cache.by_class.get(&class_id).copied()
+    })
+}
+
+fn store_super_class(reg: &Registry, class_id: i32, super_id: Option<i32>) {
+    SUPER_CLASS_CACHE.with(|slot| {
+        let mut cache = slot.borrow_mut();
+        prepare_super_cache(reg, &mut cache);
+        cache.by_class.insert(class_id, super_id);
+    })
+}
+
 pub(crate) fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
+    let class_id = cls.get_class_sig_id();
+    if let Some(cached) = cached_super_class(reg, class_id) {
+        return cached.and_then(|id| reg.class_sig_canonicalizer.get_model(id as usize).cloned());
+    }
+    let resolved = resolve_super_class_uncached(reg, cls);
+    store_super_class(reg, class_id, resolved.as_ref().map(|class| class.get_class_sig_id()).filter(|id| *id >= 0));
+    resolved
+}
+
+fn resolve_super_class_uncached(reg: &Registry, cls: &ArkClass) -> Option<ArkClass> {
     let super_name = cls.get_super_class_name();
     if super_name.is_empty() {
         return None;
@@ -616,20 +830,24 @@ pub(crate) fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkC
             }
         }
     }
-    for info in file.get_import_infos() {
-        if info.get_import_clause_name() == base_name {
-            if let Some(from) = info.get_from() {
-                if let Some(target_file) = resolve_import_file(reg, file, from) {
-                    if info.is_default() {
-                        if let Some(c) = find_default_export_class(reg, &target_file) {
-                            return Some(c);
-                        }
-                    }
-                    let origin_name = info.get_origin_name();
-                    if let Some(c) = find_class_in_file(reg, &target_file, &origin_name) {
-                        return Some(c);
-                    }
+    let imports: Vec<(String, bool, String)> = file
+        .import_infos
+        .values()
+        .filter(|info| info.get_import_clause_name() == base_name)
+        .filter_map(|info| {
+            let from = info.get_from()?.to_string();
+            Some((from, info.is_default(), info.get_origin_name()))
+        })
+        .collect();
+    for (from, is_default, origin_name) in imports {
+        if let Some(target_file) = resolve_import_file(reg, file, &from) {
+            if is_default {
+                if let Some(c) = find_default_export_class(reg, &target_file) {
+                    return Some(c);
                 }
+            }
+            if let Some(c) = find_class_in_file(reg, &target_file, &origin_name) {
+                return Some(c);
             }
         }
     }
@@ -637,15 +855,17 @@ pub(crate) fn resolve_super_class(reg: &Registry, cls: &ArkClass) -> Option<ArkC
         let mut parts = base_name.splitn(2, '.');
         let prefix = parts.next().unwrap_or("");
         let suffix = parts.next().unwrap_or("");
-        for info in file.get_import_infos() {
-            if info.get_import_clause_name() == prefix {
-                if let Some(from) = info.get_from() {
-                    let target_file = resolve_import_file(reg, file, from).or_else(|| resolve_sdk_module_file(reg, from));
-                    if let Some(target_file) = target_file {
-                        if let Some(c) = find_class_in_file(reg, &target_file, suffix).or_else(|| find_class_in_file_namespaces(reg, &target_file, suffix)) {
-                            return Some(c);
-                        }
-                    }
+        let imports: Vec<String> = file
+            .import_infos
+            .values()
+            .filter(|info| info.get_import_clause_name() == prefix)
+            .filter_map(|info| info.get_from().map(|from| from.to_string()))
+            .collect();
+        for from in imports {
+            let target_file = resolve_import_file(reg, file, &from).or_else(|| resolve_sdk_module_file(reg, &from));
+            if let Some(target_file) = target_file {
+                if let Some(c) = find_class_in_file(reg, &target_file, suffix).or_else(|| find_class_in_file_namespaces(reg, &target_file, suffix)) {
+                    return Some(c);
                 }
             }
         }

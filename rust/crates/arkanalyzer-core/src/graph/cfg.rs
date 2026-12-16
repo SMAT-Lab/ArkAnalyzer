@@ -92,6 +92,24 @@ impl BasicBlock {
     pub fn add_predecessor_block(&mut self, block: BlockId) {
         self.predecessor_blocks.push(block);
     }
+    pub fn set_successor_block(&mut self, index: usize, block: BlockId) -> bool {
+        match self.successor_blocks.get_mut(index) {
+            Some(slot) => {
+                *slot = block;
+                true
+            }
+            None => false,
+        }
+    }
+    pub fn set_predecessor_block(&mut self, index: usize, block: BlockId) -> bool {
+        match self.predecessor_blocks.get_mut(index) {
+            Some(slot) => {
+                *slot = block;
+                true
+            }
+            None => false,
+        }
+    }
     pub fn remove_successor_block(&mut self, block: BlockId) -> bool {
         match self.successor_blocks.iter().position(|&b| b == block) {
             Some(index) => {
@@ -122,13 +140,34 @@ impl BasicBlock {
 pub struct Cfg {
     pub blocks: Vec<BasicBlock>,
     pub block_order: Vec<BlockId>,
-    pub stmt_to_block: HashMap<StmtId, BlockId>,
-    pub starting_stmt: Option<StmtId>,
+    pub stmt_to_block: HashMap<crate::base::ids::StmtId, crate::base::ids::BlockId>,
+    pub starting_stmt: Option<crate::base::ids::StmtId>,
+    pub starting_block: Option<crate::base::ids::BlockId>,
     pub def_use_chains: Vec<DefUseChain>,
     pub removed_blocks: std::collections::HashSet<BlockId>,
-    pub entry_block: u32,
-    pub block_remap: std::collections::HashMap<BlockId, BlockId>,
-    pub for_of_spliced: std::collections::HashMap<BlockId, usize>,
+    pub entry_block: crate::base::ids::BlockId,
+    pub block_remap: std::collections::HashMap<crate::base::ids::BlockId, crate::base::ids::BlockId>,
+    pub for_of_spliced: std::collections::HashMap<crate::base::ids::BlockId, usize>,
+    pub traps: Vec<crate::base::trap::Trap>,
+    pub switches: Vec<SwitchRegion>,
+    pub try_regions: Vec<TryRegion>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TryRegion {
+    pub try_blocks: Vec<crate::base::ids::BlockId>,
+    pub catch_blocks: Vec<crate::base::ids::BlockId>,
+    pub finally_blocks: Vec<crate::base::ids::BlockId>,
+    pub exit: Option<crate::base::ids::BlockId>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SwitchRegion {
+    pub head: crate::base::ids::BlockId,
+    pub expression: crate::base::ids::ValueId,
+    pub cases: Vec<(String, crate::base::ids::BlockId)>,
+    pub default: Option<crate::base::ids::BlockId>,
+    pub exit: Option<crate::base::ids::BlockId>,
 }
 
 impl Cfg {
@@ -136,10 +175,15 @@ impl Cfg {
         Self::default()
     }
 
+    /// Records a try/catch region discovered while rebuilding trap blocks.
+    pub fn add_trap(&mut self, trap: crate::base::trap::Trap) {
+        self.traps.push(trap);
+    }
+
     pub fn add_block(&mut self, block: BasicBlock) -> BlockId {
         let id = self.blocks.len() as BlockId;
         for &stmt in &block.stmts {
-            self.stmt_to_block.insert(stmt, id);
+            self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(id));
         }
         self.blocks.push(block);
         self.block_order.push(id);
@@ -165,29 +209,56 @@ impl Cfg {
     }
 
     pub fn get_starting_block(&self) -> Option<BlockId> {
-        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).copied()) {
+        if let Some(block) = self.starting_stmt.and_then(|s| self.stmt_to_block.get(&s).map(|block| block.get())) {
             return Some(block);
+        }
+        if let Some(block) = self.starting_block.map(|block| block.get()) {
+            if !self.removed_blocks.contains(&block) {
+                return Some(block);
+            }
         }
         if self.blocks.is_empty() {
             return None;
         }
-        if !self.removed_blocks.contains(&self.entry_block) {
-            return Some(self.entry_block);
+        if !self.removed_blocks.contains(&self.entry_block.get()) {
+            return Some(self.entry_block.get());
         }
         self.block_order.iter().copied().find(|block| !self.removed_blocks.contains(block))
     }
+
+    /// Caches the starting block before the build-phase statement index is released.
+    pub fn cache_starting_block(&mut self) {
+        if self.starting_block.is_none() {
+            self.starting_block = self.get_starting_block().map(crate::base::ids::BlockId::new);
+        }
+    }
+
+    /// Rebuilds `stmt_to_block` from the block layout after the build-phase index has been released.
+    pub fn rebuild_stmt_maps(&mut self) {
+        self.stmt_to_block.clear();
+        for (index, block) in self.blocks.iter().enumerate() {
+            let id = index as BlockId;
+            if self.removed_blocks.contains(&id) {
+                continue;
+            }
+            for &stmt in &block.stmts {
+                self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(id));
+            }
+        }
+        self.starting_block = self.get_starting_block().map(crate::base::ids::BlockId::new);
+    }
     pub fn set_starting_stmt(&mut self, stmt: StmtId) {
-        self.starting_stmt = Some(stmt);
+        self.starting_stmt = Some(crate::base::ids::StmtId::new(stmt));
     }
 
     pub fn update_stmt_to_block(&mut self, block: BlockId, changed: &[StmtId]) {
         for &stmt in changed {
-            self.stmt_to_block.insert(stmt, block);
+            self.stmt_to_block.insert(crate::base::ids::StmtId::new(stmt), crate::base::ids::BlockId::new(block));
         }
     }
 
     pub fn insert_after(&mut self, to_insert: &[StmtId], point: StmtId) -> usize {
-        let block = match self.stmt_to_block.get(&point).copied() {
+        let block = match self.stmt_to_block.get(&crate::base::ids::StmtId::new(point)).map(|block| block.get()) {
             Some(b) => b,
             None => return 0,
         };
@@ -195,7 +266,7 @@ impl Cfg {
         self.blocks[block as usize].insert_after(to_insert, point)
     }
     pub fn insert_before(&mut self, to_insert: &[StmtId], point: StmtId) -> usize {
-        let block = match self.stmt_to_block.get(&point).copied() {
+        let block = match self.stmt_to_block.get(&crate::base::ids::StmtId::new(point)).map(|block| block.get()) {
             Some(b) => b,
             None => return 0,
         };
@@ -203,8 +274,8 @@ impl Cfg {
         self.blocks[block as usize].insert_before(to_insert, point)
     }
     pub fn remove(&mut self, stmt: StmtId) {
-        if let Some(block) = self.stmt_to_block.remove(&stmt) {
-            self.blocks[block as usize].remove(stmt);
+        if let Some(block) = self.stmt_to_block.remove(&crate::base::ids::StmtId::new(stmt)) {
+            self.blocks[block.get() as usize].remove(stmt);
         }
     }
 
@@ -337,6 +408,94 @@ impl Cfg {
         }
         if result.len() == live_count {
             self.block_order = result;
+        }
+    }
+}
+
+impl Cfg {
+    pub fn get_def_use_chains(&self) -> &[DefUseChain] {
+        &self.def_use_chains
+    }
+
+    pub fn build_def_use_chains(&mut self, arena: &crate::base::ir::IrArena, reg: &mut crate::common::registry::Registry) {
+        self.def_use_chains.clear();
+        let string_type_id = reg.string_type_id();
+        let mut uses: Vec<crate::base::ir::ValueId> = Vec::new();
+        let mut scratch: Vec<crate::base::ir::ValueId> = Vec::new();
+        for block_id in 0..self.blocks.len() as u32 {
+            if self.removed_blocks.contains(&block_id) {
+                continue;
+            }
+            let stmt_count = self.blocks[block_id as usize].stmts.len();
+            for stmt_index in 0..stmt_count {
+                let stmt = self.blocks[block_id as usize].stmts[stmt_index];
+                uses.clear();
+                arena.stmt_uses(stmt, &mut uses);
+                if uses.len() <= 1 {
+                    continue;
+                }
+                for &value in uses.iter().skip(1) {
+                    self.handle_def_use_for_value(arena, reg, string_type_id, (value, block_id, stmt, stmt_index), &mut scratch);
+                }
+            }
+        }
+    }
+
+    fn handle_def_use_for_value(
+        &mut self,
+        arena: &crate::base::ir::IrArena,
+        reg: &mut crate::common::registry::Registry,
+        string_type_id: u32,
+        target: (crate::base::ir::ValueId, u32, crate::base::ir::StmtId, usize),
+        scratch: &mut Vec<crate::base::ir::StmtId>,
+    ) {
+        let (value, block, stmt, stmt_index) = target;
+        let name = arena.value_to_string(reg, value, string_type_id);
+        scratch.clear();
+        let block_stmts = self.blocks[block as usize].stmts.clone();
+        for index in (0..stmt_index).rev() {
+            let before = block_stmts[index];
+            if let Some(def) = arena.stmt_def(before) {
+                if arena.value_to_string(reg, def, string_type_id) == name {
+                    scratch.push(before);
+                    break;
+                }
+            }
+        }
+        if let Some(&def) = scratch.first() {
+            self.def_use_chains.push(DefUseChain::new(value, def, stmt));
+            return;
+        }
+        let mut pending: Vec<u32> = self.blocks[block as usize].predecessor_blocks.to_vec();
+        let mut walked: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        while let Some(predecessor) = pending.pop() {
+            if self.removed_blocks.contains(&predecessor) {
+                continue;
+            }
+            let predecessor_stmts = self.blocks[predecessor as usize].stmts.clone();
+            let mut found = false;
+            for &before in predecessor_stmts.iter().rev() {
+                if let Some(def) = arena.stmt_def(before) {
+                    if arena.value_to_string(reg, def, string_type_id) == name {
+                        scratch.push(before);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            walked.insert(predecessor);
+            if found {
+                continue;
+            }
+            for &more in &self.blocks[predecessor as usize].predecessor_blocks {
+                if !walked.contains(&more) && !pending.contains(&more) {
+                    pending.insert(0, more);
+                }
+            }
+        }
+        let definitions: Vec<crate::base::ir::StmtId> = scratch.clone();
+        for def in definitions {
+            self.def_use_chains.push(DefUseChain::new(value, def, stmt));
         }
     }
 }

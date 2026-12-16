@@ -384,7 +384,7 @@ fn diag_cfg_structure() {
         println!("=== {} src = {:?} ===", name, src);
         println!("{} blocks.len() = {}", name, cfg.blocks.len());
         println!("{} block_order = {:?}", name, cfg.block_order);
-        println!("{} starting_stmt = {:?}", name, cfg.starting_stmt);
+        println!("{} starting_stmt = {:?}", name, cfg.starting_stmt.map(|stmt| stmt.get()));
         for i in 0..cfg.blocks.len() as u32 {
             let block = cfg.block(i);
             println!("{} block {} stmts.len() = {}", name, i, block.stmts.len());
@@ -570,7 +570,7 @@ fn diag_finally_structure() {
         println!("{} blocks.len() = {}", name, cfg.blocks.len());
         println!("{} block_order = {:?}", name, cfg.block_order);
         println!("{} removed_blocks = {:?}", name, cfg.removed_blocks);
-        println!("{} starting_stmt = {:?}", name, cfg.starting_stmt);
+        println!("{} starting_stmt = {:?}", name, cfg.starting_stmt.map(|stmt| stmt.get()));
         for i in 0..cfg.blocks.len() as u32 {
             let block = cfg.block(i);
             println!("{} block {} stmts.len() = {}", name, i, block.stmts.len());
@@ -715,4 +715,19 @@ fn conditional_diamond() {
     let actual: std::collections::BTreeSet<String> = rights.into_iter().collect();
     let expected: std::collections::BTreeSet<String> = ["b".to_string(), "c".to_string()].into_iter().collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn arrow_in_body_without_declaring_class_falls_back() {
+    let src = "const f = () => 1;";
+    let mut reg = Registry::new();
+    let mut arena = IrArena::new();
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let body: Vec<arkanalyzer_parser::ast::NodeId> = ast.children(root);
+    let mut cb = CfgBuilder::new();
+    cb.build_statement_graph(&body, &ast, &utf16);
+    let (_cfg, _, _) = cb.build_cfg(&mut arena, &mut reg, &ast, &utf16, &[], 0);
+    assert_eq!(cb.nested_methods.len(), 1);
+    assert!(!cb.nested_methods[0].1.blocks.is_empty());
 }

@@ -40,13 +40,14 @@ pub struct ArkClass {
     pub heritage_classes: IndexMap<String, Option<HeritageClassWithInfo>>,
     pub generic_type_ids: Option<Vec<u32>>,
     pub real_type_ids: Option<Vec<u32>>,
-    pub method_name_index: IndexMap<String, Vec<u32>>,
-    pub static_method_name_index: IndexMap<String, Vec<u32>>,
+    pub method_name_index: IndexMap<String, Vec<crate::base::ids::MethodId>>,
+    pub static_method_name_index: IndexMap<String, Vec<crate::base::ids::MethodId>>,
     pub extended_class_sig_ids: Vec<u32>,
     pub top_field_sig_ids: Vec<u32>,
     pub top_static_field_sig_ids: Vec<u32>,
     pub anonymous_method_number: u32,
     pub index_signature_number: u32,
+    pub parameter_property_defaults: IndexMap<String, u32>,
 }
 
 impl Default for ArkClass {
@@ -71,6 +72,7 @@ impl Default for ArkClass {
             top_static_field_sig_ids: Vec::new(),
             anonymous_method_number: 0,
             index_signature_number: 0,
+            parameter_property_defaults: IndexMap::new(),
         }
     }
 }
@@ -121,6 +123,42 @@ impl ArkClass {
 
     pub fn get_name(&self, reg: &Registry) -> String {
         self.get_signature(reg).class_name.clone()
+    }
+
+    pub fn get_declaring_ark_file(&self, reg: &Registry) -> Option<crate::model::ark_file::ArkFile> {
+        reg.file_sig_canonicalizer.get_model(self.declaring_file_id.max(0) as usize).cloned()
+    }
+
+    pub fn get_declaring_ark_namespace(&self, reg: &Registry) -> Option<crate::model::ark_namespace::ArkNamespace> {
+        let id = self.declaring_namespace_sig_id?;
+        reg.namespace_sig_canonicalizer.get_model(id.max(0) as usize).cloned()
+    }
+
+    pub fn get_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_comments()
+    }
+
+    pub fn get_trailing_comments(&self) -> Vec<crate::model::ark_metadata::CommentItem> {
+        self.base.get_trailing_comments()
+    }
+
+    pub fn get_jsdoc(&self) -> Vec<crate::model::ark_metadata::JsDocBlock> {
+        self.base.get_jsdoc()
+    }
+
+    pub fn get_code(&self, reg: &Registry) -> Option<String> {
+        if let Some(code) = &self.source_code {
+            return Some(code.clone());
+        }
+        let file = self.get_declaring_ark_file(reg)?;
+        crate::model::ark_file::slice_file_source(&file, self.origin_full_position.as_ref()?)
+    }
+
+    pub fn get_language(&self, reg: &Registry) -> i32 {
+        reg.file_sig_canonicalizer
+            .get_model(self.declaring_file_id.max(0) as usize)
+            .map(|file| file.get_language())
+            .unwrap_or(-1)
     }
 
     pub fn is_default_ark_class(&self, reg: &Registry) -> bool {
@@ -198,17 +236,70 @@ impl ArkClass {
             }
         }
         let name = method.get_name(reg);
+        let method_id = crate::base::ids::MethodId::new(id);
         if method.is_static() {
-            self.static_method_name_index.insert(name, vec![id]);
+            self.static_method_name_index.insert(name, vec![method_id]);
         } else {
-            self.method_name_index.insert(name, vec![id]);
+            self.method_name_index.insert(name, vec![method_id]);
+        }
+    }
+
+    /// Removes `method` from this class and from the registry, mirroring `ArkClass.removeMethod`.
+    pub fn remove_method(&mut self, reg: &mut Registry, method: &ArkMethod) -> bool {
+        let Some(id) = method.get_method_sig_id() else {
+            return false;
+        };
+        let name = method.get_name(reg);
+        let index = if method.is_static() { &mut self.static_method_name_index } else { &mut self.method_name_index };
+        let mut removed = false;
+        if let Some(ids) = index.get_mut(&name) {
+            if let Some(position) = ids.iter().position(|candidate| candidate.get() == id) {
+                ids.remove(position);
+                removed = true;
+                if ids.is_empty() {
+                    index.shift_remove(&name);
+                }
+            }
+        }
+        if removed {
+            reg.method_sig_canonicalizer.remove_model(id as usize);
+        }
+        removed
+    }
+
+    /// Removes `field` from this class and from the registry, mirroring `ArkClass.removeField`.
+    pub fn remove_field(&mut self, reg: &mut Registry, field: &ArkField) -> bool {
+        let id = field.get_field_sig_id();
+        if id < 0 {
+            return false;
+        }
+        let id = id as u32;
+        let list = if field.is_static() { &mut self.top_static_field_sig_ids } else { &mut self.top_field_sig_ids };
+        let Some(position) = list.iter().position(|candidate| *candidate == id) else {
+            return false;
+        };
+        list.remove(position);
+        reg.field_sig_canonicalizer.remove_model(id as usize);
+        true
+    }
+
+    /// Trims the class-side indexes once the model is no longer mutated.
+    pub fn compact_occupied_memory(&mut self) {
+        self.top_field_sig_ids.shrink_to_fit();
+        self.top_static_field_sig_ids.shrink_to_fit();
+        self.extended_class_sig_ids.shrink_to_fit();
+        for ids in self.method_name_index.values_mut() {
+            ids.shrink_to_fit();
+        }
+        for ids in self.static_method_name_index.values_mut() {
+            ids.shrink_to_fit();
         }
     }
 
     pub fn get_method_with_name(&self, reg: &Registry, name: &str) -> Option<ArkMethod> {
         let ids = self.method_name_index.get(name)?;
         for &id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 return Some(m.clone());
             }
         }
@@ -218,7 +309,7 @@ impl ArkClass {
     pub fn get_static_method_with_name(&self, reg: &Registry, name: &str) -> Option<ArkMethod> {
         let ids = self.static_method_name_index.get(name)?;
         for &id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 return Some(m.clone());
             }
         }
@@ -282,7 +373,7 @@ impl ArkClass {
     }
 
     pub fn get_methods(&self, reg: &Registry, generated: bool) -> Vec<ArkMethod> {
-        let mut ids: indexmap::IndexSet<u32> = indexmap::IndexSet::new();
+        let mut ids: indexmap::IndexSet<crate::base::ids::MethodId> = indexmap::IndexSet::new();
         for entry in self.method_name_index.values() {
             for &id in entry {
                 ids.insert(id);
@@ -295,7 +386,7 @@ impl ArkClass {
         }
         let mut result = Vec::new();
         for id in ids {
-            if let Some(m) = reg.method_sig_canonicalizer.get_model(id as usize) {
+            if let Some(m) = reg.method_sig_canonicalizer.get_model(id.get() as usize) {
                 if generated || !m.is_generated() {
                     result.push(m.clone());
                 }

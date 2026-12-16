@@ -45,19 +45,31 @@ pub fn line_index_of_position(line_starts: &[u32], position: u32) -> usize {
     lo
 }
 
+type LineStartsKey = (usize, usize);
+type LineStartsCache = Option<(usize, usize, Vec<u32>)>;
+type SharedLineStartsCache = Option<(usize, usize, std::rc::Rc<Vec<u32>>)>;
+
 thread_local! {
-    static LINE_STARTS_CACHE: std::cell::RefCell<Option<(usize, usize, Vec<u32>)>> = const { std::cell::RefCell::new(None) };
+    static LINE_STARTS_CACHE: std::cell::RefCell<LineStartsCache> = const { std::cell::RefCell::new(None) };
+    static LINE_STARTS_SHARED: std::cell::RefCell<SharedLineStartsCache> = const { std::cell::RefCell::new(None) };
 }
 
 pub fn clear_line_starts_cache() {
     LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = None);
+    LINE_STARTS_SHARED.with(|c| *c.borrow_mut() = None);
 }
 
-pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
-    let key = (source_text.as_ptr() as usize, source_text.len());
-    if let Some(hit) = LINE_STARTS_CACHE.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| v.clone())) {
+pub fn build_line_starts_shared(source_text: &[u16]) -> std::rc::Rc<Vec<u32>> {
+    let key: LineStartsKey = (source_text.as_ptr() as usize, source_text.len());
+    if let Some(hit) = LINE_STARTS_SHARED.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| std::rc::Rc::clone(v))) {
         return hit;
     }
+    let shared = std::rc::Rc::new(compute_line_starts(source_text));
+    LINE_STARTS_SHARED.with(|c| *c.borrow_mut() = Some((key.0, key.1, std::rc::Rc::clone(&shared))));
+    shared
+}
+
+fn compute_line_starts(source_text: &[u16]) -> Vec<u32> {
     let mut line_starts = vec![0u32];
     let len = source_text.len();
     let mut i = 0usize;
@@ -70,6 +82,15 @@ pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
         }
         i += 1;
     }
+    line_starts
+}
+
+pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
+    let key = (source_text.as_ptr() as usize, source_text.len());
+    if let Some(hit) = LINE_STARTS_CACHE.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| v.clone())) {
+        return hit;
+    }
+    let line_starts = compute_line_starts(source_text);
     LINE_STARTS_CACHE.with(|c| *c.borrow_mut() = Some((key.0, key.1, line_starts.clone())));
     line_starts
 }
@@ -161,4 +182,20 @@ impl FullPosition {
     pub fn merge(left: &FullPosition, right: &FullPosition) -> Self {
         Self { first: left.first, last: right.last }
     }
+}
+
+pub fn slice_source_by_full_position(text: &[u16], line_starts: &[u32], position: &FullPosition) -> Option<String> {
+    let first_line = position.get_first_line();
+    let last_line = position.get_last_line();
+    if first_line <= 0 || last_line < first_line {
+        return None;
+    }
+    let first_index = *line_starts.get((first_line - 1) as usize)? as usize + (position.get_first_col().max(1) - 1) as usize;
+    let last_start = *line_starts.get((last_line - 1) as usize)? as usize;
+    let last_index = last_start + position.get_last_col().max(0) as usize;
+    if first_index > last_index || last_index > text.len() {
+        return None;
+    }
+    let slice: Vec<u16> = text[first_index..last_index].to_vec();
+    Some(String::from_utf16_lossy(&slice))
 }

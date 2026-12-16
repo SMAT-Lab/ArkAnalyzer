@@ -14,6 +14,9 @@ impl<S: CanonKey + Clone> SignatureCanonicalizer<S> {
     pub fn get_existing_id(&mut self, sig: &S) -> i64 {
         self.canonicalizer.get_existing_id(sig)
     }
+    pub fn find_existing_id(&self, sig: &S) -> i64 {
+        self.canonicalizer.find_existing_id(sig)
+    }
     pub fn get(&self, id: usize) -> Option<S> {
         self.canonicalizer.get(id)
     }
@@ -58,6 +61,9 @@ impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
     pub fn get_existing_id(&mut self, sig: &S) -> i64 {
         self.sig.get_existing_id(sig)
     }
+    pub fn find_existing_id(&self, sig: &S) -> i64 {
+        self.sig.find_existing_id(sig)
+    }
     pub fn get(&self, id: usize) -> Option<S> {
         self.sig.get(id)
     }
@@ -78,6 +84,9 @@ impl<S: CanonKey + Clone, M> SignatureModelCanonicalizer<S, M> {
     }
     pub fn get_model(&self, id: usize) -> Option<&M> {
         self.models.get(id).and_then(|m| m.as_ref())
+    }
+    pub fn get_model_mut(&mut self, id: usize) -> Option<&mut M> {
+        self.models.get_mut(id).and_then(|m| m.as_mut())
     }
     pub fn remove_model(&mut self, id: usize) {
         if id < self.models.len() {

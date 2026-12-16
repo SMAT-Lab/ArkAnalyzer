@@ -1,0 +1,25 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/AAA.ets: %dflt
+      return
+  }
+
+  foo(context: UIContext): void {
+    label0:
+      context = parameter0: UIContext
+      this = this: @dummyMain/entry_methods_order/AAA.ets: %dflt
+      node = instanceinvoke typeNode.<@%unk/%unk: %unk.createNode()>(context, 'Image')
+      %0 = node.<@%unk/%unk: %unk.attribute>
+      instanceinvoke %0.<@%unk/%unk: %unk.onClick()>(%AM0$foo)
+      return node
+  }
+
+  %AM0$foo(): void {
+    label0:
+      this = this: @dummyMain/entry_methods_order/AAA.ets: %dflt
+      return
+  }
+}
+import {UIContext} from '@kit.ArkUI';
+import {typenode} from '@ohos.arkui.node';

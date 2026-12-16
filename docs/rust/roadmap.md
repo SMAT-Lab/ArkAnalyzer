@@ -1,651 +1,413 @@
-# ArkAnalyzer Rust 化路线图
+# ArkAnalyzer Rust 化路线图（以 `arkanalyzer-master` 主干为基线）
 
-> 状态：v1 草案，2026-12-09 创建，2026-12-10 合并 API 与 HomeGraph 缺口清单
-> 目标：ArkAnalyzer（AA）以 Rust 为唯一分析内核，对外发布统一 Rust lib，同时保持 TypeScript npm API 基本不变，TS 内部通过 napi 调用 Rust。
-> 基线：Rust 迁移工作位于 `rust` 分支（`9f94f9a3`）；设计与目录结构见该分支的 `docs/rust/directory-structure.md`。`master` 分支当前不包含 `rust/` 目录。
+> 状态：v3，2026-12-16 重写。
+> v2 以 `rust-poc` 分支为基线（分叉点 `4b59f3b`，2026-12-01），分支已经落后主干并出现 IR 语义漂移；
+> 本版把**唯一契约来源**改为主干 `arkanalyzer-master`，`rust/` 只作为 Rust 代码载体。
 >
-> 配套技术文档：[memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md)（内存布局与 Rust/TS 双实现方案）、[api-reference.md](api-reference.md)（Rust 对外 API）、[ts-vs-rust-api.md](ts-vs-rust-api.md)（TS/Rust API 对照）、[homegraph-integration-gaps.md](homegraph-integration-gaps.md)（HomeGraph 接入缺口逐项清单）。
+> 主干快照：`cedbda49`（2026-12-15，`package.json` 版本 `2.0.0-beta.3`）。
+> Rust 快照：`rust-poc` 已 **rebase 到主干 `cedbda49`**（2026-12-16，`git rebase -X ours mainline`，450 个提交重放），
+> 复验：`tsc --noEmit` 0 error、`cargo test` 860 passed / 0 failed、IR parity 26/38。rebase 前的旧历史在 tag
+> `pre-mainline-rebase-20261216`，工作树快照在分支 `wip/pre-mainline-rebase`。
+> 度量环境：macOS arm64 / Node v24.14.1 / rustc 1.100.1；命令与产物见 §2.6。
+>
+> 配套文档：[architecture.md](architecture.md)（crate 边界与依赖方向）、[napi-protocol.md](napi-protocol.md)（ABI）、
+> [ts-vs-rust-api.md](ts-vs-rust-api.md)（API 对照）、[homegraph-integration-gaps.md](homegraph-integration-gaps.md)（HomeGraph 缺口）、
+> [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md)（内存布局设计）。
+> **这些文档仍写在 `rust-poc` 口径上**，随本路线图逐份 rebase，见 §5。
 
-## 1. 目标
+## 0. 结论摘要
 
-### 1.1 最终形态
+1. 迁移对象是主干 TS 分析面：**202 个文件 / 73,550 行**。`frontend/cppFrontend`（35 文件 / 17,021 行）不在范围内（D2）。
+2. Rust 侧已有 **7 crate / 334 个 `.rs` / 71,913 行**，`cargo test --workspace --locked` **854 passed / 0 failed**；`cargo fmt --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 通过（本轮修掉 2 个既有测试文件的格式偏差后）；能力覆盖 Scene、模型、IR、CFG、推导、CHA/RTA、PTA、VFG 首片、SSA 定义侧、save、CLI、统计。
+3. 分支落后主干：**21 commits / 53 个 `src` 文件 / +2,313 −1,799 行**，其中 `Stmt`→`BasicBlock`→`Cfg` 归属链重构（`d215ce72`）**改变了 IR 语义**。
+4. 旧口径「31/44 目录逐字节一致」**不可由分支源码复现**：同一份 Rust 产物，对标检出目录里的 `lib/` 是 31/44，对标分支源码现编译是 **21/44**；对标主干现编译是 31/44（+982/−879 行）。
+5. 目标因此改为：在**主干 HEAD**上同时满足三条契约（IR 逐字节、TS API、行为/性能），且 **oracle 必须可从源码复现并入库**。
+6. 路线重排为 R0 基线重建 → R1 构建链对齐 → R2 门面 rebase → R3 分析子系统 → R4 外围 → R5 稳定；R6（内存与流式）并行。
 
-```text
-TS 公共 API（src/index.ts 及原有类）
-        │
-        ▼
-src/native/（handle、DTO、错误映射）
-        │
-        ▼
-arkanalyzer-napi（cdylib）
-        │
-        ▼
-arkanalyzer（Rust 公共门面）
-        │
-        ▼
-arkanalyzer-core（Scene/Model/IR/CFG/Inference/Save）
-        │
-        ▼
-arkanalyzer-parser（ArkTS/TS parser）
+## 1. 基线
+
+### 1.1 为什么改成以主干为准
+
+- **契约在主干，不在分支**：npm 用户 `import { Scene } from 'arkanalyzer'` 拿到的是主干 `src/index.ts` 的导出面与语义；`rust-poc` 上的 `src/` 只是「主干 + 门面补丁」。
+- **分支会腐烂，且已经腐烂**：分叉 15 天，主干 21 个提交里有一批直接重写了 Rust 侧要对标的模型代码（`Stmt`、`BasicBlock`、`Cfg`）。**2026-12-16 已 rebase 到主干**，这条风险已关闭。
+- **旧 oracle 本身不可复现**：`cargo xtask parity` 用的 TS 侧是仓库里的 `lib/`（gitignore，2026-12-14 11:57 构建；该时刻之后仍有 73 个提交触及 `src`）。本轮把它和源码现编译对比，行为不一致（§2.5 口径 A vs B），所以「31/44」这个数字今天无法从代码推出来。
+- **主干自己在做同一件事**：`perf/position-refactor`、`perf/keep-unique-string`、`perf/remove-s2b-map`、`stmt-bb-cfg chain`，以及 13 个新增的布局不变量用例，写的是与 Rust 布局决策（M1.7）同一套东西。基线错位会让 Rust 侧返工两次。
+
+### 1.2 三个位置的角色
+
+| 位置 | 角色 | 说明 |
+|---|---|---|
+| `arkanalyzer-master`（`master` @ `cedbda49`） | **唯一契约来源** | TS 分析面、`src/index.ts` 导出、`tests/resources` 语料、`tests/samples/perf` 性能基线 |
+| `arkanalyzer`（`rust-poc`） | Rust 代码载体 | `rust/`、`src/native/`、`packages/arkanalyzer-native/`；不得在此改 TS 分析语义 |
+| `arkanalyzer`（`master`） | 只读参照 | rebase 目标；`rust-poc` 落后 21 个提交 |
+
+### 1.3 口径
+
+| 口径 | 定义 | 命令 |
+|---|---|---|
+| IR 等价 | 同一项目 + SDK，`--infer 1`，text IR 逐字节 | §2.6 |
+| API 等价 | `lib/index.d.ts` 的 API Extractor 基线零未批准差异；`src/index.ts` 导出列表不变 | `tests/native/api-compat.test.ts` |
+| 行为等价 | 主干 `tests/unit` 全绿（158 个测试文件）在 native 路径上复跑 | `npm run testonce` |
+| 性能/内存 | 主干自带 harness，`stages[].rssPeakBytes` / `durationMs` | `PERF_ROUNDS=3 npm run perf:scene_board` |
+| 漂移 | 主干每个提交对 Rust 的语义影响，归纳为「行为 / 布局 / 接口」三类 | §3.4 |
+
+## 2. 现状分析
+
+### 2.1 主干规模与结构
+
+`src/` 共 237 个 `.ts` / 90,571 行；去掉 C++ 前端后 **202 文件 / 73,550 行**。
+
+| 区域 | 文件 | 行 | 备注 |
+|---|---|---|---|
+| `core/base` | 12 | 7,288 | `Type`(2,572)、`Expr`(1,748)、`Stmt`、`Ref`、`Local` |
+| `core/common` | 26 | 13,758 | `TypeInference`(1,669)、`ArkValueTransformer`(2,482)、`IRInference`(1,424)、`CanonicalizerValidator`(1,395) |
+| `core/model` | 23 | 11,582 | `ArkClass`(1,734)、`ArkSignature`(1,345)、`ArkMethod`(1,184) |
+| `core/graph` | 19 | 8,171 | `CfgBuilder`(1,664)、`ViewTreeBuilder`(1,645)、`BasicBlock`、`Cfg` |
+| `core/inference` | 6 | 2,479 | `ModelInference` / `abc` / `arkts` |
+| `core/dataflow` | 2 | 441 | `ReachingDef` |
+| `frontend`（ArkTS 部分） | 11 | 3,939 | `ModuleBuilder`(1,773) + `arktsFrontend` + `common` |
+| `save` | 29 | 6,285 | `SourceStmt`(1,057)、`arkir`、`json`、`dot` |
+| `callgraph` | 25 | 8,971 | `PagBuilder`(1,604)、`RapidTypeAnalysis`(1,238)、`Pag`(1,215) |
+| `VFG` | 2 | 254 | `DVFG` + builder |
+| `transformer` | 4 | 367 | `StaticSingleAssignmentFormer` |
+| `utils` | 24 | 5,155 | `CfgStructualAnalysis`(1,469)、`entryMethodUtils` |
+| `statistics` | 2 | 814 | 阶段统计 |
+| `cli` / `pass` | 4 / 10 | 697 / 1,310 | `pass` 在主干是独立入口层 |
+| `Scene.ts` / `Config.ts` / `index.ts` | 3 | 2,039 | 门面与配置 |
+| `frontend/cppFrontend` | 35 | 17,021 | **不在范围**（D2） |
+
+契约面：`src/index.ts` **96 条导出语句**（含 `export *`）；`tests/unit` **158 个测试文件 / 35,611 行**；`tests/resources` **38 个工程语料目录**。
+
+### 2.2 主干不是分层的
+
+目录级 import 统计（跨区域引用数，2026-12-16 实测）：
+
+| 区域 | 出边 | 入边 |
+|---|---|---|
+| `core/base` | 64 | **475** |
+| `core/common` | 202 | 282 |
+| `core/model` | 163 | **419** |
+| `core/graph` | 84 | 93 |
+| `frontend` | 396 | 33 |
+| `callgraph` | 162 | 21 |
+| `save` | 140 | 18 |
+| `Scene.ts` | 42 | 39 |
+
+`core/base` ↔ `core/model` ↔ `core/common` 之间互相 import（base 出边到 model 19 次、model 出边到 common 67 次、common 出边回到 base 83 次），形成强连通块。
+
+**结论**：不存在「自底向上按目录依次迁移」的顺序；迁移单元只能是**垂直切片**（一条链：语料 → 模型 → IR/CFG → 推导 → 输出），切片之间靠 Scene/Registry 的 id 边界解耦。Rust 侧把 `core` + `model` + `graph` + `save` 收进同一个 `arkanalyzer-core` crate，正是这个事实的反映。
+
+### 2.3 主干自己在往 Rust 式布局演进
+
+分叉后主干 21 个提交的实质内容：
+
+| 提交 | 内容 | 对 Rust 的影响 |
+|---|---|---|
+| `d215ce72` `cf961e1e` | `Stmt.block` 成为语句归属唯一事实源，`BasicBlock` 持有 `Cfg`，`Cfg.stmtToBlock` 降级为惰性缓存 | Rust `base/stmt` + `graph/cfg` 的所有权模型；**已改变 IR 语义**（§2.5） |
+| `perf/position-refactor`（`cedbda49`） | 位置改为 packed `LineCol` 字 + 语句操作数位置池（`operandPositionsPoolOffset` + `Int32Array`） | 对应 Rust M1.7 的 `Idx<T>` / SoA 决策 |
+| `perf/keep-unique-string`、`intern name string`、`perf/intern-string` | 字符串驻留与签名串池（`SignatureCanonicalizerStringPool`） | 对应 Rust `Symbol` / 驻留策略 |
+| `perf/remove-s2b-map`、`usedStmts`/`empty-*` 系列 | 边与邻接关系「单值或数组」联合类型，空集合按需懒建 | 对应 Rust 的 `Union-of-one`、空集合零分配 |
+| `a1d71693` | 新增 `tests/samples/perf` 的 scene_board 基线与报告 | **Rust 的性能门禁应复用这套 harness** |
+
+同类不变量已经被主干写成可执行用例：`tests/unit/high-performance/*`（`BasicBlockEdgeStorage`、`CfgBlocksUnion`、`DeclareSigAndTrapsUnion`、`EmptyArrays`、`EmptyEdges`、`EmptyMapLazyInit`、`InlineArrayFields`、`InvokeExprArgsUnion`、`LexicalEnvClosuresUnion`、`MethodNameIndexUnion`、`UsedStmtsUnion`、`ArkFieldInitializerUnion`）+ `core/graph/StmtBlock.test.ts` + `core/common/SignatureCanonicalizerStringPool.test.ts`，共 **13 个新测试文件**。
+
+这些用例就是 Rust 布局 v2 的验收清单，不需要另造一套。
+
+### 2.4 Rust 侧资产
+
+| crate | src 文件/行 | 测试文件/行 | `#[test]` |
+|---|---|---|---|
+| `arkanalyzer`（门面） | 13 / 275 | 4 / 163 | 11 |
+| `arkanalyzer-core` | 106 / 44,099 | 63 / 8,120 | 624 |
+| `arkanalyzer-parser` | 19 / 7,667 | 1 / 15 | 2 |
+| `arkanalyzer-napi` | 21 / 3,346 | — | — |
+| `arkanalyzer-cli` | 4 / 674 | 3 / 236 | 11 |
+| `arkanalyzer-tests` | 1 / 3 | 48 / 3,596 | 198 |
+| `arkanalyzer-xtask` | 14 / 1,766 | — | 7 |
+| **合计** | **334 / 71,913** | | **853**（实测 854 passed，含 1 个 doctest） |
+
+`arkanalyzer-core` 内部：`scene.rs`/`inference.rs`/`module_builder.rs` 等 10 个顶层文件 6,951 行，`graph` 7,320 + `graph/pta` 9,514，`common` 6,303，`model` 2,423 + `model/builder` 4,742，`save` 3,245，`base` 1,982，`utils` 1,375。
+
+napi 适配器 **221 处 `#[napi]` 标注**（handle、枚举、按名查询、诊断、源码/行表、ViewTree、模块、PTA、调用图、统计、模型编辑、列式快照）。
+
+分支独有的 TS 资产（主干没有，rebase 时必须作为补丁栈重新落地）：
+
+| 资产 | 规模 | 作用 |
+|---|---|---|
+| `src/native/`（9 个文件） | 约 2,600 行 | 加载 `.node`、校验 ABI、handle 缓存、DTO 转换、`scene-proxy` 把 native Scene 灌回现有 TS 类 |
+| `packages/arkanalyzer-native/`（6 个文件） | 约 200 行 | 平台包分发 `arkanalyzer-native` |
+
+### 2.5 双轨漂移（本轮核心测量）
+
+**分叉事实**：`rust-poc` 从 `4b59f3b`（2026-12-01 10:34）分出；主干此后 21 个提交、`src` 侧 53 个文件、+2,313 −1,799 行；`rust-poc` 侧 454 个提交。
+
+**语义漂移**（同一脚本、同一语料 44 个目录、`--infer 1`，对比「主干 HEAD 现编译」与「分支源码现编译」）：
+
+| 项目 | 数值 |
+|---|---|
+| 有差异的目录 | **22 / 44** |
+| 有差异的 IR 文件 | **112 / 406** |
+| 行差异 | **+999 / −998** |
+| 首个可见提交 | `d215ce72 add block info for stmts`（以 `cfg/increment` 的内建解析为探针 bisect 得出） |
+
+形态（前 4 类，占绝大多数）：
+
+1. **内建库解析**：`@%unk/%unk: Object.toString()` → `@built-in/lib.es5.d.ts: Number.toString(number)`；`%unk.length` → `@built-in/lib.es5.d.ts: Array.length`；`WeakMap`、`Iterator`、`JSON`、`ClassDecorator` 同理。
+2. **返回类型收敛**：`foo(arr): void` → `foo(arr): number`（`pta/ArrayFieldOut`）。
+3. **语句归属/顺序**：同一块内 `this.<...>.btnList` 的插入位置变化（`pta`、`save`）。
+4. **temp 编号**：块内临时量编号整体位移（`cfg/loop/LoopSample`）。
+
+**三口径对拍**（Rust 工作树产物不变，只换 oracle）：
+
+| 口径 | oracle | exact / diff | 行差异（add/del） |
+|---|---|---|---|
+| A | 检出目录 `lib/`（2026-12-14 构建，此后 73 个提交触及 `src`） | 31 / 44，13 diff | +975 / −872 |
+| B | `rust-poc` 源码现编译（= `4b59f3b` + native 门面） | **21 / 44，23 diff** | +1,761 / −1,657 |
+| C | `arkanalyzer-master@cedbda49` 现编译 | 31 / 44，13 diff | +982 / −879 |
+
+三个结论：
+
+- **A ≈ C，A ≠ B**：检出里的 `lib/` 行为与主干一致，与分支自己的源码不一致。也就是说旧文档里的「31/44」是**在一个主干形状的 oracle 上测出来的**，分支源码给不出这个数。
+- 差异目录集合稳定（13 个：`Sdk`、`arkIRTransformer`、`callgraph`、`cfg`、`classTransformer`、`exports`、`inferType`、`model`、`pta`、`reachingDef`、`save`、`type`、`viewtree`），但**行构成随 oracle 变**：`cfg` 在 B 口径 93 行、C 口径 3 行；`save` B 124 行、C 12 行——因为 Rust 早就按 `@built-in/...` 打印，B 把这项算成了 Rust 的缺陷。
+- 主干口径下的 13 个差异是**真差异**：内建签名泛型/参数类型（`Object.entries`、`hasOwnProperty`）、`Iterator` 结果类型、块内语句顺序、`CompilationErrorFile` 默认体、联合类型打印顺序、`Sdk` 跨文件枚举。
+
+**门禁口径（2026-12-16 起）**：oracle 由 `cedbda49ab83` 构建（`rust/oracle.lock` 锁定，`treeSha256 = 9b101bce…`），
+语料取 pinned 主干 `tests/resources` 的 **38 个目录**，`cargo xtask parity` 结果为 **26/38 逐字节一致、12 diff、+972 −869**（2026-12-16 第 4 轮）。
+逐目录数字与六类差异的具体样例见 [roadmap-drift.md](roadmap-drift.md)。
+
+**语料也分叉**：分支有 44 个语料目录，主干只有 38 个；分支多出的 6 个（`condExprTempBranch`、`emptyForLoop`、`genericTypeLiteral`、`moduleMainEntry`、`nsAnonNumbering`、`nsAnonObject`）只用于分支自己的回归，主干没有对应输入。
+
+**性能基线口径不一致**：主干 `tests/samples/perf/baseline/scene_board.json`（记录于 `4b59f3b`）：
+
+| 指标 | 主干 harness | 旧路线图 §3.5 / M6（HomeGraph 侧） |
+|---|---|---|
+| 文件数 | 10,152 个 ArkFile | 11,663 个文件（`scene_board_ext`） |
+| 峰值 RSS | 5,216.6 MB | 预算 3,067.6 MB |
+| 总耗时 | 109.2 s（buildScene 78.7 s + inferTypes 30.0 s） | 23.8 s（仅逐文件索引）/ 143.3 s（applications_photos 整仓 Scene） |
+| 模型规模 | 74,444 class / 409,992 method / 5,372,785 stmt | 未记录 |
+
+两组数字测的不是同一件事（一个是 TS 全量 Scene，一个是 HomeGraph 索引器），不能互相当门槛；R6 必须先把口径统一到主干 harness。
+
+### 2.6 复现命令
+
+```bash
+# 以下均在 arkanalyzer/ 下执行
+
+# oracle：pinned 主干源码构建，缓存 + 锁（rust/oracle.lock）
+rust/scripts/build-oracle.sh --print-root     # 需要时自动构建，打印 <root>（内含 lib/）
+rust/scripts/build-oracle.sh --check          # 与锁比对 commit / tsc 版本 / 产物树 hash
+rust/scripts/build-oracle.sh --write-lock     # 主干版本变化后重新锁定（需评审）
+
+# 单项目逐字节对比（TS 侧自动走 oracle）
+rust/scripts/compare-ts-ir.sh tests/resources/model 1
+
+# 全量门禁（38 个语料目录）
+cd rust && cargo xtask oracle --check
+cargo xtask parity --json /tmp/parity.json
+
+# Rust 侧测试与静态检查
+cargo test --workspace --locked
+cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings
+
+# 主干性能基线
+PERF_ROUNDS=3 npm run perf:scene_board
 ```
 
-同时保留两条交付线：
+> 本机的 `diff` 若指向 OpenHarmony 工具链版本，它不支持 `-r` 且会静默返回「全部一致」；手工比对请用 `/usr/bin/diff`。
 
-- **Rust 用户**：依赖 `arkanalyzer` crate。
-- **现有 npm 用户**：继续 `import { Scene, ArkFile, ... } from 'arkanalyzer'`，行为、类型和主要 API 不变。
+### 2.7 旧路线图（v2）的六个问题
 
-### 1.2 范围
-
-**MVP 范围**
-
-- ArkTS/TS 项目扫描与 Scene 构建
-- ArkFile/ArkClass/ArkMethod/ArkField/ArkNamespace/ArkBody
-- IR、CFG
-- `Scene.inferTypes` 及 IR/类型推导
-- text/JSON/DOT 输出
-- Scene 查询 API
-- napi 适配与 TS 核心门面
-- 错误模型、诊断、文档、发布工程
-
-**后续范围**
-
-- ViewTree、Dominance、SCC、ModuleDepGraph、FileDepGraph
-- ArkModule、ModuleBuilder、模块分析
-- callgraph / pointer analysis
-- VFG
-- dataflow
-- SSA transformer
-- statistics
-- C++ frontend / ABC / ArkTS 1.2
-- 原 CLI/scripts 的完整等价
-
-**明确不在 MVP 范围**
-
-- 与 TS 内部实现逐行等价
-- 预编译二进制通过 crates.io 分发
-- 浏览器/wasm 运行时
-- C++ 前端完整替代
-
-## 2. 当前基线
-
-截至 2026-12-10：
-
-| 项 | 状态 |
-|---|---|
-| Rust workspace | 7 个 crate，版本 `0.1.0-beta.1` |
-| 测试与构建 | `cargo test --workspace --locked`、`cargo build --workspace` 通过；`arkanalyzer-tests` 有 8 个集成测试文件（对照 TS UT，见 [test-parity.md](test-parity.md)） |
-| 格式与 lint | `cargo fmt --check`、`cargo clippy --workspace --all-targets -D warnings`、`cargo xtask check-all` 均通过 |
-| Rust 公共门面 | 已收敛为公开面：Scene/SceneConfig/模型/IR/CFG/类型/签名/错误/dump，`#![warn(missing_docs)]` 无告警 |
-| 类型推导 | 初版 pass（局部/字段/参数/invoke/return），未与 TS 逐 IR 对齐 |
-| 输出 | text/DOT 可用，JSON 初版（未对齐 TS golden） |
-| napi 适配器 | 最小闭环 6 个入口；handle 协议未实现 |
-| TS 侧 `src/native/` | 未创建 |
-| 文档 | [api-reference.md](api-reference.md)、[ts-vs-rust-api.md](ts-vs-rust-api.md) 已就绪，`cargo xtask doc` 出对外 API 文档 |
-| callgraph/VFG/dataflow/SSA/ViewTree/Module/C++ | 未实现 |
-| crates.io 流水线 | 已建立，发布顺序 parser → core → arkanalyzer |
-
-当前最大缺口（明细与优先级见第 3 节）：
-
-1. napi handle 化与批量枚举 API——HomeGraph 切换的唯一硬阻塞
-2. ModuleBuilder / `analyseByModule` 与按模块驱逐
-3. ViewTree，以及源码/注释级的模型查询
-4. `inferTypes` 与 TS 逐 IR 对齐
-
-## 3. 缺口清单（API × HomeGraph）
-
-两个驱动源，优先级在这里统一裁决：
-
-- **API 等价**：让 TS 用户不改代码就能拿到 Rust 能力（M1–M5）。
-- **HomeGraph 接入**：让 ArkTS 抽取从 TS 切到 Rust（P0–P3）。
-
-逐字段明细在 [ts-vs-rust-api.md](ts-vs-rust-api.md) 与 [homegraph-integration-gaps.md](homegraph-integration-gaps.md)；**本节是优先级的单一来源**，两份明细文档随实现更新。
-
-### 3.1 API 缺口（TS 有、Rust 无）
-
-| # | 缺口 | 现状 | 归属 |
-|---|---|---|---|
-| A1 | 按签名/按路径查询 | `Scene` 只接受 id；没有 `get_file_by_sig`、`get_class_with_name`、`get_file_by_path` | M1.4 |
-| A2 | 反向引用 | 模型只存声明者 id，没有 `get_declaring_ark_file`/`get_declaring_ark_class` | M1.4 |
-| A3 | 类型对象 | 只有 type id；缺 `Scene::get_type(id) -> Option<TypeData>` | M1.4 |
-| A4 | 方法直达 CFG | 需 `body.get_cfg()` + `scene.cfgs[idx]` 两跳 | M1.4 |
-| A5 | 构建后 CFG 状态 | `stmt_to_block`/`block_remap` 被清空，`get_starting_block` 失效 | M1.4 |
-| A6 | 源码与行表 getter | 字段在、无 getter，且当前构建不填充 `source_code` | M1.4（+M1.2） |
-| A7 | 注释 / JSDoc | 无 leading/trailing comments，`SceneOptions` 里的三个注释开关是空转 | M1.2 |
-| A8 | def-use 构建器 | `Cfg::def_use_chains` 字段存在但恒为空 | M4.6 前置 |
-| A9 | 模型编辑 API | 无 `remove_*`/`compactOccupiedMemory`；写模型要显式传 `&mut Registry` | M1.1 |
-| A10 | 输出家族 | 只有 `dump_*` 返回 String；缺 source/Graph/ViewTree printer | M4.1 / M4.5 |
-| A11 | 统计与内存观测 | StageStatistics 全缺 | M4.8 |
-| A12 | 工具与 AST | IntMap/PackedSparseMap/Logger 等未导出；`ts`/`getAST()` 不可迁移 | 待决策（第 11 节） |
-| A13 | 分析子系统 | callgraph/PTA/VFG/dataflow/SSA/ViewTree/Module/C++ 全缺 | M4 |
-
-### 3.2 HomeGraph 接入缺口
-
-按阻塞程度分层（逐 API 对照见链接文档第 2 节）：
-
-| 层 | 缺口 | 影响 | 归属 |
-|---|---|---|---|
-| P0 | napi handle 化 + 枚举/按名查询 + 诊断通道 + 异步 + 源码 getter | 现在 napi 只有 6 个入口，HomeGraph 一行都搬不了 | M2.2（前移） |
-| P0 | ModuleBuilder / `analyseByModule` / 按模块驱逐 | 万级文件下内存与耗时不可控 | M4.2（前移） |
-| P1 | ViewTree | ArkUI 组件节点、`arkuiId`、state values 全缺；缺它不能切 `.ets` | M4.1（前移） |
-| P1 | `dispose` / 模块级释放 | adapter 中 16 处依赖 | M4.2 |
-| P2 | IR 表达式级访问器、`getComments`/`getConstFlag` | DummyMain/RTA 与 docstring 抽取依赖 | M1.2 / M1.4 + M2.2 |
-| P3 | callgraph/VFG/dataflow/SSA | HomeGraph 自建 RTA，暂不需要成品 | M4.3–M4.7 |
-
-### 3.3 合并优先级
-
-1. **napi handle + 枚举 + 诊断 + 异步**（M2.2 前移）——当前唯一硬阻塞。
-2. **ModuleBuilder / `analyseByModule` / 驱逐**（M4.2 前移）——万级工程的前提。
-3. **ViewTree**（M4.1 前移）——ArkUI 节点与组件边的前提。
-4. **API 查询补全 A1–A6**（M1.4）——成本最低、收益最高，也是 napi 枚举的基础。
-5. **`inferTypes` 与 TS 对齐**（M1.2）——决定 ArkTS 节点/边的精度。
-6. **A8 IR 原语与 def-use**——DummyMain、数据流、SSA 的前置。
-7. **其余 M4 子系统与 A10–A13**。
-
-> 只为 HomeGraph 服务时 P3 可整体后置：它服务的是 TS API 等价，不是 ArkTS 抽取。
-
-### 3.4 缺口与里程碑映射
-
-| 里程碑 | 承载缺口 |
-|---|---|
-| M1.1 | A9 |
-| M1.2 | A6、A7 |
-| M1.4 | A1、A2、A3、A4、A5、A6 |
-| M2.2 | P0 napi（handle / 枚举 / 按名 / 诊断 / 异步 / 源码） |
-| M4.1 | A10、ViewTree、Graph 族 |
-| M4.2 | ModuleBuilder、`analyseByModule`、`dispose` / 驱逐 |
-| M4.3–M4.7 | A13（callgraph / PTA / VFG / dataflow / SSA） |
-| M4.8 | A11 |
-| M4.9 | C++ / ABC |
-| M5 | A12 决策落地、API freeze |
-
-### 3.5 HomeGraph 硬约束
-
-- 规模：`scene_board_ext` 11,663 文件必须跑完，峰值 RSS 不高于当前 3,067.6 MB。
-- 形态：不接受「每属性一次 napi 往返」；ArkTS 的「读模型 → 产节点/边」应整段留在 Rust，跨边界只有一个 buffer（列式 ABI）。
-- 顺序：P0/P1 未落地前，`.ets` 继续走 TS 路径；半桥比不桥更糟。
-- 验证：同一工程双管线逐字段 diff + 落库行级对比 + wall/RSS 对比，门禁复用 HomeGraph 已入库脚本。
-
-### 3.6 缺口状态追踪
-
-> 随实现更新。里程碑 exit gate 以本表中归属自己的缺口归零为准。
-
-| 缺口 | 当前状态 | 关闭里程碑 |
+| # | 问题 | 佐证 |
 |---|---|---|
-| A1 按签名 / 按路径查询 | 未开始 | M1.4 |
-| A2 反向引用 | 未开始 | M1.4 |
-| A3 类型对象 | 未开始 | M1.4 |
-| A4 方法直达 CFG | 未开始 | M1.4 |
-| A5 构建后 CFG 状态 | 部分（读可用，按语句改写需重建映射） | M1.4 |
-| A6 源码 / 行表 getter | 未开始 | M1.4 |
-| A7 注释 / JSDoc | 未开始 | M1.2 |
-| A8 def-use 构建器 | 未开始 | M4.6 |
-| A9 模型编辑 API | 部分（`set_*` 需 `&mut Registry`，无 `remove_*`） | M1.1 |
-| A10 输出家族 | 部分（text/DOT/JSON 可用；源码 / Graph / ViewTree printer 缺） | M4.1 |
-| A11 统计与内存观测 | 未开始 | M4.8 |
-| A12 工具与 AST | 未开始（待决策） | 第 11 节 → M5 |
-| A13 分析子系统 | 未开始 | M4.3–M4.7 |
-| P0 napi 桥 | 部分（6 个入口） | M2.2 |
-| P0 ModuleBuilder | 未开始 | M4.2 |
-| P1 ViewTree | 未开始 | M4.1 |
-| P1 dispose / 驱逐 | 未开始 | M4.2 |
-| P2 IR 原语 / 注释 | 未开始 | M1.2 / M1.4 / M2.2 |
-| P3 callgraph/VFG/dataflow/SSA | 未开始 | M4.3–M4.7 |
+| 1 | 基线写成分支，`master` 不在视野内 | 全文以 `rust-poc` 为参照；主干 21 个提交未计入 |
+| 2 | 主指标（31/44）不可复现 | §2.5 口径 A vs B：31 vs 21 |
+| 3 | 语料口径与主干不符 | 分支 44 目录 vs 主干 38 目录 |
+| 4 | 性能数字来自另一条管线 | §2.5 性能表 |
+| 5 | 把「布局优化」当作纯工程项 | 主干 `d215ce72` 证明归属链改动会改 IR 语义，布局与语义不能分开排期 |
+| 6 | 缺口表（A1–A13 / P0–P3）已整表关闭，但其中多数是「对分支 TS 等价」，不是「对主干等价」 | §3.6 重新按主干判定 |
 
-## 4. 路线原则
+## 3. 对齐目标
 
-1. **绞杀式迁移，不做一次性切换**
-   TS 实现保留在 feature flag/fallback 后面，等 Rust 路径通过双跑对比后再切默认。
+### 3.1 目标形态与「完成」的定义
 
-2. **Rust 承载业务逻辑，TS 只做门面**
-   TS 负责公共 API、handle 包装、DTO 转换和 JS 语义兼容，不重新实现分析逻辑。
+目标形态不变：**一个 Rust 分析内核，两个门面**（Rust 用户依赖 `arkanalyzer` crate；npm 用户继续 `import { Scene } from 'arkanalyzer'`）。详见 [architecture.md](architecture.md)。
 
-3. **API 兼容是门禁**
-   `lib/index.d.ts` 用 API Extractor 基线对比；`src/index.ts` 不泄漏 `Native*` 类型。
+变化的是「完成」的定义：不是「分支上 Rust 与分支 TS 一致」，而是**「主干 HEAD 的三条契约同时成立，且 oracle 可从源码复现」**。
 
-4. **等价性优先于“看起来能跑”**
-   单元测试、IR 逐字节 diff、app replay、stdout/exit code 都要有基线。
+### 3.2 三条契约
 
-5. **不支持的输入必须明确失败**
-   公开 API 不允许因合法 ArkTS 输入 panic；不支持语法返回 `UNSUPPORTED`，不静默降级。
+| 契约 | 判据 | 门槛 | 门禁位置 |
+|---|---|---|---|
+| C1 行为 | 主干 38 个语料目录 text IR 逐字节 | **100%**，无 diff 预算 | `cargo xtask parity --fail-on-diff` |
+| C2 API | `lib/index.d.ts` + `src/index.ts` 导出面 | 0 未批准差异；`src/index.ts` 不泄漏 `Native*` | `tests/native/api-compat.test.ts` |
+| C3 性能/内存 | 主干 harness 同机同语料 | wall/RSS 不劣于主干基线 ×1.05；R6 预算见 §3.8 | `npm run perf:scene_board` + `cargo xtask profile` |
 
-6. **里程碑发布，不承诺日历**
-   以 M0–M5 的 exit gate 推进；每个阶段可独立发 beta。
+补充：合法 ArkTS 输入不得 panic（错误返回 `UNSUPPORTED`）；不支持语法必须显式失败，不静默降级。
 
-## 5. 里程碑总览
+### 3.3 迁移单元与顺序
 
-| 里程碑 | 目标 | 相对规模 | 依赖 | 承载缺口（第 3 节） |
+按垂直切片排，切片内的模型/IR/推导/输出一起走：
+
+| 切片 | 主干源（文件/行） | Rust 落点 | 现状 | 顺序 |
 |---|---|---|---|---|
-| M0 | 结构落地与发布骨架 | S | 无 | — |
-| M1 | Rust Core MVP：inference + printers + API | XL | M0 | A1–A7、A9 |
-| M2 | napi + TS 核心门面 | L | M1；枚举面依赖 M1.4 | P0（napi 桥）、P2 —— 代码完成，npm 门禁待 CI |
-| M3 | TS 默认切到 native core | M | M2 | — |
-| M4 | 补齐 AA 外围能力 | XL | M2（M4.1 / M4.2 不依赖 M3） | A8、A10–A13、P0（ModuleBuilder）、P1 |
-| M5 | 2.1.0 稳定与去 fallback | M | M3 / M4 | A12、全部缺口收敛 |
+| S0 基线 | 语料 + harness + oracle | `xtask` | 需重建（oracle 不可复现） | R0 |
+| S1 模型 + 归属 | `core/base`、`core/model`、`core/graph`（54 / 27,041） | `base`、`model`、`graph` | 有，需按主干布局 v2 重写 | R1 |
+| S2 IR 构建 | `core/common`（26 / 13,758）、`frontend` ArkTS（11 / 3,939） | `common`、`model/builder` | 部分 | R1 |
+| S3 类型推导 | `core/common` 推导族 + `core/inference`（6 / 2,479） | `inference.rs` | 首片 | R1 |
+| S4 输出 | `save`（29 / 6,285） | `save` | text/DOT/JSON/source 已有 | R4 |
+| S5 门面/ABI | `src/index.ts` + `src/native` 补丁栈 | `arkanalyzer-napi` + `src/native` | 有，需 rebase | R2 |
+| S6 图分析 | `callgraph`（25 / 8,971）、`VFG`（2 / 254） | `graph`、`graph/pta`、`dataflow` | CHA/RTA ✅、PTA 部分、VFG 首片 | R3 |
+| S7 变换/数据流 | `transformer`（4 / 367）、`core/dataflow`（2 / 441） | `transform`、`dataflow` | SSA 定义侧、到达定义首片 | R3 |
+| S8 模块/工具/入口 | `utils`（24 / 5,155）、`statistics`（2 / 814）、`cli`（4 / 697）、`pass`（10 / 1,310） | `utils`、`statistics.rs`、`arkanalyzer-cli` | 部分；`pass` 未迁 | R4 |
+
+### 3.4 主干同步机制
+
+**触发**：主干前进 ≥ 10 个提交，或距上次同步 ≥ 7 天，或主干改动 `src/core/{base,model,graph,common}` 任一文件。
+
+**动作**（顺序固定）：
+
+```text
+1. git fetch && rebase rust-poc onto master
+2. 冲突按「主干为准」解决；TS 分析语义一律不改，只保留 src/native + packages/arkanalyzer-native 补丁
+3. 用主干源码构建 oracle（pinned commit + 产物 hash 入库），复跑 C1/C2/C3
+4. 生成漂移报告：行为 / 布局 / 接口三类，逐目录落表
+5. 报告进 docs/rust/roadmap-drift.md（新建，取代手工维护的对拍数字）
+```
+
+**门禁**：rebase 后 C1–C3 任一退化，rebase 视为未完成；漂移报告未更新，不得发 beta。
+
+**禁止**：不得用检出目录里的 `lib/`（或任何未由 pinned 源码构建的产物）当 oracle；不得在 `rust-poc` 上修 TS 分析语义（门面补丁除外）。
+
+### 3.5 里程碑
+
+| 里程碑 | 目标 | 规模 | 依赖 | exit gate |
+|---|---|---|---|---|
+| R0 | 基线重建 | M | 无 | `rust/` + `src/native` rebase 到 `cedbda49`；oracle 由 pinned 主干源码构建并入库（构建脚本 + hash）；语料切到主干 38 目录；三口径合一，`cargo xtask parity` 可一条命令复现；漂移报告首版 |
+| R1 | 构建链对齐（S1–S3） | XL | R0 | 38 目录 IR **逐字节 100%**；`Stmt.block`/`BasicBlock.cfg`/packed `LineCol`/操作数位置池/单值或数组边/字符串驻留按主干语义落地；主干那 13 个不变量在 Rust 有对应用例；合法输入 0 panic |
+| R2 | 门面 rebase 与默认切换（S5） | M | R1 | `src/native` 作为补丁栈打在主干上；JSON→TS 镜像先建块再挂语句（`Stmt.block` 必需）；`lib/index.d.ts` 0 未批准差异；`nativeMode()` 默认 `on` + `ARKANALYZER_LEGACY_TS=1` 回滚；主干 158 个测试文件在 native 路径全绿；`tsc --noEmit` 通过 |
+| R3 | 分析子系统（S6–S7） | XL | R2 | callgraph（CHA/RTA）、PTA、VFG、dataflow、SSA 各有主干 oracle 与 golden；方法与边集合逐项对拍；PTA 按 points-to 集合对拍 |
+| R4 | 输出与外围（S4、S8） | L | R2 | text/JSON/DOT/source 全部对齐主干 golden；`pass` 层（AST 遍历入口）决策落地；CLI 覆盖主干 `cli` 子集；统计报告接 Scene |
+| R5 | 稳定与发布 | M | R1–R4 | 门面白名单冻结（D5）；`#[non_exhaustive]` + 错误码稳定；MSRV 1.85 / 三平台 CI；`cargo publish --dry-run` 通过；npm 平台包成形 |
+| R6 | 内存与流式（并行） | L | R1 | 🟡 R6.1 已落地：`Scene::memory_usage()`（rss / values / stmts / cfgs / models / strings）接进 `statistics_report`，CLI `--statistics` 直接打印，3 个单测；后续：口径统一到主干 harness、峰值由预算决定、`dispose` 真回收、跨模块只留签名表、`BudgetOutcome::Exceeded` |
 
 关键路径：
 
 ```text
-M0 -> M1（M1.4 查询补全 / M1.2 infer）-> M2（napi P0）-> M3（默认切换）-> M5（2.1.0）
-                                              └-> M4.1 / M4.2（HomeGraph 前移）-> M4.3–M4.9
+R0（基线）-> R1（构建链 100%）-> R2（门面/默认切换）-> R3（子系统）-> R5（稳定）
+                                   └-> R4（输出/外围）
+R1 -> R6（内存与流式，可与 R3/R4 并行）
 ```
 
-**`inferTypes` 是整个路线的最长单项，应在 M1 最优先启动。**
+> R1 是唯一的「必须先做到 100%」的里程碑：只要 IR 还有 diff，R2 的 API 门禁和 R3 的子系统门禁都会建在流沙上。
 
-**服务 HomeGraph 时，`M1.4 -> M2.2 -> M4.2 -> M4.1` 是必须串行的四段**，其余 M4 工作可穿插。
+> **R6 的设计与分阶段验收沿用 v2**：预算口径（RSS 增量、默认 1 GB、`evict_at = 0.8`）、`build_scene_streaming` / `ModuleBuildOptions`、`dispose` 真回收（`truncate` + `compact`）、跨模块签名表、`SceneBuildReport`，以及 M6.1–M6.6 的逐阶段 exit gate，仍以 `git show HEAD:docs/rust/roadmap.md`（本文件重写前的 v2）与 [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md) 的 S6 为准；本版只改它的度量口径与依赖顺序。
 
-## 6. 详细阶段
+### 3.6 缺口追踪（按主干重判）
 
-### M0：结构落地与发布骨架
-
-状态：基本完成。
-
-交付：
-
-- workspace + `crates/arkanalyzer*`
-- facade / napi / CLI / xtask / tests 骨架
-- SDK 资产、crate 内测试 fixture
-- LICENSE / NOTICE / README / 文档
-- crates.io 发布 workflow
-- `0.1.0-beta.1`
-
-Exit gate：
-
-- `cargo test --workspace --locked` 通过
-- `cargo check/build --workspace --locked` 通过
-- `cargo package -p arkanalyzer-parser` 通过
-- 目录与 `docs/rust/directory-structure.md` 一致
-
-收尾完成：
-
-- `cargo package` 全链路按发布顺序验证
-- `cargo fmt` / clippy 纳入 CI，且 `cargo clippy -- -D warnings` 通过
-- Rust API 文档（`docs/rust/rust-api.md`）与 facade 示例补齐
-
-### M1：Rust Core MVP
-
-目标：Rust 用户可以不依赖 TS/napi 完成“建 Scene → 推导类型 → 输出 IR”。
-
-本阶段关闭的缺口：A1–A7、A9（见 3.6）。
-
-当前进度（2026-12-10）：
-
-| 子项 | 状态 |
-|---|---|
-| M1.1 公共 API / 错误模型 | 🟡 `ArkError`/`Result` 已下沉到 core，`try_build_*` 已传播配置/项目读取错误；解析诊断尚未作为构建错误 |
-| M1.2 类型推导 | 🟡 初版 pass：局部/字段/参数/invoke/return/namespace；已接入 TS/Rust IR 对比，仍有 SDK/static/ptrinvoke 差异 |
-| M1.3 输出面 | 🟡 text/DOT/JSON + `DumpFormat` + CLI `--format` 已实现；JSON 尚未与 TS golden 对齐 |
-| M1.4 Scene 查询 | 🟡 基础查询可用（`get_file/files/sdk_files/class/classes/namespace/namespaces/method/methods/fields/clear`）；按签名查询、声明者反查、`get_type`、方法直达 CFG、源码/行表 getter 仍缺（A1–A6） |
-| M1.5 parser 诊断 | ✅ `ParseResult` + `ParseDiagnostic` + `parse_*_result` |
-| M1.6 文档与示例 | 🟡 已加 dump_dot/dump_json/infer_types；TS/Rust IR 对比脚本已加 |
-| M1.7 内存布局 | 🔴 未开始 |
-
-#### M1.1 公共 API 与错误模型
-
-- `arkanalyzer` 门面收敛：
-  - `Scene` 构建、`infer_types`、dump、查询
-  - `SceneConfig` / `SceneOptions`
-  - `ArkFile/ArkClass/ArkMethod/ArkField/ArkNamespace`
-  - `Cfg/BasicBlock/Stmt/Value/Type/Signature`
-- 引入 `ArkError` / `Result`，公开 API 不再静默跳过 IO/配置错误。
-- 新 type ID/签名 ID，减少裸 `i32/u32` 和负值哨兵。
-- 关键枚举加 `#[non_exhaustive]`。
-- 公开 API 去 panic：napi 边界 `catch_unwind`，core 返回错误。
-- facade 的模块收敛为 `api` + `prelude`，内部模块逐步 `pub(crate)`。
-- 模型编辑 API 补全（A9）：`remove_*` / `compact*` 的 Rust 等价，以及写模型时不必到处传 `&mut Registry` 的封装。
-
-#### M1.2 类型推导
-
-- 移植 `Scene.inferTypes(times)`。
-- 移植 `IRInference` / `TypeInference` / `ModelInference` / `ValueInference` / `ArkTsInference`。
-- 覆盖：
-  - 字段/局部变量/参数类型
-  - invoke/field ref/array ref 解析
-  - 泛型/别名/TypeQuery/Keyof
-  - SDK 类型解析
-  - `inferTypes(1)` / `inferTypes(2)` 迭代语义
-- 增加 `tests/inference_*.rs` 黄金用例。
-- 与 TS 录制结果做逐方法/逐 IR diff。
-- 注释与 JSDoc（A7）：`enableLeadingComments` / `enableTrailingComments` / `enableJSDoc` 从空转变为真正落到模型，并补 `get_comments`。
-
-#### M1.3 输出面
-
-- `dump_file_to_ir` 保持文本输出兼容。
-- 新增 JSON printer，字段名/顺序与 TS 对齐。
-- 新增 DOT printer（CFG/类图至少一种）。
-- 输出 API 统一为：
-  - `dump_file`
-  - `dump_project`
-  - `DumpFormat::{Text, Json, Dot}`
-- 大输出走批量 API，避免逐节点 napi。
-- 源码 / Graph / ViewTree printer 不在本阶段（A10，见 M4.1）：M1 只保证 text / JSON / DOT 三种 dump。
-
-#### M1.4 Scene 查询与构建
-
-- `get_file/get_files/get_class/get_classes/get_method/get_methods`
-- 按签名/按名/按路径查询（A1）：`get_file_by_sig`、`get_class_with_name`、`get_file_by_path`
-- 声明者反查（A2）：`get_declaring_ark_file` / `get_declaring_ark_class`
-- 类型解析（A3）：`Scene::get_type(id) -> Option<TypeData>`
-- 方法直达 CFG（A4）：`ArkMethod::get_cfg`，避免 `body` + `scene.cfgs[idx]` 两跳
-- 源码与行表 getter（A6）：`get_code` / `get_line_starts`
-- `build_scene_from_project_dir` / `build_scene_from_files`
-- 模块/SDK 查询
-- `dispose/clear` 或显式生命周期
-- 保留 CFG `stmt_to_block` 等构建后查询所需状态，或改成显式 build-phase 选项（A5）。
-- IR 表达式级访问器（P2）：覆盖 TS 的 `Expr` 家族（instance/static/ptr invoke、new、new array、cast、typeof、await 等），供 DummyMain / RTA 这类消费者使用。
-
-#### M1.5 parser 收口
-
-- `parse` 返回 `ParseResult { arena, root, diagnostics }`。
-- 诊断包含位置、消息、错误码（至少稳定 code）。
-- 把 AST diff 语料和 harness 移入 crate 测试，不再依赖 `rust/internal`。
-- 增加 fuzz/错误恢复用例。
-
-#### M1.6 文档与示例
-
-- `examples/build_scene.rs`
-- `examples/infer_types.rs`
-- `examples/dump_json.rs`
-- `cargo doc` 可读；facade 公共项有 rustdoc。
-- 迁移友好：公共 API 覆盖 `#[doc(alias = "<TS 名>")]`，crate 文档内置 TS→Rust 速查表（见 [ts-migration-guide.md](ts-migration-guide.md) 第 6 节）。
-
-#### M1.7 内存布局与数据表示（与 M1.2 并行）
-
-- 以 [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md) 为设计输入。
-- 在 M1 先锁定不可逆的布局决策：
-  - `Idx<T>` / newtype ID，避免裸 `u32` 混用
-  - Arena 生命周期边界（至少以 `ArkBody` 为单位）
-  - `TypeId` / `TempTypeId` 两段，封存后只读
-  - 字符串 `Symbol` / 长文本回读策略
-  - IR 热路径采用 AoS 还是 SoA，以及枚举 side table 策略
-- 先做 P0 profiling，再决定 S1–S8 的落地范围；不要在 M1 一次性做完所有优化。
-- M1 只要求“布局可演进、语义正确、可测量”，不要求达到最终内存目标。
-
-Exit gate：
-
-- `cargo test --workspace --locked` 通过。
-- 新 API 示例可运行。
-- `tests/resources` 小项目 text IR 与 TS `--infer 1` 一致。
-- photos/大型语料 IR diff 达到约定阈值，差异全部有归类。
-- 合法 ArkTS 输入不 panic。
-- `cargo package -p arkanalyzer` 可通过（parser/core 已按序发布或本地 registry 可用）。
-- 3.6 中归属 M1 的缺口（A1–A7、A9）全部标记为已关闭。
-- 发布 `0.1.0-beta.2`。
-
-### M2：napi 桥与 TS 核心门面
-
-目标：TS 侧 `Scene` 及核心模型类通过 napi 调 Rust，公共 API 不变。
-
-本阶段关闭的缺口：P0（napi 桥）与 P2 的跨边界部分；napi 枚举面同时是 A1–A6 的对外投影（见 3.6）。
-
-> 状态（2026-12-10）：代码交付完成，见 [m2-status.md](m2-status.md)。napi 协议、模型/IR/CFG 枚举、按名查询、诊断通道、源码与行表 getter、异步入口、TS `src/native` 门面、`packages/arkanalyzer-native` 平台包、`cargo xtask native-smoke` 均已落地；`npm run build` / `vitest` / API Extractor 三项门禁需在具备完整 `npm install` 的环境执行。
-
-#### M2.1 napi 协议
-
-- `NativeScene` 持有 `Arc<Mutex<Scene>>`。
-- 子对象 handle：`(scene_id, kind, id)`。
-- TS `src/native/handles.ts` 做 handle → wrapper 缓存。
-- 统一 `ArkError` → JS `Error`，带稳定 `code`。
-- `NATIVE_API_VERSION` 校验。
-- 所有 napi 入口 `catch_unwind`。
-- 同步 API 优先；异步只作为新增接口。
-
-#### M2.2 napi 覆盖
-
-按依赖顺序暴露：
-
-1. Scene：build / infer / fileCount / getFiles / dump
-2. ArkFile：classes、namespaces、imports、exports、AST 兼容入口
-3. ArkClass：fields、methods、heritage、category
-4. ArkMethod：signature、body、CFG、locals、params
-5. ArkField / ArkNamespace / ArkBody
-6. CFG / BasicBlock / Stmt / Value
-7. Type / Signature
-
-HomeGraph P0 额外要求（见 3.2），与上面的覆盖一起排期：
-
-- handle 化全部模型对象，TS 侧缓存 wrapper；
-- 枚举型 API：classes(file)、methods(class)、fields、imports/exports、decorators、cfg、stmts、locals、parameters、blocks；
-- 按名查询：getImportInfoBy、getExportInfoBy、getMethodWithName、getFileByPath；
-- 诊断通道：解析诊断聚合为构建错误；
-- 源码/行表 getter：getCode、getLineStarts；
-- 异步或分块入口，避免一次构建长时间阻塞 JS 线程。
-
-每个 `src/native/api/*.rs` 只做参数/结果转换，不写分析逻辑。
-
-#### M2.3 TS 门面
-
-- 新增 `src/native/{loader,binding.d.ts,handles,convert,errors,protocol}.ts`。
-- 保持 `src/index.ts` 导出列表不变。
-- `Scene.ts`、`core/model/*`、`core/base/*`、`core/graph/*` 改为 native 代理。
-- 保留纯 TS 工具（Logger、IntMap、PackedSparseMap、Canonicalizer、`ts`）。
-- 处理兼容硬点：
-  - `export { ts }`：保留 `ohos-typescript`
-  - `ArkFile.getAST()`：TS 侧懒解析，不伪造 Rust AST
-  - `SignatureCanonicalizerRegistry.getInstance()`：单例门面或显式弃用
-  - Type 子类 `instanceof`：native kind → TS factory
-  - `Map`/`Set` 对象身份：handle 缓存
-  - 回调 API：同步 `Function`，跨线程 `ThreadsafeFunction`
-- 未迁移的 callgraph/VFG/dataflow/SSA/C++ 保持 TS 实现。
-
-#### M2.4 API 兼容门禁
-
-- API Extractor 基线：`lib/index.d.ts`。
-- `tests/native/api-compat.test.ts`。
-- 现有 vitest 全绿。
-- 双跑对比：TS 旧实现 vs TS+napi，覆盖 tests/resources 与 photos。
-
-#### M2.5 原生包
-
-- `packages/arkanalyzer-native/` 平台包。
-- Linux x64/arm64、macOS x64/arm64、Windows x64。
-- 主包按平台加载，缺失时给出清晰错误。
-- CI 构建 napi 并跑 e2e。
-
-Exit gate：
-
-- `npm run build` 通过，`lib/index.d.ts` 无非批准差异。
-- 现有 vitest 通过。
-- `Scene` + `inferTypes` + `getFiles` 在 TS+napi 路径与 Rust 路径一致。
-- 至少 Linux/macOS 两个平台原生包可加载。
-- 3.6 中 P0（napi 桥）关闭：handle 枚举、按名查询、诊断通道、源码/行表 getter、异步入口均可用。
-- HomeGraph 的非 ArkUI 抽取可在 native 路径端到端跑通（不含 ViewTree）。
-- 发布 `0.1.0-beta.3`。
-
-### M3：TS 默认切到 native core
-
-目标：核心路径默认走 Rust，TS 旧实现保留回滚开关。
-
-> HomeGraph 把 `.ets` 切到 Rust 与这里的 npm 默认切换是两件事：前者以 3.6 的 P0/P1 全部关闭为准，后者只看本阶段 exit gate。
-
-工作：
-
-- `Scene`、核心模型、save 默认 native。
-- 旧 TS 实现放到 feature flag/环境变量，例如 `ARKANALYZER_LEGACY_TS=1`。
-- 统一错误、日志、时间戳、退出码行为。
-- 修复 wrapper 兼容问题：重载、getter、异常文本、对象身份、回调。
-- 性能/内存基线：build、infer、dump 的 wall time 与 RSS。
-- 增加回滚文档和一键切换。
-
-Exit gate：
-
-- npm 默认路径使用 Rust core。
-- 全量 vitest + app replay 通过。
-- API Extractor 无未批准差异。
-- 性能/内存不超过约定预算；超过预算的差异有解释。
-- 发布 `0.1.0-beta.4`；后续进入 `2.1.0` 稳定阶段。
-
-### M4：补齐 AA 外围能力
-
-目标：把 `src/index.ts` 中仍由 TS 承载的能力逐步迁到 Rust/napi。
-
-本阶段关闭的缺口：A8、A10–A13、P0（ModuleBuilder）、P1（ViewTree / dispose）（见 3.6）。
-
-按工作流拆分，每条都有独立 golden 语料和 exit gate：
-
-| 工作流 | 内容 | 规模 |
+| 缺口 | 主干口径的状态（2026-12-16） | 关闭里程碑 |
 |---|---|---|
-| M4.1 Graph | ViewTree、Dominance、SCC、Base/ImplicitGraph、ModuleDepGraph、FileDepGraph；A10 的 source / Graph / ViewTree printer | L |
-| M4.2 Modules | ArkModule、ModuleBuilder、模块分析、依赖图；`dispose` / 按模块驱逐（P1） | L |
-| M4.3 CallGraph | CHA/RTA、CallGraphBuilder、统计 | XL |
-| M4.4 PointerAnalysis | Pag/PagBuilder、PointerAnalysis、PTS | XL |
-| M4.5 VFG | DVFG、DVFGBuilder | L |
-| M4.6 Dataflow | ReachingDef、GenericDataFlow、Solver；前置 `Cfg::def_use_chains` 构建器（A8） | L |
-| M4.7 SSA | StaticSingleAssignmentFormer | M |
-| M4.8 Statistics | StageStatistics/Reporter | S |
-| M4.9 C++/ABC | C++ frontend、ABC/ArkTS1.2 推导 | XL，可选 |
+| G1 oracle 可复现 | ❌ 检出 `lib/` 与源码不一致（31/44 vs 21/44） | R0 |
+| G2 语料一致 | ❌ 分支 44 目录 vs 主干 38 目录 | R0 |
+| G3 模型归属链 | 🟡 Rust 有 CFG 与语句，但主干的 `Stmt.block` 单一事实源、位置池、联合边未落 | R1 |
+| G4 内建库类型 | 🟡 Rust 已按 `@built-in/...` 打印，与主干方向一致；签名泛型/参数类型仍有差异（`Object.entries`、`hasOwnProperty`、`Iterator` 结果类型） | R1 |
+| G5 推导长尾 | 🟡 联合类型打印顺序、闭包环境实参、匿名方法编号、`Sdk` 跨文件枚举、`CompilationErrorFile` 默认体 | R1 |
+| G6 TS 门面 rebase | 🟡 前向移植已验证（`tsc` 0 error、native 全套件 1792/1793）；`src/native` 仍需按 D8 正式落到主干分支 | R2 |
+| G7 主干测试在 native 路径全绿 | 🟡 前向移植实测 **1792 passed / 1 failed**（主干自身 `ModuleBuilder` symlink 环境用例）；宿主分支尚未切换 | R2 |
+| G8 分析子系统 | 🟡 CHA/RTA 有、PTA 部分、VFG/dataflow 首片、SSA 仅定义侧 | R3 |
+| G9 输出面 | 🟡 text/DOT/JSON/source 均有，但未按主干 golden 收口；JSON 字段顺序未对齐 | R4 |
+| G10 `pass` 层 | ❌ 未迁（主干 10 文件 / 1,310 行） | R4 |
+| G11 注释 / JSDoc | 🟡 模型级已有；SDK 与语句级未覆盖 | R3 |
+| G12 AST 面 | ⏸ 决策待定：`AstTreeUtils` 是否要 Rust 等价（倾向「AST 只留 TS」） | R5 |
+| G13 内存预算 | ❌ 整仓 Scene 峰值随文件数线性增长；`dispose` 只 tombstone | R6 |
+| G14 发布 | 🟡 `cargo publish --dry-run` 可跑；无 registry 凭证，未发 crates.io | R5 |
 
-> 服务 HomeGraph 时 M4.2（ModuleBuilder）、M4.1（ViewTree）前移到 M2 之后立即启动；M4.3–M4.7 可后置（HomeGraph 自建 RTA）。见 3.3。
+### 3.7 旧里程碑映射
 
-Exit gate：
-
-- 对应 TS 公共 API 有 Rust 实现或明确 deprecated。
-- 对应 `src/index.ts` 导出不缺失。
-- 黄金测试/API Extractor 通过。
-- 3.6 中归属本阶段的缺口全部关闭。
-- ModuleBuilder 驱逐在 `scene_board_ext`（11,663 文件）上跑完，峰值 RSS 不高于 3,067.6 MB。
-- 各子系统可独立发 beta。
-
-### M1–M4 内存优化子路线
-
-> 详细方案与代码示例见 [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md)。该文档不是独立里程碑，而是跨 M1–M4 的技术设计基线。
-
-| 方案 | 主归属 | 说明 |
+| 旧 | 新 | 说明 |
 |---|---|---|
-| S1 Arena + 句柄 | M1 | 数据模型地基；当前已有 `IrArena` 雏形，需统一 newtype/ID |
-| S2 SoA | M1 → M3 | M1 定布局与边界；M3 依据 profiling 对热路径落地 |
-| S3 CSR | M3 | 等 IR/CFG 稳定、profiling 证明邻接遍历是热点后再做 |
-| S4 字符串驻留/压缩 | M1 → M3 | M1 定 `Symbol`/长文本回读策略；M3 做池化与压缩 |
-| S5 两段式 Canonical | M1 | 类型/签名语义核心；两段 ID 与封存后只读必须在 M1 定 |
-| S6 精确核算/分代驱逐 | M3 | 先有内存基线，再谈预算与驱逐；作为 M3 性能门禁 |
-| S7 并行 + 确定性编号 | M3 → M4 | M3 做构建并行；M4 用于 callgraph/pointer 等分析并行 |
-| S8 边界批量化 | M2 | napi API 设计必须避免逐节点穿越 |
+| M0 结构/发布骨架 | 已完成 | 7 crate 骨架保持 |
+| M1 Rust Core MVP | R1 | 但验收从「分支 TS 一致」改为「主干 IR 100%」 |
+| M2 napi + TS 门面 | R2（napi 部分已完成） | 门面需 rebase |
+| M3 TS 默认切 native | R2 | 与 M2 合并：默认切换只在主干测试全绿后成立 |
+| M4 外围能力 | R3 + R4 | 按切片拆 |
+| M5 稳定与去 fallback | R5 | 决策 D1–D5 沿用 |
+| M6 Scene 流式与预算 | R6 | 设计与决策沿用，口径改到主干 harness |
+| — | R0（新增） | 基线重建是本轮新增的硬前置 |
 
-实施节奏建议：
+### 3.8 HomeGraph 约束（沿用，口径待 R6 统一）
 
-1. **M1 启动时**：P0 profiling + 布局不变量（S1/S5 + S4 决策）。
-2. **M1 中后期**：对 IR 热路径做最小 S2；不阻塞 inference 正确性。
-3. **M2**：S8 批量查询/扁平快照进入 napi 协议。
-4. **M3**：S6 内存核算 + S7 构建并行 + S3（若 profiling 证明必要）。
-5. **M4**：将 S7/S6 扩展到 callgraph/pointer/VFG 等大内存分析。
+- 规模：`scene_board_ext`（旧口径 11,663 文件）必须跑完，峰值 RSS 不高于 3,067.6 MB——**该数字需在 R6 用主干 harness 重测后重写**。
+- 形态：不接受「每属性一次 napi 往返」；「读模型 → 产节点/边」整段留在 Rust，跨边界只有列式 buffer。
+- 顺序：任意 `.ets` 切 Rust 的前提是 R1（IR 100%）+ R2（门面可用）+ R6（峰值可控）同时成立；半桥比不桥更糟。
+- 验证：同一工程双管线逐字段 diff + 落库行级对比 + wall/RSS 对比。
+- M6 定稿的三项约束继续有效：预算口径 = RSS 增量（默认 1 GB，`evict_at = 0.8`）；超预算返回 `BudgetOutcome::Exceeded` 由调用方降级，不 panic、不 abort；跨模块只保留类型签名与方法签名，不允许持有 IR 值或语句引用。
 
-**不要把整份内存优化文档塞进 M1 的完成标准**：M1 的硬目标是语义与 API；内存优化是并行工作流，只有“布局不可逆决策”必须在 M1 前定。
+### 3.9 决策
 
-### M5：2.1.0 稳定
+沿用（2026-12-16 定，仍适用）：
 
-目标：核心 API 稳定，TS 默认路径完全 native，fallback 删除或只保留只读应急。
-
-本阶段关闭的缺口：A12 的决策落地（工具类是否 Rust 等价、AST 是否只留 TS），并确认 3.6 全表归零或显式 deprecated。
-
-工作：
-
-- Rust facade API freeze；SemVer 策略。
-- `#[non_exhaustive]`、newtype ID、错误码稳定。
-- `#![deny(missing_docs)]`（至少 facade）。
-- MSRV 1.85 验证、跨平台 CI。
-- `cargo fmt --check`、`cargo clippy -D warnings`、`cargo audit`/deny。
-- 性能/内存回归基线。
-- 删除 TS 旧实现（或保留明确的 legacy feature）。
-- crates.io 发布 `2.1.0`；npm 发布对应 stable 版本。
-
-Exit gate：
-
-- 所有公共 API 有文档和示例。
-- 所有支持语料/真实项目 replay 通过。
-- 无已知 panic/unsupported 静默降级。
-- 发布流程可重复，版本/协议一致。
-- 3.6 缺口表无「未开始」项；未关闭项必须是显式 deprecated 并有迁移说明。
-- 2.1.0 release notes 列出 breaking changes 和已知限制。
-
-## 7. 并行工作流
-
-| 工作流 | 负责内容 | 可并行阶段 |
+| # | 决策 | 结论 |
 |---|---|---|
-| W1 Rust API | facade、错误、查询、生命周期 | M1 开始 |
-| W2 Inference | `inferTypes`、IR/Model/Value inference | M1 最长路径 |
-| W3 Save | text/JSON/DOT | M1 起 |
-| W4 napi | `arkanalyzer-napi`、handle、错误 | M1 API 形状稳定后 |
-| W5 TS facade | `src/native`、包装类、API Extractor | M2 起 |
-| W6 Quality/Release | CI、golden、发布、文档 | 全程 |
-| W7 Optional AA | graph/modules/callgraph/VFG/dataflow/SSA/C++ | M3 后 |
-| W8 Memory/Layout | Arena/SoA/CSR/字符串/Canonical/核算/并行/边界批量 | M1 起，跨 M1–M4 |
+| D1 | crate 形态 | 保持三 crate（`arkanalyzer` / `core` / `parser`），不合并 |
+| D2 | C++ / ABC | 排除在 2.1.0 之外，单列 2.2 或独立产品线 |
+| D3 | napi 异步 | 维持现状 + 预算检查点；不新增通用 abort |
+| D4 | 发布 | 本轮不发 crates.io，只跑 `--dry-run` |
+| D5 | API 冻结 | 白名单冻结：只冻 `api::*` + `prelude`；2.1.0 前移除 core 通配 re-export、napi 去 core 直依赖 |
 
-建议：
+新增（v3）：
 
-- M1 先做 API/错误模型，再并行 inference 与 save。
-- napi 可以在 inference 未完成时先接 noinfer 路径；`inferTypes` 后补。
-- TS wrapper 可以按类逐个迁移，不要求一次全量。
-- 若优先服务 HomeGraph 的 ArkTS 抽取，W4/W7 的优先级要前移：napi handle、ModuleBuilder、ViewTree 是三个硬前提，排序见第 3 节（3.3），逐项明细见 [homegraph-integration-gaps.md](homegraph-integration-gaps.md)。
+| # | 决策 | 结论 | 依据 |
+|---|---|---|---|
+| D6 | 基线与从属 | **主干是唯一契约**；`rust-poc` 只是代码载体，不得承载 TS 语义改动 | §2.5：分支 TS 与主干已产生 22 个目录的语义差异 |
+| D7 | oracle 生成 | oracle 必须由 **pinned 主干 commit 的源码**构建，入库构建脚本 + 产物 hash；禁止用检出目录里的 `lib/` | §2.5 口径 A/B 矛盾 |
+| D8 | TS 补丁栈范围 | `src/native/` + `packages/arkanalyzer-native/` 以补丁栈维护，冲突按主干解决；补丁不得改 `core/**` 与 `frontend/**` 语义 | §2.2 强连通块一旦改动会牵连全部切片 |
+| D9 | 语料 | 语料以主干为准（38 目录）；分支新增 fixture 必须先进主干再进 Rust 门禁 | §2.5：6 个 fixture 只存在于分支 |
 
-## 8. 验证与度量
+### 3.10 开放问题
 
-### 8.1 测试层级
+1. **oracle 构建成本**：每次 sync 都要 tsc 全量 + 跑 38 个目录。是否只在主干改动触达 `core/**` 时全量、其余用增量？需要在 R0 用实测数据定阈值。
+2. **联合类型打印顺序**：主干按「每一处引用」的顺序渲染，Rust 侧当前按 canonical 身份排序。改为按引用位置存序会引入类型身份膨胀（旧实测：改为保序会让 `Sdk` 差异 253 → 328 行）。R1 需给出方案。
+3. **`pass` 层归属**：主干 `pass/`（10 文件 / 1,310 行）是 AST 遍历入口，与「AST 只留 TS」的倾向冲突。R4 决定「迁到 Rust」还是「保留 TS + napi 回调」。
+4. **性能口径**：主干 harness（TS 全量 Scene，5.2 GB）与 HomeGraph 侧索引器（3,067.6 MB 预算）不是同一指标。R6 需定义一套「Rust 侧同口径」基线。
+5. **npm 平台包形态**：单 fat 包 vs per-platform 子包（`packages/arkanalyzer-native/package.json` 当前 `os`/`cpu` 全开且只装本机 `.node`）。R5 前拍板。
+6. **主干预算与 Rust 的对比单位**：主干把内存优化写进了 TS，Rust 的「内存优势」需要用同一 harness 重新证明，不能引用旧数字。
 
-1. **单元测试**：parser、types、canonicalizer、IR、CFG、builders。
-2. **黄金对比**：Rust vs TS 录制输出，逐字节/逐字段。
-3. **app replay**：同一项目 + SDK，text/JSON/DOT、stdout、exit code。
-4. **API 兼容**：API Extractor + `lib/index.d.ts` diff。
-5. **napi e2e**：真实 npm 包加载、基础 Scene 流程。
-6. **性能/内存**：build/infer/dump 的 wall time、RSS、峰值。
-7. **稳定性**：fuzz parser、错误恢复、panic 统计。
-
-### 8.2 度量指标
-
-| 指标 | 目标 |
-|---|---|
-| Rust 测试通过率 | 100% |
-| tests/resources IR diff | 100% |
-| photos/大型语料 IR diff | ≥99.5%，差异全部归类 |
-| 现有 vitest 通过率 | 100% |
-| `lib/index.d.ts` 未批准差异 | 0 |
-| 合法输入 panic | 0 |
-| napi 崩溃 | 0 |
-| 性能回归 | 不超过约定预算 |
-| 文档覆盖 | facade 公共项 100% |
-
-## 9. 风险
+### 3.11 风险
 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
-| `inferTypes` 体量大、耦合深 | 阻塞 M1/M2 | 作为 M1 独立里程碑；先移植 IRInference，再补 TypeInference；逐方法 golden |
-| TS API 兼容（`ts`/`getAST`/单例/对象身份） | 无法“API 不变” | 保留 `ohos-typescript`；手写 TS wrapper；API Extractor 门禁 |
-| napi 调用过碎导致性能下降 | 默认切换失败 | handle + 批量 DTO；热路径留在 Rust；基准测试 |
-| C++/callgraph 范围膨胀 | 2.1.0 延期 | MVP 明确排除；M4 独立 beta；C++ 单独决策 |
-| panic/不支持语法 | 生产崩溃 | 错误模型、catch_unwind、兼容性矩阵、fuzz |
-| 发布依赖顺序 | 发布失败 | workspace 版本锁步；workflow 轮询 index |
-| 测试 fixture 不可移植 | CI 失败 | fixture 进 crate；跨平台 CI |
-| 内存/性能回退 | 用户不接受 | 建立 build/infer/dump 基线；M3 门禁 |
-| 许可/归属 | 合规风险 | LICENSE/NOTICE；保留上游头；发布前审计 |
+| 主干持续推进布局重构 | R1 反复返工 | 每个 sync 周期固定复跑 C1；布局不变量以主干的 13 个测试为准（§2.3） |
+| oracle 仍不可复现 | 门禁数字失真 | D7：pinned 源码 + hash 入库；CI 构建 |
+| rebase 冲突集中在 `Scene.ts` | 门面失效 | D8：补丁只碰 `src/native/**` 与 `packages/**`；`Scene.ts` 的挂钩点收敛为一个入口函数 |
+| 语料两边继续分叉 | 对拍无意义 | D9：fixture 先进主干 |
+| 13 个差异拖成无底洞 | R1 无法收口 | 差异按「内建签名 / 打印顺序 / 归属顺序 / 默认体」四类归并，逐类一次性修，不逐目录打补丁 |
+| 内存目标按旧口径定 | 结论错误 | R6 先统一口径，再谈预算 |
+| 发布依赖顺序 | 发布失败 | workspace 版本锁步；D4 本轮只 dry-run |
 
-## 10. 发布节奏
+## 4. 下一步
 
-| 版本 | 内容 | 触发 |
+1. ✅ **R0-a（已完成）**：`rust/scripts/build-oracle.sh`（缓存、锁、`--check`、`--print-root`、`--print-resources`）+ `rust/oracle.lock`；`compare-ts-ir.sh` 与 `cargo xtask parity` 只接受 oracle，新增 `cargo xtask oracle`。
+2. ✅ **R0-b（已完成：rebase）**：维护者定「rebase 到主干」。执行 `git rebase -X ours mainline`（`mainline` = 从 `../arkanalyzer-master` fetch 的 `cedbda49`），450 个提交重放，冲突按 D8 取主干；随后把工作树快照 `wip/pre-mainline-rebase` cherry-pick 回分支。复验：`tsc --noEmit` 0、`cargo test` 860/0、`fmt`/`clippy` 干净、`cargo xtask oracle --check` 通过、IR parity 26/38。旧历史保留在 tag `pre-mainline-rebase-20261216`；远端 `bbsun/rust-poc` 仍是旧历史，需 force-push（**尚未执行**，等维护者确认时机）。
+3. ✅ **R0-c（已切换）**：`parity` 的语料由 oracle 的 pinned 提交给出（38 个目录），6 个分支专属 fixture 跳过并提示；其去留待 D9 判定（当前无测试引用）。
+4. **R1-a**：`Stmt.block` / `BasicBlock.cfg` / packed `LineCol` / 操作数位置池 / 联合边 —— 按主干语义重写 Rust 布局，直接以主干那 13 个布局不变量用例作为验收。
+5. 🟡 **R1-b（进行中）**：已收口 `cfg`（temp 编号）、修正赋值语句顺序（`save`/`pta`/`viewtree` 共 −11 行），差异从 13 目录 / +982 −879 降到 12 目录 / +972 −869；剩余大头是 `Sdk`（517 行，类型别名与内建签名渲染）、`viewtree`/`callgraph`/`arkIRTransformer`。逐类证据与「已试过但撤回」的改动见 [roadmap-drift.md](roadmap-drift.md)。
+6. ✅ **R2 前置（已具备）**：`JsonDeserialization.ts` 已是「先建 `BasicBlock`、再 `addStmt` 挂语句」，主干 `Stmt.block` 不变量的成立已由前向移植的 `native-parity` 用例证实。
+7. ✅ **R2-a（已完成）**：命名空间位置镜像——parser 修嵌套 `ModuleDeclaration` 的 `pos`、napi 新增 `getOriginFullPositions`、门面 `setOriginFullPositions` 注入；`ArkNamespace.test.ts` 在 native 路径 10/10，IR parity 与单测无回归（见 [mainline-port.md](mainline-port.md) §4.1）。
+7. **R6 口径**：把主干 harness 的 `stages[].rssPeakBytes` / `durationMs` 接到 Rust 侧报告，形成一张同机对比表。
+
+## 5. 文档与引用
+
+本版重写后，`docs/rust/` 下其余文档仍写在 `rust-poc` 口径上，需逐份 rebase：
+
+| 文档 | 状态 | 处理 |
 |---|---|---|
-| `0.1.0-beta.1` | 结构/发布骨架 | M0 |
-| `0.1.0-beta.2` | Rust Core MVP | M1 |
-| `0.1.0-beta.3` | napi + TS 核心门面 | M2 |
-| `0.1.0-beta.4` | TS 默认 native core | M3 |
-| `2.1.0` | 稳定核心 + 外围能力 | M5 |
-
-npm 版本可与 Rust 版本独立，但 napi 协议版本必须匹配；主包与平台包版本必须锁步。
-
-## 11. 待决策
-
-1. `arkanalyzer-core` / `arkanalyzer-parser` 长期作为发布依赖，还是最终合并为单 crate？
-2. `ohos-typescript` 是否长期保留用于 `ts` / `getAST()`？
-3. `SignatureCanonicalizerRegistry.getInstance()` 是继续保留单例门面，还是在下个 major 弃用？
-4. TS 默认切换的判定标准：IR diff 阈值、性能预算、平台覆盖。
-5. C++ frontend / callgraph 是否进入 2.1.0，还是 2.x/独立产品线？
-6. napi 是否需要异步 API；若需要，线程模型和取消语义如何定义？
-7. 2.1.0 的性能/内存预算和平台矩阵。
-8. `arkanalyzer` 公共 API 的 2.1.0 冻结范围。
-9. 纯 TS 工具（`IntMap`、`PackedSparseMap`、`Canonicalizer`、`Logger`、`AstTreeUtils`）是否需要在 Rust 侧等价，还是永久保留 TS 实现？
-10. `getComments`/JSDoc 是否进入 M1，还是随 ViewTree/文档类需求一起做？
-
-## 12. 下一步
-
-1. 门禁已恢复：`cargo xtask check-all`（fmt + clippy + test + doc）全绿，后续改动合并前必须复跑。
-2. 启动 M1.4 的查询补全（A1–A6）：按签名/按名/按路径查询、声明者反查、`Scene::get_type`、`ArkMethod::get_cfg`、源码与行表 getter。
-3. 并行推进 M1.2：`inferTypes` 与 TS 逐 IR 对齐（3.3 的第 5 项）。
-4. M1 API 形状稳定后启动 M2.1/M2.2：handle 协议 + 枚举/按名/诊断/异步（HomeGraph P0）。
-5. 建立 API Extractor 基线与 app replay 基线，作为 M1/M2 门禁。
-6. 若要服务 HomeGraph，尽早排 M4.2（ModuleBuilder）与 M4.1（ViewTree）的能力预研，避免 P0 完成后卡在 P0 的第二项。
+| [architecture.md](architecture.md) | 结构描述仍有效 | 补 R0 后的目录变化即可 |
+| [napi-protocol.md](napi-protocol.md) | 协议仍有效 | 补「JSON 镜像先建块」约束 |
+| [mainline-port.md](mainline-port.md) | **本版新增** | R0-b 的前向移植验证与差异清单；rebase 后按其中 §1 复验 |
+| [roadmap-drift.md](roadmap-drift.md) | **本版新增，主口径** | 每次 oracle 变化后重跑 `cargo xtask parity` 整表替换 |
+| [ir-parity-baseline.md](ir-parity-baseline.md) / [m1-parity-gaps.md](m1-parity-gaps.md) / [implementation-report.md](implementation-report.md) | **数字全部过期**（分支口径） | R0 后由 `roadmap-drift.md` 取代 |
+| [m3-native-gaps.md](m3-native-gaps.md) | 分支口径 | R2 后重测 |
+| [ts-vs-rust-api.md](ts-vs-rust-api.md) / [api-reference.md](api-reference.md) | 大体有效 | 按主干 `src/index.ts` 96 条导出重新核对 |
+| [memory-baseline.md](memory-baseline.md) / [memory-optimization-rust-vs-ts.md](memory-optimization-rust-vs-ts.md) | 采集口径可复用，结论待 R6 重测 | 与主干 harness 对齐 |
+| [homegraph-integration-gaps.md](homegraph-integration-gaps.md) | 部分过期（模块/dispose 已实现） | 以本文 §3.8 为准 |
+| [layout-decisions.md](layout-decisions.md) | **需按主干布局 v2 重写** | R1 前完成 |

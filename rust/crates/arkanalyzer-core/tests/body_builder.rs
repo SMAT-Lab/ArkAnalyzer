@@ -8,7 +8,7 @@ fn build_body(src: &str) -> (Registry, IrArena, Option<Cfg>) {
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let func_node = ast.children(root)[0];
-    let cfg = arkanalyzer_core::model::builder::body_builder::build_method_body(&mut arena, &mut reg, &ast, func_node, &utf16, &[], 0, None).map(|(cfg, _, _, _, _)| cfg);
+    let cfg = arkanalyzer_core::model::builder::body_builder::build_method_body(&mut arena, &mut reg, &ast, func_node, &utf16, &[], 0, None, None).map(|(cfg, _, _, _, _)| cfg);
     (reg, arena, cfg)
 }
 

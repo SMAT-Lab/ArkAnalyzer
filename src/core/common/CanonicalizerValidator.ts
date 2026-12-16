@@ -689,16 +689,26 @@ export class CanonicalizerValidator {
             if (cls === undefined) {
                 continue;
             }
-            for (const ids of cls.getMethodNameIndex()?.values() ?? []) {
-                for (const id of ids) {
-                    indexHeld.add(id);
-                    indexEntries.push({ clsID, id });
+            for (const value of cls.getMethodNameIndex()?.values() ?? []) {
+                if (Array.isArray(value)) {
+                    for (const id of value) {
+                        indexHeld.add(id);
+                        indexEntries.push({ clsID, id });
+                    }
+                } else {
+                    indexHeld.add(value);
+                    indexEntries.push({ clsID, id: value });
                 }
             }
-            for (const ids of cls.getStaticMethodNameIndex()?.values() ?? []) {
-                for (const id of ids) {
-                    indexHeld.add(id);
-                    indexEntries.push({ clsID, id });
+            for (const value of cls.getStaticMethodNameIndex()?.values() ?? []) {
+                if (Array.isArray(value)) {
+                    for (const id of value) {
+                        indexHeld.add(id);
+                        indexEntries.push({ clsID, id });
+                    }
+                } else {
+                    indexHeld.add(value);
+                    indexEntries.push({ clsID, id: value });
                 }
             }
         }

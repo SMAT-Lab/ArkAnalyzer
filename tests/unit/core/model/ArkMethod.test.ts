@@ -25,6 +25,7 @@ import {
     ArkMethod,
     ArkNamespace,
     ArkReturnStmt,
+    FullPosition,
     FunctionType,
     GlobalRef,
     Local,
@@ -1088,5 +1089,52 @@ describe('ArkMethod Declare Method Position Test', () => {
         assert.isNotNull(declareColumns);
         expect(declareColumns!.length).eq(1);
         expect(declareColumns![0]).eq(5);
+    });
+});
+
+describe('ArkMethod packed impl origin position', () => {
+    it('returns undefined/null when no implementation position is set', () => {
+        const method = new ArkMethod();
+        expect(method.getImplOriginFullPosition()).toBeUndefined();
+        expect(method.getLine()).toBeNull();
+        expect(method.getColumn()).toBeNull();
+        expect(method.getLineCol()).toBeNull();
+    });
+
+    it('round-trips setImplOriginFullPosition and updates first word via setLine/setColumn', () => {
+        const method = new ArkMethod();
+        method.setImplOriginFullPosition(new FullPosition(3, 4, 5, 6));
+        const position = method.getImplOriginFullPosition()!;
+        expect(position.getFirstLine()).toBe(3);
+        expect(position.getFirstCol()).toBe(4);
+        expect(position.getLastLine()).toBe(5);
+        expect(position.getLastCol()).toBe(6);
+        expect(method.getLine()).toBe(3);
+        expect(method.getColumn()).toBe(4);
+        expect(method.getLineCol()).toBe(new FullPosition(3, 4, 3, 4).getFirstPacked());
+
+        method.setLine(7);
+        method.setColumn(8);
+        const updated = method.getImplOriginFullPosition()!;
+        expect(updated.getFirstLine()).toBe(7);
+        expect(updated.getFirstCol()).toBe(8);
+        expect(updated.getLastLine()).toBe(5);
+        expect(updated.getLastCol()).toBe(6);
+    });
+
+    it('setLine/setColumn/setLineCol create a position when none was set', () => {
+        const method = new ArkMethod();
+        method.setLine(11);
+        const afterLine = method.getImplOriginFullPosition()!;
+        expect(afterLine.getFirstLine()).toBe(11);
+        expect(afterLine.getFirstCol()).toBe(-1);
+        expect(afterLine.getLastLine()).toBe(-1);
+
+        method.setLineCol(new FullPosition(9, 10, 9, 10).getFirstPacked());
+        const afterLineCol = method.getImplOriginFullPosition()!;
+        expect(afterLineCol.getFirstLine()).toBe(9);
+        expect(afterLineCol.getFirstCol()).toBe(10);
+        expect(afterLineCol.getLastLine()).toBe(9);
+        expect(afterLineCol.getLastCol()).toBe(10);
     });
 });

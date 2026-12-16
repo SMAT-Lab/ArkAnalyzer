@@ -1,9 +1,9 @@
 # arkanalyzer 对外 API 参考
 
-- crate：`arkanalyzer`（版本 `0.1.0-beta.1`）
+- crate：`arkanalyzer`（版本 `0.1.0-beta.3`）
 - 语言标准：Rust 2024，最低 Rust 1.85
 - 角色：Rust 侧唯一对外门面。`arkanalyzer-core`、`arkanalyzer-parser` 是实现 crate，外部使用者不需要直接依赖。
-- 状态：beta。公共 API 已可用，但类型推导、JSON/DOT 输出仍在与 TS 实现对齐，签名可能随迁移调整。
+- 状态：beta。公共 API 已覆盖 Scene/模型/IR/CFG、查询与反向引用、源码/行表、callgraph/RTA、模块构建、source/Graph/ViewTree printer 与 PTA 报告；类型推导与 JSON 输出仍在与 TS 对齐，签名可能随迁移调整。
 
 本文按“怎么用”组织：先场景构建，再查询与输出，再逐类列出模型、IR、CFG、类型、签名与错误。每个类型给出公共字段与方法签名，非显而易见的语义差异写在方法说明里。
 
@@ -24,8 +24,9 @@
 - [11. 签名](#11-签名)
 - [12. 错误：ArkError / Result](#12-错误arkerror--result)
 - [13. prelude](#13-prelude)
-- [14. 使用约定与已知限制](#14-使用约定与已知限制)
-- [15. 生成 rustdoc](#15-生成-rustdoc)
+- [14. 调用图与 RTA](#14-调用图与-rta)
+- [15. 使用约定与已知限制](#15-使用约定与已知限制)
+- [16. 生成 rustdoc](#16-生成-rustdoc)
 
 ---
 
@@ -42,7 +43,7 @@ arkanalyzer = { path = "rust/crates/arkanalyzer" }
 
 ```toml
 [dependencies]
-arkanalyzer = "0.1.0-beta.1"
+arkanalyzer = "0.1.0-beta.3"
 ```
 
 一个依赖即可：门面 crate 已重导出场景、配置、模型、IR、CFG、类型、签名与错误类型。
@@ -158,12 +159,14 @@ scene.build_scene_from_project_dir(&config);
 | IR | `IrArena`、`Stmt`、`StmtKind`、`ValueData` | 三地址码 |
 | CFG | `Cfg`、`BasicBlock` | 控制流图 |
 | 类型 | `TypeData`、`type_to_string` | 类型表示与渲染 |
+| 调用图 | `CallGraph`、`CallEdgeKind`、`cha_call_graph`、`rta_call_graph`、`call_graph_json`、`call_graph_dot` | CHA / RTA 调用图与导出 |
 | 签名 | `FileSignature`、`ClassSignature`、`NamespaceSignature`、`MethodSignature`、`MethodSubSignature`、`FieldSignature` | 去重后的符号签名 |
 | 错误 | `ArkError`、`Result` | 统一错误模型 |
 | 便捷导入 | `prelude` | 一次性导入常用类型与函数 |
 
 固定约定：
 
+- `Scene::get_classes()` / `get_methods()` 按 canonicalizer 枚举工程模型，**包含 namespace 内的类与方法**（与 TS `Scene.getClasses()` 一致）。
 - 模型都是“ID + canonicalizer”结构。`ArkFile`、`ArkClass` 等的 id 是各自 canonicalizer 中的下标，`Scene` 是根据 ID 取模型的唯一入口。
 - `Scene::get_*` 返回**克隆**的模型值，不是引用；修改克隆不会回写 `Scene`。
 - IR 与 CFG 通过 `Scene::ir_arena`、`Scene::cfgs` 直接访问；`ArkBody::get_cfg` 只返回 `cfgs` 的下标。
@@ -951,7 +954,51 @@ use arkanalyzer::prelude::*;
 
 ---
 
-## 14. 使用约定与已知限制
+## 14. 调用图与 RTA
+
+### 14.1 入口
+
+| 函数 | 说明 |
+|---|---|
+| `cha_call_graph(&scene)` | 类层次调用图：每条调用语句连到声明的目标方法（静态调用 `Direct`，实例调用按目标声明类分 `Virtual` / `Interface`） |
+| `rta_call_graph(&scene)` | 全程序 RTA 调用图：实例分派语句只连**已实例化**的目标，构造器与静态调用保留为 `Direct` |
+| `rta_call_graph_from_entries(&scene, entries)` | 从给定方法签名 id 出发的 RTA，只有可达方法贡献实例化集合与分派边 |
+| `build_call_graph` / `build_rta_call_graph` / `analyze_rta` / `run_rta` / `apply_rta` / `pick_entries` | 底层入口；`run_rta` 返回增量（`RtaResult`），`apply_rta` 可并回已有图，`pick_entries` 优先 `main`、否则退化为所有有 CFG 的方法 |
+| `call_graph_json(&graph)` | `{ entries, nodes, edges }`，节点含 `kind`（`real`/`virtual`）与 `sdk`，边含 `caller`/`callee`/`stmt`/`kind` |
+| `call_graph_dot(&graph)` | DOT，边标签为 `call` / `virtual` / `interface` |
+| `call_graph_stats(&graph)` | `CallGraphStats`：节点数、边数、`direct/virtual/interface` 边数、SDK 节点数、virtual 节点数 |
+| `CallGraph::add_dummy_main(entries)` | 造出 `@dummyMain` virtual 根并连到入口（对应 TS `DummyMainCreater`），返回其节点 id |
+
+```rust
+use arkanalyzer::{Scene, SceneConfig, rta_call_graph, call_graph_json};
+
+let mut config = SceneConfig::new(None);
+config.build_from_project_dir("path/to/project", &[]);
+let mut scene = Scene::new();
+scene.build_scene_from_project_dir(&config);
+scene.infer_types(1);
+
+let graph = rta_call_graph(&scene);
+println!("{}", call_graph_json(&graph));
+```
+
+### 14.2 图模型
+
+- `CallGraph`：节点 `(方法签名 id → CallGraphNode { signature, kind, is_sdk })`、调用点 `CallSite { caller, callee, stmt, kind }`；查询 `get_callees` / `get_callers` / `get_call_sites_of(caller)` / `call_sites_at_stmt` / `get_invoke_stmts_of` / `get_call_pairs` / `has_edge` / `edge_kind_counts` / `entries` / `set_entries` / `detect_reachable`。
+- 边类型 `CallEdgeKind`：`Direct`（静态调用、`new`、可解析的函数指针目标）、`Virtual`、`Interface`。同一 `(caller, callee, stmt, kind)` 去重。
+- 未解析调用（`method_sig_id < 0`）保留为 `CallGraphNodeKind::Virtual` 节点，id 为负数，签名文本取调用表达式的声明签名（常见 `@%unk/%unk: %unk.foo()`）。
+- 顶层函数落在默认类 `%dflt` 中，签名形如 `@proj/main.ts: %dflt.main()`。
+
+### 14.3 RTA 语义要点
+
+- 类身份按类签名 id；命名空间内的类需要 `Scene::get_all_classes()`（`get_classes()` 只含顶层类），调用图与 RTA 内部已使用前者。
+- `Callback<T>` 形参、函数类型实参、形参转发、字段回调（`this.cb = fn` / `this.cb()`）与闭包捕获都参与回调绑定，回调边记为 `Virtual`。
+- 数组字面量视为 `Array` 实例，因此 `array.push(...)` 这类内建调用能通过实例化闸门。
+- 已知限制：无指针分析、无 CG 统计（`CGStat`）、无 `DummyMainCreater`；SDK 接收者类型缺失时只能保留 virtual 节点。
+
+---
+
+## 15. 使用约定与已知限制
 
 **不变性与克隆成本。** `Scene::get_*`、`ArkClass::get_methods`、`ArkFile::get_classes` 都返回克隆值。遍历大工程时优先批量获取一次并复用，避免在循环里反复查询。
 
@@ -963,13 +1010,13 @@ use arkanalyzer::prelude::*;
 
 **枚举常量。** `ArkFile::language`、`ArkClass::get_category`、`get_modifiers` 返回原始 `i32` 或 `u32`，对应的常量模块（语言、类种类、修饰符 tag）尚未重导出。类种类当前取值：0 class、1 struct、2 interface、3 enum、4 type literal、5 object、6 union。
 
-**能力范围。** 已覆盖项目扫描、SDK 声明加载、模型与 IR 与 CFG 构建、text IR 与 DOT 输出、初版 JSON、初版类型推导。未覆盖 callgraph、VFG、dataflow、SSA、C++ 前端；这些能力不会静默降级，而是返回 `Unsupported`。与 TS 实现的差异见 [m1-parity-gaps.md](m1-parity-gaps.md)。
+**能力范围。** 已覆盖项目扫描、SDK 声明加载、模型与 IR 与 CFG 构建、text IR 与 DOT 输出、初版 JSON、初版类型推导、调用图（CHA / RTA）与其 JSON / DOT 导出。未覆盖指针分析、VFG、dataflow、SSA、C++ 前端；这些能力不会静默降级，而是返回 `Unsupported`。与 TS 实现的差异见 [m1-parity-gaps.md](m1-parity-gaps.md)。
 
 **线程。** `Scene` 是 `Send + Sync`，但所有修改入口都要求 `&mut`，常规用法是单线程构建、构建后只读共享。
 
 ---
 
-## 15. 生成 rustdoc
+## 16. 生成 rustdoc
 
 完整签名、源码跳转与 trait 实现以 rustdoc 为准。在 `rust/` 目录执行：
 

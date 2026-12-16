@@ -1,0 +1,1620 @@
+{
+  "schema": "arkanalyzer/pta-solve-trace@2",
+  "fixtures": [
+    {
+      "project": "rust/crates/arkanalyzer-core/tests/fixtures/pta/project",
+      "parity": true,
+      "entries": 1,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "entry",
+          "locals": {
+            "this": 0,
+            "a": 1,
+            "%0": 1,
+            "b": 1
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "a": 1,
+            "b": 1
+          }
+        },
+        {
+          "func": "make",
+          "locals": {
+            "this": 0,
+            "%0": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "rust/crates/arkanalyzer-core/tests/fixtures/pta/array",
+      "parity": true,
+      "entries": 2,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "getFirst",
+          "locals": {
+            "this": 0,
+            "arr": 0,
+            "%0": 0
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "box": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1,
+            "a": 1,
+            "%3": 2
+          }
+        },
+        {
+          "func": "nested",
+          "locals": {
+            "this": 0,
+            "nestedArr": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1,
+            "a": 1,
+            "%3": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "rust/crates/arkanalyzer-core/tests/fixtures/pta/nested",
+      "parity": true,
+      "entries": 1,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "nested": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1,
+            "inner": 1,
+            "a": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "rust/crates/arkanalyzer-core/tests/fixtures/pta/nested2",
+      "parity": true,
+      "entries": 1,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "inner": 1,
+            "%0": 1,
+            "%1": 1,
+            "outer": 1,
+            "%2": 1,
+            "a": 1,
+            "%3": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/ExportNew",
+      "parity": true,
+      "entries": 5,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0,
+            "p": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0,
+            "p": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2,
+            "%0": 4
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 0,
+            "%1": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "foo",
+          "locals": {
+            "this": 4
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "test1",
+          "locals": {
+            "this": 0,
+            "lo": 1,
+            "lo2": 1
+          }
+        },
+        {
+          "func": "test2",
+          "locals": {
+            "this": 0,
+            "lo2": 1,
+            "%0": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "func": "test3",
+          "locals": {
+            "this": 0
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/Container",
+      "parity": true,
+      "entries": 8,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 8,
+            "n": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 8
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "getArrayElement",
+          "locals": {
+            "this": 1,
+            "%0": 2,
+            "%1": 2,
+            "%2": 2
+          }
+        },
+        {
+          "func": "getBase",
+          "locals": {
+            "this": 4,
+            "%0": 0
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "arrayTest": 1,
+            "%0": 1,
+            "setTest": 1,
+            "%1": 1,
+            "mapTest": 1,
+            "%2": 1
+          }
+        },
+        {
+          "func": "test",
+          "locals": {
+            "this": 1,
+            "ele": 2,
+            "%0": 2,
+            "ele2": 2,
+            "%1": 2,
+            "%2": 2,
+            "%3": 2,
+            "%4": 2,
+            "%5": 2,
+            "b": 2,
+            "c": 2,
+            "%6": 2,
+            "%7": 2
+          }
+        },
+        {
+          "func": "test",
+          "locals": {
+            "this": 1,
+            "set": 4,
+            "%0": 4,
+            "ele": 2,
+            "%1": 2
+          }
+        },
+        {
+          "func": "test",
+          "locals": {
+            "this": 1,
+            "map": 2,
+            "%0": 2,
+            "ele": 2,
+            "%1": 2,
+            "%2": 0,
+            "v": 2,
+            "%3": 0
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/Foreach",
+      "parity": true,
+      "entries": 6,
+      "results": [
+        {
+          "func": "%AM0$arrayForeach",
+          "locals": {
+            "this": 0,
+            "value": 2,
+            "index": 0,
+            "temp": 2
+          }
+        },
+        {
+          "func": "%AM1$setForeach",
+          "locals": {
+            "this": 0,
+            "value": 1,
+            "temp": 1
+          }
+        },
+        {
+          "func": "%AM2$mapForeach",
+          "locals": {
+            "this": 0,
+            "value": 1,
+            "index": 0,
+            "temp": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 4
+          }
+        },
+        {
+          "func": "arrayForeach",
+          "locals": {
+            "this": 0,
+            "ele": 1,
+            "%0": 1,
+            "ele2": 1,
+            "%1": 1,
+            "arr": 1,
+            "%2": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 4,
+            "id": 0
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "mapForeach",
+          "locals": {
+            "this": 0,
+            "s": 1,
+            "%0": 1,
+            "ele": 1,
+            "%1": 1
+          }
+        },
+        {
+          "func": "setForeach",
+          "locals": {
+            "this": 0,
+            "s": 2,
+            "%0": 2,
+            "ele": 1,
+            "%1": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/ArrayFieldOut",
+      "parity": true,
+      "entries": 8,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "clone",
+          "locals": {
+            "this": 0,
+            "target": 1,
+            "map": 6,
+            "%0": 6,
+            "cloneTargets": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "foo",
+          "locals": {
+            "this": 1,
+            "arr": 1,
+            "%0": 0,
+            "%1": 1,
+            "%2": 0
+          }
+        },
+        {
+          "func": "forEach",
+          "locals": {
+            "this": 0,
+            "array": 0,
+            "iteratee": 0,
+            "length": 0,
+            "%0": 0
+          }
+        },
+        {
+          "func": "getInit",
+          "locals": {
+            "this": 0,
+            "target": 1,
+            "Ctor": 0,
+            "%0": 3
+          }
+        },
+        {
+          "func": "getInstance",
+          "locals": {
+            "this": 0,
+            "%0": 0
+          }
+        },
+        {
+          "func": "goo",
+          "locals": {
+            "this": 1,
+            "%0": 1,
+            "%1": 2
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "obj": 1,
+            "%0": 1,
+            "%1": 1
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/AVMetadataLiteral",
+      "parity": true,
+      "entries": 2,
+      "results": [
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "m": 1,
+            "%0": 0
+          }
+        },
+        {
+          "func": "makeMetadata",
+          "locals": {
+            "this": 0,
+            "meta": 1,
+            "%0": 1,
+            "%1": 0,
+            "%2": 0
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/closure",
+      "parity": false,
+      "reason": "export/global and container element propagation are not wired into the builder yet",
+      "entries": 31,
+      "results": [
+        {
+          "func": "%AM0$basicOuterMethod2",
+          "locals": {
+            "this": 0,
+            "listener": 0,
+            "index": 1,
+            "%0": 0,
+            "%1": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%AM1$basicOuterMethod3",
+          "locals": {
+            "this": 1,
+            "output": 1,
+            "%0": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%AM1$outerFunction1",
+          "locals": {
+            "this": 0,
+            "outerInput": 1,
+            "%0": 0,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%AM2$outerMethod2",
+          "locals": {
+            "this": 0,
+            "listener": 1,
+            "%closures0": 0,
+            "a": 1
+          }
+        },
+        {
+          "func": "%AM3$%AM2$outerMethod2",
+          "locals": {
+            "this": 0,
+            "item": 1,
+            "a": 1,
+            "%0": 0,
+            "%1": 0,
+            "listener": 1,
+            "%3": 0,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%AM4$outerMethod3",
+          "locals": {
+            "this": 1,
+            "b": 5,
+            "%0": 5,
+            "x": 5,
+            "%1": 5,
+            "nestedInNestedMethod3": 3,
+            "%AM5$%AM4$outerMethod3": 0,
+            "%closures0": 0,
+            "a": 1,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%AM5$%AM4$outerMethod3",
+          "locals": {
+            "this": 0,
+            "a": 0,
+            "%0": 0,
+            "b": 6,
+            "%1": 0,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%basicNestedMethod1$basicOuterMethod1",
+          "locals": {
+            "this": 0,
+            "input": 2,
+            "%0": 4,
+            "output": 3,
+            "%1": 0,
+            "%2": 0,
+            "%3": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%basicNestedMethod4$basicOuterMethod4",
+          "locals": {
+            "this": 0,
+            "input": 2,
+            "%0": 2,
+            "%1": 0,
+            "base": 1,
+            "%2": 0,
+            "%3": 0,
+            "%closures0": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0,
+            "globalValue": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%innerFunction1$outerFunction1",
+          "locals": {
+            "this": 0,
+            "innerInput": 1,
+            "count": 2,
+            "%0": 1,
+            "%1": 0,
+            "%2": 0,
+            "result": 3,
+            "flag": 1,
+            "%3": 0,
+            "%4": 1,
+            "%5": 0,
+            "%6": 0,
+            "%7": 1,
+            "%8": 0,
+            "%9": 0,
+            "%10": 1,
+            "%11": 0,
+            "%12": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%innerFunction2$outerFunction2",
+          "locals": {
+            "this": 0,
+            "outerInput": 2,
+            "count": 11,
+            "%0": 4,
+            "%1": 0,
+            "%2": 0,
+            "%3": 0,
+            "nums": 3,
+            "%4": 2,
+            "%5": 0,
+            "%6": 0,
+            "%7": 0,
+            "%8": 4,
+            "%9": 0,
+            "%11": 0,
+            "%12": 4,
+            "%13": 0,
+            "%14": 0,
+            "%15": 0,
+            "%16": 0,
+            "%18": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%innerFunction3$outerFunction3",
+          "locals": {
+            "this": 0,
+            "innerInput": 0,
+            "res": 2,
+            "%0": 2,
+            "count": 1,
+            "%1": 0,
+            "size": 1,
+            "%2": 0,
+            "%4": 0,
+            "%5": 0,
+            "%6": 2,
+            "outerInput": 1,
+            "%7": 0,
+            "%8": 0,
+            "%9": 0,
+            "%10": 0,
+            "%12": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%innerFunction4$outerFunction4",
+          "locals": {
+            "this": 0,
+            "flag": 3,
+            "%0": 0,
+            "outerInput": 5,
+            "%2": 0,
+            "%3": 4,
+            "%4": 0,
+            "%5": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 60
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 30
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1
+          }
+        },
+        {
+          "func": "%nested111Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "b": 0,
+            "c": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1,
+            "%closures6": 0
+          }
+        },
+        {
+          "func": "%nested11Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "b": 0,
+            "c": 1,
+            "%0": 1,
+            "%1": 1,
+            "%2": 1,
+            "%closures3": 0,
+            "x": 0,
+            "%closures4": 0
+          }
+        },
+        {
+          "func": "%nested1Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "b": 2,
+            "c": 4,
+            "%0": 4,
+            "%1": 4,
+            "%2": 1,
+            "%closures0": 0,
+            "a": 3,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%nested222Method1$%nested111Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "c": 1,
+            "%0": 1,
+            "b": 0,
+            "%1": 0,
+            "%2": 0,
+            "%3": 0,
+            "%closures6": 0
+          }
+        },
+        {
+          "func": "%nested22Method1$%nested11Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "c": 1,
+            "%0": 1,
+            "b": 0,
+            "%1": 0,
+            "%2": 0,
+            "%3": 0,
+            "%closures4": 0
+          }
+        },
+        {
+          "func": "%nested2Method1$%nested1Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "c": 2,
+            "%0": 1,
+            "%closures1": 0,
+            "a": 1,
+            "b": 1,
+            "%closures2": 0
+          }
+        },
+        {
+          "func": "%nested33Method1$%nested11Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "x": 0,
+            "%closures5": 0
+          }
+        },
+        {
+          "func": "%nested3Method1$%nested2Method1$%nested1Method1$outerMethod1",
+          "locals": {
+            "this": 0,
+            "%0": 1,
+            "a": 1,
+            "%1": 0,
+            "b": 1,
+            "%2": 0,
+            "c": 2,
+            "%4": 0,
+            "%5": 0,
+            "%closures2": 0
+          }
+        },
+        {
+          "func": "%nestedInNestedMethod4$%nestedMethod4$outerMethod4",
+          "locals": {
+            "this": 0,
+            "a": 5,
+            "%0": 5,
+            "%1": 0,
+            "b": 6,
+            "%2": 0,
+            "%3": 0,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "%nestedMethod4$outerMethod4",
+          "locals": {
+            "this": 0,
+            "a": 0,
+            "x": 5,
+            "%0": 5,
+            "%nestedInNestedMethod4$%nestedMethod4$outerMethod4": 0,
+            "%closures0": 2,
+            "b": 7
+          }
+        },
+        {
+          "func": "basicOuterMethod1",
+          "locals": {
+            "this": 1,
+            "output": 2,
+            "%0": 2,
+            "%1": 2,
+            "%2": 4,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "basicOuterMethod2",
+          "locals": {
+            "this": 1,
+            "index": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "basicOuterMethod3",
+          "locals": {
+            "this": 1,
+            "output": 1,
+            "basicNestedMethod3": 2,
+            "%AM1$basicOuterMethod3": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "basicOuterMethod4",
+          "locals": {
+            "this": 0,
+            "base": 1,
+            "%0": 1,
+            "%basicNestedMethod4$basicOuterMethod4": 0
+          }
+        },
+        {
+          "func": "callMethod4",
+          "locals": {
+            "this": 0,
+            "callMethod": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "callMethod4",
+          "locals": {
+            "this": 1,
+            "callMethod": 2,
+            "callMethod2": 2,
+            "%0": 2
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 60,
+            "value": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 30,
+            "value": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2,
+            "value": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "getValue",
+          "locals": {
+            "this": 39,
+            "%0": 0
+          }
+        },
+        {
+          "func": "getValue",
+          "locals": {
+            "this": 36,
+            "%0": 0
+          }
+        },
+        {
+          "func": "getValue",
+          "locals": {
+            "this": 2,
+            "%0": 0
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "basicTest": 1,
+            "%0": 1,
+            "result1": 2,
+            "%1": 1,
+            "%2": 1,
+            "%3": 1,
+            "closureClass": 1,
+            "%4": 1,
+            "%5": 1,
+            "result2": 1,
+            "%6": 1,
+            "closureClassNamespace": 1,
+            "%7": 1,
+            "%8": 1,
+            "multipleNestedTest": 1,
+            "%9": 1,
+            "result3": 0,
+            "%10": 1,
+            "%11": 1,
+            "%12": 1
+          }
+        },
+        {
+          "func": "outerFunction1",
+          "locals": {
+            "this": 0,
+            "outerInput": 1,
+            "count": 1,
+            "%0": 1,
+            "flag": 1,
+            "%1": 1,
+            "%2": 1,
+            "%3": 3,
+            "%4": 0,
+            "innerFunction2": 1,
+            "%AM1$outerFunction1": 0,
+            "%closures0": 0,
+            "%closures1": 0
+          }
+        },
+        {
+          "func": "outerFunction2",
+          "locals": {
+            "this": 1,
+            "outerInput": 1,
+            "%0": 2,
+            "%1": 4,
+            "%2": 0,
+            "count": 2,
+            "%3": 2,
+            "nums": 2,
+            "%4": 2,
+            "%5": 2,
+            "%6": 2,
+            "%7": 2,
+            "%8": 2,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "outerFunction3",
+          "locals": {
+            "this": 0,
+            "outerInput": 1,
+            "count": 1,
+            "%0": 1,
+            "size": 1,
+            "%1": 1,
+            "%2": 1,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "outerFunction4",
+          "locals": {
+            "this": 1,
+            "outerInput": 1,
+            "flag": 2,
+            "%0": 2,
+            "res": 2,
+            "%1": 2,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "outerMethod1",
+          "locals": {
+            "this": 1,
+            "x": 1,
+            "a": 2,
+            "%0": 2,
+            "b": 2,
+            "%1": 2,
+            "%2": 2,
+            "%3": 1,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "outerMethod2",
+          "locals": {
+            "this": 1,
+            "a": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "outerMethod3",
+          "locals": {
+            "this": 1,
+            "a": 1,
+            "nestedMethod3": 2,
+            "%AM4$outerMethod3": 0,
+            "%closures0": 0
+          }
+        },
+        {
+          "func": "outerMethod4",
+          "locals": {
+            "this": 1,
+            "b": 5,
+            "%0": 5,
+            "%nestedMethod4$outerMethod4": 0
+          }
+        }
+      ]
+    },
+    {
+      "project": "tests/resources/pta/FunctionType",
+      "parity": false,
+      "reason": "export/global and container element propagation are not wired into the builder yet",
+      "entries": 10,
+      "results": [
+        {
+          "func": "%AM1$ptrInvoke1Call",
+          "locals": {
+            "this": 0,
+            "arg1": 1,
+            "arg2": 1
+          }
+        },
+        {
+          "func": "%AM2$ptrInvoke1Apply",
+          "locals": {
+            "this": 0,
+            "arg1": 1,
+            "arg2": 1
+          }
+        },
+        {
+          "func": "%AM3$ptrInvoke1Bind",
+          "locals": {
+            "this": 0,
+            "arg1": 1,
+            "arg2": 1
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0
+          }
+        },
+        {
+          "func": "%dflt",
+          "locals": {
+            "this": 0,
+            "obj": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 2
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 5
+          }
+        },
+        {
+          "func": "%instInit",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "anonFunc",
+          "locals": {
+            "this": 0,
+            "arg1": 0,
+            "arg2": 0,
+            "%0": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 2,
+            "name": 0,
+            "value": 0
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 5
+          }
+        },
+        {
+          "func": "constructor",
+          "locals": {
+            "this": 1
+          }
+        },
+        {
+          "func": "main",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "%0": 1,
+            "heapObj2": 1,
+            "%1": 1,
+            "b": 1
+          }
+        },
+        {
+          "func": "ptrInvoke1Apply",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f1": 1,
+            "%AM2$ptrInvoke1Apply": 0,
+            "%0": 1
+          }
+        },
+        {
+          "func": "ptrInvoke1Bind",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f1": 1,
+            "%AM3$ptrInvoke1Bind": 0,
+            "f1_new": 1
+          }
+        },
+        {
+          "func": "ptrInvoke1Call",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f1": 1,
+            "%AM1$ptrInvoke1Call": 0
+          }
+        },
+        {
+          "func": "ptrInvoke2Apply",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "test_instance_2": 1,
+            "%0": 1,
+            "f2": 1,
+            "%1": 1
+          }
+        },
+        {
+          "func": "ptrInvoke2Bind",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "test_instance": 1,
+            "%0": 1,
+            "f2": 1,
+            "f2_new": 1
+          }
+        },
+        {
+          "func": "ptrInvoke2BindReturn",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "test_instance": 1,
+            "%0": 1,
+            "f2": 1,
+            "f2_new": 1
+          }
+        },
+        {
+          "func": "ptrInvoke2Call",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "test_instance_1": 1,
+            "%0": 1,
+            "f2": 1
+          }
+        },
+        {
+          "func": "ptrInvoke3Apply",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f2": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "ptrInvoke3Bind",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "test_instance": 1,
+            "%0": 1,
+            "f2": 1,
+            "f2_new": 1
+          }
+        },
+        {
+          "func": "ptrInvoke3Call",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f2": 1
+          }
+        },
+        {
+          "func": "ptrInvoke4Apply",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f3": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "ptrInvoke4Bind",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f3": 1,
+            "f3_new": 1
+          }
+        },
+        {
+          "func": "ptrInvoke4Call",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "f3": 1
+          }
+        },
+        {
+          "func": "ptrInvoke5Apply",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1,
+            "%0": 1
+          }
+        },
+        {
+          "func": "ptrInvoke5Bind",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1
+          }
+        },
+        {
+          "func": "ptrInvoke5Call",
+          "locals": {
+            "this": 0,
+            "heapObj1": 1,
+            "heapObj2": 1
+          }
+        },
+        {
+          "func": "test",
+          "locals": {
+            "this": 0,
+            "arg1": 3,
+            "arg2": 3
+          }
+        },
+        {
+          "func": "test",
+          "locals": {
+            "this": 2,
+            "arg1": 4,
+            "arg2": 4
+          }
+        },
+        {
+          "func": "testStatic",
+          "locals": {
+            "this": 0,
+            "arg1": 3,
+            "arg2": 3
+          }
+        }
+      ]
+    }
+  ]
+}

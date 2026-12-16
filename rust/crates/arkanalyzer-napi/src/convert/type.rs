@@ -12,6 +12,11 @@ pub struct TypeDto {
     pub dimensions: Option<u32>,
     pub declaring_project: Option<String>,
     pub declaring_file: Option<String>,
+    pub element_types: Option<Vec<TypeDto>>,
+    pub type_parameters: Option<Vec<TypeDto>>,
+    pub declaring_namespace: Option<String>,
+    pub function_signature: Option<String>,
+    pub readonly: Option<bool>,
 }
 
 fn kind_name(data: &TypeData) -> &'static str {
@@ -67,20 +72,62 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
             dimensions: None,
             declaring_project: None,
             declaring_file: None,
+            element_types: None,
+            type_parameters: None,
+            declaring_namespace: None,
+            function_signature: None,
+            readonly: None,
         };
     };
+    let mut element_types: Option<Vec<TypeDto>> = None;
     let (name, class_sig_id, element_type_id, dimensions) = match &data {
-        TypeData::Class { class_sig_id, .. } => (class_name_of(scene, *class_sig_id), Some(*class_sig_id), None, None),
+        TypeData::Class { class_sig_id, temp_sig_id, .. } => {
+            if *class_sig_id > 0 {
+                (class_name_of(scene, *class_sig_id), Some(*class_sig_id), None, None)
+            } else if let Some(temp_id) = temp_sig_id {
+                match scene.registry.temp_class_sig_canonicalizer.get(*temp_id as usize) {
+                    Some(signature) => (signature.class_name.clone(), None, None, None),
+                    None => (String::new(), None, None, None),
+                }
+            } else {
+                (String::new(), None, None, None)
+            }
+        }
         TypeData::UnclearReference { name, .. } => (name.clone(), None, None, None),
         TypeData::Generic { name, .. } => (name.clone(), None, None, None),
         TypeData::AliasType { alias_name, .. } => (alias_name.clone(), None, None, None),
-        TypeData::Array { base_type_id, dimension, .. } => (String::new(), None, Some(*base_type_id), Some(*dimension)),
+        TypeData::Array { base_type_id, dimension, .. } => {
+            element_types = Some(vec![type_dto(scene, *base_type_id)]);
+            (String::new(), None, Some(*base_type_id), Some(*dimension))
+        }
+        TypeData::Union { type_ids, .. } | TypeData::Intersection { type_ids } => {
+            element_types = Some(type_ids.iter().map(|id| type_dto(scene, *id)).collect());
+            (String::new(), None, None, None)
+        }
+        TypeData::Tuple { type_ids, .. } => {
+            element_types = Some(type_ids.iter().map(|id| type_dto(scene, *id)).collect());
+            (String::new(), None, None, None)
+        }
         _ => (String::new(), None, None, None),
     };
     let (declaring_project, declaring_file) = class_location(scene, class_sig_id);
     TypeDto {
         declaring_project,
         declaring_file,
+        element_types,
+        declaring_namespace: class_namespace(scene, class_sig_id),
+        function_signature: match &data {
+            TypeData::Function { method_sig_id, temp_sig_id, .. } => Some(arkanalyzer::method_signature_json(scene, *method_sig_id, *temp_sig_id)),
+            _ => None,
+        },
+        type_parameters: match &data {
+            TypeData::Class { real_generic_type_ids: Some(ids), .. } => Some(ids.iter().map(|id| type_dto(scene, *id)).collect()),
+            _ => None,
+        },
+        readonly: match &data {
+            TypeData::Array { readonly_flag, .. } => *readonly_flag,
+            _ => None,
+        },
         id: type_id,
         kind: kind_name(&data).to_string(),
         text: type_to_string(&scene.registry, type_id),
@@ -89,6 +136,23 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
         element_type_id,
         dimensions,
     }
+}
+
+fn class_namespace(scene: &Scene, class_sig_id: Option<i32>) -> Option<String> {
+    let class_sig_id = class_sig_id.filter(|id| *id > 0)?;
+    let signature = scene.registry.class_sig_canonicalizer.get(class_sig_id as usize)?;
+    let mut path: Vec<String> = Vec::new();
+    let mut namespace_id = signature.declaring_namespace_sig_id;
+    while let Some(id) = namespace_id {
+        let namespace = scene.registry.namespace_sig_canonicalizer.get_model(id as usize)?;
+        path.push(namespace.get_name(&scene.registry));
+        namespace_id = namespace.declaring_namespace_sig_id;
+    }
+    if path.is_empty() {
+        return None;
+    }
+    path.reverse();
+    Some(path.join("."))
 }
 
 fn class_location(scene: &Scene, class_sig_id: Option<i32>) -> (Option<String>, Option<String>) {

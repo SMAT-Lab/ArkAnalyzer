@@ -1,5 +1,6 @@
 #![allow(clippy::type_complexity)]
 
+use crate::base::ids::{ClassId, NamespaceId, TypeId};
 use crate::base::r#type::{LiteralValue, TypeData, sorted_container_ids};
 use crate::common::consts::{UNKNOWN_CLASS_NAME, UNKNOWN_FIELD_NAME, UNKNOWN_FILE_NAME, UNKNOWN_METHOD_NAME, UNKNOWN_NAMESPACE_NAME, UNKNOWN_PROJECT_NAME};
 use crate::common::signature_canonicalizer::SignatureModelCanonicalizer;
@@ -14,6 +15,9 @@ use crate::model::ark_namespace::ArkNamespace;
 use crate::model::ark_signature::{ClassSignature, FieldSignature, FileSignature, MethodSignature, MethodSubSignature, NamespaceSignature};
 use crate::utils::type_utils::is_unclear as id_is_unclear;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static REGISTRY_IDENTITY: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SdkGlobal {
@@ -33,8 +37,14 @@ pub struct Registry {
     pub temp_field_sig_canonicalizer: TempSignatureCanonicalizer<FieldSignature>,
     pub type_canonicalizer: TypeCanonicalizer,
     pub builtin_class_type_cache: HashMap<String, u32>,
+    pub class_type_id_cache: HashMap<ClassId, TypeId>,
+    pub type_alias_defs: HashMap<String, TypeId>,
+    pub class_ns_name_index: HashMap<(NamespaceId, String), Vec<ClassId>>,
+    pub file_scope_types: HashMap<i32, HashMap<String, u32>>,
+    pub namespace_var_types: HashMap<(String, String), u32>,
     pub custom_component_map: indexmap::IndexMap<String, ClassSignature>,
     pub sdk_global_map: indexmap::IndexMap<String, Vec<SdkGlobal>>,
+    pub emit_block_order: bool,
     pub module_name2path_map: indexmap::IndexMap<String, String>,
     pub module_name2main_map: indexmap::IndexMap<String, String>,
     pub implicit_builder_methods: std::collections::HashSet<u32>,
@@ -46,9 +56,14 @@ pub struct Registry {
     pub pending_ns_class_ids: indexmap::IndexMap<i32, Vec<u32>>,
     pub pending_ns_anon_numbers: indexmap::IndexMap<i32, u32>,
     first_project_file_sig_id: i32,
+    identity: u64,
 }
 
 impl Registry {
+    pub(crate) fn identity(&self) -> u64 {
+        self.identity
+    }
+
     pub fn new() -> Self {
         let mut reg = Self {
             file_sig_canonicalizer: SignatureModelCanonicalizer::new(),
@@ -61,8 +76,14 @@ impl Registry {
             temp_field_sig_canonicalizer: TempSignatureCanonicalizer::new(),
             type_canonicalizer: TypeCanonicalizer::new(TypeData::Unknown),
             builtin_class_type_cache: HashMap::new(),
+            class_type_id_cache: HashMap::new(),
+            type_alias_defs: HashMap::new(),
+            class_ns_name_index: HashMap::new(),
+            file_scope_types: HashMap::new(),
+            namespace_var_types: HashMap::new(),
             custom_component_map: indexmap::IndexMap::new(),
             sdk_global_map: indexmap::IndexMap::new(),
+            emit_block_order: false,
             module_name2path_map: indexmap::IndexMap::new(),
             module_name2main_map: indexmap::IndexMap::new(),
             implicit_builder_methods: std::collections::HashSet::new(),
@@ -74,6 +95,7 @@ impl Registry {
             pending_ns_class_ids: indexmap::IndexMap::new(),
             pending_ns_anon_numbers: indexmap::IndexMap::new(),
             first_project_file_sig_id: -1,
+            identity: REGISTRY_IDENTITY.fetch_add(1, Ordering::Relaxed),
         };
         reg.intern_defaults();
         reg
@@ -112,6 +134,14 @@ impl Registry {
 
     pub fn register_class(&mut self, class_sig_id: i32, cls: ArkClass) {
         if class_sig_id > 0 {
+            if let Some(namespace_id) = cls.get_declaring_namespace_sig_id() {
+                let name = cls.get_name(self);
+                let entry = self.class_ns_name_index.entry((NamespaceId::new(namespace_id), name)).or_default();
+                let class_id = ClassId::new(class_sig_id);
+                if !entry.contains(&class_id) {
+                    entry.push(class_id);
+                }
+            }
             self.class_sig_canonicalizer.set_model(class_sig_id as usize, cls);
         }
     }
@@ -321,26 +351,36 @@ impl Registry {
     }
 
     pub fn class_type_id(&mut self, class_sig: &ClassSignature, real_generic_type_ids: Option<Vec<u32>>) -> u32 {
+        let has_generics = real_generic_type_ids.is_some();
         let (identity_sig_key, class_sig_id, temp_sig_id, unclear) = if class_sig.is_unclear() {
             let temp_id = self.temp_class_sig_canonicalizer.register(class_sig.clone());
             (-(temp_id as i32) - 1, -1, Some(temp_id as u32), true)
         } else {
             let existing = self.class_sig_canonicalizer.get_existing_id(class_sig);
             if existing != -1 {
+                if !has_generics {
+                    if let Some(cached) = self.class_type_id_cache.get(&ClassId::new(existing as i32)) {
+                        return cached.get();
+                    }
+                }
                 (existing as i32, existing as i32, None, false)
             } else {
                 let temp_id = self.temp_class_sig_canonicalizer.register(class_sig.clone());
                 (-(temp_id as i32) - 1, -1, Some(temp_id as u32), true)
             }
         };
-        let bare_promise = class_sig.get_class_name() == PROMISE && real_generic_type_ids.is_none();
+        let bare_promise = class_sig.get_class_name() == PROMISE && !has_generics;
         let td = TypeData::Class {
             identity_sig_key,
             class_sig_id,
             temp_sig_id,
             real_generic_type_ids,
         };
-        self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise)
+        let type_id = self.type_canonicalizer.get_or_create_id(&td, unclear || bare_promise);
+        if !has_generics && class_sig_id > 0 && !unclear && !bare_promise {
+            self.class_type_id_cache.insert(ClassId::new(class_sig_id), TypeId::new(type_id));
+        }
+        type_id
     }
 
     pub fn generic_type_id(&mut self, name: &str, default_type_id: Option<u32>, constraint_id: Option<u32>, index: u32) -> u32 {

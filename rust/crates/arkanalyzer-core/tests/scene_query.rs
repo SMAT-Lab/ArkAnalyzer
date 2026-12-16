@@ -1,4 +1,5 @@
 use arkanalyzer_core::config::SceneConfig;
+
 use arkanalyzer_core::scene::Scene;
 
 #[test]

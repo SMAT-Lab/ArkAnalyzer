@@ -567,6 +567,7 @@ export interface BasicBlockDto {
 
 export interface CfgDto {
     blocks: BasicBlockDto[];
+    blockOrder?: number[];
 }
 
 // Method Body DTO

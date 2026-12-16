@@ -24,6 +24,7 @@ pub struct SceneOptions {
     pub sdk_global_folders: Vec<String>,
     pub validate_canonicalizers: bool,
     pub enable_statistics: bool,
+    pub emit_block_order: bool,
 }
 
 impl Default for SceneOptions {
@@ -42,6 +43,7 @@ impl Default for SceneOptions {
             sdk_global_folders: Vec::new(),
             validate_canonicalizers: false,
             enable_statistics: false,
+            emit_block_order: false,
         }
     }
 }
@@ -71,6 +73,7 @@ fn default_config_options() -> SceneOptions {
         sdk_global_folders: strs(&["component", "@internal"]),
         validate_canonicalizers: false,
         enable_statistics: false,
+        emit_block_order: false,
     }
 }
 

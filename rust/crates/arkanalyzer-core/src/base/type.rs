@@ -306,6 +306,27 @@ fn child_str(reg: &Registry, id: u32, visited: &mut Vec<u32>) -> String {
     type_to_string_with_visited(reg, id, visited)
 }
 
+fn format_operand(reg: &Registry, id: u32, visited: &mut Vec<u32>) -> String {
+    if let Some(TypeData::UnclearReference { name, .. }) = reg.type_canonicalizer.get(id) {
+        if let Some(found) = class_string_by_name(reg, &name) {
+            return found;
+        }
+    }
+    paren_if_container(reg, id, visited)
+}
+
+pub(crate) fn class_string_by_name(reg: &Registry, name: &str) -> Option<String> {
+    for id in 0..reg.class_sig_canonicalizer.size() {
+        let Some(candidate) = reg.class_sig_canonicalizer.get(id) else {
+            continue;
+        };
+        if candidate.class_name == name && candidate.declaring_file_sig_id > 0 {
+            return Some(candidate.to_string_repr(reg));
+        }
+    }
+    None
+}
+
 fn paren_if_container(reg: &Registry, id: u32, visited: &mut Vec<u32>) -> String {
     let s = child_str(reg, id, visited);
     let t = reg.type_canonicalizer.get(id).unwrap_or(TypeData::Unknown);
@@ -412,7 +433,7 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             None => String::new(),
         },
         TypeData::Keyof { op_type_id } => {
-            format!("keyof {}", paren_if_container(reg, *op_type_id, visited))
+            format!("keyof {}", format_operand(reg, *op_type_id, visited))
         }
         TypeData::TypeQuery {
             op_is_local,
@@ -420,10 +441,15 @@ fn type_get_string(t: &TypeData, reg: &Registry, visited: &mut Vec<u32>) -> Stri
             generic_type_ids,
             ..
         } => {
-            if *op_is_local {
+            if *op_is_local && op_name.is_empty() {
                 "typeof unknown".to_string()
             } else {
-                format!("typeof {}{}", op_name, generics_suffix(reg, generic_type_ids, visited, ","))
+                let display_name = if op_name.contains(": ") {
+                    op_name.clone()
+                } else {
+                    op_name.rsplit('.').next().unwrap_or(op_name).to_string()
+                };
+                format!("typeof {}{}", display_name, generics_suffix(reg, generic_type_ids, visited, ","))
             }
         }
         TypeData::AliasType {

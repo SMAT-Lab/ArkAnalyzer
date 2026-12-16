@@ -7,6 +7,7 @@ pub mod ark_file;
 pub mod ark_import;
 pub mod ark_metadata;
 pub mod ark_method;
+pub mod ark_module;
 pub mod ark_namespace;
 pub mod ark_signature;
 pub mod builder;

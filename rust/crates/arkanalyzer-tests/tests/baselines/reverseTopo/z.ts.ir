@@ -1,0 +1,30 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @reverseTopo/z.ts: %dflt
+      return
+  }
+}
+export class Z {
+  n: number
+
+  constructor(): @reverseTopo/z.ts: Z {
+    label0:
+      this = this: @reverseTopo/z.ts: Z
+      instanceinvoke this.<@reverseTopo/z.ts: Z.%instInit()>()
+      return this
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @reverseTopo/z.ts: Z
+      return
+  }
+
+  %instInit(): void {
+    label0:
+      this = this: @reverseTopo/z.ts: Z
+      this.<@reverseTopo/z.ts: Z.n> = 1
+      return
+  }
+}

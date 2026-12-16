@@ -56,7 +56,8 @@ export class BodyBuilder {
     public build(): ArkBody | null {
         this.cfgBuilder.buildCfgBuilder();
         if (!this.cfgBuilder.isBodyEmpty()) {
-            const { cfg, locals, globals, aliasTypeMap, traps } = this.cfgBuilder.buildCfg();
+            const { locals, globals, aliasTypeMap, traps } = this.cfgBuilder.buildCfg();
+            const cfg = this.cfgBuilder.getCfg();
             if (globals !== null) {
                 this.setGlobals(globals);
             }
@@ -601,12 +602,7 @@ export class BodyBuilder {
         const nestedMethodName = methodSignature.getMethodSubSignature().getMethodName();
         if (exprMethodName === nestedMethodName) {
             expr.setMethodSignature(this.createNewSignatureWithClosures(closuresLocal, methodSignature));
-            const args = expr.getArgs();
-            if (args.length === 0) {
-                expr.setArgs([closuresLocal]);
-            } else {
-                args.unshift(closuresLocal);
-            }
+            expr.setArgs([closuresLocal, ...expr.getArgs()]);
             closuresLocal.addUsedStmt(stmt);
             return;
         }
@@ -615,12 +611,7 @@ export class BodyBuilder {
         if (originalMethodName !== null) {
             if (exprMethodName === originalMethodName || expr instanceof ArkPtrInvokeExpr) {
                 expr.setMethodSignature(methodSignature);
-                const args = expr.getArgs();
-                if (args.length === 0) {
-                    expr.setArgs([closuresLocal]);
-                } else {
-                    args.unshift(closuresLocal);
-                }
+                expr.setArgs([closuresLocal, ...expr.getArgs()]);
                 closuresLocal.addUsedStmt(stmt);
             }
         }
@@ -645,8 +636,8 @@ export class BodyBuilder {
         const parameterRef = new ArkParameterRef(index, lexicalEnv);
         const closuresLocal = new Local(closuresParam.getName(), lexicalEnv);
         body.addLocal(closuresLocal.getName(), closuresLocal);
-        let assignStmt = new ArkAssignStmt(closuresLocal, parameterRef);
-        assignStmt.setCfg(body.getCfg());
+        const startingBlock = body.getCfg().getStartingBlock()!;
+        let assignStmt = new ArkAssignStmt(closuresLocal, parameterRef, startingBlock);
         body.getCfg().insertBefore(assignStmt, stmts[index]);
         closuresLocal.setDeclaringStmt(assignStmt);
 
@@ -665,8 +656,7 @@ export class BodyBuilder {
             }
             index++;
             const closureFieldRef = new ClosureFieldRef(closuresLocal, closure.getName(), closure.getTypeID());
-            let assignStmt = new ArkAssignStmt(local, closureFieldRef);
-            assignStmt.setCfg(body.getCfg());
+            let assignStmt = new ArkAssignStmt(local, closureFieldRef, startingBlock);
             body.getCfg().insertBefore(assignStmt, stmts[index]);
             local.setDeclaringStmt(assignStmt);
             closuresLocal.addUsedStmt(assignStmt);

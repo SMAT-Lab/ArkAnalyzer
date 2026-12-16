@@ -1,6 +1,17 @@
 //! Scene construction, query helpers and project dumps.
 
-pub use arkanalyzer_core::scene::Scene;
+pub use arkanalyzer_core::scene::{ModuleBuildOptions, ModuleBuildStats, Scene};
+pub use arkanalyzer_core::statistics::MemoryUsage;
+
+/// Returns the stage statistics report, or `None` when statistics are disabled.
+pub fn statistics_report(scene: &Scene) -> Option<String> {
+    scene.statistics_report()
+}
+
+/// Returns the live size of the scene: RSS plus arena and model counts (roadmap R6.1).
+pub fn memory_usage(scene: &Scene) -> MemoryUsage {
+    scene.memory_usage()
+}
 
 /// Returns the number of files known to the scene, including SDK declarations.
 pub fn file_count(scene: &Scene) -> usize {

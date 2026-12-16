@@ -1,4 +1,4 @@
-use crate::base::position::build_line_starts;
+use crate::base::position::build_line_starts_shared;
 use crate::common::registry::Registry;
 use crate::model::ark_base_model::modifier_type;
 use crate::model::ark_class::ArkClass;
@@ -31,8 +31,10 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
     if let Some(cat) = map_syntax_kind_to_field_origin_type(kind) {
         field.set_category(cat);
     }
-    let line_starts = build_line_starts(text);
-    field.set_origin_full_position(full_position_from_node(ast, member, text, &line_starts));
+    let line_starts = build_line_starts_shared(text);
+    let origin = full_position_from_node(ast, member, text, &line_starts);
+    field.set_origin_full_position(origin);
+    field.set_source_code(crate::base::position::slice_source_by_full_position(text, &line_starts, &origin));
 
     let mut field_name = get_text(ast, member, text);
     if let Some(name_node) = ast.get(member).node_field("name") {
@@ -81,8 +83,11 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
 
     if kind == 308 {
         field.add_modifier(modifier_type::STATIC);
-        let class_sig = cls.get_signature(reg).clone();
-        field_type_id = reg.class_type_id(&class_sig, None);
+        let initializer_kind = ast.get(member).node_field("initializer").map(|initializer| ast.get(initializer).kind);
+        field_type_id = match initializer_kind {
+            Some(10) => reg.string_type_id(),
+            _ => reg.number_type_id(),
+        };
     }
     if kind == 171 && ast.get(member).node_field("exclamationToken").is_some() {
         field.set_exclamation_token(true);
@@ -98,7 +103,7 @@ pub fn build_property_to_ark_field(reg: &mut Registry, ast: &Arena, member: Node
 pub fn build_index_signature_to_ark_field(reg: &mut Registry, ast: &Arena, member: NodeId, text: &[u16], cls: &mut ArkClass) {
     let mut field = ArkField::new(cls.get_class_sig_id());
     field.set_category(field_category::INDEX_SIGNATURE);
-    let line_starts = build_line_starts(text);
+    let line_starts = build_line_starts_shared(text);
     field.set_origin_full_position(full_position_from_node(ast, member, text, &line_starts));
     field.add_modifier(build_modifiers(ast, member));
     let params = ast.get(member).nodes_field("parameters");

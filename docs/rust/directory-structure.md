@@ -4,260 +4,15 @@
 >
 > 状态：设计稿，2026-12-09。本文描述目标结构，不代表当前 `rust/` 已全部迁移完成。
 
-## 1. 目标与约束
+一层与二层总图见 [architecture.md](architecture.md)。crate 内部模块见 [modules/README.md](modules/README.md)，每个 crate 一篇。本文从 TS 侧目录写起。
 
-### 1.1 两个公共门面
+## 1. Rust workspace 目录
 
-本设计同时保留两个公共 API：
+workspace 根、`crates/` 下各 crate、`internal/` 与 `scripts/` 已写入 [architecture.md](architecture.md) 第 2 节。下面不再重复这棵一层目录树。
 
-| 门面 | 使用方 | 入口 | 实现 |
-|---|---|---|---|
-| Rust 门面 | Rust 用户 | `arkanalyzer` crate | 直接调用 `arkanalyzer-core` |
-| TS 门面 | 现有 npm 用户 | `src/index.ts` 及原有类 | 通过 `arkanalyzer-napi` 调用 `arkanalyzer` |
+原「Rust workspace 目录」一节中展开到源文件的部分，按模块拆到 `modules/`。workspace 的 `Cargo.toml` 约定也在该节。
 
-TS 公共 API 的类名、文件路径、方法签名、重载、getter、JSDoc、`@deprecated` 标记尽量保持不变。`src/index.ts` 的导出列表是兼容性基线。
-
-### 1.2 分层约束
-
-- `arkanalyzer` 是唯一对外承诺稳定性的 Rust crate。
-- `arkanalyzer-core`、`arkanalyzer-parser` 是引擎实现 crate，可以发布，但不承诺稳定公共 API。
-- `arkanalyzer-napi` 只是适配器，不承载业务逻辑，不作为 Rust 库对外宣传。
-- `arkanalyzer-core` / `arkanalyzer-parser` 不允许依赖 napi。
-- `arkanalyzer-napi` 只依赖 `arkanalyzer` 门面，不绕过门面直接依赖 core。
-- TS 侧不直接 import `Native*` 类型；napi 生成类型只存在于 `src/native/binding.d.ts`。
-- 所有分析语义在 Rust；TS 只做 API 兼容、handle 包装、参数/返回值转换。
-
-### 1.3 分阶段迁移
-
-未迁移完成的子系统（callgraph、VFG、dataflow、SSA、C++ frontend 等）暂时保留 TS 实现，公共 API 不变。等 Rust 对应能力就绪后再逐个切换，避免一次性破坏对外契约。
-
-## 2. 总体依赖方向
-
-```text
-TS 公共 API（src/index.ts 及原有类）
-        │
-        ▼
-src/native/                      # TS 适配层：handle 缓存、DTO 转换、错误映射
-        │
-        ▼
-arkanalyzer-napi (cdylib .node)  # Rust napi 适配器，不发布 Rust API
-        │
-        ▼
-arkanalyzer (Rust 公共门面)       # ★ Rust 用户唯一入口
-        │
-        ▼
-arkanalyzer-core                 # Scene/Model/IR/CFG/Inference/Save
-        │
-        ▼
-arkanalyzer-parser               # ArkTS/TS parser
-```
-
-依赖规则：
-
-- TS 公共类只能依赖 `src/native` 或纯 TS 工具，不能直接链接 Rust 静态库。
-- `src/native` 只能依赖生成的 binding，不写分析逻辑。
-- napi 层只做参数解析、锁、调用门面、结果转换。
-- Rust 门面必须同时满足 Rust 用户和 napi 适配器的需要；napi 不得通过 `pub(crate)` 后门访问 core。
-
-## 3. Rust workspace 目录
-
-```text
-rust/
-├── Cargo.toml                         # workspace 根，统一版本/lints/profile
-├── Cargo.lock
-├── rust-toolchain.toml
-├── rustfmt.toml
-├── clippy.toml
-├── LICENSE
-├── NOTICE                             # ohos-typescript / SDK 资产归属
-├── README.md                          # Rust lib 使用说明
-│
-├── crates/
-│   ├── arkanalyzer/                   # ★ 对外唯一 Rust API 门面
-│   │   ├── Cargo.toml
-│   │   ├── README.md
-│   │   ├── src/
-│   │   │   ├── lib.rs                 # pub use 稳定 API
-│   │   │   ├── prelude.rs
-│   │   │   ├── error.rs               # ArkError / Result
-│   │   │   └── api/
-│   │   │       ├── mod.rs
-│   │   │       ├── scene.rs           # build / infer / dump / query
-│   │   │       ├── config.rs
-│   │   │       ├── model.rs           # ArkFile/Class/Method/Field 视图
-│   │   │       ├── ir.rs
-│   │   │       ├── cfg.rs
-│   │   │       ├── types.rs
-│   │   │       └── signature.rs
-│   │   ├── examples/
-│   │   │   ├── build_scene.rs
-│   │   │   ├── infer_types.rs
-│   │   │   └── dump_ir.rs
-│   │   └── tests/
-│   │       └── public_api.rs
-│   │
-│   ├── arkanalyzer-core/              # 引擎实现（内部 crate）
-│   │   ├── Cargo.toml
-│   │   ├── src/
-│   │   │   ├── lib.rs
-│   │   │   ├── error.rs
-│   │   │   ├── scene/                 # 构建编排、查询、dispose
-│   │   │   ├── model/                 # ArkFile/Class/Method/Field/Namespace + builders
-│   │   │   ├── base/                  # IR、Type、Position、Constant、Decorator、Trap
-│   │   │   ├── common/                # registry/canonicalizer/transformers
-│   │   │   ├── graph/                 # Cfg/CfgBuilder，后续 ViewTree/dominance 等
-│   │   │   ├── inference/             # TypeInference/IRInference/ModelInference/ValueInference
-│   │   │   ├── save/                  # text/json/dot/source printers
-│   │   │   ├── config/
-│   │   │   ├── sdk/                   # SDK 发现与全局声明加载
-│   │   │   └── utils/
-│   │   ├── assets/
-│   │   │   └── sdk/                   # 45 个 lib.es*.d.ts，随 core 打包
-│   │   └── tests/
-│   │
-│   ├── arkanalyzer-parser/            # parser（内部 crate）
-│   │   ├── Cargo.toml
-│   │   ├── src/
-│   │   │   ├── lib.rs
-│   │   │   ├── ast.rs
-│   │   │   ├── parser.rs
-│   │   │   ├── scanner.rs
-│   │   │   ├── syntax_kind.rs
-│   │   │   ├── flags.rs
-│   │   │   ├── diagnostics.rs         # 对外 ParseResult 的诊断
-│   │   │   ├── serialize.rs
-│   │   │   └── text.rs
-│   │   └── tests/
-│   │       ├── fixtures/
-│   │       └── ast_diff.rs            # AST 黄金对比进 crate，不再依赖 JS harness
-│   │
-│   ├── arkanalyzer-napi/              # napi 适配层，crate-type = ["cdylib"]
-│   │   ├── Cargo.toml
-│   │   ├── build.rs
-│   │   ├── README.md
-│   │   └── src/
-│   │       ├── lib.rs                 # #[napi] 模块聚合
-│   │       ├── handles.rs             # NativeScene / handle 表
-│   │       ├── error.rs               # ArkError -> napi::Error，catch_unwind
-│   │       ├── convert/
-│   │       │   ├── mod.rs
-│   │       │   ├── position.rs
-│   │       │   ├── signature.rs
-│   │       │   ├── type.rs
-│   │       │   └── source.rs
-│   │       └── api/
-│   │           ├── scene.rs
-│   │           ├── file.rs
-│   │           ├── class.rs
-│   │           ├── method.rs
-│   │           ├── field.rs
-│   │           ├── namespace.rs
-│   │           ├── body.rs
-│   │           ├── ir.rs
-│   │           ├── cfg.rs
-│   │           └── types.rs
-│   │
-│   ├── arkanalyzer-cli/               # 纯 Rust CLI / dump 工具
-│   │   ├── Cargo.toml
-│   │   └── src/main.rs
-│   │
-│   ├── arkanalyzer-xtask/             # 构建/生成/校验工具
-│   │   ├── Cargo.toml
-│   │   └── src/main.rs                # gen binding / sync sdk / api diff / version
-│   │
-│   └── arkanalyzer-tests/             # 跨 crate 集成/黄金测试（不发布）
-│       ├── Cargo.toml
-│       ├── tests/
-│       └── fixtures/
-│
-├── internal/                          # 迁移记录，不进入发布包
-│   ├── MAP.md
-│   ├── HANDOFF.md
-│   ├── DECISIONS.md
-│   ├── GLOSSARY.md
-│   ├── RULES.md
-│   ├── research/
-│   └── app-cases/
-│
-└── scripts/
-    ├── build-napi.sh
-    ├── sync-sdk-assets.sh
-    └── check-api-compat.sh
-```
-
-Rust 设计文档位于仓库根目录 `docs/rust/`，不放在 `rust/` 内。
-
-### 3.1 workspace 根 `Cargo.toml`
-
-建议在 `rust/Cargo.toml` 统一管理：
-
-```toml
-[workspace]
-members = ["crates/*"]
-resolver = "3"
-
-[workspace.package]
-version = "0.1.0-beta.1"
-edition = "2024"
-rust-version = "1.85"
-license = "Apache-2.0"
-repository = "<repo-url>"
-homepage = "<repo-url>"
-documentation = "https://docs.rs/arkanalyzer"
-readme = "README.md"
-keywords = ["arkts", "harmonyos", "static-analysis", "ir"]
-categories = ["development-tools", "parsing"]
-
-[workspace.dependencies]
-arkanalyzer = { version = "0.1.0-beta.1", path = "crates/arkanalyzer" }
-arkanalyzer-core = { version = "0.1.0-beta.1", path = "crates/arkanalyzer-core" }
-arkanalyzer-parser = { version = "0.1.0-beta.1", path = "crates/arkanalyzer-parser" }
-indexmap = "2"
-serde_json = "1"
-
-[profile.release]
-lto = "thin"
-codegen-units = 1
-```
-
-要点：
-
-- path 依赖必须同时带 `version`，否则 `cargo package` 会失败。
-- workspace 统一 `edition`、`rust-version`、`license`。
-- `mimalloc` 不放在库 crate；由 `arkanalyzer-cli` 或 feature 控制。
-- `assets/sdk/` 放在 `arkanalyzer-core` 内，保证 `include_str!` 和 `cargo package` 能携带。
-
-## 4. crate 职责与发布策略
-
-| crate | 职责 | 是否 crates.io 发布 |
-|---|---|---|
-| `arkanalyzer` | 对外 Rust 门面，稳定 API | **是** |
-| `arkanalyzer-core` | Scene/Model/IR/CFG/Inference/Save | 是，但文档标注 internal |
-| `arkanalyzer-parser` | ArkTS/TS parser | 是，但文档标注 internal |
-| `arkanalyzer-napi` | Node 原生适配器 | 否，随 npm 包分发 |
-| `arkanalyzer-cli` | 纯 Rust CLI | 可选 |
-| `arkanalyzer-xtask` | 开发工具 | 否 |
-| `arkanalyzer-tests` | 集成/黄金测试 | 否 |
-
-### 4.1 “统一 lib”的两种实现方式
-
-Cargo 有一个约束：只要 `arkanalyzer` 依赖 `arkanalyzer-core` / `arkanalyzer-parser`，后两者也必须发布到 crates.io，否则 `arkanalyzer` 无法发布。
-
-因此有两种方案：
-
-1. **推荐：工作区 + 门面发布**
-   - 用户只依赖 `arkanalyzer`。
-   - `arkanalyzer-core`、`arkanalyzer-parser` 作为发布依赖存在，但 README 明确“不是稳定公共 API”。
-   - `arkanalyzer-napi` 不发布到 crates.io。
-
-2. **严格单 crate**
-   - 把 parser/core 合并进 `arkanalyzer/src/parser/`、`arkanalyzer/src/core/`。
-   - crates.io 上只出现一个 crate。
-   - 代价：parser 不能独立复用，编译单元更大。
-
-如果“统一 rust lib”要求字面上只有一个 crate，选方案 2；否则方案 1 更利于分层、测试和后续维护。
-
-## 5. TS 侧目录
+## 2. TS 侧目录
 
 公共 API 的文件路径尽量不动，只把实现换成 native 代理：
 
@@ -309,9 +64,9 @@ packages/
 
 可以复用现有 `packages/cxx-ast-parser` 的平台包/加载模式，但 `arkanalyzer-native` 必须是主包的依赖，而不是可选包。
 
-## 6. napi 边界设计
+## 3. napi 边界设计
 
-### 6.1 手写 TS 门面，不直接导出 napi class
+### 3.1 手写 TS 门面，不直接导出 napi class
 
 不要在 `src/index.ts` 里 `export` napi 生成的 `NativeScene`、`NativeArkFile`。napi 只生成内部 binding：
 
@@ -327,7 +82,7 @@ src/core/model/ArkFile.ts # 手写公共类，持有 native handle
 - `instanceof ArkFile` / `instanceof ClassType`
 - 用户已有的 `import { Scene, ArkFile } from 'arkanalyzer'`
 
-### 6.2 handle 模型
+### 3.2 handle 模型
 
 Rust 侧：
 
@@ -342,7 +97,7 @@ TS 侧：
 - 同一个 handle 多次返回时复用同一个 TS wrapper，保证 `===` 和 `Map` key 语义。
 - `Scene.dispose()` 显式释放；`FinalizationRegistry` 作为兜底。
 
-### 6.3 DTO 与 handle 的取舍
+### 3.3 DTO 与 handle 的取舍
 
 | 数据 | 方式 |
 |---|---|
@@ -355,7 +110,7 @@ TS 侧：
 
 原则：**热路径批量过边界，不要每个 Stmt 都调一次 napi**。例如 `dumpFileToIr`、`getClasses` 一次返回完整结果。
 
-### 6.4 错误与 panic
+### 3.4 错误与 panic
 
 - Rust 门面统一 `Result<T, ArkError>`。
 - napi 入口统一 `catch_unwind`，把 panic 转成 `napi::Error`，绝不让 panic 跨 FFI。
@@ -368,20 +123,20 @@ TS 侧：
   - `INTERNAL`
 - 构建期 `Scene::build_scene_from_project_dir` 不再静默跳过错误；TS 层保持原有“尽量继续”的行为时，由 TS 决定是否忽略。
 
-### 6.5 线程与异步
+### 3.5 线程与异步
 
 - 现有 TS API 是同步的，napi 先全部提供同步方法，保持签名不变。
 - `Scene` 用 `Mutex` 保护，确保 napi 同步调用和未来 worker 调用安全。
 - 后续可新增 `buildSceneAsync` / `inferTypesAsync`，但不要改现有同步 API。
 - 每个 worker 线程使用独立 Scene，不要跨线程共享 handle。
 
-### 6.6 版本协议
+### 3.6 版本协议
 
 - `src/native/protocol.ts` 与 Rust napi 导出 `NATIVE_API_VERSION`。
 - TS 加载 addon 时校验；不匹配时直接报错，避免 npm 主包与平台包版本漂移。
 - `arkanalyzer` crate 版本、npm 主包版本、平台包版本通过 `xtask` 同步。
 
-## 7. TS API 兼容的硬点
+## 4. TS API 兼容的硬点
 
 这些必须在目录/分层里预留位置，否则“API 基本不变”做不到：
 
@@ -398,7 +153,7 @@ TS 侧：
 
 尤其注意：**`export { ts }` 和 `getAST()` 决定了 TS 侧不能完全摆脱 `ohos-typescript`**。如果目标是把 `ohos-typescript` 也替换掉，那就是 breaking change，不属于“API 基本不变”。
 
-## 8. 命名与 crates.io
+## 5. 命名与 crates.io
 
 截至 2026-12-09 查询 crates.io API：
 
@@ -410,7 +165,7 @@ TS 侧：
 
 crates.io 不提供名称预留，最终以发布时为准。确定命名后应尽快发布 `0.1.0-beta.1` 占名，并同步检查 npm 的 `arkanalyzer`、`@arkanalyzer/*` 是否可用。
 
-## 9. 现有目录迁移映射
+## 6. 现有目录迁移映射
 
 | 当前 | 目标 |
 |---|---|
@@ -427,7 +182,7 @@ crates.io 不提供名称预留，最终以发布时为准。确定命名后应�
 
 迁移时保持现有 crate 名也可以，但建议统一成 `arkanalyzer-*`，避免 crates.io 上出现 `arkts-core`、`arkts-parser`、`dump-ir` 这种内部命名。
 
-## 10. 实施顺序
+## 7. 实施顺序
 
 1. **只做结构迁移，不改行为**
    - 建 workspace。
@@ -462,7 +217,7 @@ crates.io 不提供名称预留，最终以发布时为准。确定命名后应�
    - `tests/native/api-compat.test.ts`。
    - `cargo package --workspace` + `cargo publish --dry-run`。
 
-## 11. 验收标准
+## 8. 验收标准
 
 满足以下条件，才算这个目录结构真正支撑“统一 Rust lib + TS API 不变”：
 
@@ -475,19 +230,13 @@ crates.io 不提供名称预留，最终以发布时为准。确定命名后应�
 - `Scene.buildSceneFromProjectDir` + `Scene.inferTypes` + `getFiles` 在纯 Rust 路径和 TS+napi 路径结果一致。
 - napi 入口 panic 全部被捕获并转成 `ArkError`，不会导致 Node 进程崩溃。
 
-## 12. 决策记录
+## 9. 决策记录
 
-本设计默认以下决策，后续如有变化应更新本文：
+分层与发布决策见 [architecture.md](architecture.md)。与目录相关的决定：
 
-1. `arkanalyzer` 是唯一对外承诺稳定性的 Rust crate。
-2. TS 公共 API 保持手写门面，不直接暴露 napi 生成类型。
-3. `arkanalyzer-core` / `arkanalyzer-parser` 可发布，但标注为 internal。
-4. `arkanalyzer-napi` 不发布到 crates.io，只随 npm 原生包分发。
-5. 未迁移子系统暂时保留 TS 实现，公共 API 不变。
-6. `ohos-typescript` 继续保留，用于 `export { ts }` 和 `getAST()` 的兼容。
-7. SDK 声明资产放在 `arkanalyzer-core/assets/sdk`，随 core crate 打包。
+1. SDK 声明资产放在 `arkanalyzer-core/assets/sdk`，随 core crate 打包。
 
-## 13. 落地状态（2026-12-09）
+## 10. 落地状态（2026-12-09）
 
 - `rust/` 已调整为 workspace + `crates/*` 结构。
 - `arkts-parser` / `arkts-core` 已迁移为 `arkanalyzer-parser` / `arkanalyzer-core`。

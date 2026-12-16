@@ -1,0 +1,84 @@
+class %dflt {
+  %dflt(): void {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      return
+  }
+
+  useArrayA(): void {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      %0 = newarray (number)[3]
+      %0[0] = 1
+      %0[1] = 2
+      %0[2] = 3
+      a = %0
+      %1 = a.<@built-in/lib.es5.d.ts: Array.length>
+      instanceinvoke console.<@%unk/%unk: %unk.log()>(%1)
+      return
+  }
+
+  useArrayB(): void {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      %0 = newarray (number)[3]
+      %0[0] = 4
+      %0[1] = 5
+      %0[2] = 6
+      b = %0
+      %1 = b.<@built-in/lib.es5.d.ts: Array.length>
+      instanceinvoke console.<@%unk/%unk: %unk.log()>(%1)
+      return
+  }
+
+  useGenericA(): @typeCanonicalizerIntegration/main.ts: Container<number> {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      %0 = new @typeCanonicalizerIntegration/main.ts: Container<number>
+      %0 = instanceinvoke %0.<@typeCanonicalizerIntegration/main.ts: Container.constructor(T)>(1)
+      ca = %0
+      return ca
+  }
+
+  useGenericB(): @typeCanonicalizerIntegration/main.ts: Container<number> {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      %0 = new @typeCanonicalizerIntegration/main.ts: Container<number>
+      %0 = instanceinvoke %0.<@typeCanonicalizerIntegration/main.ts: Container.constructor(T)>(2)
+      cb = %0
+      return cb
+  }
+
+  useGenericC(): @typeCanonicalizerIntegration/main.ts: Container<string> {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: %dflt
+      %0 = new @typeCanonicalizerIntegration/main.ts: Container<string>
+      %0 = instanceinvoke %0.<@typeCanonicalizerIntegration/main.ts: Container.constructor(T)>('x')
+      cc = %0
+      return cc
+  }
+}
+class Container<T> {
+  value: T
+
+  %instInit(): void {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: Container
+      return
+  }
+
+  static %statInit(): void {
+    label0:
+      this = this: @typeCanonicalizerIntegration/main.ts: Container
+      return
+  }
+
+  constructor(v: T): @typeCanonicalizerIntegration/main.ts: Container {
+    label0:
+      v = parameter0: T
+      this = this: @typeCanonicalizerIntegration/main.ts: Container
+      instanceinvoke this.<@typeCanonicalizerIntegration/main.ts: Container.%instInit()>()
+      this.<@typeCanonicalizerIntegration/main.ts: Container.value> = v
+      return this
+  }
+}

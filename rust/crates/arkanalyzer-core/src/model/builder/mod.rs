@@ -8,5 +8,6 @@ pub mod ark_namespace_builder;
 pub mod ark_signature_builder;
 pub mod body_builder;
 pub mod builder_utils;
+pub mod metadata_builder;
 pub mod method_builder;
 pub mod ts_node2_type;

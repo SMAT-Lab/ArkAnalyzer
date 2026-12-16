@@ -222,6 +222,12 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
     } else {
         let name = tn.str_field("escapedText").unwrap_or("").to_string();
         if name == BUILTIN_OBJECT {
+            if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, BUILTIN_OBJECT) {
+                if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                    let signature = class.get_signature(reg).clone();
+                    return reg.class_type_id(&signature, real_generic_type_ids);
+                }
+            }
             return reg.builtin_class_type_id(BUILTIN_OBJECT);
         }
         if let Some(gid) = lookup_generic_type_by_name(reg, ctx, &name) {
@@ -262,6 +268,39 @@ fn build_type_from_type_reference(reg: &mut Registry, arena: &Arena, node: NodeI
         }
         if let Some(type_id) = resolve_namespace_class_type(reg, ctx, &name, real_generic_type_ids.clone()) {
             return type_id;
+        }
+        if let Some(crate::common::registry::SdkGlobal::Class(class_id)) = crate::sdk::get_sdk_global(reg, &name) {
+            if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() {
+                if name == crate::common::type_inference::BUILTIN_ARRAY {
+                    if let Some(&element_type_id) = real_generic_type_ids.as_ref().and_then(|reals| reals.first()) {
+                        return reg.array_type_id(element_type_id, 1, None);
+                    }
+                }
+                let signature = class.get_signature(reg).clone();
+                return reg.class_type_id(&signature, real_generic_type_ids);
+            }
+        }
+        let default_class_context = ctx.declaring_class_sig_id >= 0
+            && reg
+                .class_sig_canonicalizer
+                .get_model(ctx.declaring_class_sig_id as usize)
+                .map(|class| class.get_name(reg) == crate::common::consts::DEFAULT_ARK_CLASS_NAME)
+                .unwrap_or(false);
+        if ctx.declaring_file_id >= 0 && default_class_context {
+            let mut found = None;
+            for class_id in 0..reg.class_sig_canonicalizer.size() {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+                    continue;
+                };
+                if class.declaring_file_id == ctx.declaring_file_id && class.get_name(reg) == name {
+                    found = Some(class.clone());
+                    break;
+                }
+            }
+            if let Some(class) = found {
+                let signature = class.get_signature(reg).clone();
+                return reg.class_type_id(&signature, real_generic_type_ids.clone());
+            }
         }
         reg.unclear_reference_type_id(&name, real_generic_type_ids)
     }
@@ -405,6 +444,59 @@ fn build_type_from_type_query(reg: &mut Registry, arena: &Arena, node: NodeId, t
     } else {
         None
     };
+    let mut generic_type_ids = generic_type_ids;
+    let op_name = if op_is_local && ctx.declaring_file_id > 0 {
+        let mut found = None;
+        for class_id in 0..reg.class_sig_canonicalizer.size() {
+            let Some(class) = reg.class_sig_canonicalizer.get_model(class_id) else {
+                continue;
+            };
+            if class.get_name(reg) == op_name && class.get_declaring_file_id() == ctx.declaring_file_id {
+                found = Some(class.get_signature(reg).to_string_repr(reg));
+                break;
+            }
+        }
+        if found.is_none() {
+            for class_id in 0..reg.class_sig_canonicalizer.size() {
+                let Some(class) = reg.class_sig_canonicalizer.get_model(class_id).cloned() else {
+                    continue;
+                };
+                if class.get_declaring_file_id() != ctx.declaring_file_id {
+                    continue;
+                }
+                let Some(method) = class.get_method_with_name(reg, &op_name) else {
+                    continue;
+                };
+                let Some(method_signature) = method.get_signature(reg).cloned() else {
+                    continue;
+                };
+                let reals = generic_type_ids.clone().unwrap_or_default();
+                let generic_text = if reals.is_empty() {
+                    String::new()
+                } else {
+                    format!("<{}>", reals.iter().map(|&id| crate::base::r#type::type_to_string(reg, id)).collect::<Vec<_>>().join(", "))
+                };
+                let params: Vec<String> = method_signature
+                    .method_sub_signature
+                    .parameters
+                    .iter()
+                    .map(|parameter| match reg.type_canonicalizer.get(parameter.type_id) {
+                        Some(crate::base::r#type::TypeData::Generic { index, .. }) => reals
+                            .get(index as usize)
+                            .map(|&real| crate::base::r#type::type_to_string(reg, real))
+                            .unwrap_or_else(|| crate::base::r#type::type_to_string(reg, parameter.type_id)),
+                        _ => crate::base::r#type::type_to_string(reg, parameter.type_id),
+                    })
+                    .collect();
+                found = Some(format!("{}.{}{}({})", class.get_signature(reg).to_string_repr(reg), op_name, generic_text, params.join(", ")));
+                generic_type_ids = None;
+                break;
+            }
+        }
+        found.unwrap_or(op_name)
+    } else {
+        op_name
+    };
     reg.type_query_type_id(op_is_local, &op_name, ctx.declaring_key, generic_type_ids)
 }
 
@@ -454,6 +546,7 @@ fn build_type_from_function_type(reg: &mut Registry, arena: &Arena, node: NodeId
                 let mut c = crate::model::ark_class::ArkClass::new(ctx.declaring_file_id, ctx.declaring_namespace_sig_id);
                 if let Some(sig) = reg.class_sig_canonicalizer.get_ref(class_sig_id as usize).cloned() {
                     c.set_signature(reg, &sig);
+                    reg.register_class(class_sig_id, c.clone());
                 }
                 c
             }
@@ -588,13 +681,15 @@ fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name
     if namespace_id < 0 {
         return None;
     }
-    for id in 0..reg.class_sig_canonicalizer.size() {
-        let Some(signature) = reg.class_sig_canonicalizer.get(id) else {
+    let candidates = reg
+        .class_ns_name_index
+        .get(&(crate::base::ids::NamespaceId::new(namespace_id), name.to_string()))
+        .cloned()
+        .unwrap_or_default();
+    for id in candidates {
+        let Some(signature) = reg.class_sig_canonicalizer.get(id.get().max(0) as usize) else {
             continue;
         };
-        if signature.declaring_namespace_sig_id != Some(namespace_id) || signature.class_name != name {
-            continue;
-        }
         let signature = signature.clone();
         let reals = pad_class_type_arguments(reg, &signature, real_generic_type_ids);
         return Some(reg.class_type_id(&signature, reals));
@@ -603,9 +698,7 @@ fn resolve_namespace_class_type(reg: &mut Registry, ctx: &TypeBuildContext, name
 }
 
 fn pad_class_type_arguments(reg: &mut Registry, signature: &crate::model::ark_signature::ClassSignature, real_generic_type_ids: Option<Vec<u32>>) -> Option<Vec<u32>> {
-    let Some(mut reals) = real_generic_type_ids else {
-        return None;
-    };
+    let mut reals = real_generic_type_ids?;
     let class_id = reg.class_sig_canonicalizer.get_existing_id(signature);
     let class = if class_id >= 0 { reg.class_sig_canonicalizer.get_model(class_id as usize).cloned() } else { None };
     let Some(generic_ids) = class.and_then(|class| class.get_generic_type_ids().map(|ids| ids.to_vec())) else {

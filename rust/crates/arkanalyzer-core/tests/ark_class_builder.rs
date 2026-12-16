@@ -135,3 +135,45 @@ fn field_initializer_ir() {
     let cfg_id = body.get_cfg().unwrap();
     assert_eq!(cfgs[cfg_id as usize].get_stmts().len(), 3);
 }
+
+#[test]
+fn static_block_arrow_function_keeps_declaring_class_context() {
+    let src = "class C { static { const f = () => 1; } }";
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let class_node = arena.children(root)[0];
+    let mut reg = Registry::new();
+    let mut cls = ArkClass::new(1, None);
+    let mut ir_arena = IrArena::new();
+    let mut cfgs: Vec<Cfg> = Vec::new();
+    build_normal_ark_class(&mut reg, &mut ir_arena, &mut cfgs, &arena, class_node, &utf16, &mut cls, 0);
+    let arrow = cls
+        .get_methods(&reg, true)
+        .into_iter()
+        .find(|method| method.get_name(&reg).starts_with("%AM"))
+        .expect("static block arrow method should be built");
+    assert!(arrow.get_body().is_some());
+    assert_eq!(arrow.get_declaring_class_id(), cls.get_class_sig_id());
+    assert!(arrow.get_name(&reg).contains("%statBlock0"));
+}
+
+#[test]
+fn enum_member_arrow_function_keeps_declaring_class_context() {
+    let src = "enum E { A = (() => 1)() }";
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let utf16: Vec<u16> = src.encode_utf16().collect();
+    let class_node = arena.children(root)[0];
+    let mut reg = Registry::new();
+    let mut cls = ArkClass::new(1, None);
+    let mut ir_arena = IrArena::new();
+    let mut cfgs: Vec<Cfg> = Vec::new();
+    build_normal_ark_class(&mut reg, &mut ir_arena, &mut cfgs, &arena, class_node, &utf16, &mut cls, 0);
+    let arrow = cls
+        .get_methods(&reg, true)
+        .into_iter()
+        .find(|method| method.get_name(&reg).starts_with("%AM"))
+        .expect("enum member arrow method should be built");
+    assert!(arrow.get_body().is_some());
+    assert_eq!(arrow.get_declaring_class_id(), cls.get_class_sig_id());
+    assert!(arrow.get_name(&reg).contains("%statInit"));
+}

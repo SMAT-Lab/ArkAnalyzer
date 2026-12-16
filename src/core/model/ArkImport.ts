@@ -20,6 +20,7 @@ import { findExportInfo } from '../common/ModelUtils';
 import { findExportInfo as findCxxExportInfo } from '../../frontend/cppFrontend/common/ModelUtils';
 import { ArkBaseModel, CLASS_SPECIFIC_TAG_SHIFT } from './ArkBaseModel';
 import { ArkError } from '../common/ArkError';
+import { SignatureCanonicalizerRegistry as Registry } from '../common/SignatureCanonicalizerRegistry';
 
 /**
  * Shift amount for import type encoding in ImportInfo tags field.
@@ -155,7 +156,7 @@ export class ImportInfo extends ArkBaseModel implements FromInfo {
     }
 
     public setImportClauseName(importClauseName: string): void {
-        this.importClauseName = importClauseName;
+        this.importClauseName = Registry.internString(importClauseName);
     }
 
     /**
@@ -238,7 +239,7 @@ export class ImportInfo extends ArkBaseModel implements FromInfo {
     }
 
     public setNameBeforeAs(nameBeforeAs: string | undefined): void {
-        this.nameBeforeAs = nameBeforeAs;
+        this.nameBeforeAs = nameBeforeAs === undefined ? undefined : Registry.internString(nameBeforeAs);
     }
 
     /**

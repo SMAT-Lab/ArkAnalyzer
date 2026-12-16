@@ -36,7 +36,7 @@ export function buildProperty2ArkField(
 ): ArkField {
     let field = new ArkField(cls.getClassSigID());
     field.setCategory(mapSyntaxKindToFieldOriginType(member.kind) as FieldCategory);
-    field.setOriginFullPosition(FullPosition.buildFromNode(member, sourceFile));
+    field.setOriginPositionPacked(FullPosition.buildStartPackedFromNode(member, sourceFile), FullPosition.buildEndPackedFromNode(member, sourceFile));
 
     let fieldName = cloneText(member.getText(sourceFile));
     if (member.name && ts.isComputedPropertyName(member.name)) {
@@ -89,7 +89,7 @@ export function buildIndexSignature2ArkField(member: ts.IndexSignatureDeclaratio
     const field = new ArkField(cls.getClassSigID());
     field.setCategory(mapSyntaxKindToFieldOriginType(member.kind) as FieldCategory);
 
-    field.setOriginFullPosition(FullPosition.buildFromNode(member, sourceFile));
+    field.setOriginPositionPacked(FullPosition.buildStartPackedFromNode(member, sourceFile), FullPosition.buildEndPackedFromNode(member, sourceFile));
 
     if (member.modifiers) {
         let modifier = buildModifiers(member);

@@ -4,7 +4,7 @@ use napi_derive::napi;
 
 use crate::convert::source::{ExportDto, ImportDto, export_dto, import_dto};
 use crate::error::{guard, not_found};
-use crate::shared::{SharedScene, with_scene_ref};
+use crate::shared::{SharedScene, with_scene, with_scene_ref};
 
 #[napi]
 pub struct NativeFile {
@@ -17,6 +17,29 @@ impl NativeFile {
     #[napi(getter)]
     pub fn id(&self) -> i32 {
         self.id
+    }
+
+    #[napi(js_name = "getProjectName")]
+    pub fn get_project_name(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("file.getProjectName", move || {
+            with_scene_ref(&scene, |scene| {
+                let file = scene
+                    .registry
+                    .file_sig_canonicalizer
+                    .get_model(id.max(0) as usize)
+                    .ok_or_else(|| not_found(format!("file not found: {id}")))?;
+                Ok(file.get_file_signature(&scene.registry).project_name.clone())
+            })
+        })
+    }
+
+    #[napi(js_name = "getFileJsDoc")]
+    pub fn get_file_jsdoc(&self) -> napi::Result<String> {
+        let scene = self.scene.clone();
+        let id = self.id;
+        guard("file.getFileJsDoc", move || with_scene(&scene, |scene| Ok(arkanalyzer::file_jsdoc_json(scene, id))))
     }
 
     #[napi(getter)]
@@ -110,7 +133,7 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_source_code().unwrap_or("").to_string())
+                Ok(file.load_code().unwrap_or_default())
             })
         })
     }
@@ -268,7 +291,7 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_export_infos().iter().map(export_dto).collect())
+                Ok(file.get_export_infos().iter().map(|info| export_dto(info, &scene.registry)).collect())
             })
         })
     }
@@ -304,7 +327,11 @@ impl NativeFile {
                     .file_sig_canonicalizer
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
-                Ok(file.get_export_infos().iter().find(|info| info.get_export_clause_name() == name).map(export_dto))
+                Ok(file
+                    .get_export_infos()
+                    .iter()
+                    .find(|info| info.get_export_clause_name() == name)
+                    .map(|info| export_dto(info, &scene.registry)))
             })
         })
     }

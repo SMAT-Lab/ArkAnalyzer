@@ -67,7 +67,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     private implementSigID?: number;
 
     /** @internal Formal MethodSigIDs of the declaration signatures. undefined = no separate declarations. */
-    private declareSigIDs?: number[];
+    private declareSigIDs?: number[] | number;
 
     /**
      * @internal SigIDs of classes declared inside this method body (bare source name → ClassSigID).
@@ -77,8 +77,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      */
     private localClassSigIDs?: Map<string, number>;
 
-    /** The full position of the method implementation. Undefined when the method has no implementation (e.g., interface method). */
-    private implOriginFullPosition?: FullPosition;
+    /** Packed line/col word of the method implementation start. Undefined when the method has no implementation. */
+    private implStartPosPacked?: LineCol;
+    /** Packed line/col word of the method implementation end. */
+    private implEndPosPacked?: LineCol;
     /** The full positions of the method declarations (for interface/abstract methods with separate declarations). */
     private declareOriginFullPositions?: FullPosition[];
 
@@ -127,6 +129,8 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     ) {
         super();
         this.body = undefined;
+        this.implStartPosPacked = undefined;
+        this.implEndPosPacked = undefined;
         if (declaringClassID !== undefined) {
             this.declaringClassID = declaringClassID;
         }
@@ -167,8 +171,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         if (this.sourceCode !== undefined) {
             return this.sourceCode;
         }
-        if (this.implOriginFullPosition !== undefined) {
-            const code = this.getDeclaringArkFile().getSourceTextByFullPosition(this.implOriginFullPosition);
+        const implPosition = this.getImplOriginFullPosition();
+        if (implPosition !== undefined) {
+            const code = this.getDeclaringArkFile().getSourceTextByFullPosition(implPosition);
             if (code !== undefined) {
                 this.sourceCode = code;
             }
@@ -276,10 +281,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the number of the line.
      */
     public getLine(): number | null {
-        if (this.implOriginFullPosition === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return this.implOriginFullPosition.getFirstLine();
+        return getLineNo(this.implStartPosPacked);
     }
 
     /**
@@ -287,13 +292,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param line - the line number of the method implementation.
      */
     public setLine(line: number): void {
-        if (this.implOriginFullPosition) {
-            const firstCol = this.implOriginFullPosition.getFirstCol();
-            const lastLine = this.implOriginFullPosition.getLastLine();
-            const lastCol = this.implOriginFullPosition.getLastCol();
-            this.implOriginFullPosition = new FullPosition(line, firstCol, lastLine, lastCol);
+        const start = this.implStartPosPacked;
+        if (start !== undefined) {
+            this.implStartPosPacked = setLineCol(line, getColNo(start));
         } else {
-            this.implOriginFullPosition = new FullPosition(line, INVALID_LINE, INVALID_LINE, INVALID_LINE);
+            this.implStartPosPacked = setLineCol(line, INVALID_LINE);
+            this.implEndPosPacked = setLineCol(INVALID_LINE, INVALID_LINE);
         }
     }
 
@@ -302,10 +306,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the number of the column.
      */
     public getColumn(): number | null {
-        if (this.implOriginFullPosition === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return this.implOriginFullPosition.getFirstCol();
+        return getColNo(this.implStartPosPacked);
     }
 
     /**
@@ -313,13 +317,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param column - the column number of the method implementation.
      */
     public setColumn(column: number): void {
-        if (this.implOriginFullPosition) {
-            const firstLine = this.implOriginFullPosition.getFirstLine();
-            const lastLine = this.implOriginFullPosition.getLastLine();
-            const lastCol = this.implOriginFullPosition.getLastCol();
-            this.implOriginFullPosition = new FullPosition(firstLine, column, lastLine, lastCol);
+        const start = this.implStartPosPacked;
+        if (start !== undefined) {
+            this.implStartPosPacked = setLineCol(getLineNo(start), column);
         } else {
-            this.implOriginFullPosition = new FullPosition(INVALID_LINE, column, INVALID_LINE, INVALID_LINE);
+            this.implStartPosPacked = setLineCol(INVALID_LINE, column);
+            this.implEndPosPacked = setLineCol(INVALID_LINE, INVALID_LINE);
         }
     }
 
@@ -328,10 +331,10 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @returns null or the encoded line and column of the method's implementation with LineCol type.
      */
     public getLineCol(): LineCol | null {
-        if (this.implOriginFullPosition === undefined) {
+        if (this.implStartPosPacked === undefined) {
             return null;
         }
-        return setLineCol(this.implOriginFullPosition.getFirstLine(), this.implOriginFullPosition.getFirstCol());
+        return setLineCol(getLineNo(this.implStartPosPacked), getColNo(this.implStartPosPacked));
     }
 
     /**
@@ -341,7 +344,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     public setLineCol(lineCol: LineCol): void {
         const line = getLineNo(lineCol);
         const col = getColNo(lineCol);
-        this.implOriginFullPosition = new FullPosition(line, col, line, col);
+        const packed = setLineCol(line, col);
+        this.implStartPosPacked = packed;
+        this.implEndPosPacked = packed;
     }
 
     /**
@@ -351,7 +356,12 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      *          generated during IR construction.
      */
     public getImplOriginFullPosition(): FullPosition | undefined {
-        return this.implOriginFullPosition;
+        const start = this.implStartPosPacked;
+        const end = this.implEndPosPacked;
+        if (start === undefined || end === undefined) {
+            return undefined;
+        }
+        return FullPosition.fromPacked(start, end);
     }
 
     /**
@@ -359,7 +369,24 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param position - The full position in the source code to set.
      */
     public setImplOriginFullPosition(position: FullPosition): void {
-        this.implOriginFullPosition = position;
+        this.implStartPosPacked = position.getFirstPacked();
+        this.implEndPosPacked = position.getLastPacked();
+    }
+
+    /** @internal Raw packed line/col word of the implementation start. */
+    public getImplStartPositionPacked(): LineCol | undefined {
+        return this.implStartPosPacked;
+    }
+
+    /** @internal Raw packed line/col word of the implementation end. */
+    public getImplEndPositionPacked(): LineCol | undefined {
+        return this.implEndPosPacked;
+    }
+
+    /** @internal Sets the implementation span from raw packed line/col words. */
+    public setImplOriginPositionPacked(start: LineCol, end: LineCol): void {
+        this.implStartPosPacked = start;
+        this.implEndPosPacked = end;
     }
 
     /**
@@ -434,8 +461,15 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         }
         const canonicalizer = SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer;
         const result: MethodSignature[] = [];
-        for (const id of ids) {
-            const sig = canonicalizer.get(id);
+        if (Array.isArray(ids)) {
+            for (const id of ids) {
+                const sig = canonicalizer.get(id);
+                if (sig !== undefined) {
+                    result.push(sig);
+                }
+            }
+        } else {
+            const sig = canonicalizer.get(ids);
             if (sig !== undefined) {
                 result.push(sig);
             }
@@ -445,12 +479,22 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal Get the formal MethodSigIDs of the declaration signatures. Returns undefined if none. */
     public getDeclareSigIDs(): number[] | undefined {
-        return this.declareSigIDs;
+        const ids = this.declareSigIDs;
+        if (ids === undefined) {
+            return undefined;
+        }
+        return Array.isArray(ids) ? ids : [ids];
     }
 
     /** @internal Set the formal MethodSigIDs of the declaration signatures directly. IDs must already be interned. */
     public setDeclareSigIDs(sigIDs: number[]): void {
-        this.declareSigIDs = sigIDs.length > 0 ? [...sigIDs] : undefined;
+        if (sigIDs.length === 0) {
+            this.declareSigIDs = undefined;
+        } else if (sigIDs.length === 1) {
+            this.declareSigIDs = sigIDs[0];
+        } else {
+            this.declareSigIDs = [...sigIDs];
+        }
     }
 
     /**
@@ -519,7 +563,13 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         for (const sig of sigList) {
             ids.push(canonicalizer.getOrCreateId(sig));
         }
-        this.declareSigIDs = ids;
+        if (ids.length === 0) {
+            this.declareSigIDs = undefined;
+        } else if (ids.length === 1) {
+            this.declareSigIDs = ids[0];
+        } else {
+            this.declareSigIDs = ids;
+        }
     }
 
     /**
@@ -529,13 +579,24 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * @param index - index of signature want to set.
      */
     public setDeclareSignatureWithIndex(signature: MethodSignature, index: number): void {
-        if (this.declareSigIDs === undefined || this.declareSigIDs.length <= index) {
+        const ids = this.declareSigIDs;
+        if (ids === undefined) {
             return;
         }
         // Only intern here; the model registration stays with ArkClass.addMethod (see setDeclareSignatures).
         const canonicalizer = SignatureCanonicalizerRegistry.getInstance().methodSigCanonicalizer;
         const id = canonicalizer.getOrCreateId(signature);
-        this.declareSigIDs[index] = id;
+        if (Array.isArray(ids)) {
+            if (ids.length <= index) {
+                return;
+            }
+            ids[index] = id;
+            return;
+        }
+        if (index !== 0) {
+            return;
+        }
+        this.declareSigIDs = id;
     }
 
     /**
@@ -641,8 +702,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         if (this.implementSigID !== undefined) {
             return this.implementSigID;
         }
-        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
-            return this.declareSigIDs[0];
+        const ids = this.declareSigIDs;
+        if (ids !== undefined) {
+            return Array.isArray(ids) ? (ids.length > 0 ? ids[0] : 0) : ids;
         }
         return 0;
     }
@@ -932,8 +994,15 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
     /** @internal Reclaims redundant memory occupied by this method once it is fully built. */
     public compactOccupiedMemory(): void {
-        if (this.declareSigIDs !== undefined && this.declareSigIDs.length > 0) {
-            this.declareSigIDs = this.declareSigIDs.slice();
+        const declareSigIDs = this.declareSigIDs;
+        if (declareSigIDs !== undefined && Array.isArray(declareSigIDs)) {
+            if (declareSigIDs.length === 0) {
+                this.declareSigIDs = undefined;
+            } else if (declareSigIDs.length === 1) {
+                this.declareSigIDs = declareSigIDs[0];
+            } else {
+                this.declareSigIDs = declareSigIDs.slice();
+            }
         }
         this.getBody()?.compactOccupiedMemory();
     }

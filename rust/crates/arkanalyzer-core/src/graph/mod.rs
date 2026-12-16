@@ -1,2 +1,12 @@
+pub mod call_graph;
 pub mod cfg;
 pub mod cfg_builder;
+pub mod depends_graph;
+pub mod dominance;
+pub mod ets_component;
+pub mod module_dep_graph;
+pub mod pta;
+pub mod rta;
+pub mod vfg;
+pub mod view_tree;
+pub mod view_tree_builder;

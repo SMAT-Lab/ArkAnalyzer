@@ -1,5 +1,6 @@
 //! Curated public API modules.
 
+pub mod callgraph;
 pub mod cfg;
 pub mod config;
 pub mod ir;

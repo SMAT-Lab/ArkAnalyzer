@@ -131,6 +131,10 @@ export class PointerAnalysis extends AbstractAnalysis {
         }
     }
 
+    public getPTAStat(): PTAStat {
+        return this.ptaStat;
+    }
+
     public getPTD(): DiffPTData<NodeID, NodeID, IPtsCollection<NodeID>> {
         return this.ptd;
     }
