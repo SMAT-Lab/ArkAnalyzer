@@ -1,5 +1,19 @@
 # 发布
 
+## 当前状态（2026-12-16）
+
+本轮**不发布** crates.io：只跑 dry-run 演练，不打 `rust-v*` tag，npm 侧等凭证确认后再定 beta 形态
+（单 fat 包 vs per-platform 子包，见 [roadmap.md](roadmap.md) 11.2-2）。原因：缺 `CARGO_REGISTRY_TOKEN`，
+且公共 API 尚未按白名单冻结（roadmap 11.1 D4 / D5，ADR-013 / ADR-014）。
+
+演练命令（不产生远端副作用）：
+
+```bash
+cargo publish --dry-run -p arkanalyzer-parser
+cargo publish --dry-run -p arkanalyzer-core
+cargo publish --dry-run -p arkanalyzer
+```
+
 ## 发布顺序
 
 1. `arkanalyzer-parser`

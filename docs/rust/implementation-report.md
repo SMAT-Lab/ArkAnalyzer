@@ -61,15 +61,34 @@
 - **错误文件**：`CompilationErrorFile` 期望 `%dflt(): unknown` 且无 interface，源于 TS JS 侧解析抛错，
   Rust 为容错构建。
 
-## 5. 待决策（不阻塞已落地能力）
+## 5. 决策（2026-12-16 已对齐，不再开放）
 
-1. `arkanalyzer-core` / `arkanalyzer-parser` 是否合并为单 crate；
-2. LLVM/ABC/C++ frontend 是否进入 2.1.0；
-3. napi 异步 API 与取消语义；
-4. crates.io 发布（缺 registry 凭证，流程已建立）；
-5. `SignatureCanonicalizerRegistry` 单例去留与公共 API 冻结范围。
+| 决策 | 结论 | 依据 / 落地 |
+|---|---|---|
+| crate 合并 | 保持三 crate（`arkanalyzer` / `core` / `parser`），不合并 | parser 独立可复用、core 的 19 个测试直接调它；发布顺序由 workflow 承担（ADR-010） |
+| C++ / ABC | 排除 2.1.0，单列 2.2 或独立产品线 | 0 实现，只有 `.ast.flat` 方案稿；ABC 同样不承诺（ADR-011） |
+| napi 异步 | 维持现状：仅 `buildSceneFromProjectDirAsync` 走 `AsyncTask`；取消 = M6 预算检查点，不新增通用 abort | 异步构建在 libuv 线程池内整段持锁，通用取消与 M6 预算重叠（ADR-012） |
+| 发布 | 本轮不发 crates.io，只跑三个 `cargo publish --dry-run`；npm beta 待凭证 | 缺 `CARGO_REGISTRY_TOKEN` 且 API 未冻结（ADR-013） |
+| API 冻结 | 白名单：只冻 `api::*` + `prelude`；2.1.0 前移除 core 通配 re-export、napi 去 core 直依赖 | 现状通配把 44k 行内部实现写进公共契约（ADR-014） |
 
-## 6. 复现命令
+仍开放的 5 项（TS 切换判定标准、2.1.0 预算与平台矩阵、SDK/语句级注释、`AstTreeUtils`、单例弃用）见 [roadmap.md](roadmap.md) 11.2。
+
+## 6. 本会话新增测试（2026-12-16）
+
+8 个文件、13 个用例，全部进 `cargo test --workspace` 默认套件（总数 854）：
+
+| 能力 | 测试文件 | 用例 |
+|---|---|---|
+| 点式命名空间 `namespace A.B` | `crates/arkanalyzer-tests/tests/dotted_namespace.rs` | `dotted_namespace_declarations_build_nested_namespaces`、`dotted_namespace_default_methods_have_bodies` |
+| 回调签名（声明函数类型驱动参数） | `crates/arkanalyzer-tests/tests/callback_signature.rs` | `declared_function_type_drives_callback_parameters` |
+| 标签模板 lowering + 枚举数组 | `crates/arkanalyzer-tests/tests/tagged_template.rs` | `tagged_template_lowers_to_arrays_and_call`、`enum_member_array_is_unknown` |
+| 枚举小写成员 / 参数属性顺序 | `crates/arkanalyzer-tests/tests/model_regressions.rs` | `enum_lowercase_member_access_is_synthesised`、`parameter_property_defaults_and_optional_order` |
+| `typeof` 类/函数查询限定 | `crates/arkanalyzer-tests/tests/typeof_query.rs` | `typeof_class_and_function_queries_are_qualified` |
+| facade 工具与 Logger | `crates/arkanalyzer-tests/tests/facade_utils.rs` | `sparse_collections_round_trip`、`logger_is_exported` |
+| CLI `--statistics` | `crates/arkanalyzer-cli/tests/statistics_flag.rs` | `statistics_flag_prints_the_stage_report` |
+| 统计报告接 Scene | `crates/arkanalyzer-tests/tests/statistics_report.rs` | `statistics_report_is_available_when_enabled`、`statistics_report_is_none_when_disabled` |
+
+## 7. 复现命令
 
 ```bash
 cd rust
@@ -86,7 +105,7 @@ npx vitest run --exclude tests/unit/cppCore
 ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/native
 ```
 
-## 7. 当前工作区健康检查（2026-12-16）
+## 8. 当前工作区健康检查（2026-12-16）
 
 在包含并发开发改动（perf/profile、context restore 等）的工作区上复跑：
 
@@ -96,14 +115,14 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npx vitest run tests/unit/nati
 
 说明并发改动与既有能力兼容；这些改动未纳入本会话的提交。
 
-## 8. 联合/交叉类型顺序的实验
+## 9. 联合/交叉类型顺序的实验
 
 尝试在 `Registry` 里为类型 id 记录**首次构建顺序**，打印时按该顺序渲染（canonical 身份仍排序）。实测输出
 未变化：同一 canonical 类型在别处先以相反顺序创建，`or_insert` 保留的是首次顺序，而 TS 的打印顺序取决于
 **每一处类型引用**（同一结构类型在不同声明中可打印不同顺序）。因此仅靠注册表级顺序无法对齐，需要按
 出现位置保存顺序（或改变类型身份为有序），但后者会引入大量重复类型与推断比较问题。
 
-## 9. 剩余差异的优先级建议
+## 10. 剩余差异的优先级建议
 
 | 目录 | 可修复性 | 建议 |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 > 一层与二层总图都写在这里：crate 边界、依赖方向、二层文件结构、模块关系。关键三层见 [modules/core.md](modules/core.md#关键三层)。
 >
-> 每个 crate 的正文见 [modules/README.md](modules/README.md)。跨模块的 Scene 数据流见 [implementation-architecture.md](implementation-architecture.md)。TS 文件树与 napi 细节见 [directory-structure.md](directory-structure.md)。ABI 见 [napi-protocol.md](napi-protocol.md)。里程碑见 [roadmap.md](roadmap.md)。
+> 每个 crate 的正文见 [modules/README.md](modules/README.md)。跨模块的 Scene 数据流见 [implementation-architecture.md](implementation-architecture.md)。ABI 见 [napi-protocol.md](napi-protocol.md)。里程碑见 [roadmap.md](roadmap.md)。TS 侧更早的目录设计稿见 [directory-structure.md](directory-structure.md)。因 Rust 新增的 `src/native/` 与 `packages/arkanalyzer-native/` 以第 2 节为准。
 >
 > 状态：2026-12-15，对照 `rust/` 与原目录设计稿整理。
 
@@ -19,7 +19,7 @@ TS 公共 API 的类名、文件路径、方法签名、重载、getter、JSDoc�
 
 ## 2. 目录
 
-一层只列到 crate 与 workspace 根。二层文件结构与模块总图在第 8 节。关键三层见 [modules/core.md](modules/core.md#关键三层)。每个 crate 的正文见 [modules/README.md](modules/README.md)。
+一层列到 crate、workspace 根，以及因 Rust 新增的 `src/native/`、`packages/arkanalyzer-native/`。二层文件结构与模块总图在第 8 节。关键三层见 [modules/core.md](modules/core.md#关键三层)。每个 crate 的正文见 [modules/README.md](modules/README.md)。
 
 ```text
 rust/
@@ -60,7 +60,35 @@ rust/
     └── compare-ts-json.sh
 ```
 
-设计文档在仓库的 `docs/rust/`，不放进 `rust/`。TS 公共 API 与 `src/native/`、`packages/arkanalyzer-native/` 的文件树见 [directory-structure.md](directory-structure.md)。
+设计文档在仓库的 `docs/rust/`，不放进 `rust/`。
+
+Rust 引擎还在仓库根增加了两处，不放进 `rust/`。`src/native/` 是 TS 公共类到 `.node` 的适配层，不从 `src/index.ts` 导出。`packages/arkanalyzer-native/` 是分发 cdylib 的 npm 包，包名 `arkanalyzer-native`，主包用 `optionalDependencies` 固定 `0.1.0-beta.3`。
+
+```text
+src/native/
+├── index.ts                         # createNativeScene、createNativeSceneIfEnabled
+├── loader.ts                        # 查找并加载 .node，核对 nativeApiVersion
+├── binding.d.ts                     # napi 生成的 Native* 类型，只在本目录使用
+├── protocol.ts                      # ABI 版本与运行开关
+├── handles.ts                       # (kind, id) → TS wrapper
+├── convert.ts                       # DTO、快照与 NativeSceneFacade
+├── errors.ts                        # napi 错误码 → ArkNativeError
+├── arkb.ts                          # 解码 ARKB 字节
+└── scene-proxy.ts                   # 把 native Scene 灌回现有 TS Scene
+```
+
+```text
+packages/arkanalyzer-native/
+├── package.json                     # files 只含 index.js、index.d.ts、bin/
+├── index.js                         # require bin/arkanalyzer-${platform}-${arch}.node
+├── index.d.ts                       # 包对外的 NativeScene 声明
+├── script/
+│   └── build.js                     # cargo build -p arkanalyzer-napi，拷到 bin/
+└── bin/                             # 构建产物，不入库
+    └── arkanalyzer-<platform>-<arch>.node
+```
+
+`index.js` 只加载当前平台的 `bin/arkanalyzer-${platform}-${arch}.node`，找不到时抛 `ARK_E_IO`。`script/` 不进发布包。`bin/*.node` 被 gitignore。加载顺序与发布流程见 [modules/napi.md](modules/napi.md)。
 
 `rust/Cargo.toml` 统一管理 workspace。当前版本 `0.1.0-beta.3`，`edition = "2024"`，`rust-version = "1.85"`，`resolver = "3"`。`members = ["crates/*"]`，`default-members` 不含 `arkanalyzer-napi`。
 
@@ -135,6 +163,9 @@ Cargo 的约束是：`arkanalyzer` 只要依赖 `arkanalyzer-core` / `arkanalyze
 - `arkanalyzer-napi` 的 `Cargo.toml` 同时依赖 `arkanalyzer` 和 `arkanalyzer-core`。`api/scene.rs`、`convert/source.rs` 直接引用了 `arkanalyzer_core`。
 - 门面 `lib.rs` 额外 `pub use` 了 core 的 `base`、`common`、`graph`、`model`、`save`，以及 `arkanalyzer_parser`（对外名 `parser`）。
 
+这两处偏差是 2.1.0 冻结的硬前置（[roadmap.md](roadmap.md) 11.1 D5）：门面只保留 `api::*` + `prelude` 白名单，
+napi 改走门面之后才能宣称 frozen；在此之前任何 core 内部重排都会变成 breaking。
+
 ## 7. 已定决策
 
 1. `arkanalyzer` 是唯一对外承诺稳定性的 Rust crate。
@@ -144,6 +175,7 @@ Cargo 的约束是：`arkanalyzer` 只要依赖 `arkanalyzer-core` / `arkanalyze
 5. 未迁移子系统暂时保留 TS 实现，公共 API 不变。
 6. `ohos-typescript` 继续保留，用于 `export { ts }` 和 `getAST()`。
 7. 对外形态是工作区加门面发布，不把 parser 与 core 合并成单个 crate。
+8. 公共 API 冻结范围 = 门面 `api::*` + `prelude` 白名单（2026-12-16，roadmap 11.1 D5）：core 的 `base` / `common` / `graph` / `model` / `save` / `utils` 通配 re-export 与 `arkanalyzer_parser as parser` 在 2.1.0 前收敛为显式白名单。
 
 ## 8. 二层总图
 
@@ -166,4 +198,3 @@ Cargo 的约束是：`arkanalyzer` 只要依赖 `arkanalyzer-core` / `arkanalyze
 **napi 只做适配。** `handles` 用 `(scene_id, kind, id)` 指向 Scene 里的对象。`convert` 只拷贝位置、签名、类型这种小对象。`api/scene` 一次返回列式快照或 `ARKB`，不把每条语句拆成一次调用。
 
 **旁路不进这条链。** `cli` 只依赖门面。`xtask` 与 `tests` 不发布。
-

@@ -11,7 +11,7 @@
   （`nodes`：id/signature/kind/is_sdk/name/class/file/is_project，`edges`：caller/callee/stmt/kind，
   `counts`：nodes/edges/entries/sdk_nodes/project_nodes）；`getCallGraphSnapshotBinary(...)` 返回同一内容的
   `ARKB` 二进制 buffer。
-- 运行开关：`ARKANALYZER_NATIVE_MODE=off|auto|on`（默认 `auto`）；未设置 mode 时兼容旧变量
+- 运行开关：`ARKANALYZER_NATIVE_MODE=off|auto|on`（默认 `on`，与 `protocol.nativeMode()` 一致）；未设置 mode 时兼容旧变量
   `ARKANALYZER_NATIVE=1`（等价 `on`）。`ARKANALYZER_LEGACY_TS=1` 强制回滚到纯 TS，
   且**优先于**所有 native 开关（两个入口 `protocol.nativeCoreEnabled` 与 `scene-proxy.nativeCoreEnabled` 行为一致）。
   `auto` 表示“能加载 native 就用，否则静默走 TS”；`on` 表示必须用 native（失败按下方回退/严格规则处理）。
@@ -75,3 +75,7 @@
   - `setCommentOptions(leading, trailing, jsdoc)`：构建前开启注释采集；模型的 `getComments()` 与方法的
     `getJsDoc()` 返回 DTO（position / description / params / returns / throws）。
 - 每个 worker 线程使用独立 Scene。
+- 并发与取消（2026-12-16 决策 D3）：只有 `buildSceneFromProjectDirAsync` 走 napi `AsyncTask`（libuv 线程池），
+  其余入口同步；异步构建期间持有 `Arc<Mutex<Scene>>`，同一 scene 的其它调用排队等待。
+  **没有** mid-build 取消 / abort 语义；中断只发生在文件边界，由 M6 预算返回 `BudgetOutcome::Exceeded`，
+  由调用方降级。
