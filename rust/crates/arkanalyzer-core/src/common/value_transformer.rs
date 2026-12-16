@@ -3366,10 +3366,44 @@ impl ValueTransformer {
         end: usize,
         stmts: Vec<StmtId>,
     ) -> ValueAndStmts {
+        let unknown_element = reg.unknown_type_id();
+        let mut defines: std::collections::HashMap<ValueId, ValueId> = std::collections::HashMap::new();
+        for &stmt_id in &stmts {
+            if let StmtKind::Assign { left, right } = &arena.stmt(stmt_id).kind {
+                if matches!(arena.value(*left), ValueData::Local(_)) {
+                    defines.entry(*left).or_insert(*right);
+                }
+            }
+        }
         let mut unique: Vec<u32> = Vec::new();
-        for &t in &element_types[start..end] {
-            if !unique.contains(&t) {
-                unique.push(t);
+        for (offset, &t) in element_types[start..end].iter().enumerate() {
+            let mut element_type = t;
+            let mut value = element_values[start + offset];
+            for _ in 0..4 {
+                let Some(&next) = defines.get(&value) else {
+                    break;
+                };
+                value = next;
+            }
+            if let ValueData::StaticFieldRef { field } = arena.value(value) {
+                let class_id = if field.field_sig_id >= 0 {
+                    reg.field_sig_canonicalizer.get(field.field_sig_id as usize).and_then(|signature| signature.declaring_class_sig_id)
+                } else {
+                    field
+                        .temp_field_sig_id
+                        .and_then(|id| reg.temp_field_sig_canonicalizer.get(id as usize))
+                        .and_then(|signature| signature.declaring_class_sig_id)
+                };
+                if let Some(class_id) = class_id {
+                    if let Some(class) = reg.class_sig_canonicalizer.get_model(class_id.max(0) as usize) {
+                        if class.get_category() == crate::model::ark_class::class_category::ENUM {
+                            element_type = unknown_element;
+                        }
+                    }
+                }
+            }
+            if !unique.contains(&element_type) {
+                unique.push(element_type);
             }
         }
         let base_type_id = if unique.is_empty() {

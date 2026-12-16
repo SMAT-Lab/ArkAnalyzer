@@ -22,7 +22,7 @@
 | `callgraph` | 155 / 125 | 调用图边与成员解析 |
 | `pta` | 92 / 88 | 指针分析 |
 | `type` | 76 / 66 | 类型推导 |
-| `inferType` | 67 / 65 | 类型推导 |
+| `inferType` | 66 / 64 | 类型推导 |
 | `model` | 45 / 91 | 模型/命名空间 |
 | `arkIRTransformer` | 40 / 41 | IR 变换 |
 | `save` | 14 / 12 | source/IR 输出 |
@@ -593,3 +593,9 @@ method_sig_id 不同」时采用初始化类型。`arkIRTransformer` **122/123 �
 `myTag\`raw text3, ${a} raw text4 ${b}.\`` 之前没有 IR（源码打印原样文本）。现在按 TS 的方式降低：
 cooked 字符串数组（`newarray (string)` + 元素赋值）、表达式数组（`newarray (any)`），再以
 `(any, any[])` 签名生成 `staticinvoke`。`arkIRTransformer` **121/122 → 120/114**，其他目录不变。
+
+## 枚举数组元素类型（2026-12-16）
+
+撤回「枚举成员字段类型 unknown」，恢复为数值类型（`Number.toString(number)` 等调用恢复正确）；改为在
+**数组字面量**里识别元素来源：沿赋值链回溯到枚举静态字段时，元素类型用 unknown。`save` 保持 14/12
+（`newarray (unknown)`），`arkIRTransformer` **120/114 → 118/112**，`inferType` **67/65 → 66/64**。

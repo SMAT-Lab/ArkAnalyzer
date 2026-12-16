@@ -189,15 +189,6 @@ pub fn build_normal_ark_class(reg: &mut Registry, ir_arena: &mut IrArena, cfgs: 
     let members_started = std::time::Instant::now();
     build_ark_class_members(reg, ir_arena, cfgs, ast, cls_node, text, cls, this_type_id);
     crate::common::build_counters::add("build.members", members_started.elapsed().as_nanos() as u64);
-    if category == class_category::ENUM {
-        let unknown = reg.unknown_type_id();
-        let field_ids: Vec<i32> = cls.get_fields(reg).iter().map(|field| field.get_field_sig_id()).collect();
-        for field_sig_id in field_ids {
-            if let Some(signature) = reg.field_sig_canonicalizer.get_mut(field_sig_id.max(0) as usize) {
-                signature.type_id = unknown;
-            }
-        }
-    }
 }
 
 pub(crate) fn sync_class_methods_from_registry(reg: &mut Registry, cls: &mut ArkClass) {
