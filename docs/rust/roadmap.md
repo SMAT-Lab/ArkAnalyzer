@@ -56,9 +56,9 @@
 | 项 | 状态 |
 |---|---|
 | Rust workspace | 7 个 crate，版本 `0.1.0-beta.3` |
-| 测试与构建 | `cargo test --workspace --locked`：825 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过；强制 native 门禁 `cargo xtask native-on`：0 failed / 1684 passed（146 个文件） |
+| 测试与构建 | `cargo test --workspace --locked`：849 passed / 0 failed；`cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings` 通过；强制 native 门禁 `cargo xtask native-on`：0 failed / 1684 passed（146 个文件） |
 | Rust 公共门面 | Scene / 模型 / IR / CFG / 类型 / 签名 / 错误 / dump，另加 callgraph、模块构建选项、source / graph / ViewTree printer |
-| 类型推导 | `tests/resources` 44 个资源目录中 30 个 text IR 逐字节一致（`cargo xtask parity`），14 个有 diff：Sdk、arkIRTransformer、callgraph、cfg、classTransformer、exports、inferType、model、pta、reachingDef、save、type、typeInference、viewtree；逐目录数字见 [ir-parity-baseline.md](ir-parity-baseline.md) |
+| 类型推导 | `tests/resources` 44 个资源目录中 **31 个** text IR 逐字节一致（`cargo xtask parity`），13 个有 diff：Sdk、arkIRTransformer、callgraph、cfg、classTransformer、exports、inferType、model、pta、reachingDef、save、type、viewtree；逐目录数字见 [ir-parity-baseline.md](ir-parity-baseline.md) 与 [implementation-report.md](implementation-report.md) |
 | 输出 | text / DOT / JSON；source printer（声明层 + if/else）、Graph printer、ViewTree printer（DOT + JSON）已有；阶段统计报告可从 `Scene::statistics_report`、napi 与 CLI `--statistics` 获取 |
 | napi 适配器 | 193 个 `#[napi]` 项：handle、枚举、按名/路径/签名查询、诊断、异步、源码与行表、ViewTree、模块、PTA、调用图、统计、模型编辑与列式快照；`cargo xtask native-smoke` 全绿 |
 | TS 侧 `src/native/` | ✅ 2026-12-14 从 dangling commit `93d29d02` 恢复（8 个源文件、平台包、6 个 native 用例、API 基线）；`npx vitest run tests/unit/native` 32 passed；门面已扩展到快照/ViewTree/模块/PTA/统计/编辑入口 |
@@ -119,7 +119,7 @@
 2. **napi 批量 / 列式 ABI**（3.5）——按属性往返已不可接受。
 3. **M1.7 布局不变量**——M1 收口。
 4. **A10 source printer 语句回写**（switch/try/Phi；loop 已完成）。
-5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 31/44 目录一致；类名/方法名索引已把 viewtree 推断从 15.9 s 降到 0.62 s）。
+5. **`inferTypes` 与 TS 逐 IR 对齐**（当前 **31/44** 目录一致；剩余差异以 TS 基线未解析/联合顺序/闭包长尾为主，逐项原因见 [implementation-report.md](implementation-report.md) 第 4 节）。
 6. **M1.7 布局不变量**（`Idx<T>` / newtype、Arena 边界、Symbol 策略）。
 7. 其余子系统深化（PTA 对拍、VFG/dataflow、C++）。
 
