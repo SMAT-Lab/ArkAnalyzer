@@ -336,6 +336,90 @@ impl ValueTransformer {
         }
     }
 
+    pub fn tagged_template_expression_to_value_and_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> ValueAndStmts {
+        let n = ast.get(node);
+        let Some(tag_node) = n.node_field("tag") else {
+            return ValueAndStmts::new(self.undefined_const(arena, reg), vec![FullPosition::DEFAULT]);
+        };
+        let Some(template) = n.node_field("template") else {
+            return ValueAndStmts::new(self.undefined_const(arena, reg), vec![FullPosition::DEFAULT]);
+        };
+        let tag = self.ts_node_to_value_and_stmts(arena, reg, ast, tag_node, text);
+        let mut stmts = tag.stmts;
+        let tag_name = match arena.value(tag.value) {
+            ValueData::Local(local) => local.name.clone(),
+            ValueData::GlobalRef { name, .. } => name.clone(),
+            _ => String::new(),
+        };
+        let mut cooked: Vec<String> = Vec::new();
+        if let Some(head) = ast.get(template).node_field("head") {
+            cooked.push(cook_template_literal(&arkanalyzer_parser::utilities::get_text(ast, head, text), true, false));
+        }
+        let mut expressions = Vec::new();
+        for span in ast.get(template).nodes_field("templateSpans") {
+            if let Some(expression) = ast.get(span).node_field("expression") {
+                let expression_value = self.ts_node_to_single_address_value_and_stmts(arena, reg, ast, expression, text);
+                stmts.extend(expression_value.stmts);
+                expressions.push(expression_value.value);
+            }
+            if let Some(literal) = ast.get(span).node_field("literal") {
+                let kind = ast.get(literal).kind;
+                let raw = arkanalyzer_parser::utilities::get_text(ast, literal, text);
+                cooked.push(cook_template_literal(&raw, false, kind == 17));
+            }
+        }
+        let string_type = reg.string_type_id();
+        let string_values: Vec<ValueId> = cooked.iter().map(|value| arena.add_value(ValueData::Constant(Constant::string(value, string_type)))).collect();
+        let string_count = string_values.len();
+        let string_size = arena.add_value(ValueData::Constant(Constant::number(&string_count.to_string(), reg.number_type_id())));
+        let position = self.node_position(ast, node, text);
+        let strings = self.generate_array_expr_and_stmts(arena, reg, string_type, string_size, string_count, &string_values, &[], stmts, position, true);
+        let mut stmts = strings.stmts;
+        let any_type = reg.any_type_id();
+        let expression_count = expressions.len();
+        let expression_size = arena.add_value(ValueData::Constant(Constant::number(&expression_count.to_string(), reg.number_type_id())));
+        let expression_array = self.generate_array_expr_and_stmts(arena, reg, any_type, expression_size, expression_count, &expressions, &[], stmts, position, true);
+        stmts = expression_array.stmts;
+        let any_array = reg.array_type_id(any_type, 1, None);
+        let parameters = vec![
+            crate::model::ark_signature::MethodParameter {
+                name: String::new(),
+                type_id: any_type,
+                optional: false,
+                rest_flag: false,
+                obj_elements: Vec::new(),
+                array_elements: Vec::new(),
+            },
+            crate::model::ark_signature::MethodParameter {
+                name: String::new(),
+                type_id: any_array,
+                optional: false,
+                rest_flag: false,
+                obj_elements: Vec::new(),
+                array_elements: Vec::new(),
+            },
+        ];
+        let mut signature = ArkSignatureBuilder::build_method_signature_from_method_name(&tag_name, false);
+        signature.method_sub_signature = crate::model::ark_signature::MethodSubSignature::new(&tag_name, parameters, any_type, false);
+        let (method_sig_id, temp_method_sig_id) = reg.route_method_signature(&signature);
+        let invoke = InvokeExprData {
+            signature: Some(signature),
+            method_name: Some(tag_name),
+            method_sig_id,
+            temp_method_sig_id,
+            args: vec![strings.value, expression_array.value],
+            real_generic_type_ids: None,
+            instantiated_type_id: None,
+            spread_flags: None,
+        };
+        let invoke_value = arena.add_value(ValueData::StaticInvokeExpr { invoke });
+        ValueAndStmts {
+            value: invoke_value,
+            positions: vec![position],
+            stmts,
+        }
+    }
+
     pub fn template_expression_to_value_and_stmts(&mut self, arena: &mut IrArena, reg: &mut Registry, ast: &Arena, node: NodeId, text: &[u16]) -> ValueAndStmts {
         let kind = ast.get(node).kind;
         let mut stmts = Vec::new();
@@ -3479,6 +3563,7 @@ impl ValueTransformer {
             210 => self.object_literal_expression_to_value_and_stmts(arena, reg, ast, node, text),
             232 => self.class_expression_to_value_and_stmts(arena, reg, ast, node, text),
             229 => self.template_expression_to_value_and_stmts(arena, reg, ast, node, text),
+            215 => self.tagged_template_expression_to_value_and_stmts(arena, reg, ast, node, text),
             224 => self.await_expression_to_value_and_stmts(arena, reg, ast, node, text),
             230 => self.yield_expression_to_value_and_stmts(arena, reg, ast, node, text),
             221 => self.delete_expression_to_value_and_stmts(arena, reg, ast, node, text),
@@ -3910,10 +3995,32 @@ fn binop_type_id(reg: &mut Registry, arena: &IrArena, op1: ValueId, op2: ValueId
     }
 }
 
+fn cook_template_literal(raw: &str, is_head: bool, is_tail: bool) -> String {
+    let mut value = raw;
+    if is_head {
+        value = value.strip_prefix('`').unwrap_or(value);
+    } else {
+        value = value.strip_prefix('}').unwrap_or(value);
+    }
+    if is_tail {
+        value = value.strip_suffix('`').unwrap_or(value);
+    } else {
+        value = value.strip_suffix("${").unwrap_or(value);
+    }
+    value.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::common::registry::Registry;
+
+    #[test]
+    fn template_literal_cooking() {
+        assert_eq!(cook_template_literal("`raw text3, ${", true, false), "raw text3, ");
+        assert_eq!(cook_template_literal("} raw text4 ${", false, false), " raw text4 ");
+        assert_eq!(cook_template_literal("}.`", false, true), ".");
+    }
 
     #[test]
     fn non_function_declared_type_is_kept() {

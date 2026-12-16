@@ -587,3 +587,9 @@ viewtree 的 `listeners.forEach(listener => ...)` 里 TS 把 `listener` 标成 `
 签名不同；`unify_declared_type_with_initializer` 现在在「declared/initializer 均为 Function/Closure 且
 method_sig_id 不同」时采用初始化类型。`arkIRTransformer` **122/123 → 121/122**、`callgraph`
 **156/126 → 155/125**，其余目录不变。
+
+## 标签模板字符串 lowering（2026-12-16）
+
+`myTag\`raw text3, ${a} raw text4 ${b}.\`` 之前没有 IR（源码打印原样文本）。现在按 TS 的方式降低：
+cooked 字符串数组（`newarray (string)` + 元素赋值）、表达式数组（`newarray (any)`），再以
+`(any, any[])` 签名生成 `staticinvoke`。`arkIRTransformer` **121/122 → 120/114**，其他目录不变。
