@@ -196,7 +196,7 @@ export class IRInference {
         const arkExport =
             CxxModelUtils.getStaticMethodWithName(methodName, arkClass) ??
             arkMethod.getFunctionLocal(methodName) ??
-            ModelUtils.findDeclaredLocal(new Local(methodName), arkMethod) ??
+            ModelUtils.findDeclaredLocal(methodName, arkMethod) ??
             CxxModelUtils.getArkExportInImportInfoWithName(methodName, arkClass.getDeclaringArkFile(), arkClass) ??
             SdkUtils.getSdkGlobal(methodName);
         let { mtd: method, sig: signature } = this.processArkExportForMethodAndSignature(arkExport, arkClass);

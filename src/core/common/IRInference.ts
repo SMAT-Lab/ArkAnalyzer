@@ -224,7 +224,7 @@ export class IRInference {
             ModelUtils.getStaticMethodWithName(methodName, arkClass) ??
             IRInference.getNestedMethodInScopeChain(methodName, arkMethod) ??
             arkMethod.getFunctionLocal(methodName) ??
-            ModelUtils.findDeclaredLocal(new Local(methodName), arkMethod) ??
+            ModelUtils.findDeclaredLocal(methodName, arkMethod) ??
             ModelUtils.getArkExportInImportInfoWithName(methodName, arkClass.getDeclaringArkFile()) ??
             SdkUtils.getSdkGlobal(methodName);
         let method;

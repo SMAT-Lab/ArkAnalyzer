@@ -34,7 +34,6 @@ import { CxxSizeTType, CxxStdTypeName, CxxTypeBitWidth, CxxTypeSigned, TypeInfo 
 import { TypeInference } from '../../../core/common/TypeInference';
 import { UNKNOWN_FILE_NAME } from '../../../core/common/Const';
 import { ModelUtils } from '../../../core/common/ModelUtils';
-import { Local } from '../../../core/base/Local';
 import { ClassCategory } from '../../../core/model/ArkClass';
 
 
@@ -576,7 +575,8 @@ export class ArkAllocExpr extends AbstractExpr {
         const classSignature = this.getClassType().getClassSignature();
         if (classSignature.getDeclaringFileSignature().getFileName() === UNKNOWN_FILE_NAME) {
             const className = classSignature.getClassName();
-            let type: Type | null | undefined = ModelUtils.findDeclaredLocal(new Local(className), arkMethod, 1)?.getType();
+            const declaredTypeID = ModelUtils.findDeclaredLocalTypeID(className, arkMethod, 1);
+            let type: Type | null | undefined = declaredTypeID === undefined ? undefined : resolveChild(declaredTypeID);
             if (TypeInference.isUnclearType(type)) {
                 const evolvedTypeID = TypeInference.inferUnclearRefTypeIDByName(className, arkMethod.getDeclaringArkClass());
                 type = evolvedTypeID !== null ? resolveChild(evolvedTypeID) : null;
