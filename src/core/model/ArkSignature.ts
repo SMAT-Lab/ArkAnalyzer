@@ -57,7 +57,7 @@ export class FileSignature {
         let h = 0xdeadbeef;
         h = hashCombineU32(h, hashString32(this.projectName));
         h = hashCombineU32(h, hashString32(this.fileName));
-        this.hashCode = h >>> 0;
+        this.hashCode = h | 0;
     }
 
     public getProjectName(): string {
@@ -138,7 +138,7 @@ export class NamespaceSignature {
             h = hashCombineU32(h, fileId);
             h = hashCombineU32(h, hashString32(namespaceName));
             h = hashCombineU32(h, declaringNSId ?? 0);
-            return h >>> 0;
+            return h | 0;
         }
 
         this.namespaceName = Registry.internString(namespaceName);
@@ -410,7 +410,7 @@ export class ClassSignature {
         h = hashCombineU32(h, this.declaringFileSigID);
         h = hashCombineU32(h, hashString32(this.className));
         h = hashCombineU32(h, this.declaringNamespaceSigID ?? 0);
-        this.hashCode = h >>> 0;
+        this.hashCode = h | 0;
     }
 
     private static probeInstance: ClassSignature | undefined;
@@ -544,7 +544,7 @@ export class AliasClassSignature extends ClassSignature {
         h = hashCombineU32(h, this.getDeclaringFileSigID());
         h = hashCombineU32(h, hashString32(this.aliasName));
         h = hashCombineU32(h, this.getDeclaringNamespaceSigID() ?? 0);
-        this.aliasHashCode = h >>> 0;
+        this.aliasHashCode = h | 0;
         // formal 直存 + 双注册 origin model。前置：origin 必已在 formal（两个产生点
         // ——组件 pop 构建、Interface 替换——的前提都是真实类已注册）；origin model
         // 缺失时 alias 条目暂无 model（Validator M3 将暴露该形态）。
@@ -769,7 +769,7 @@ export class FieldSignature {
         h = hashCombineU32(h, this.declaringClassTempSigID ?? 0);
         h = hashCombineU32(h, hashString32(this.fieldName));
         h = hashCombineU32(h, this.staticFlag ? 1 : 0);
-        this.hashCode = h >>> 0;
+        this.hashCode = h | 0;
     }
 
     /**
@@ -1122,7 +1122,7 @@ export class MethodSignature {
         h = hashCombineU32(h, hashString32(methodSubSignature.getMethodName()));
         h = hashCombineU32(h, methodSubSignature.getParameters().length);
         h = hashCombineU32(h, methodSubSignature.isStatic() ? 1 : 0);
-        this.hashCode = h >>> 0;
+        this.hashCode = h | 0;
     }
 
     /**
