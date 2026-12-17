@@ -36,7 +36,6 @@ const usesScratch: Value[] = [null as unknown as Value];
  */
 export abstract class Stmt {
     protected text?: string; // just for debug
-    protected originalText?: string;
     protected sourceCode?: string;
     /** Packed line/col word of the statement start. Undefined when automatically generated. */
     protected startPosPacked?: LineCol;
