@@ -16,8 +16,44 @@
 const MIN_TABLE_CAPACITY = 16;
 const DEFAULT_LOAD_FACTOR = 0.7;
 const MAX_TABLE_CAPACITY = 0x40000000;
+const OBJECT_IDENTITY_SLOT_EPOCH_BASE = 0x800000;
 
 type CanonicalizerStrategy = 'uninitialized' | 'objectIdentity' | 'numberWithEquality' | 'stringIdentity';
+
+export interface ObjectIdentitySlot<T> {
+    get(item: T): number | undefined;
+    set(item: T, value: number | undefined): void;
+    clear(): void;
+}
+
+let nextObjectIdentitySlotEpoch = 1;
+
+export function createObjectIdentitySlot<T extends { canonicalizerSlot?: number }>(): ObjectIdentitySlot<T> {
+    let epoch = nextObjectIdentitySlotEpoch++;
+    return {
+        get: item => {
+            const packed = item.canonicalizerSlot;
+            if (packed === undefined) {
+                return undefined;
+            }
+            const packedEpoch = Math.floor(packed / OBJECT_IDENTITY_SLOT_EPOCH_BASE);
+            return packedEpoch === epoch ? packed - packedEpoch * OBJECT_IDENTITY_SLOT_EPOCH_BASE : undefined;
+        },
+        set: (item, value) => {
+            if (value === undefined) {
+                item.canonicalizerSlot = undefined;
+                return;
+            }
+            if (value < 0 || value >= OBJECT_IDENTITY_SLOT_EPOCH_BASE) {
+                throw new Error(`ObjectIdentitySlot id ${value} exceeds epoch base ${OBJECT_IDENTITY_SLOT_EPOCH_BASE}`);
+            }
+            item.canonicalizerSlot = epoch * OBJECT_IDENTITY_SLOT_EPOCH_BASE + value;
+        },
+        clear: () => {
+            epoch = nextObjectIdentitySlotEpoch++;
+        },
+    };
+}
 
 export interface CanonicalizerStats {
     strategy: CanonicalizerStrategy;
@@ -73,6 +109,7 @@ export class Canonicalizer<T> {
 
     private strategy: CanonicalizerStrategy = 'uninitialized';
     private objectIdSymbol: symbol = Symbol('HomeFlowCanonicalizerId');
+    private objectIdentitySlot?: ObjectIdentitySlot<T>;
 
     private numberKeys: Int32Array = new Int32Array(0);
     private numberHeads: Int32Array = new Int32Array(0);
@@ -96,10 +133,12 @@ export class Canonicalizer<T> {
      *                       Defaults to identity (using the item itself as key).
      */
     constructor( keyExtractor?: (item: T) => unknown,
-                 equalityComparer?: (a: T, b: T) => boolean) {
+                 equalityComparer?: (a: T, b: T) => boolean,
+                 objectIdentitySlot?: ObjectIdentitySlot<T>) {
         this.usesDefaultKeyExtractor = keyExtractor === undefined;
         this.keyExtractor = keyExtractor ?? ((i) => i);
         this.equalityComparer = equalityComparer;
+        this.objectIdentitySlot = objectIdentitySlot;
     }
 
     /**
@@ -208,7 +247,8 @@ export class Canonicalizer<T> {
      * Clear all mappings.
      */
     public clear(): void {
-        if (this.strategy === 'objectIdentity') {
+        this.objectIdentitySlot?.clear();
+        if (this.strategy === 'objectIdentity' && this.objectIdentitySlot === undefined) {
             for (const item of this.list) {
                 const candidate = item as unknown;
                 if ((typeof candidate === 'object' && candidate !== null) || typeof candidate === 'function') {
@@ -264,6 +304,21 @@ export class Canonicalizer<T> {
             return this.failUnsupportedKey(key);
         }
 
+        const slot = this.objectIdentitySlot;
+        if (slot !== undefined) {
+            const existing = slot.get(item);
+            if (existing !== undefined) {
+                return existing;
+            }
+            if (!Object.isExtensible(key)) {
+                throw new Error('Canonicalizer objectIdentity strategy requires extensible objects');
+            }
+            const id = this.list.length;
+            slot.set(item, id);
+            this.list.push(item);
+            return id;
+        }
+
         const objectKey = key as { [key: symbol]: number | undefined };
         const existing = objectKey[this.objectIdSymbol];
         if (existing !== undefined) {
@@ -283,6 +338,11 @@ export class Canonicalizer<T> {
     private getExistingObjectIdentityId(item: T, key: unknown): number {
         if (!this.isObjectLike(key) || key !== item) {
             return this.failUnsupportedKey(key);
+        }
+        const slot = this.objectIdentitySlot;
+        if (slot !== undefined) {
+            const existing = slot.get(item);
+            return existing === undefined ? -1 : existing;
         }
         const existing = (key as { [key: symbol]: number | undefined })[this.objectIdSymbol];
         return existing === undefined ? -1 : existing;

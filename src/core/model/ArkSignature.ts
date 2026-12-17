@@ -294,6 +294,8 @@ export class ClassSignature {
     private hashCode!: number;
     /** @internal 该签名对应 ClassType 的 TypeID 懒缓存；undefined = 未缓存。首次 {@link getClassTypeID} 时落缓存；同代身份变异路径（probe 复用/setClassName）负责置空。 */
     private classTypeID?: number;
+    /** @internal Declared identity slot for temp canonicalizers (undefined = unregistered). */
+    public canonicalizerSlot?: number;
 
     private static readonly logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ClassSignature');
 
@@ -316,6 +318,7 @@ export class ClassSignature {
      */
     constructor(className: string, declaringFileSigID: number, declaringNamespaceSigID?: number);
     constructor(className: string, declaringFileOrID: FileSignature | number, declaringNSOrID?: NamespaceSignature | null | number) {
+        this.canonicalizerSlot = undefined;
         this.className = Registry.internString(className);
         if (typeof declaringFileOrID === 'number') {
             this.declaringFileSigID = declaringFileOrID;
@@ -633,6 +636,8 @@ export class FieldSignature {
     private declaringNamespaceSigID?: number;
     /** @internal Temp ClassSigID for the unclear declaring class (reference-semantics). */
     private declaringClassTempSigID?: number;
+    /** @internal Declared identity slot for temp canonicalizers (undefined = unregistered). */
+    public canonicalizerSlot?: number;
 
     private static readonly logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'FieldSignature');
 
@@ -667,6 +672,7 @@ export class FieldSignature {
         namespaceDeclared?: boolean,
         declaringClassTempSigID?: number
     ) {
+        this.canonicalizerSlot = undefined;
         this.fieldName = Registry.internString(fieldName);
 
         if (typeof type === 'number') {
@@ -1075,6 +1081,8 @@ export class MethodSignature {
 
     /** @internal 该签名对应 FunctionType 的 TypeID 懒缓存；undefined = 未缓存。首次 {@link getFunctionTypeID} 时落缓存（身份字段构造期固化，参数/返回类型的就地演进不影响 FunctionType 身份，无需置空路径）。 */
     private functionTypeID?: number;
+    /** @internal Declared identity slot for temp canonicalizers (undefined = unregistered). */
+    public canonicalizerSlot?: number;
 
     private static readonly logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'MethodSignature');
 
@@ -1094,6 +1102,7 @@ export class MethodSignature {
      */
     constructor(declaringClassSigID: number, methodSubSignature: MethodSubSignature, declaringClassTempSigID?: number);
     constructor(declaringClassOrID: ClassSignature | number, methodSubSignature: MethodSubSignature, declaringClassTempSigID?: number) {
+        this.canonicalizerSlot = undefined;
         this.methodSubSignature = methodSubSignature;
         if (typeof declaringClassOrID === 'number') {
             this.declaringClassSigID = declaringClassOrID;

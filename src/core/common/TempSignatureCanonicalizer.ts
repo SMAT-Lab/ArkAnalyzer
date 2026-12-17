@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { Canonicalizer } from '../../utils/Canonicalizer';
+import { Canonicalizer, ObjectIdentitySlot } from '../../utils/Canonicalizer';
 
 /**
  * 临时签名的索引表（组合 Canonicalizer.objectIdentity 策略）。
@@ -32,7 +32,11 @@ import { Canonicalizer } from '../../utils/Canonicalizer';
  */
 export class TempSignatureCanonicalizer<S extends object> {
     /** objectIdentity 策略的注册/查ID/get/clear 核心（Symbol 幂等 + 稠密 ID + list 数组）。 */
-    private readonly inner: Canonicalizer<S> = new Canonicalizer<S>();
+    private readonly inner: Canonicalizer<S>;
+
+    constructor(objectIdentitySlot?: ObjectIdentitySlot<S>) {
+        this.inner = new Canonicalizer<S>(undefined, undefined, objectIdentitySlot);
+    }
 
     /**
      * 三态槽表（下标 = temp SigID）：0 = live；-1 = 已迁移无归宿；>0 = 已迁移，
