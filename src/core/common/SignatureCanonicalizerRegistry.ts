@@ -98,9 +98,6 @@ export class SignatureCanonicalizerRegistry {
 
     // --- Maps that cannot be replaced by canonicalizer ---
 
-    /** Custom @Component name → ClassSignature (survives module unload for ViewTree stubs). */
-    public customComponentMap: Map<string, ClassSignature> = new Map();
-
     /**
      * SDK 全局符号多值表（名字 → 实体列表，按登记序；列表 [0] 即单值视图首实体，
      * 即旧单值 Map 的 first-win 语义）。实体种类：顶层 interface/class（ArkClass，
@@ -207,7 +204,6 @@ export class SignatureCanonicalizerRegistry {
             reg.tempMethodSigCanonicalizer.clear();
             reg.tempFieldSigCanonicalizer.clear();
             reg.typeCanonicalizer.clear();
-            reg.customComponentMap.clear();
             reg.sdkGlobalMap.clear();
             reg.stringCanonicalizer.clear();
             SignatureCanonicalizerRegistry.instance = undefined;
@@ -378,36 +374,6 @@ export class SignatureCanonicalizerRegistry {
         }
     }
 
-    /**
-     * @internal Register a custom @Component into customComponentMap.
-     * Entries intentionally survive module unload so ViewTree can still resolve signatures.
-     */
-    public registerCustomComponent(cls: ArkClass): void {
-        if (!cls.hasComponentDecorator()) {
-            return;
-        }
-        const name = cls.getName();
-        if (!name || name.startsWith('%')) {
-            return;
-        }
-        this.customComponentMap.set(name, cls.getSignature());
-    }
-
-    /**
-     * @internal Remove a custom component entry from customComponentMap.
-     * Not called on module unload — the map must outlive IR.
-     */
-    public unregisterCustomComponent(cls: ArkClass): void {
-        const name = cls.getName();
-        if (!name || !cls.hasComponentDecorator()) {
-            return;
-        }
-        const existing = this.customComponentMap.get(name);
-        if (existing && this.classSigCanonicalizer.getExistingId(existing) === cls.getClassSigID()) {
-            this.customComponentMap.delete(name);
-        }
-    }
-
     /** @internal Remove an ArkFile from the file canonicalizer. Returns true if it existed. */
     public removeFile(file: ArkFile): boolean {
         const id = file.getFileSigID();
@@ -416,19 +382,12 @@ export class SignatureCanonicalizerRegistry {
         return existed;
     }
 
-    /** @internal Remove an ArkClass from the class canonicalizer and customComponentMap. Returns true if it existed. */
+    /** @internal Remove an ArkClass from the class canonicalizer. Returns true if it existed. */
     public removeClass(arkClass: ArkClass): boolean {
-        this.unregisterCustomComponent(arkClass);
-        const id = arkClass.getClassSigID();
-        const existed = this.classSigCanonicalizer.getModel(id) !== undefined;
-        this.classSigCanonicalizer.removeModel(id);
-        return existed;
+        return this.removeClassModel(arkClass);
     }
 
-    /**
-     * @internal Remove an ArkClass from the class canonicalizer without touching customComponentMap.
-     * Used by disposeModule where customComponentMap entries must survive module unload.
-     */
+    /** @internal Remove an ArkClass model from the class canonicalizer, keeping its signature entry. Returns true if it existed. */
     public removeClassModel(arkClass: ArkClass): boolean {
         const id = arkClass.getClassSigID();
         const existed = this.classSigCanonicalizer.getModel(id) !== undefined;

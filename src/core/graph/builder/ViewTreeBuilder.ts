@@ -988,7 +988,7 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
         return node;
     }
 
-    /** CustomComponent leaf when ArkClass is gone; signature from Scene.customComponentMap. */
+    /** CustomComponent leaf when the ArkClass model is unavailable; the signature is the formal signature resolved into IR. */
     private addCustomComponentStubNode(signature: ClassSignature): ViewTreeNodeImpl {
         const node = ViewTreeNodeImpl.createCustomComponent();
         node.signature = signature;
@@ -1177,10 +1177,8 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
             if (cls && cls.hasComponentDecorator()) {
                 return this.addCustomComponentNode(cls, arg, builderMethod);
             }
-            // Providing module IR may be gone — look up custom component table.
-            const stubSig = this.render.getDeclaringArkFile().getScene().getCustomComponent(clsSignature.getClassName());
-            if (stubSig) {
-                return this.addCustomComponentStubNode(stubSig);
+            if (!cls && initValueType.getClassSigID() > 0) {
+                return this.addCustomComponentStubNode(clsSignature);
             }
             logger.error(`ViewTree->viewComponentCreationParser not found class ${clsSignature.toString()}. ${stmt.toString()}`);
         }

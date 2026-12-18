@@ -133,22 +133,13 @@ describe('SignatureCanonicalizerRegistry Test', () => {
         expect(reg.methodSigCanonicalizer.getModels().length).toBe(0);
     });
 
-    it('customComponentMap is accessible', () => {
-        const reg = SignatureCanonicalizerRegistry.getInstance();
-        expect(reg.customComponentMap).toBeInstanceOf(Map);
-        expect(reg.customComponentMap.size).toBe(0);
-    });
-
     it('dispose clears all canonicalizers and maps', () => {
         const reg = SignatureCanonicalizerRegistry.getInstance();
         reg.fileSigCanonicalizer.getOrCreateId(new FileSignature('proj', 'src/a.ts'));
-        reg.customComponentMap.set('Comp', ClassSignature.DEFAULT);
         expect(reg.fileSigCanonicalizer.size()).toBeGreaterThan(1);
-        expect(reg.customComponentMap.size).toBe(1);
         SignatureCanonicalizerRegistry.dispose();
         const reg2 = SignatureCanonicalizerRegistry.getInstance();
         expect(reg2.fileSigCanonicalizer.size()).toBe(1); // only DEFAULT
-        expect(reg2.customComponentMap.size).toBe(0);
     });
 
     it('temp canonicalizers are accessible (file/namespace spaces removed — permanently empty)', () => {
