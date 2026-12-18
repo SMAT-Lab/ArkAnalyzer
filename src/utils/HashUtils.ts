@@ -15,7 +15,7 @@
 
 /** MurmurHash3-style string hash with full finalization mixing. */
 export function hashString32(raw: string): number {
-    let h1 = 0xdeadbeef;
+    let h1 = 0xdeadbeef | 0;
     for (let i = 0; i < raw.length; i++) {
         const c = raw.charCodeAt(i);
         if (c >= 0xd800 && c <= 0xdbff && i + 1 < raw.length) {
@@ -33,16 +33,16 @@ export function hashString32(raw: string): number {
     h1 ^= h1 >>> 13;
     h1 = Math.imul(h1, 0x85ebca6b);
     h1 ^= h1 >>> 16;
-    return h1 >>> 0;
+    return h1 | 0;
 }
 
 /** boost-style hash combine: mix a 32-bit value into an accumulated hash. */
 export function hashCombineU32(seed: number, value: number): number {
-    let h = seed >>> 0;
-    h ^= Math.imul(value >>> 0, 0x9e3779b9);
+    let h = seed | 0;
+    h ^= Math.imul(value | 0, 0x9e3779b9);
     h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
     h ^= h >>> 13;
-    return h >>> 0;
+    return h | 0;
 }
 
 /** Combine an optional number: undefined mixes 0, defined mixes (1, value). */

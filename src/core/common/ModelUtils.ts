@@ -380,8 +380,8 @@ export class ModelUtils {
         return null;
     }
 
-    public static findDeclaredLocal(local: Local, arkMethod: ArkMethod, times: number = 0): Local | null {
-        const name: string = local.getName();
+    public static findDeclaredLocal(local: Local | string, arkMethod: ArkMethod, times: number = 0): Local | null {
+        const name: string = typeof local === 'string' ? local : local.getName();
         if (name === THIS_NAME || name.startsWith(TEMP_LOCAL_PREFIX)) {
             return null;
         }
@@ -411,7 +411,7 @@ export class ModelUtils {
             return symbol instanceof Local ? symbol : null;
         }
         if (invokeMethod) {
-            return this.findDeclaredLocal(local, invokeMethod, ++times);
+            return this.findDeclaredLocal(name, invokeMethod, ++times);
         }
         return null;
     }
@@ -508,7 +508,7 @@ export class ModelUtils {
 
     public static findGlobalRef(refName: string, method: ArkMethod): ArkExport | null {
         return (
-            this.findDeclaredLocal(new Local(refName), method, 1) ??
+            this.findDeclaredLocal(refName, method, 1) ??
             this.getArkExportInImportInfoWithName(refName, method.getDeclaringArkFile()) ??
             SdkUtils.getSdkGlobal(refName)
         );

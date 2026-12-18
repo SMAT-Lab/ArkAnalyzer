@@ -39,7 +39,7 @@ import { Canonicalizable } from './SignatureCanonicalizer';
 import { SignatureModelCanonicalizer } from './SignatureModelCanonicalizer';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
 import { TypeCanonicalizer } from './TypeCanonicalizer';
-import { Canonicalizer } from '../../utils/Canonicalizer';
+import { Canonicalizer, createObjectIdentitySlot } from '../../utils/Canonicalizer';
 
 /**
  * Global singleton registry that centralizes all signature canonicalizers and model storage.
@@ -87,9 +87,15 @@ export class SignatureCanonicalizerRegistry {
     // namespace into the temp space (namespace-declaring FieldSignatures go through the
     // SigID overloads; the unclear-ns value-constructor branch only marks SigID = -1).
 
-    public readonly tempClassSigCanonicalizer: TempSignatureCanonicalizer<ClassSignature> = new TempSignatureCanonicalizer<ClassSignature>();
-    public readonly tempMethodSigCanonicalizer: TempSignatureCanonicalizer<MethodSignature> = new TempSignatureCanonicalizer<MethodSignature>();
-    public readonly tempFieldSigCanonicalizer: TempSignatureCanonicalizer<FieldSignature> = new TempSignatureCanonicalizer<FieldSignature>();
+    public readonly tempClassSigCanonicalizer: TempSignatureCanonicalizer<ClassSignature> = new TempSignatureCanonicalizer<ClassSignature>(
+        createObjectIdentitySlot<ClassSignature>()
+    );
+    public readonly tempMethodSigCanonicalizer: TempSignatureCanonicalizer<MethodSignature> = new TempSignatureCanonicalizer<MethodSignature>(
+        createObjectIdentitySlot<MethodSignature>()
+    );
+    public readonly tempFieldSigCanonicalizer: TempSignatureCanonicalizer<FieldSignature> = new TempSignatureCanonicalizer<FieldSignature>(
+        createObjectIdentitySlot<FieldSignature>()
+    );
 
     // --- Type space (single-track formal/temp canonicalizer, see TypeCanonicalizer) ---
 
