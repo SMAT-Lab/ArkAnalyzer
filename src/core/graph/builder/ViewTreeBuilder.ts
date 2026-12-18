@@ -55,6 +55,7 @@ import { ViewTree, ViewTreeNode } from '../ViewTree';
 import { ModelUtils } from '../../common/ModelUtils';
 import { Scene } from '../../../Scene';
 import { TEMP_LOCAL_PREFIX } from '../../common/Const';
+import { CompactMap } from '../../../utils/HighPerfUtils/CompactMap';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ViewTreeBuilder');
 const COMPONENT_CREATE_FUNCTIONS: Set<string> = new Set([COMPONENT_CREATE_FUNCTION, COMPONENT_BRANCH_FUNCTION]);
@@ -682,8 +683,8 @@ class TreeNodeStack {
 export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
     private render: ArkMethod;
     private buildViewStatus: boolean;
-    private stateValues: Map<ArkField, Set<ViewTreeNode>>;
-    private fieldTypes: Map<string, Decorator | Type>;
+    private stateValues: CompactMap<ArkField, Set<ViewTreeNode>>;
+    private fieldTypes: CompactMap<string, Decorator | Type>;
     private containsBuilderParam: boolean = false;
     private static readonly buildingTrees: Set<MethodSignature | ClassSignature> = new Set();
 
@@ -705,8 +706,8 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
     constructor(render: ArkMethod) {
         super();
         this.render = render;
-        this.stateValues = new Map();
-        this.fieldTypes = new Map();
+        this.stateValues = new CompactMap();
+        this.fieldTypes = new CompactMap();
         this.buildViewStatus = false;
     }
 
@@ -720,10 +721,18 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
     }
 
     /**
-     * Map of the component controlled by the state variable
-     * @returns
+     * Returns a snapshot copy of the state-variable map (field → controlling nodes). Each entry's
+     * node set is copied as well, so mutating the returned map/sets does not affect this view tree.
+     * Internal hot paths use {@link getStateValuesStorage}.
      */
     public getStateValues(): Map<ArkField, Set<ViewTreeNode>> {
+        const view = new Map<ArkField, Set<ViewTreeNode>>();
+        this.getStateValuesStorage().forEach((nodes, field) => view.set(field, new Set(nodes)));
+        return view;
+    }
+
+    /** @internal */
+    public getStateValuesStorage(): CompactMap<ArkField, Set<ViewTreeNode>> {
         this.buildViewTree();
         return this.stateValues;
     }
@@ -942,7 +951,7 @@ export class ViewTreeImpl extends TreeNodeStack implements ViewTree {
             this.push(root);
         }
         if (method.getDeclaringArkClass() === this.render.getDeclaringArkClass()) {
-            for (const [field, nodes] of builderViewTree.getStateValues()) {
+            for (const [field, nodes] of (builderViewTree as ViewTreeImpl).getStateValuesStorage()) {
                 for (const node of nodes) {
                     this.addStateValue(field, node);
                 }

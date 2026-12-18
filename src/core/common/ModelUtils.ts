@@ -158,7 +158,7 @@ export class ModelUtils {
             result =
                 currNamespace.getClassWithName(symbolName) ??
                 currNamespace.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getAliasTypeByName(symbolName) ??
-                currNamespace.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals()?.get(symbolName);
+                currNamespace.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocalsStorage()?.get(symbolName);
             if (!result && !onlyType) {
                 result =
                     (currNamespace.getName() === symbolName ? currNamespace : null) ??
@@ -174,7 +174,7 @@ export class ModelUtils {
         result =
             file.getClassWithName(symbolName) ??
             file.getDefaultClass().getDefaultArkMethod()?.getBody()?.getAliasTypeByName(symbolName) ??
-            file.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals().get(symbolName);
+            file.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocalsStorage().get(symbolName);
         if (!result && !onlyType) {
             result = file.getNamespaceWithName(symbolName) ?? file.getDefaultClass().getMethodWithName(symbolName);
         }
@@ -319,7 +319,7 @@ export class ModelUtils {
 
     public static findPropertyInNamespace(name: string, namespace: ArkNamespace): ArkExport | null | undefined {
         return (
-            namespace.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals()?.get(name) ??
+            namespace.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocalsStorage()?.get(name) ??
             namespace.getDefaultClass()?.getMethodWithName(name) ??
             findArkExport(namespace.getExportInfoBy(name)) ??
             namespace.getClassWithName(name) ??
@@ -392,7 +392,7 @@ export class ModelUtils {
             }
         }
         if (times > 0) {
-            const declaredLocal = arkMethod.getBody()?.getLocals().get(name);
+            const declaredLocal = arkMethod.getBody()?.getLocalsStorage().get(name);
             if (
                 declaredLocal &&
                 declaredLocal.getDeclaringStmt() instanceof ArkAssignStmt &&
@@ -432,7 +432,7 @@ export class ModelUtils {
             }
         }
         if (times > 0) {
-            const declaredLocal = arkMethod.getBody()?.getLocals().get(name);
+            const declaredLocal = arkMethod.getBody()?.getLocalsStorage().get(name);
             if (
                 declaredLocal &&
                 declaredLocal.getDeclaringStmt() instanceof ArkAssignStmt &&
@@ -494,7 +494,7 @@ export class ModelUtils {
             return arkModel;
         }
         arkModel =
-            ModelUtils.getDefaultClass(arkClass)?.getDefaultArkMethod()?.getBody()?.getLocals()?.get(baseName) ??
+            ModelUtils.getDefaultClass(arkClass)?.getDefaultArkMethod()?.getBody()?.getLocalsStorage()?.get(baseName) ??
             ModelUtils.getClassWithName(baseName, arkClass) ??
             ModelUtils.getNamespaceWithName(baseName, arkClass) ??
             ModelUtils.getDefaultClass(arkClass)?.getMethodWithName(baseName) ??
@@ -559,7 +559,7 @@ export class ModelUtils {
             return null;
         } else if (signature instanceof LocalSignature) {
             const declare = scene.getMethod(signature.getDeclaringMethodSignature());
-            return declare?.getBody()?.getLocals().get(signature.getName()) ?? declare?.getBody()?.getAliasTypeByName(signature.getName()) ?? null;
+            return declare?.getBody()?.getLocalsStorage().get(signature.getName()) ?? declare?.getBody()?.getAliasTypeByName(signature.getName()) ?? null;
         } else if (signature instanceof AliasTypeSignature) {
             const declare = scene.getMethod(signature.getDeclaringMethodSignature());
             return declare?.getBody()?.getAliasTypeByName(signature.getName()) ?? null;

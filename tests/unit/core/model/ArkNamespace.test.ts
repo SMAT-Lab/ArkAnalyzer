@@ -23,6 +23,7 @@ import {
     Namespaces_With_The_Same_Name,
 } from '../../../resources/model/namespace/NamespaceExpect';
 import { ArkFile, ArkNamespace } from '../../../../src';
+import { CompactMap } from '../../../../src/utils/HighPerfUtils/CompactMap';
 
 describe('namespace Test', () => {
     let scene: ReturnType<typeof buildScene>;
@@ -167,5 +168,21 @@ describe('ArkNamespace Source Code and Position Test', () => {
         expect(lineColPairs.length).eq(1);
         expect(lineColPairs[0][0]).eq(227);
         expect(lineColPairs[0][1]).eq(1);
+    });
+});
+
+
+describe('ArkNamespace exportInfos storage', () => {
+    let scene: ReturnType<typeof buildScene>;
+
+    beforeAll(() => {
+        scene = buildScene(path.join(__dirname, '../../../resources/model/namespace'));
+    });
+
+    it('uses CompactMap for the export table', () => {
+        const arkFile = scene.getFiles().find(file => file.getName() === 'Namespaces.ts');
+        const namespace = arkFile?.getNamespaceWithName('A');
+        expect(namespace).toBeDefined();
+        expect((namespace as unknown as Record<string, unknown>).exportInfos).toBeInstanceOf(CompactMap);
     });
 });

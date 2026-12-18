@@ -909,10 +909,10 @@ export class CanonicalizerValidator {
         if (body === undefined) {
             return;
         }
-        for (const local of body.getLocals().values()) {
+        for (const local of body.getLocalsStorage().values()) {
             this.visitTypeHolders(local.getType(), methodDesc, violations, visitedTypes, reg);
         }
-        const usedGlobals = body.getUsedGlobals();
+        const usedGlobals = body.getUsedGlobalsStorage();
         if (usedGlobals !== undefined) {
             for (const gv of usedGlobals.values()) {
                 this.visitValueHolders(gv, methodDesc, violations, visitedTypes, reg);
@@ -1347,13 +1347,13 @@ export class CanonicalizerValidator {
         if (body === undefined) {
             return;
         }
-        for (const local of body.getLocals().values()) {
+        for (const local of body.getLocalsStorage().values()) {
             addHeld(local);
         }
-        for (const [aliasTypeID] of body.getAliasTypeMapIDs()?.values() ?? []) {
+        for (const [aliasTypeID] of body.getAliasTypeMapStorage()?.values() ?? []) {
             forEachHeldTypeID(aliasTypeID, id => reachableIDs.add(id));
         }
-        for (const value of body.getUsedGlobals()?.values() ?? []) {
+        for (const value of body.getUsedGlobalsStorage()?.values() ?? []) {
             addHeld(value);
         }
         CanonicalizerValidator.collectStmtHolders(body.getCfg().getStmts(), addHeld);

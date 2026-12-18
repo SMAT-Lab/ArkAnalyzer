@@ -24,6 +24,8 @@ import { ArkStaticInvokeExpr } from '../base/Expr';
 import { EMPTY_STMTS, Value } from '../base/Value';
 import { ValueAsserts } from '../../utils/ValueAsserts';
 import { AbstractFieldRef, GlobalRef } from '../base/Ref';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
+import { CompactSet } from '../../utils/HighPerfUtils/CompactSet';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'BasicBlock');
 const defUseStmtUsesScratch: Value[] = [null as unknown as Value];
@@ -35,7 +37,7 @@ const EMPTY_DEF_USE_CHAINS: DefUseChain[] = Object.freeze([]) as unknown as DefU
  * @category core/graph
  */
 export class Cfg {
-    private blocks?: Set<BasicBlock> | BasicBlock;
+    private blocks?: CompactSet<BasicBlock> | BasicBlock;
     private startingStmt!: Stmt;
 
     private defUseChains?: DefUseChain[];
@@ -179,35 +181,44 @@ export class Cfg {
         });
     }
 
-    /** 返回把 block 加入存储后的新值（undefined → 单值、单值 → Set、Set → add）。不会直接写入 blocks 字段，调用方必须赋回才生效。 */
-    private withAddedBlock(store: BasicBlock | Set<BasicBlock> | undefined, block: BasicBlock): BasicBlock | Set<BasicBlock> {
+    /** 返回把 block 加入存储后的新值（undefined → 单值、单值 → CompactSet、CompactSet → add）。不会直接写入 blocks 字段，调用方必须赋回才生效。 */
+    private withAddedBlock(
+        store: BasicBlock | CompactSet<BasicBlock> | undefined,
+        block: BasicBlock
+    ): BasicBlock | CompactSet<BasicBlock> {
         if (store === undefined) {
             return block;
         }
         if (store instanceof BasicBlock) {
-            return store === block ? store : new Set([store, block]);
+            if (store === block) {
+                return store;
+            }
+            const compact = new CompactSet<BasicBlock>();
+            compact.add(store);
+            compact.add(block);
+            return compact;
         }
         store.add(block);
         return store;
     }
 
-    /** 将 Set 收敛为最省存储形态：0 个 → undefined、1 个 → 单值、多个 → Set。 */
-    private normalizeBlockSet(blocks: Set<BasicBlock>): BasicBlock | Set<BasicBlock> | undefined {
+    /** 将 Set 收敛为最省存储形态：0 个 → undefined、1 个 → 单值、多个 → CompactSet。 */
+    private normalizeBlockSet(blocks: Set<BasicBlock>): BasicBlock | CompactSet<BasicBlock> | undefined {
         if (blocks.size === 0) {
             return undefined;
         }
         if (blocks.size === 1) {
             return blocks.values().next().value as BasicBlock;
         }
-        return blocks;
+        return CompactSet.fromSet(blocks);
     }
 
-    /** 将 blocks 的紧凑存储（undefined / 单值 / Set）物化为 Set 返回；undefined 返回新的空 Set，单值返回只含该 block 的 Set。 */
-    private toBlockSet(store: BasicBlock | Set<BasicBlock> | undefined): Set<BasicBlock> {
+    /** 将 blocks 的紧凑存储（undefined / 单值 / CompactSet）物化为原生 Set 返回；undefined 返回新的空 Set，单值返回只含该 block 的 Set。 */
+    private toBlockSet(store: BasicBlock | CompactSet<BasicBlock> | undefined): Set<BasicBlock> {
         if (store === undefined) {
             return new Set();
         }
-        return store instanceof BasicBlock ? new Set([store]) : store;
+        return store instanceof BasicBlock ? new Set([store]) : new Set(store);
     }
 
     public getBlockSize(): number {
@@ -288,7 +299,7 @@ export class Cfg {
     }
 
     // 若提供globals列表，则需要将locals中实际为global的部分排除，否则会在该method中将为global赋值的语句识别成global的赋值语句，出现错误
-    public buildDefUseStmt(locals: Set<Local>, globals?: Map<string, GlobalRef>): void {
+    public buildDefUseStmt(locals: Set<Local>, globals?: Map<string, GlobalRef> | CompactMap<string, GlobalRef>): void {
         const uses = defUseStmtUsesScratch;
         for (const stmt of this.getStmts()) {
             while (uses.length > 1) {

@@ -35,17 +35,14 @@ export interface ArkMetadataType { }
  * });
  */
 export class ArkMetadata {
-    protected metadata?: Map<ArkMetadataKind, ArkMetadataType>;
+    protected metadata?: Array<ArkMetadataType | undefined>;
 
     public getMetadata(kind: ArkMetadataKind): ArkMetadataType | undefined {
-        return this.metadata?.get(kind);
+        return this.metadata?.[kind];
     }
 
     public setMetadata(kind: ArkMetadataKind, value: ArkMetadataType): void {
-        if (!this.metadata) {
-            this.metadata = new Map();
-        }
-        this.metadata.set(kind, value);
+        (this.metadata ??= [])[kind] = value;
     }
 }
 

@@ -206,7 +206,7 @@ export function serializeMethod(method: ArkMethod): MethodDto {
 
 export function serializeMethodBody(body: ArkBody): MethodBodyDto {
     return {
-        locals: Array.from(body.getLocals().values()).map(local => serializeLocal(local)),
+        locals: Array.from(body.getLocalsStorage().values()).map(local => serializeLocal(local)),
         cfg: serializeCfg(body.getCfg()),
     };
 }

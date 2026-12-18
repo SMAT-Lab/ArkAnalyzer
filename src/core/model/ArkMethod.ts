@@ -37,6 +37,7 @@ import { CxxBodyBuilder } from '../../frontend/cppFrontend/model/builder/BodyBui
 import { PointerType } from '../../frontend/cppFrontend/base/Type';
 import { ModelUtils } from '../common/ModelUtils';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkMethod');
 
@@ -75,7 +76,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
      * scope-chain resolution of local-class references (bare name → exact SigID), replacing
      * the file-level fuzzy prefix matching on composed names (`Local$Outer-m`).
      */
-    private localClassSigIDs?: Map<string, number>;
+    private localClassSigIDs?: CompactMap<string, number>;
 
     /** Packed line/col word of the method implementation start. Undefined when the method has no implementation. */
     private implStartPosPacked?: LineCol;
@@ -783,7 +784,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
 
      ```typescript
      arkClass.getDefaultArkMethod()?.getBody().getLocals.forEach(local=>{...})
-     let locals = arkFile().getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocals();
+     let locals = arkFile().getDefaultClass().getDefaultArkMethod()?.getBody()?.getLocalsStorage();
      ```
      */
     public getBody(): ArkBody | undefined {
@@ -1110,11 +1111,9 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
         if (!bareName || classSigID <= 0) {
             return;
         }
-        if (!this.localClassSigIDs) {
-            this.localClassSigIDs = new Map<string, number>();
-        }
-        if (!this.localClassSigIDs.has(bareName)) {
-            this.localClassSigIDs.set(bareName, classSigID);
+        const localClassSigIDs = (this.localClassSigIDs ??= new CompactMap<string, number>());
+        if (!localClassSigIDs.has(bareName)) {
+            localClassSigIDs.set(bareName, classSigID);
         }
     }
 
@@ -1127,7 +1126,7 @@ export class ArkMethod extends ArkBaseModel implements ArkExport {
     }
 
     public getFunctionLocal(name: string): Local | null {
-        const local = this.getBody()?.getLocals().get(name);
+        const local = this.getBody()?.getLocalsStorage().get(name);
         // CXXTodo: The type of a function pointer in CXX is 'PointerType(FunctionType, 1)'
         if (!local) {
             return null;

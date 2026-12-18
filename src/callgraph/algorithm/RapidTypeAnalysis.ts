@@ -718,7 +718,7 @@ export class RapidTypeAnalysis extends AbstractAnalysis {
         if (!body) {
             return undefined;
         }
-        const candidate = body.getLocals().get(local.getName());
+        const candidate = body.getLocalsStorage().get(local.getName());
         if (candidate && candidate.getDeclaringStmt()) {
             return candidate;
         }

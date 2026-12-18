@@ -24,6 +24,7 @@ import { ArkBaseModel } from './ArkBaseModel';
 import { ArkError } from '../common/ArkError';
 import { SdkUtils } from '../common/SdkUtils';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 
 /**
  * @category core/model
@@ -42,7 +43,7 @@ export class ArkNamespace extends ArkBaseModel implements ArkExport {
     /** @internal Formal NamespaceSigID of this namespace. -1 = not yet set. */
     private namespaceSigID: number = -1;
 
-    private exportInfos: Map<string, ExportInfo> = new Map<string, ExportInfo>();
+    private exportInfos: CompactMap<string, ExportInfo> = new CompactMap<string, ExportInfo>();
 
     /** @internal Formal ClassSigID for the default class. -1 = not yet set. */
     private defaultClassSigID: number = -1;

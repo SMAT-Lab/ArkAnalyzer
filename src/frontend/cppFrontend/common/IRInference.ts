@@ -272,7 +272,7 @@ export class IRInference {
             return expr;
         }
         if (methodName.startsWith(NAME_PREFIX)) {
-            const declaringStmt = arkMethod.getBody()?.getLocals().get(methodName)?.getDeclaringStmt();
+            const declaringStmt = arkMethod.getBody()?.getLocalsStorage().get(methodName)?.getDeclaringStmt();
             if (declaringStmt instanceof ArkAssignStmt && declaringStmt.getRightOp() instanceof ArkInstanceFieldRef) {
                 const rightOp = declaringStmt.getRightOp() as ArkInstanceFieldRef;
                 methodName = rightOp.getBase().getName() + '.' + rightOp.getFieldName();
@@ -359,19 +359,14 @@ export class IRInference {
             return null;
         }
 
-        const value = arkMethod.getBody()?.getUsedGlobals()?.get(THIS_NAME);
+        const value = arkMethod.getBody()?.getUsedGlobalsStorage()?.get(THIS_NAME);
         if (value instanceof Local) {
             return value;
         } else {
             const thisType = TypeInference.inferBaseType(arkClass.getSignature().getDeclaringClassName(), arkClass);
             if (thisType instanceof ClassType) {
                 const newBase = new Local(THIS_NAME, thisType);
-                let usedGlobals = arkMethod.getBody()?.getUsedGlobals();
-                if (!usedGlobals) {
-                    usedGlobals = new Map();
-                    arkMethod.getBody()?.setUsedGlobals(usedGlobals);
-                }
-                usedGlobals.set(THIS_NAME, newBase);
+                arkMethod.getBody()?.ensureUsedGlobals().set(THIS_NAME, newBase);
                 return newBase;
             }
         }
