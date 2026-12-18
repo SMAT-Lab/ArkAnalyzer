@@ -739,14 +739,6 @@ export class Scene {
         return this.registry.classSigCanonicalizer.getModel(id) ?? null;
     }
 
-    public getCustomComponent(name: string): ClassSignature | undefined {
-        return name ? this.registry.customComponentMap.get(name) : undefined;
-    }
-
-    public getCustomComponentMap(): Map<string, ClassSignature> {
-        return this.registry.customComponentMap;
-    }
-
     /** 获取全部 project 文件的 ArkClass（不含 SDK 类）。*/
     public getClasses(): ArkClass[] {
         const reg = this.registry;
