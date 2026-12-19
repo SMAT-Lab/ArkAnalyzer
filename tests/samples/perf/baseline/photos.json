@@ -2,34 +2,35 @@
   "stages": [
     {
       "stageName": "buildConfig",
-      "durationMs": 41.92274999999972,
+      "durationMs": 41.388416000000234,
       "cpuProfile": {},
-      "heapGrowthBytes": -87320168,
-      "heapPeakUsedBytes": 387998448,
-      "rssPeakBytes": 660865024,
+      "heapGrowthBytes": -134098024,
+      "heapPeakUsedBytes": 478181960,
+      "rssPeakBytes": 715816960,
+      "rssAfterBytes": 710803456,
       "heapBefore": {
-        "used": 387998448,
-        "total": 508510208,
+        "used": 478181960,
+        "total": 572227584,
         "limit": 4496293888
       },
       "heapAfter": {
-        "used": 300678280,
-        "total": 464486400,
+        "used": 344083936,
+        "total": 526090240,
         "limit": 4496293888
       },
       "gcPauses": {
         "count": 1,
-        "totalDurationMs": 26.513084053993225,
+        "totalDurationMs": 30.456958055496216,
         "naturalCount": 0,
         "naturalDurationMs": 0,
         "manualCount": 1,
-        "manualDurationMs": 26.513084053993225
+        "manualDurationMs": 30.456958055496216
       },
       "cpuHotFunctions": [
         {
           "name": "post",
           "location": "node:inspector:115",
-          "selfTimeMs": 187.417,
+          "selfTimeMs": 316.792,
           "sampleCount": 1,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
@@ -37,55 +38,47 @@
         {
           "name": "(garbage collector)",
           "location": "unknown:0",
-          "selfTimeMs": 26.458000000000002,
-          "sampleCount": 21,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "readdir",
-          "location": "unknown:0",
-          "selfTimeMs": 12.166,
-          "sampleCount": 10,
+          "selfTimeMs": 32.5,
+          "sampleCount": 8,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "lstat",
           "location": "unknown:0",
-          "selfTimeMs": 9.625,
-          "sampleCount": 8,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "resolve",
-          "location": "node:path:1245",
-          "selfTimeMs": 6.25,
+          "selfTimeMs": 21.041,
           "sampleCount": 5,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "realpathSync",
-          "location": "node:fs:2700",
-          "selfTimeMs": 4.918,
-          "sampleCount": 4,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "stat",
-          "location": "unknown:0",
-          "selfTimeMs": 3.833,
-          "sampleCount": 3,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "normalizeString",
           "location": "node:path:92",
-          "selfTimeMs": 1.292,
+          "selfTimeMs": 6.25,
+          "sampleCount": 2,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "realpathSync",
+          "location": "node:fs:2699",
+          "selfTimeMs": 4.834,
+          "sampleCount": 1,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "collectFiles",
+          "location": "getAllFiles.ts:70",
+          "selfTimeMs": 3.458,
+          "sampleCount": 2,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "extname",
+          "location": "node:path:1551",
+          "selfTimeMs": 3.209,
           "sampleCount": 1,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
@@ -93,15 +86,7 @@
         {
           "name": "dispatch",
           "location": "unknown:0",
-          "selfTimeMs": 1.25,
-          "sampleCount": 1,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getAllFiles",
-          "location": "getAllFiles.ts:67",
-          "selfTimeMs": 0.5,
+          "selfTimeMs": 1.791,
           "sampleCount": 1,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
@@ -109,19 +94,28 @@
       ],
       "allocationHotFunctions": [
         {
-          "name": "includes",
-          "location": "unknown:0",
-          "allocatedBytes": 98696,
-          "allocatedMb": 0.09412384033203125,
+          "name": "resolve",
+          "location": "node:path:1245",
+          "allocatedBytes": 2229872,
+          "allocatedMb": 2.1265716552734375,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 3
+          "sampleCount": 6
         },
         {
           "name": "#onMessage",
           "location": "node:inspector:84",
-          "allocatedBytes": 65600,
-          "allocatedMb": 0.06256103515625,
+          "allocatedBytes": 98368,
+          "allocatedMb": 0.09381103515625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 1
+        },
+        {
+          "name": "observerCallback",
+          "location": "observe:530",
+          "allocatedBytes": 35560,
+          "allocatedMb": 0.03391265869140625,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 1
@@ -164,7 +158,7 @@
         },
         {
           "name": "measureStage",
-          "location": "profiler.ts:444",
+          "location": "profiler.ts:445",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -173,7 +167,7 @@
         },
         {
           "name": "buildSceneConfigStage",
-          "location": "profiler.ts:473",
+          "location": "profiler.ts:479",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -182,7 +176,7 @@
         },
         {
           "name": "buildSceneConfigFromProject",
-          "location": "Config.ts:92",
+          "location": "Config.ts:91",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -191,7 +185,7 @@
         },
         {
           "name": "buildConfig",
-          "location": "Config.ts:130",
+          "location": "Config.ts:129",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -205,38 +199,20 @@
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 9
-        },
-        {
-          "name": "forEach",
-          "location": "unknown:0",
-          "allocatedBytes": 0,
-          "allocatedMb": 0,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 9
-        },
-        {
-          "name": "wrappedFn",
-          "location": "errors:537",
-          "allocatedBytes": 0,
-          "allocatedMb": 0,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 3
-        },
-        {
-          "name": "isDirectory",
-          "location": "FileUtils.ts:75",
-          "allocatedBytes": 0,
-          "allocatedMb": 0,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
           "sampleCount": 1
         },
         {
+          "name": "collectFiles",
+          "location": "getAllFiles.ts:70",
+          "allocatedBytes": 0,
+          "allocatedMb": 0,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 11
+        },
+        {
           "name": "processImmediate",
-          "location": "timers:457",
+          "location": "timers:456",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -254,7 +230,7 @@
         },
         {
           "name": "post",
-          "location": "profiler.ts:409",
+          "location": "profiler.ts:410",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -281,7 +257,16 @@
         },
         {
           "name": "postWithSession",
-          "location": "profiler.ts:414",
+          "location": "profiler.ts:415",
+          "allocatedBytes": 0,
+          "allocatedMb": 0,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 1
+        },
+        {
+          "name": "post",
+          "location": "node:inspector:115",
           "allocatedBytes": 0,
           "allocatedMb": 0,
           "allocatedBytesStdDev": 0,
@@ -292,404 +277,406 @@
     },
     {
       "stageName": "buildScene",
-      "durationMs": 6274.3773329999985,
+      "durationMs": 8509.50075,
       "cpuProfile": {},
-      "heapGrowthBytes": 930088024,
-      "heapPeakUsedBytes": 1230882096,
-      "rssPeakBytes": 2217967616,
+      "heapGrowthBytes": 393652736,
+      "heapPeakUsedBytes": 737852408,
+      "rssPeakBytes": 1102888960,
+      "rssAfterBytes": 1102888960,
       "heapBefore": {
-        "used": 300794072,
-        "total": 464486400,
+        "used": 344199672,
+        "total": 526090240,
         "limit": 4496293888
       },
       "heapAfter": {
-        "used": 1230882096,
-        "total": 1686683648,
+        "used": 737852408,
+        "total": 871317504,
         "limit": 4496293888
       },
       "gcPauses": {
-        "count": 124,
-        "totalDurationMs": 590.123835682869,
-        "naturalCount": 123,
-        "naturalDurationMs": 430.8354187011719,
+        "count": 64,
+        "totalDurationMs": 297.1627459526062,
+        "naturalCount": 63,
+        "naturalDurationMs": 196.15599608421326,
         "manualCount": 1,
-        "manualDurationMs": 159.28841698169708
+        "manualDurationMs": 101.00674986839294
       },
       "cpuHotFunctions": [
         {
-          "name": "(garbage collector)",
-          "location": "unknown:0",
-          "selfTimeMs": 617.5039999999995,
-          "sampleCount": 493,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
           "name": "readFileUtf8",
           "location": "unknown:0",
-          "selfTimeMs": 433.7100000000001,
-          "sampleCount": 353,
+          "selfTimeMs": 820.8830000000003,
+          "sampleCount": 206,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "skipTrivia",
-          "location": "typescript.js:12015",
-          "selfTimeMs": 183.79100000000003,
-          "sampleCount": 157,
+          "name": "(garbage collector)",
+          "location": "unknown:0",
+          "selfTimeMs": 328.7939999999999,
+          "sampleCount": 81,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "scan",
           "location": "typescript.js:12847",
-          "selfTimeMs": 143.33700000000002,
-          "sampleCount": 138,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "readdir",
-          "location": "unknown:0",
-          "selfTimeMs": 142.127,
-          "sampleCount": 118,
+          "selfTimeMs": 242.622,
+          "sampleCount": 82,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "post",
           "location": "node:inspector:115",
-          "selfTimeMs": 140.5,
+          "selfTimeMs": 235.667,
           "sampleCount": 1,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "flattenReducer",
-          "location": "ArkClass.ts:361",
-          "selfTimeMs": 136.749,
-          "sampleCount": 110,
+          "name": "collectBuilderNodes",
+          "location": "FileBodyRemount.ts:139",
+          "selfTimeMs": 166.293,
+          "sampleCount": 45,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "scanJsDocToken",
-          "location": "typescript.js:13534",
-          "selfTimeMs": 135.71200000000002,
-          "sampleCount": 116,
+          "name": "tsNodeToValueAndStmtsInto",
+          "location": "ArkValueTransformer.ts:136",
+          "selfTimeMs": 135.419,
+          "sampleCount": 46,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "addWorkItem",
-          "location": "typescript.js:28746",
-          "selfTimeMs": 107.251,
-          "sampleCount": 92,
+          "name": "buildUseStmt",
+          "location": "Cfg.ts:315",
+          "selfTimeMs": 115.46000000000001,
+          "sampleCount": 37,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "tsNodeToValueAndStmts",
-          "location": "ArkValueTransformer.ts:115",
-          "selfTimeMs": 105.417,
-          "sampleCount": 107,
+          "name": "skipTrivia",
+          "location": "typescript.js:12015",
+          "selfTimeMs": 96.708,
+          "sampleCount": 28,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "computeLineAndCharacterOfPosition",
-          "location": "typescript.js:11944",
-          "selfTimeMs": 103.043,
-          "sampleCount": 84,
+          "name": "buildFileBodies",
+          "location": "FileBodyRemount.ts:78",
+          "selfTimeMs": 94.28899999999999,
+          "sampleCount": 26,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "parseTagComments",
-          "location": "typescript.js:34722",
-          "selfTimeMs": 98.41499999999999,
-          "sampleCount": 88,
+          "name": "walkAST",
+          "location": "CfgBuilder.ts:537",
+          "selfTimeMs": 92.25,
+          "sampleCount": 34,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "computeLineStarts",
-          "location": "typescript.js:11892",
-          "selfTimeMs": 80.332,
-          "sampleCount": 67,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "forEachChildRecursively",
-          "location": "typescript.js:28704",
-          "selfTimeMs": 70.287,
-          "sampleCount": 61,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "existsSync",
-          "location": "unknown:0",
-          "selfTimeMs": 68.417,
-          "sampleCount": 56,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "parseJSDocCommentWorker",
-          "location": "typescript.js:34480",
-          "selfTimeMs": 67.37500000000001,
-          "sampleCount": 56,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "mapStmtsToTsStmt",
-          "location": "ArkIRTransformer.ts:708",
-          "selfTimeMs": 61.586000000000006,
-          "sampleCount": 51,
+          "name": "buildFromNode",
+          "location": "Position.ts:186",
+          "selfTimeMs": 86.96300000000002,
+          "sampleCount": 27,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "(program)",
           "location": "unknown:0",
-          "selfTimeMs": 61.50099999999999,
-          "sampleCount": 54,
+          "selfTimeMs": 86.07999999999998,
+          "sampleCount": 26,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "get",
-          "location": "ArkValueTransformer.ts:20",
-          "selfTimeMs": 59.541,
-          "sampleCount": 52,
+          "name": "generateAssignStmtForValueInto",
+          "location": "ArkIRTransformer.ts:850",
+          "selfTimeMs": 81.252,
+          "sampleCount": 24,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "buildFromNode",
-          "location": "Position.ts:156",
-          "selfTimeMs": 57.458,
-          "sampleCount": 50,
+          "name": "getExistingId",
+          "location": "Canonicalizer.ts:115",
+          "selfTimeMs": 76.25,
+          "sampleCount": 22,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "internIdentifier",
+          "location": "typescript.js:29712",
+          "selfTimeMs": 75.249,
+          "sampleCount": 20,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "tsNodeToStmts",
+          "location": "ArkIRTransformer.ts:151",
+          "selfTimeMs": 73.455,
+          "sampleCount": 31,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "computeLineStarts",
+          "location": "typescript.js:11892",
+          "selfTimeMs": 72.581,
+          "sampleCount": 21,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "parseCallExpressionRest",
+          "location": "typescript.js:32330",
+          "selfTimeMs": 67.87700000000001,
+          "sampleCount": 23,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "fixupParentReferences",
+          "location": "parseArkSourceFile.ts:72",
+          "selfTimeMs": 66.78999999999999,
+          "sampleCount": 24,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "parseArkSourceFile",
+          "location": "parseArkSourceFile.ts:39",
+          "selfTimeMs": 58.669,
+          "sampleCount": 18,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         }
       ],
       "allocationHotFunctions": [
         {
-          "name": "generateAssignStmtForValue",
-          "location": "ArkIRTransformer.ts:781",
-          "allocatedBytes": 75536800,
-          "allocatedMb": 72.03750610351562,
+          "name": "generateAssignStmtForValueInto",
+          "location": "ArkIRTransformer.ts:850",
+          "allocatedBytes": 45276144,
+          "allocatedMb": 43.17869567871094,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 938
-        },
-        {
-          "name": "readFileSync",
-          "location": "node:fs:433",
-          "allocatedBytes": 71471120,
-          "allocatedMb": 68.16017150878906,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 59
-        },
-        {
-          "name": "buildDefUseStmt",
-          "location": "Cfg.ts:192",
-          "allocatedBytes": 68151584,
-          "allocatedMb": 64.99441528320312,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 253
+          "sampleCount": 691
         },
         {
           "name": "set",
           "location": "unknown:0",
-          "allocatedBytes": 56643800,
-          "allocatedMb": 54.019737243652344,
+          "allocatedBytes": 24632920,
+          "allocatedMb": 23.491783142089844,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 380
+          "sampleCount": 163
         },
         {
           "name": "Map",
           "location": "unknown:0",
-          "allocatedBytes": 49899480,
-          "allocatedMb": 47.587852478027344,
+          "allocatedBytes": 17693416,
+          "allocatedMb": 16.873756408691406,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 525
+          "sampleCount": 344
         },
         {
-          "name": "parseArguments",
-          "location": "ArkValueTransformer.ts:772",
-          "allocatedBytes": 43172984,
-          "allocatedMb": 41.17296600341797,
+          "name": "getObjectIdentityId",
+          "location": "Canonicalizer.ts:218",
+          "allocatedBytes": 15058960,
+          "allocatedMb": 14.361343383789062,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 1457
+          "sampleCount": 212
         },
         {
-          "name": "handleFieldRefInvoke",
-          "location": "ArkValueTransformer.ts:661",
-          "allocatedBytes": 33151928,
-          "allocatedMb": 31.61614227294922,
+          "name": "ArkAssignStmt",
+          "location": "Stmt.ts:606",
+          "allocatedBytes": 14042096,
+          "allocatedMb": 13.391586303710938,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 310
+          "sampleCount": 248
         },
         {
-          "name": "buildFromNode",
-          "location": "Position.ts:156",
-          "allocatedBytes": 26726384,
-          "allocatedMb": 25.488265991210938,
+          "name": "ArkInstanceInvokeExpr",
+          "location": "Expr.ts:403",
+          "allocatedBytes": 14012256,
+          "allocatedMb": 13.363128662109375,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 484
+          "sampleCount": 278
         },
         {
-          "name": "processBlocks",
-          "location": "CfgBuilder.ts:1147",
-          "allocatedBytes": 24749576,
-          "allocatedMb": 23.60303497314453,
+          "name": "ArkInstanceFieldRef",
+          "location": "Ref.ts:404",
+          "allocatedBytes": 10005840,
+          "allocatedMb": 9.542312622070312,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 423
+          "sampleCount": 266
         },
         {
-          "name": "push",
-          "location": "unknown:0",
-          "allocatedBytes": 20894928,
-          "allocatedMb": 19.926956176757812,
+          "name": "propertyAccessCalleeToInvoke",
+          "location": "ArkValueTransformer.ts:861",
+          "allocatedBytes": 9151800,
+          "allocatedMb": 8.727836608886719,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 189
+          "sampleCount": 2796
         },
         {
-          "name": "createCfg",
-          "location": "CfgBuilder.ts:1222",
-          "allocatedBytes": 18952920,
-          "allocatedMb": 18.074913024902344,
+          "name": "addNewLocal",
+          "location": "ArkValueTransformer.ts:111",
+          "allocatedBytes": 7580288,
+          "allocatedMb": 7.2291259765625,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 95
-        },
-        {
-          "name": "propertyAccessExpressionToValue",
-          "location": "ArkValueTransformer.ts:555",
-          "allocatedBytes": 18670608,
-          "allocatedMb": 17.805679321289062,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 4653
-        },
-        {
-          "name": "getInitStmts",
-          "location": "ArkClassBuilder.ts:480",
-          "allocatedBytes": 16818304,
-          "allocatedMb": 16.0391845703125,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 441
-        },
-        {
-          "name": "getText",
-          "location": "typescript.js:123371",
-          "allocatedBytes": 16032616,
-          "allocatedMb": 15.289894104003906,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 105
-        },
-        {
-          "name": "mapStmtsToTsStmt",
-          "location": "ArkIRTransformer.ts:708",
-          "allocatedBytes": 15409152,
-          "allocatedMb": 14.6953125,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 85
-        },
-        {
-          "name": "tsNodeToSingleAddressValueAndStmts",
-          "location": "ArkValueTransformer.ts:212",
-          "allocatedBytes": 15044816,
-          "allocatedMb": 14.347854614257812,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 978
-        },
-        {
-          "name": "buildArkMethodFromArkClass",
-          "location": "ArkMethodBuilder.ts:97",
-          "allocatedBytes": 13125168,
-          "allocatedMb": 12.517135620117188,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 708
-        },
-        {
-          "name": "assignmentToValueAndStmts",
-          "location": "ArkValueTransformer.ts:1212",
-          "allocatedBytes": 11297848,
-          "allocatedMb": 10.774467468261719,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 158
-        },
-        {
-          "name": "identifierToValueAndStmts",
-          "location": "ArkValueTransformer.ts:535",
-          "allocatedBytes": 11152256,
-          "allocatedMb": 10.6356201171875,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 295
+          "sampleCount": 130
         },
         {
           "name": "#onMessage",
           "location": "node:inspector:84",
-          "allocatedBytes": 10519504,
-          "allocatedMb": 10.032180786132812,
+          "allocatedBytes": 7474656,
+          "allocatedMb": 7.128387451171875,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 1
+        },
+        {
+          "name": "compactOccupiedMemory",
+          "location": "ArkBody.ts:100",
+          "allocatedBytes": 7165120,
+          "allocatedMb": 6.83319091796875,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 114
+        },
+        {
+          "name": "buildMethodSubSignatureFromMethodName",
+          "location": "ArkSignatureBuilder.ts:33",
+          "allocatedBytes": 7084952,
+          "allocatedMb": 6.756736755371094,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 79
+        },
+        {
+          "name": "processBlocks",
+          "location": "CfgBuilder.ts:1220",
+          "allocatedBytes": 7055936,
+          "allocatedMb": 6.72906494140625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 297
+        },
+        {
+          "name": "addInvokeStmts",
+          "location": "ArkIRTransformer.ts:383",
+          "allocatedBytes": 6200200,
+          "allocatedMb": 5.912971496582031,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 27
+        },
+        {
+          "name": "propertyAccessExpressionToValueInto",
+          "location": "ArkValueTransformer.ts:707",
+          "allocatedBytes": 6134160,
+          "allocatedMb": 5.8499908447265625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 469
+        },
+        {
+          "name": "slice",
+          "location": "unknown:0",
+          "allocatedBytes": 5618928,
+          "allocatedMb": 5.3586273193359375,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 83
+        },
+        {
+          "name": "toString",
+          "location": "node:buffer:862",
+          "allocatedBytes": 5544832,
+          "allocatedMb": 5.2879638671875,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 91
+        },
+        {
+          "name": "buildProperty2ArkField",
+          "location": "ArkFieldBuilder.ts:66",
+          "allocatedBytes": 5150272,
+          "allocatedMb": 4.91168212890625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 181
+        },
+        {
+          "name": "compactAllStmtsOperandPositions",
+          "location": "ArkBody.ts:79",
+          "allocatedBytes": 5120200,
+          "allocatedMb": 4.883003234863281,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 35
+        },
+        {
+          "name": "ArkMethod",
+          "location": "ArkMethod.ts:84",
+          "allocatedBytes": 4887440,
+          "allocatedMb": 4.6610260009765625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 107
         }
       ]
     },
     {
       "stageName": "inferTypes",
-      "durationMs": 2571.413666999999,
+      "durationMs": 3026.1344169999993,
       "cpuProfile": {},
-      "heapGrowthBytes": -73326224,
-      "heapPeakUsedBytes": 1237407128,
-      "rssPeakBytes": 2220130304,
+      "heapGrowthBytes": -63988944,
+      "heapPeakUsedBytes": 743032464,
+      "rssPeakBytes": 1113309184,
+      "rssAfterBytes": 1113309184,
       "heapBefore": {
-        "used": 1237407128,
-        "total": 1688829952,
+        "used": 743032464,
+        "total": 872972288,
         "limit": 4496293888
       },
       "heapAfter": {
-        "used": 1164080904,
-        "total": 1588723712,
+        "used": 679043520,
+        "total": 863305728,
         "limit": 4496293888
       },
       "gcPauses": {
-        "count": 68,
-        "totalDurationMs": 227.36582899093628,
-        "naturalCount": 67,
-        "naturalDurationMs": 94.94099605083466,
+        "count": 18,
+        "totalDurationMs": 89.68674802780151,
+        "naturalCount": 17,
+        "naturalDurationMs": 26.675747871398926,
         "manualCount": 1,
-        "manualDurationMs": 132.42483294010162
+        "manualDurationMs": 63.01100015640259
       },
       "cpuHotFunctions": [
         {
           "name": "post",
           "location": "node:inspector:115",
-          "selfTimeMs": 500,
+          "selfTimeMs": 456.083,
           "sampleCount": 1,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
@@ -697,346 +684,346 @@
         {
           "name": "(garbage collector)",
           "location": "unknown:0",
-          "selfTimeMs": 237.543,
-          "sampleCount": 190,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "inferValue",
-          "location": "ModelInference.ts:387",
-          "selfTimeMs": 218.373,
-          "sampleCount": 182,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "isUnclearType",
-          "location": "TypeInference.ts:472",
-          "selfTimeMs": 156.49699999999999,
-          "sampleCount": 133,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "infer",
-          "location": "ModelInference.ts:241",
-          "selfTimeMs": 113.831,
-          "sampleCount": 99,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "findDeclaredLocal",
-          "location": "ModelUtils.ts:412",
-          "selfTimeMs": 54.75200000000002,
-          "sampleCount": 49,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getDefAndUses",
-          "location": "Stmt.ts:77",
-          "selfTimeMs": 47.376,
-          "sampleCount": 41,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "postInfer",
-          "location": "ModelInference.ts:345",
-          "selfTimeMs": 45.876000000000005,
-          "sampleCount": 43,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getUses",
-          "location": "Stmt.ts:322",
-          "selfTimeMs": 44.666,
-          "sampleCount": 36,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "typeSpread",
-          "location": "ModelInference.ts:413",
-          "selfTimeMs": 43.790000000000006,
-          "sampleCount": 41,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getMethodWithName",
-          "location": "ArkClass.ts:401",
-          "selfTimeMs": 42.917,
-          "sampleCount": 35,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "checkType",
-          "location": "TypeInference.ts:507",
-          "selfTimeMs": 41.83299999999999,
-          "sampleCount": 40,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getClass",
-          "location": "Scene.ts:959",
-          "selfTimeMs": 40.623,
-          "sampleCount": 34,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "findPropertyInClass",
-          "location": "ModelUtils.ts:391",
-          "selfTimeMs": 35.375,
-          "sampleCount": 30,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "inferUnclearedType",
-          "location": "TypeInference.ts:123",
-          "selfTimeMs": 33.335,
-          "sampleCount": 30,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "inferUnclearRefName",
-          "location": "TypeInference.ts:702",
-          "selfTimeMs": 31.708000000000002,
-          "sampleCount": 26,
-          "selfTimeStdDevMs": 0,
-          "selfTimeCv": 0
-        },
-        {
-          "name": "getType",
-          "location": "Expr.ts:116",
-          "selfTimeMs": 30.208,
+          "selfTimeMs": 100.50200000000001,
           "sampleCount": 27,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "getInvokeExpr",
-          "location": "Stmt.ts:141",
-          "selfTimeMs": 27.918,
-          "sampleCount": 23,
+          "name": "infer",
+          "location": "ModelInference.ts:332",
+          "selfTimeMs": 84.332,
+          "sampleCount": 27,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "getMethodWithName",
+          "location": "ArkClass.ts:846",
+          "selfTimeMs": 77.461,
+          "sampleCount": 20,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "get",
+          "location": "Canonicalizer.ts:132",
+          "selfTimeMs": 70.209,
+          "sampleCount": 22,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "inferInvokeExprWithDeclaredClass",
+          "location": "IRInference.ts:559",
+          "selfTimeMs": 69,
+          "sampleCount": 20,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "getExistingNumberKeyId",
+          "location": "Canonicalizer.ts:314",
+          "selfTimeMs": 68.208,
+          "sampleCount": 19,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "findPropertyInClass",
+          "location": "ModelUtils.ts:336",
+          "selfTimeMs": 67.209,
+          "sampleCount": 18,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "inferValue",
+          "location": "ModelInference.ts:512",
+          "selfTimeMs": 67.08500000000001,
+          "sampleCount": 22,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "transferTypeBidirectional",
+          "location": "ModelInference.ts:633",
+          "selfTimeMs": 54.291,
+          "sampleCount": 14,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "doInfer",
+          "location": "ValueInference.ts:110",
+          "selfTimeMs": 51.416,
+          "sampleCount": 19,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
           "name": "infer",
-          "location": "ArkTsInference.ts:305",
-          "selfTimeMs": 27.875999999999998,
-          "sampleCount": 28,
+          "location": "ArkTsInference.ts:357",
+          "selfTimeMs": 48.288,
+          "sampleCount": 23,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         },
         {
-          "name": "(program)",
-          "location": "unknown:0",
-          "selfTimeMs": 26.540000000000006,
-          "sampleCount": 22,
+          "name": "internString",
+          "location": "SignatureCanonicalizerRegistry.ts:39",
+          "selfTimeMs": 46.747,
+          "sampleCount": 14,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "preInfer",
+          "location": "ArkTsInference.ts:347",
+          "selfTimeMs": 46.252,
+          "sampleCount": 17,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "getFileRealPath",
+          "location": "ModuleUtils.ts:117",
+          "selfTimeMs": 40.416,
+          "sampleCount": 11,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "inferUnclearRefTypeIDByName",
+          "location": "TypeInference.ts:922",
+          "selfTimeMs": 40.084,
+          "sampleCount": 9,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "infer",
+          "location": "ModelInference.ts:445",
+          "selfTimeMs": 36.041000000000004,
+          "sampleCount": 13,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "paramSpread",
+          "location": "ModelInference.ts:701",
+          "selfTimeMs": 35.248000000000005,
+          "sampleCount": 17,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "collectFromBody",
+          "location": "SceneTypeUsageScanner.ts:76",
+          "selfTimeMs": 34.918,
+          "sampleCount": 10,
+          "selfTimeStdDevMs": 0,
+          "selfTimeCv": 0
+        },
+        {
+          "name": "doInfer",
+          "location": "ModelInference.ts:153",
+          "selfTimeMs": 34.748000000000005,
+          "sampleCount": 10,
           "selfTimeStdDevMs": 0,
           "selfTimeCv": 0
         }
       ],
       "allocationHotFunctions": [
         {
-          "name": "getMethodsMap",
-          "location": "Scene.ts:1020",
-          "allocatedBytes": 5966664,
-          "allocatedMb": 5.690254211425781,
+          "name": "invokeMatchedMethod",
+          "location": "IRInference.ts:633",
+          "allocatedBytes": 1705632,
+          "allocatedMb": 1.626617431640625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 14
+        },
+        {
+          "name": "Map",
+          "location": "unknown:0",
+          "allocatedBytes": 1247696,
+          "allocatedMb": 1.1898956298828125,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 6
+        },
+        {
+          "name": "#onMessage",
+          "location": "node:inspector:84",
+          "allocatedBytes": 1058736,
+          "allocatedMb": 1.0096893310546875,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 1
         },
         {
-          "name": "toMapKey",
-          "location": "ArkSignature.ts:145",
-          "allocatedBytes": 5638880,
-          "allocatedMb": 5.377655029296875,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 4
-        },
-        {
-          "name": "replace",
-          "location": "unknown:0",
-          "allocatedBytes": 2826856,
-          "allocatedMb": 2.6958999633789062,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 4
-        },
-        {
-          "name": "Map",
-          "location": "unknown:0",
-          "allocatedBytes": 2823920,
-          "allocatedMb": 2.6930999755859375,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 6
-        },
-        {
           "name": "set",
           "location": "unknown:0",
-          "allocatedBytes": 2363080,
-          "allocatedMb": 2.2536087036132812,
+          "allocatedBytes": 843896,
+          "allocatedMb": 0.8048019409179688,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 4
+          "sampleCount": 2
         },
         {
-          "name": "ClassType",
-          "location": "Type.ts:416",
-          "allocatedBytes": 1672280,
-          "allocatedMb": 1.5948104858398438,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 22
-        },
-        {
-          "name": "inferThisLocal",
-          "location": "IRInference.ts:277",
-          "allocatedBytes": 1607128,
-          "allocatedMb": 1.5326766967773438,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 7
-        },
-        {
-          "name": "inferUnclearRefName",
-          "location": "TypeInference.ts:702",
-          "allocatedBytes": 1475520,
-          "allocatedMb": 1.40716552734375,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 17
-        },
-        {
-          "name": "genFieldSignature",
-          "location": "IRInference.ts:715",
-          "allocatedBytes": 1082264,
-          "allocatedMb": 1.0321273803710938,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 6
-        },
-        {
-          "name": "inferInvokeExprWithDeclaredClass",
-          "location": "IRInference.ts:456",
-          "allocatedBytes": 1049520,
-          "allocatedMb": 1.0009002685546875,
+          "name": "ArkStaticFieldRef",
+          "location": "Ref.ts:454",
+          "allocatedBytes": 786960,
+          "allocatedMb": 0.7505035400390625,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 11
         },
         {
-          "name": "from",
-          "location": "unknown:0",
-          "allocatedBytes": 920232,
-          "allocatedMb": 0.8776016235351562,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 8
-        },
-        {
-          "name": "#onMessage",
-          "location": "node:inspector:84",
-          "allocatedBytes": 865408,
-          "allocatedMb": 0.8253173828125,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 1
-        },
-        {
-          "name": "updateRefSignature",
-          "location": "IRInference.ts:673",
-          "allocatedBytes": 721280,
-          "allocatedMb": 0.6878662109375,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 9
-        },
-        {
-          "name": "preInfer",
-          "location": "ModelInference.ts:169",
-          "allocatedBytes": 590200,
-          "allocatedMb": 0.5628585815429688,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 1
-        },
-        {
-          "name": "toString",
-          "location": "ArkSignature.ts:246",
-          "allocatedBytes": 524544,
-          "allocatedMb": 0.500244140625,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 1
-        },
-        {
-          "name": "toMapKey",
-          "location": "ArkSignature.ts:308",
-          "allocatedBytes": 491776,
-          "allocatedMb": 0.468994140625,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 1
-        },
-        {
           "name": "AbstractInvokeExpr",
-          "location": "Expr.ts:53",
-          "allocatedBytes": 459320,
-          "allocatedMb": 0.43804168701171875,
+          "location": "Expr.ts:96",
+          "allocatedBytes": 688984,
+          "allocatedMb": 0.6570663452148438,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 11
+        },
+        {
+          "name": "setExportInfo",
+          "location": "ArkImport.ts:115",
+          "allocatedBytes": 688560,
+          "allocatedMb": 0.6566619873046875,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 2
+        },
+        {
+          "name": "map",
+          "location": "unknown:0",
+          "allocatedBytes": 622920,
+          "allocatedMb": 0.5940628051757812,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 4
+        },
+        {
+          "name": "mergeGlobalUsedStmts",
+          "location": "ModelInference.ts:114",
+          "allocatedBytes": 518416,
+          "allocatedMb": 0.4944000244140625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 3
+        },
+        {
+          "name": "push",
+          "location": "unknown:0",
+          "allocatedBytes": 439784,
+          "allocatedMb": 0.41941070556640625,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 2
+        },
+        {
+          "name": "inferThisLocal",
+          "location": "IRInference.ts:366",
+          "allocatedBytes": 360832,
+          "allocatedMb": 0.3441162109375,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 6
+        },
+        {
+          "name": "setRealGenericTypes",
+          "location": "Expr.ts:359",
+          "allocatedBytes": 360648,
+          "allocatedMb": 0.34394073486328125,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 6
+        },
+        {
+          "name": "AbstractFieldRef",
+          "location": "Ref.ts:153",
+          "allocatedBytes": 327920,
+          "allocatedMb": 0.3127288818359375,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 7
         },
         {
-          "name": "replaceRecursiveType",
-          "location": "TypeInference.ts:940",
-          "allocatedBytes": 426240,
-          "allocatedMb": 0.406494140625,
-          "allocatedBytesStdDev": 0,
-          "allocatedBytesCv": 0,
-          "sampleCount": 15
-        },
-        {
-          "name": "getRealTypes",
-          "location": "IRInference.ts:539",
-          "allocatedBytes": 393504,
-          "allocatedMb": 0.375274658203125,
+          "name": "makeStaged",
+          "location": "Type.ts:1227",
+          "allocatedBytes": 229664,
+          "allocatedMb": 0.219024658203125,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
           "sampleCount": 5
         },
         {
-          "name": "push",
+          "name": "endsWith",
           "location": "unknown:0",
-          "allocatedBytes": 362488,
-          "allocatedMb": 0.34569549560546875,
+          "allocatedBytes": 214120,
+          "allocatedMb": 0.20420074462890625,
           "allocatedBytesStdDev": 0,
           "allocatedBytesCv": 0,
-          "sampleCount": 8
+          "sampleCount": 3
+        },
+        {
+          "name": "getType",
+          "location": "Local.ts:87",
+          "allocatedBytes": 210144,
+          "allocatedMb": 0.200408935546875,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 3
+        },
+        {
+          "name": "getDef",
+          "location": "Stmt.ts:645",
+          "allocatedBytes": 174640,
+          "allocatedMb": 0.1665496826171875,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 4
+        },
+        {
+          "name": "has",
+          "location": "unknown:0",
+          "allocatedBytes": 164552,
+          "allocatedMb": 0.15692901611328125,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 4
+        },
+        {
+          "name": "UnionType",
+          "location": "Type.ts:639",
+          "allocatedBytes": 131200,
+          "allocatedMb": 0.1251220703125,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 4
+        },
+        {
+          "name": "getMethodWithName",
+          "location": "ArkClass.ts:846",
+          "allocatedBytes": 116208,
+          "allocatedMb": 0.1108245849609375,
+          "allocatedBytesStdDev": 0,
+          "allocatedBytesCv": 0,
+          "sampleCount": 2
         }
       ]
     }
   ],
-  "totalDurationMs": 8887.713749999997,
+  "totalDurationMs": 11577.023582999998,
   "arkFileCount": 1779,
-  "arkClassCount": 11716,
-  "arkMethodCount": 57444,
-  "arkStmtCount": 712324,
+  "arkClassCount": 11749,
+  "arkMethodCount": 57726,
+  "arkStmtCount": 721155,
   "project": "photos",
-  "gitCommit": "4f062dc4d9d674b475fb14e72f12fba0b3159606",
-  "reportTime": "2026-04-23T01:19:19.656Z"
+  "gitCommit": "edfe2e030bffc56152202546ed3d8831b7e5f495",
+  "reportTime": "2026-12-16T08:50:43.017Z"
 }

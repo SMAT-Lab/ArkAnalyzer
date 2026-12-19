@@ -1,0 +1,2599 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "generics.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "generics.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "myIdentity",
+                "type": {
+                  "_": "FunctionType",
+                  "signature": {
+                    "declaringClass": {
+                      "name": "%dflt",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "generics.ts"
+                      }
+                    },
+                    "name": "identity",
+                    "parameters": [
+                      {
+                        "name": "arg",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        },
+                        "isOptional": false,
+                        "isRest": false
+                      }
+                    ],
+                    "returnType": {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "output",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "myIdentity",
+                        "type": {
+                          "_": "FunctionType",
+                          "signature": {
+                            "declaringClass": {
+                              "name": "%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "name": "identity",
+                            "parameters": [
+                              {
+                                "name": "arg",
+                                "type": {
+                                  "_": "GenericType",
+                                  "name": "T"
+                                },
+                                "isOptional": false,
+                                "isRest": false
+                              }
+                            ],
+                            "returnType": {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "identity",
+                        "type": {
+                          "_": "FunctionType",
+                          "signature": {
+                            "declaringClass": {
+                              "name": "%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "name": "identity",
+                            "parameters": [
+                              {
+                                "name": "arg",
+                                "type": {
+                                  "_": "GenericType",
+                                  "name": "T"
+                                },
+                                "isOptional": false,
+                                "isRest": false
+                              }
+                            ],
+                            "returnType": {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "output",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticCallExpr",
+                        "method": {
+                          "declaringClass": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "identity",
+                          "parameters": [
+                            {
+                              "name": "arg",
+                              "type": {
+                                "_": "GenericType",
+                                "name": "T"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "myString",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "identity",
+            "parameters": [
+              {
+                "name": "arg",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "typeParameters": [
+            {
+              "_": "GenericType",
+              "name": "T"
+            }
+          ],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "arg",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "arg",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "arg",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "loggingIdentity",
+            "parameters": [
+              {
+                "name": "arg",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T",
+                  "constraint": {
+                    "_": "ClassType",
+                    "signature": {
+                      "name": "Lengthwise",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "generics.ts"
+                      }
+                    }
+                  }
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "GenericType",
+              "name": "T",
+              "constraint": {
+                "_": "ClassType",
+                "signature": {
+                  "name": "Lengthwise",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "generics.ts"
+                  }
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "typeParameters": [
+            {
+              "_": "GenericType",
+              "name": "T",
+              "constraint": {
+                "_": "ClassType",
+                "signature": {
+                  "name": "Lengthwise",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "generics.ts"
+                  }
+                }
+              }
+            }
+          ],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "arg",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T",
+                  "constraint": {
+                    "_": "ClassType",
+                    "signature": {
+                      "name": "Lengthwise",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "generics.ts"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "NumberType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "arg",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T",
+                          "constraint": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Lengthwise",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T",
+                          "constraint": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Lengthwise",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "arg",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T",
+                            "constraint": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "Lengthwise",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "generics.ts"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "Lengthwise",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "length",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "logger",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "info",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "arg",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T",
+                          "constraint": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Lengthwise",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%AM0",
+            "parameters": [
+              {
+                "name": "arg",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "typeParameters": [
+            {
+              "_": "GenericType",
+              "name": "T"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "GenericNumber",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "generics.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "typeParameters": [
+        {
+          "_": "GenericType",
+          "name": "T"
+        }
+      ],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "zeroValue",
+            "type": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "add",
+            "type": {
+              "_": "FunctionType",
+              "signature": {
+                "declaringClass": {
+                  "name": "GenericNumber",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "generics.ts"
+                  }
+                },
+                "name": "%AM0",
+                "parameters": [
+                  {
+                    "name": "x",
+                    "type": {
+                      "_": "GenericType",
+                      "name": "T"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  },
+                  {
+                    "name": "y",
+                    "type": {
+                      "_": "GenericType",
+                      "name": "T"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  }
+                ],
+                "returnType": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "methods",
+            "type": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Set",
+                "declaringFile": {
+                  "projectName": "built-in",
+                  "fileName": "lib.es2015.collection.d.ts"
+                }
+              },
+              "typeParameters": [
+                {
+                  "_": "StringType"
+                }
+              ]
+            }
+          },
+          "modifiers": 1,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "calls",
+            "type": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Map",
+                "declaringFile": {
+                  "projectName": "built-in",
+                  "fileName": "lib.es2015.collection.d.ts"
+                }
+              },
+              "typeParameters": [
+                {
+                  "_": "StringType"
+                },
+                {
+                  "_": "ArrayType",
+                  "elementType": {
+                    "_": "UnknownType"
+                  },
+                  "dimensions": 1
+                }
+              ]
+            }
+          },
+          "modifiers": 1,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericNumber",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%AM0",
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                },
+                "isOptional": false,
+                "isRest": false
+              },
+              {
+                "name": "y",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": []
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "GenericNumber",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "generics.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericNumber",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "GenericNumber",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericNumber",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericNumber",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericNumber",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "Lengthwise",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "generics.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 2,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Lengthwise",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "length",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": []
+    },
+    {
+      "signature": {
+        "name": "BreakPointTypeOption",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "generics.ts"
+        }
+      },
+      "modifiers": 16384,
+      "decorators": [],
+      "typeParameters": [
+        {
+          "_": "GenericType",
+          "name": "T"
+        }
+      ],
+      "category": 2,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakPointTypeOption",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "sm",
+            "type": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": true,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakPointTypeOption",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "md",
+            "type": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": true,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakPointTypeOption",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "lg",
+            "type": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": true,
+          "exclamationToken": false
+        }
+      ],
+      "methods": []
+    },
+    {
+      "signature": {
+        "name": "BreakpointType",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "generics.ts"
+        }
+      },
+      "modifiers": 8,
+      "decorators": [],
+      "typeParameters": [
+        {
+          "_": "GenericType",
+          "name": "T"
+        }
+      ],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakpointType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "options",
+            "type": {
+              "_": "ClassType",
+              "signature": {
+                "name": "BreakPointTypeOption",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "generics.ts"
+                }
+              },
+              "typeParameters": [
+                {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              ]
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakpointType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakpointType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakpointType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [
+              {
+                "name": "option",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakPointTypeOption",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "BreakpointType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "generics.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakpointType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "option",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakPointTypeOption",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "option",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakpointType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakpointType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "options",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "option",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakpointType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "getValue",
+            "parameters": [
+              {
+                "name": "currentPoint",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "GenericType",
+              "name": "T"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakpointType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "currentPoint",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakPointTypeOption",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakPointTypeOption",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "%4",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%5",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%6",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakPointTypeOption",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "%7",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%8",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [
+                    1,
+                    2
+                  ],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "currentPoint",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "IfStmt",
+                      "condition": {
+                        "_": "ConditionExpr",
+                        "op": "===",
+                        "left": {
+                          "_": "Local",
+                          "name": "currentPoint",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "sm",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 1,
+                  "successors": [],
+                  "predecessors": [
+                    0
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakpointType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "options",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "sm",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "CastExpr",
+                        "arg": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        },
+                        "type": {
+                          "_": "UnclearReferenceType",
+                          "name": "T"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 2,
+                  "successors": [
+                    3,
+                    4
+                  ],
+                  "predecessors": [
+                    0
+                  ],
+                  "stmts": [
+                    {
+                      "_": "IfStmt",
+                      "condition": {
+                        "_": "ConditionExpr",
+                        "op": "===",
+                        "left": {
+                          "_": "Local",
+                          "name": "currentPoint",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "md",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 3,
+                  "successors": [],
+                  "predecessors": [
+                    2
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakpointType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "options",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "md",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%5",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "CastExpr",
+                        "arg": {
+                          "_": "Local",
+                          "name": "%4",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        },
+                        "type": {
+                          "_": "UnclearReferenceType",
+                          "name": "T"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "%5",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 4,
+                  "successors": [],
+                  "predecessors": [
+                    2
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%6",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakpointType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "options",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%7",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%6",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "BreakPointTypeOption",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "generics.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "BreakPointTypeOption",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          },
+                          "name": "lg",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%8",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "CastExpr",
+                        "arg": {
+                          "_": "Local",
+                          "name": "%7",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        },
+                        "type": {
+                          "_": "UnclearReferenceType",
+                          "name": "T"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "%8",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "BreakpointType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "generics.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "BreakpointType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "generics.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "BreakpointType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "generics.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": [
+    {
+      "exportName": "BreakpointType",
+      "exportType": 1,
+      "modifiers": 8
+    }
+  ]
+}

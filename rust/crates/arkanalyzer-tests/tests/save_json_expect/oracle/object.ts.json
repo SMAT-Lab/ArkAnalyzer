@@ -1,0 +1,1947 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "object.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "object.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "StaticCallExpr",
+                        "method": {
+                          "declaringClass": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "main",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "main",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "b",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "c",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC0$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC0$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "obj",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "b",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "c1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "3",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "c2",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "4",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "c",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "a",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "b",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "b",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "_value",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "obj",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "obj",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%AC1$%dflt-main",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "object.ts"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "method",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "Get-accessor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "StringType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "%2",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "Set-accessor",
+                          "parameters": [
+                            {
+                              "name": "value",
+                              "type": {
+                                "_": "UnknownType"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "new value",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "Get-accessor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "StringType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "%3",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "%AC0$%dflt-main",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "object.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 5,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "c1",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "c2",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "%AC0$%dflt-main",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "object.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC0$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "%AC1$%dflt-main",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "object.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 5,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "a",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "b",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "...c",
+            "type": {
+              "_": "UnknownType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "_value",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "method",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "method",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "Get-accessor",
+            "parameters": [],
+            "returnType": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Constant",
+                        "value": "getter",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "Set-accessor",
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "_": "UnknownType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "value",
+                "type": {
+                  "_": "UnknownType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "setter",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          },
+                          {
+                            "_": "Local",
+                            "name": "value",
+                            "type": {
+                              "_": "UnknownType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC1$%dflt-main",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "object.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "%AC1$%dflt-main",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "object.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC1$%dflt-main",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "object.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC1$%dflt-main",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "object.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC1$%dflt-main",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "object.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": []
+}

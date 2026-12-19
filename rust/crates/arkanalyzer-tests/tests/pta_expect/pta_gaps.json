@@ -1,0 +1,23 @@
+{
+  "schema": "arkanalyzer/pta-known-gaps@1",
+  "notes": {
+    "all-cases": "Exact match for every ones of the 12 golden cases (424/424 locals, 0 gap rows).",
+    "project-entry": "Exact match (5/5 locals).",
+    "project-main": "Exact match (5/5 locals).",
+    "AVMetadataLiteral": "Exact match (5/5 locals) including the tests/resources/Sdk AVMetadata literal inference."
+  },
+  "cases": {
+    "project-entry": [],
+    "project-main": [],
+    "ArrayFieldOut": [],
+    "Container": [],
+    "Foreach": [],
+    "closure": [],
+    "ExportNew-bitvector": [],
+    "ExportNew-set": [],
+    "ExportNew2-bitvector": [],
+    "ExportNew3-bitvector": [],
+    "FunctionType": [],
+    "AVMetadataLiteral": []
+  }
+}

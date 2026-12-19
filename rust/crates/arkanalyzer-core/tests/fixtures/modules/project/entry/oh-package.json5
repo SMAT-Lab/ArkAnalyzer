@@ -1,0 +1,8 @@
+{
+  "name": "@ohos/entry",
+  "version": "1.0.0",
+  "dependencies": {
+    "@ohos/library": "file:../library"
+  },
+  "devDependencies": {}
+}

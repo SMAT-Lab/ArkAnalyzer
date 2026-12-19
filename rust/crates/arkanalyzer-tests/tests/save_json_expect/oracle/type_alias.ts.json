@@ -1,0 +1,185 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "type_alias.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "type_alias.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "type_alias.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "type_alias.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "type_alias.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "type_alias.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kind": "ArkAliasTypeDefineStmt",
+                      "text": "export type @save/type_alias.ts: %dflt.[static]%dflt()#Location = @save/type_alias.ts: %AC0"
+                    },
+                    {
+                      "kind": "ArkAliasTypeDefineStmt",
+                      "text": "type @save/type_alias.ts: %dflt.[static]%dflt()#FileNotFound = 404"
+                    },
+                    {
+                      "kind": "ArkAliasTypeDefineStmt",
+                      "text": "export type @save/type_alias.ts: %dflt.[static]%dflt()#TextInput = string"
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "%AC0",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "type_alias.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 4,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "type_alias.ts"
+              }
+            },
+            "name": "x",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "type_alias.ts"
+              }
+            },
+            "name": "y",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": []
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": [
+    {
+      "exportName": "Location",
+      "exportType": 4,
+      "modifiers": 32776
+    },
+    {
+      "exportName": "TextInput",
+      "exportType": 4,
+      "modifiers": 32776
+    }
+  ]
+}

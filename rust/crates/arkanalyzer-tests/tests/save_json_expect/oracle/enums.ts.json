@@ -1,0 +1,3551 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "enums.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "ALL_BUILD_STAGE",
+                "type": {
+                  "_": "ArrayType",
+                  "elementType": {
+                    "_": "UnknownType"
+                  },
+                  "dimensions": 1
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "SceneBuildStage",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  },
+                  "name": "BUILD_INIT"
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "SceneBuildStage",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  },
+                  "name": "CLASS_DONE"
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "SceneBuildStage",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  },
+                  "name": "METHOD_DONE"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "ArrayType",
+                  "elementType": {
+                    "_": "UnknownType"
+                  },
+                  "dimensions": 1
+                }
+              },
+              {
+                "name": "systemComponent",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "ViewTreeNodeType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  },
+                  "name": "SystemComponent"
+                }
+              },
+              {
+                "name": "nameOfsystemComponent",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "ViewTreeNodeType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  },
+                  "name": "SystemComponent"
+                }
+              },
+              {
+                "name": "obj",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Object",
+                    "declaringFile": {
+                      "projectName": "built-in",
+                      "fileName": "lib.es5.d.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%4",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC0$%dflt-%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%5",
+                "type": {
+                  "_": "UnknownType"
+                }
+              },
+              {
+                "name": "%6",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "IterableIterator",
+                    "declaringFile": {
+                      "projectName": "built-in",
+                      "fileName": "lib.es2015.iterable.d.ts"
+                    }
+                  },
+                  "typeParameters": [
+                    {
+                      "_": "GenericType",
+                      "name": "T"
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "%7",
+                "type": {
+                  "_": "AliasType",
+                  "name": "IteratorResult",
+                  "originalType": {
+                    "_": "UnionType",
+                    "types": [
+                      {
+                        "_": "ClassType",
+                        "signature": {
+                          "name": "IteratorYieldResult",
+                          "declaringFile": {
+                            "projectName": "built-in",
+                            "fileName": "lib.es2015.iterable.d.ts"
+                          }
+                        },
+                        "typeParameters": [
+                          {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        ]
+                      },
+                      {
+                        "_": "ClassType",
+                        "signature": {
+                          "name": "IteratorReturnResult",
+                          "declaringFile": {
+                            "projectName": "built-in",
+                            "fileName": "lib.es2015.iterable.d.ts"
+                          }
+                        },
+                        "typeParameters": [
+                          {
+                            "_": "AnyType"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "signature": {
+                    "name": "IteratorResult",
+                    "method": {
+                      "declaringClass": {
+                        "name": "%dflt",
+                        "declaringFile": {
+                          "projectName": "built-in",
+                          "fileName": "lib.es2015.iterable.d.ts"
+                        }
+                      },
+                      "name": "%dflt",
+                      "parameters": [],
+                      "returnType": {
+                        "_": "VoidType"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%8",
+                "type": {
+                  "_": "BooleanType"
+                }
+              },
+              {
+                "name": "%9",
+                "type": {
+                  "_": "GenericType",
+                  "name": "T"
+                }
+              },
+              {
+                "name": "%10",
+                "type": {
+                  "_": "UnknownType"
+                }
+              },
+              {
+                "name": "key",
+                "type": {
+                  "_": "UnknownType"
+                }
+              },
+              {
+                "name": "value",
+                "type": {
+                  "_": "UnknownType"
+                }
+              },
+              {
+                "name": "%11",
+                "type": {
+                  "_": "BooleanType"
+                }
+              },
+              {
+                "name": "%12",
+                "type": {
+                  "_": "BooleanType"
+                }
+              },
+              {
+                "name": "%13",
+                "type": {
+                  "_": "BooleanType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [
+                    6
+                  ],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "BUILD_INIT"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "BUILD_INIT",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "BUILD_INIT"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CLASS_DONE"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CLASS_DONE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "CLASS_DONE"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "METHOD_DONE"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "METHOD_DONE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "METHOD_DONE"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "UnknownType"
+                          },
+                          "dimensions": 1
+                        }
+                      },
+                      "right": {
+                        "_": "NewArrayExpr",
+                        "elementType": {
+                          "_": "UnknownType"
+                        },
+                        "size": {
+                          "_": "Constant",
+                          "value": "3",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "UnknownType"
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "0",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "BUILD_INIT"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "UnknownType"
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CLASS_DONE"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "UnknownType"
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "2",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "METHOD_DONE"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "ALL_BUILD_STAGE",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "UnknownType"
+                          },
+                          "dimensions": 1
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "UnknownType"
+                          },
+                          "dimensions": 1
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "systemComponent",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "SystemComponent"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "SystemComponent",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "SystemComponent"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "nameOfsystemComponent",
+                        "type": {
+                          "_": "EnumValueType",
+                          "signature": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "SystemComponent"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "ViewTreeNodeType",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "systemComponent",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "SystemComponent"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%4",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%4",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "x",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "obj",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Object",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 1,
+                  "successors": [
+                    2,
+                    3
+                  ],
+                  "predecessors": [
+                    6,
+                    2
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%7",
+                        "type": {
+                          "_": "AliasType",
+                          "name": "IteratorResult",
+                          "originalType": {
+                            "_": "UnionType",
+                            "types": [
+                              {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "IteratorYieldResult",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es2015.iterable.d.ts"
+                                  }
+                                },
+                                "typeParameters": [
+                                  {
+                                    "_": "GenericType",
+                                    "name": "T"
+                                  }
+                                ]
+                              },
+                              {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "IteratorReturnResult",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es2015.iterable.d.ts"
+                                  }
+                                },
+                                "typeParameters": [
+                                  {
+                                    "_": "AnyType"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "signature": {
+                            "name": "IteratorResult",
+                            "method": {
+                              "declaringClass": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es2015.iterable.d.ts"
+                                }
+                              },
+                              "name": "%dflt",
+                              "parameters": [],
+                              "returnType": {
+                                "_": "VoidType"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%6",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "IterableIterator",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es2015.iterable.d.ts"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Iterator",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es2015.iterable.d.ts"
+                            }
+                          },
+                          "name": "next",
+                          "parameters": [
+                            {
+                              "name": "args",
+                              "type": {
+                                "_": "UnionType",
+                                "types": [
+                                  {
+                                    "_": "TupleType",
+                                    "types": [
+                                      {
+                                        "_": "GenericType",
+                                        "name": "TNext",
+                                        "defaultType": {
+                                          "_": "UndefinedType"
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "_": "TupleType",
+                                    "types": []
+                                  }
+                                ]
+                              },
+                              "isOptional": false,
+                              "isRest": true
+                            }
+                          ],
+                          "returnType": {
+                            "_": "AliasType",
+                            "name": "IteratorResult",
+                            "originalType": {
+                              "_": "UnionType",
+                              "types": [
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorReturnResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "GenericType",
+                                      "name": "TReturn",
+                                      "defaultType": {
+                                        "_": "AnyType"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorYieldResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "GenericType",
+                                      "name": "T"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "signature": {
+                              "name": "IteratorResult",
+                              "method": {
+                                "declaringClass": {
+                                  "name": "%dflt",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es2015.iterable.d.ts"
+                                  }
+                                },
+                                "name": "%dflt",
+                                "parameters": [],
+                                "returnType": {
+                                  "_": "VoidType"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%8",
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%7",
+                          "type": {
+                            "_": "AliasType",
+                            "name": "IteratorResult",
+                            "originalType": {
+                              "_": "UnionType",
+                              "types": [
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorYieldResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "GenericType",
+                                      "name": "T"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorReturnResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "AnyType"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "signature": {
+                              "name": "IteratorResult",
+                              "method": {
+                                "declaringClass": {
+                                  "name": "%dflt",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es2015.iterable.d.ts"
+                                  }
+                                },
+                                "name": "%dflt",
+                                "parameters": [],
+                                "returnType": {
+                                  "_": "VoidType"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "IteratorYieldResult",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es2015.iterable.d.ts"
+                            }
+                          },
+                          "name": "done",
+                          "type": {
+                            "_": "LiteralType",
+                            "literal": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "IfStmt",
+                      "condition": {
+                        "_": "ConditionExpr",
+                        "op": "!=",
+                        "left": {
+                          "_": "Local",
+                          "name": "%8",
+                          "type": {
+                            "_": "BooleanType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "true",
+                          "type": {
+                            "_": "BooleanType"
+                          }
+                        },
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 2,
+                  "successors": [
+                    1
+                  ],
+                  "predecessors": [
+                    1
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%9",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "T"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%7",
+                          "type": {
+                            "_": "AliasType",
+                            "name": "IteratorResult",
+                            "originalType": {
+                              "_": "UnionType",
+                              "types": [
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorYieldResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "GenericType",
+                                      "name": "T"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "IteratorReturnResult",
+                                    "declaringFile": {
+                                      "projectName": "built-in",
+                                      "fileName": "lib.es2015.iterable.d.ts"
+                                    }
+                                  },
+                                  "typeParameters": [
+                                    {
+                                      "_": "AnyType"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            "signature": {
+                              "name": "IteratorResult",
+                              "method": {
+                                "declaringClass": {
+                                  "name": "%dflt",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es2015.iterable.d.ts"
+                                  }
+                                },
+                                "name": "%dflt",
+                                "parameters": [],
+                                "returnType": {
+                                  "_": "VoidType"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "IteratorYieldResult",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es2015.iterable.d.ts"
+                            }
+                          },
+                          "name": "value",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "TYield"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%10",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "CastExpr",
+                        "arg": {
+                          "_": "Local",
+                          "name": "%9",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "T"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "key",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%10",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "0",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%10",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Object",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "Object",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          },
+                          "name": "key",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 3,
+                  "successors": [
+                    4,
+                    5
+                  ],
+                  "predecessors": [
+                    1
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%11",
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "obj",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Object",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Object",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          },
+                          "name": "hasOwnProperty",
+                          "parameters": [
+                            {
+                              "name": "v",
+                              "type": {
+                                "_": "AliasType",
+                                "name": "PropertyKey",
+                                "originalType": {
+                                  "_": "UnionType",
+                                  "types": [
+                                    {
+                                      "_": "UnknownType"
+                                    },
+                                    {
+                                      "_": "NumberType"
+                                    },
+                                    {
+                                      "_": "StringType"
+                                    }
+                                  ]
+                                },
+                                "signature": {
+                                  "name": "PropertyKey",
+                                  "method": {
+                                    "declaringClass": {
+                                      "name": "%dflt",
+                                      "declaringFile": {
+                                        "projectName": "built-in",
+                                        "fileName": "lib.es5.d.ts"
+                                      }
+                                    },
+                                    "name": "%dflt",
+                                    "parameters": [],
+                                    "returnType": {
+                                      "_": "VoidType"
+                                    }
+                                  }
+                                }
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "BooleanType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "SystemComponent",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%12",
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      },
+                      "right": {
+                        "_": "UnopExpr",
+                        "op": "!",
+                        "arg": {
+                          "_": "Local",
+                          "name": "%11",
+                          "type": {
+                            "_": "BooleanType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "IfStmt",
+                      "condition": {
+                        "_": "ConditionExpr",
+                        "op": "!=",
+                        "left": {
+                          "_": "Local",
+                          "name": "%12",
+                          "type": {
+                            "_": "BooleanType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "false",
+                          "type": {
+                            "_": "BooleanType"
+                          }
+                        },
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 4,
+                  "successors": [
+                    5
+                  ],
+                  "predecessors": [
+                    3
+                  ],
+                  "stmts": [
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "error",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": 5,
+                  "successors": [],
+                  "predecessors": [
+                    3,
+                    4
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%13",
+                        "type": {
+                          "_": "BooleanType"
+                        }
+                      },
+                      "right": {
+                        "_": "DeleteExpr",
+                        "arg": {
+                          "_": "InstanceFieldRef",
+                          "instance": {
+                            "_": "Local",
+                            "name": "obj",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "Object",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              }
+                            }
+                          },
+                          "field": {
+                            "declaringClass": {
+                              "name": "Object",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            },
+                            "name": "x",
+                            "type": {
+                              "_": "UnknownType"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                },
+                {
+                  "id": 6,
+                  "successors": [
+                    1
+                  ],
+                  "predecessors": [
+                    0
+                  ],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%5",
+                        "type": {
+                          "_": "UnknownType"
+                        }
+                      },
+                      "right": {
+                        "_": "StaticCallExpr",
+                        "method": {
+                          "declaringClass": {
+                            "name": "ObjectConstructor",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es2017.object.d.ts"
+                            }
+                          },
+                          "name": "entries",
+                          "parameters": [
+                            {
+                              "name": "o",
+                              "type": {
+                                "_": "UnionType",
+                                "types": [
+                                  {
+                                    "_": "ClassType",
+                                    "signature": {
+                                      "name": "%AC2",
+                                      "declaringFile": {
+                                        "projectName": "built-in",
+                                        "fileName": "lib.es2017.object.d.ts"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "_": "ClassType",
+                                    "signature": {
+                                      "name": "ArrayLike",
+                                      "declaringFile": {
+                                        "projectName": "built-in",
+                                        "fileName": "lib.es5.d.ts"
+                                      }
+                                    },
+                                    "typeParameters": [
+                                      {
+                                        "_": "GenericType",
+                                        "name": "T"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "TupleType",
+                              "types": [
+                                {
+                                  "_": "StringType"
+                                },
+                                {
+                                  "_": "GenericType",
+                                  "name": "T"
+                                }
+                              ]
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "ViewTreeNodeType",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ViewTreeNodeType",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "enums.ts"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%6",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "IterableIterator",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es2015.iterable.d.ts"
+                            }
+                          },
+                          "typeParameters": [
+                            {
+                              "_": "GenericType",
+                              "name": "T"
+                            }
+                          ]
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%5",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "Symbol.iterator",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "IterableIterator",
+                              "declaringFile": {
+                                "projectName": "%unk",
+                                "fileName": "%unk"
+                              }
+                            },
+                            "typeParameters": [
+                              {
+                                "_": "GenericType",
+                                "name": "T"
+                              }
+                            ]
+                          }
+                        },
+                        "args": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "SceneBuildStage",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 3,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "SceneBuildStage",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "BUILD_INIT",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "SceneBuildStage",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "BUILD_INIT"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "SceneBuildStage",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "CLASS_DONE",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "SceneBuildStage",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "CLASS_DONE"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "SceneBuildStage",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "METHOD_DONE",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "SceneBuildStage",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "METHOD_DONE"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "SceneBuildStage",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "ALL",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "SceneBuildStage",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "ALL"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "SceneBuildStage",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "SceneBuildStage",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "%4",
+                "type": {
+                  "_": "NumberType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "BinopExpr",
+                        "op": "<<",
+                        "left": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "BUILD_INIT",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "BUILD_INIT"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "BinopExpr",
+                        "op": "<<",
+                        "left": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "right": {
+                          "_": "Constant",
+                          "value": "2",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CLASS_DONE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "CLASS_DONE"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "BinopExpr",
+                        "op": "|",
+                        "left": {
+                          "_": "Local",
+                          "name": "BUILD_INIT",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "BUILD_INIT"
+                          }
+                        },
+                        "right": {
+                          "_": "Local",
+                          "name": "CLASS_DONE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "CLASS_DONE"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "METHOD_DONE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "METHOD_DONE"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "all",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "String",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          },
+                          "name": "length",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "SceneBuildStage",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "ALL",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "SceneBuildStage",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "ALL"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "ValueTag",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 8,
+      "decorators": [],
+      "category": 3,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ValueTag",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "TAINT",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ValueTag",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "TAINT"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ValueTag",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ValueTag",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ValueTag",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ValueTag",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ValueTag",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "TAINT",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ValueTag",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "TAINT"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "ExportType",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 8,
+      "decorators": [],
+      "category": 3,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "NAME_SPACE",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ExportType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "NAME_SPACE"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "CLASS",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ExportType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "CLASS"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "METHOD",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ExportType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "METHOD"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "LOCAL",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ExportType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "LOCAL"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "UNKNOWN",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ExportType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "UNKNOWN"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ExportType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ExportType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "NAME_SPACE",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ExportType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "NAME_SPACE"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CLASS",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ExportType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "CLASS"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "METHOD",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ExportType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "METHOD"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "LOCAL",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ExportType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "LOCAL"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "3",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ExportType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "UNKNOWN",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ExportType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "UNKNOWN"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "4",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "ViewTreeNodeType",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 16384,
+      "decorators": [],
+      "category": 3,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ViewTreeNodeType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "SystemComponent",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ViewTreeNodeType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "SystemComponent"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ViewTreeNodeType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "CustomComponent",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ViewTreeNodeType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "CustomComponent"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ViewTreeNodeType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "Builder",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ViewTreeNodeType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "Builder"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ViewTreeNodeType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "BuilderParam",
+            "type": {
+              "_": "EnumValueType",
+              "signature": {
+                "name": "ViewTreeNodeType",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              },
+              "name": "BuilderParam"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ViewTreeNodeType",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ViewTreeNodeType",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "SystemComponent",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "SystemComponent"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "CustomComponent",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "CustomComponent"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "1",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "Builder",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "Builder"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "ViewTreeNodeType",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "BuilderParam",
+                          "type": {
+                            "_": "EnumValueType",
+                            "signature": {
+                              "name": "ViewTreeNodeType",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            },
+                            "name": "BuilderParam"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "3",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "%AC0$%dflt-%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "enums.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 5,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "x",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%AC0$%dflt-%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "enums.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "%AC0$%dflt-%dflt",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "enums.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%AC0$%dflt-%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "enums.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "%AC0$%dflt-%dflt",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "enums.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%AC0$%dflt-%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "enums.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": [
+    {
+      "exportName": "ValueTag",
+      "exportType": 1,
+      "modifiers": 8
+    },
+    {
+      "exportName": "ExportType",
+      "exportType": 1,
+      "modifiers": 8
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+name: Rust CI
+
+on:
+  push:
+    branches:
+      - rust-poc
+      - rust
+    paths:
+      - "rust/**"
+      - "docs/rust/**"
+      - "src/**"
+      - "tests/resources/**"
+      - "package.json"
+      - "script/npmInstall.js"
+      - ".github/workflows/rust-ci.yml"
+  pull_request:
+    paths:
+      - "rust/**"
+      - "docs/rust/**"
+      - "src/**"
+      - "tests/resources/**"
+      - "package.json"
+      - "script/npmInstall.js"
+      - ".github/workflows/rust-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Install TypeScript oracle dependencies
+        working-directory: .
+        run: |
+          npm ci --ignore-scripts || npm install --ignore-scripts
+          node script/npmInstall.js
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Verify TypeScript oracle
+        run: cargo xtask oracle --check
+
+      - name: Run tests
+        env:
+          ARKANALYZER_REQUIRE_TS_ORACLE: "1"
+        run: cargo test --workspace --locked
+
+      - name: Compare TypeScript and Rust IR
+        run: cargo xtask parity --fail-on-diff
+
+      - name: Build docs
+        run: cargo doc --workspace --no-deps
+
+  msrv:
+    name: MSRV 1.85
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@1.85.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: msrv-1.85
+
+      # arkanalyzer-napi tracks napi 3 and declares rust-version = "1.88";
+      # the 1.85 gate covers every other workspace crate.
+      - name: Check on MSRV
+        run: cargo check --workspace --exclude arkanalyzer-napi --all-targets --locked
+
+      - name: Test on MSRV
+        run: cargo test --workspace --exclude arkanalyzer-napi --locked

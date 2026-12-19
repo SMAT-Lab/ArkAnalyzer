@@ -581,7 +581,7 @@ describe('ModuleBuilder tests', () => {
                 builder.prepareModules();
 
                 // The real path should only be registered once
-                const sharedModule = builder.getModuleByPath(realPkgDir);
+                const sharedModule = builder.getModuleByPath(fs.realpathSync(realPkgDir));
                 expect(sharedModule).toBeDefined();
                 expect(sharedModule!.getModuleType()).toBe(ModuleType.OH_MODULES);
 

@@ -1,0 +1,1928 @@
+{
+  "schema": "arkanalyzer/pts-trace@1",
+  "source": "lib/utils/SparseBitVector.js + lib/callgraph/pointerAnalysis/PtsDS.js",
+  "sparse": [
+    {
+      "elementSize": 64,
+      "ops": [
+        [
+          "set",
+          3
+        ],
+        [
+          "set",
+          70
+        ],
+        [
+          "set",
+          3
+        ],
+        [
+          "test",
+          70
+        ],
+        [
+          "test",
+          5
+        ],
+        [
+          "union",
+          [
+            1,
+            2,
+            70,
+            129
+          ]
+        ],
+        [
+          "intersect",
+          [
+            3,
+            70,
+            129
+          ]
+        ],
+        [
+          "subtract",
+          [
+            129
+          ]
+        ],
+        [
+          "reset",
+          70
+        ],
+        [
+          "testAndSet",
+          5
+        ],
+        [
+          "testAndSet",
+          5
+        ],
+        [
+          "union",
+          [
+            5,
+            200
+          ]
+        ],
+        [
+          "intersect",
+          [
+            5
+          ]
+        ],
+        [
+          "clear"
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": null,
+          "bits": [
+            3
+          ],
+          "count": 1,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            3,
+            70
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            3,
+            70
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            3,
+            70
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": false,
+          "bits": [
+            3,
+            70
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            1,
+            2,
+            3,
+            70,
+            129
+          ],
+          "count": 5,
+          "first": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            3,
+            70,
+            129
+          ],
+          "count": 3,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            3,
+            70
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            3
+          ],
+          "count": 1,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            3,
+            5
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": false,
+          "bits": [
+            3,
+            5
+          ],
+          "count": 2,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            3,
+            5,
+            200
+          ],
+          "count": 3,
+          "first": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            5
+          ],
+          "count": 1,
+          "first": 5,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [],
+          "count": 0,
+          "first": null,
+          "empty": true
+        }
+      ]
+    },
+    {
+      "elementSize": 32,
+      "ops": [
+        [
+          "set",
+          0
+        ],
+        [
+          "set",
+          15
+        ],
+        [
+          "set",
+          16
+        ],
+        [
+          "set",
+          31
+        ],
+        [
+          "union",
+          [
+            8,
+            40
+          ]
+        ],
+        [
+          "intersect",
+          [
+            16,
+            31
+          ]
+        ],
+        [
+          "subtract",
+          [
+            16
+          ]
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": null,
+          "bits": [
+            0
+          ],
+          "count": 1,
+          "first": 0,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            0,
+            15
+          ],
+          "count": 2,
+          "first": 0,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            0,
+            15,
+            16
+          ],
+          "count": 3,
+          "first": 0,
+          "empty": false
+        },
+        {
+          "result": null,
+          "bits": [
+            0,
+            15,
+            16,
+            31
+          ],
+          "count": 4,
+          "first": 0,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            0,
+            8,
+            15,
+            16,
+            31,
+            40
+          ],
+          "count": 6,
+          "first": 0,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            16,
+            31
+          ],
+          "count": 2,
+          "first": 16,
+          "empty": false
+        },
+        {
+          "result": true,
+          "bits": [
+            31
+          ],
+          "count": 1,
+          "first": 31,
+          "empty": false
+        }
+      ]
+    }
+  ],
+  "pts": [
+    {
+      "kind": "PtsSet",
+      "ops": [
+        [
+          "insert",
+          5
+        ],
+        [
+          "insert",
+          5
+        ],
+        [
+          "contains",
+          5
+        ],
+        [
+          "union",
+          [
+            7,
+            9
+          ]
+        ],
+        [
+          "remove",
+          5
+        ],
+        [
+          "contains",
+          5
+        ],
+        [
+          "subtract",
+          [
+            9,
+            11
+          ]
+        ],
+        [
+          "contains",
+          7
+        ],
+        [
+          "clear"
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": true,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": false,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            5,
+            7,
+            9
+          ],
+          "count": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7,
+            9
+          ],
+          "count": 2,
+          "empty": false
+        },
+        {
+          "result": false,
+          "items": [
+            7,
+            9
+          ],
+          "count": 2,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": null,
+          "items": [],
+          "count": 0,
+          "empty": true
+        }
+      ]
+    },
+    {
+      "kind": "PtsBV",
+      "ops": [
+        [
+          "insert",
+          5
+        ],
+        [
+          "insert",
+          5
+        ],
+        [
+          "contains",
+          5
+        ],
+        [
+          "union",
+          [
+            7,
+            9
+          ]
+        ],
+        [
+          "remove",
+          5
+        ],
+        [
+          "contains",
+          5
+        ],
+        [
+          "subtract",
+          [
+            9,
+            11
+          ]
+        ],
+        [
+          "contains",
+          7
+        ],
+        [
+          "clear"
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": true,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            5
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            5,
+            7,
+            9
+          ],
+          "count": 3,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7,
+            9
+          ],
+          "count": 2,
+          "empty": false
+        },
+        {
+          "result": false,
+          "items": [
+            7,
+            9
+          ],
+          "count": 2,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": true,
+          "items": [
+            7
+          ],
+          "count": 1,
+          "empty": false
+        },
+        {
+          "result": null,
+          "items": [],
+          "count": 0,
+          "empty": true
+        }
+      ]
+    }
+  ],
+  "diff": [
+    {
+      "kind": "PtsSet",
+      "ops": [
+        [
+          "add",
+          0,
+          5
+        ],
+        [
+          "add",
+          0,
+          7
+        ],
+        [
+          "add",
+          0,
+          5
+        ],
+        [
+          "add",
+          1,
+          5
+        ],
+        [
+          "unionDiff",
+          1,
+          0
+        ],
+        [
+          "unionPts",
+          2,
+          1
+        ],
+        [
+          "flush",
+          0
+        ],
+        [
+          "add",
+          0,
+          9
+        ],
+        [
+          "resetElem",
+          2
+        ],
+        [
+          "removeElem",
+          1,
+          5
+        ],
+        [
+          "calculateDiff",
+          2,
+          0
+        ],
+        [
+          "clearDiff",
+          0
+        ],
+        [
+          "clearPropa",
+          0
+        ],
+        [
+          "flush",
+          9
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": false,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": false,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": [],
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              []
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              []
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "PtsBV",
+      "ops": [
+        [
+          "add",
+          0,
+          5
+        ],
+        [
+          "add",
+          0,
+          7
+        ],
+        [
+          "add",
+          0,
+          5
+        ],
+        [
+          "add",
+          1,
+          5
+        ],
+        [
+          "unionDiff",
+          1,
+          0
+        ],
+        [
+          "unionPts",
+          2,
+          1
+        ],
+        [
+          "flush",
+          0
+        ],
+        [
+          "add",
+          0,
+          9
+        ],
+        [
+          "resetElem",
+          2
+        ],
+        [
+          "removeElem",
+          1,
+          5
+        ],
+        [
+          "calculateDiff",
+          2,
+          0
+        ],
+        [
+          "clearDiff",
+          0
+        ],
+        [
+          "clearPropa",
+          0
+        ],
+        [
+          "flush",
+          9
+        ]
+      ],
+      "snapshots": [
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": []
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": false,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                5,
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": true,
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": [],
+          "diff": [
+            [
+              0,
+              [
+                9
+              ]
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              [
+                5,
+                7
+              ]
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              []
+            ]
+          ]
+        },
+        {
+          "result": null,
+          "diff": [
+            [
+              0,
+              []
+            ],
+            [
+              1,
+              [
+                7
+              ]
+            ],
+            [
+              2,
+              [
+                5,
+                7
+              ]
+            ]
+          ],
+          "propa": [
+            [
+              0,
+              []
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "context": {
+    "items": [
+      {
+        "kind": "cs",
+        "args": [
+          100,
+          7
+        ],
+        "id": 0,
+        "signature": "CS:100-7"
+      },
+      {
+        "kind": "cs",
+        "args": [
+          100,
+          7
+        ],
+        "id": 0,
+        "signature": "CS:100-7"
+      },
+      {
+        "kind": "cs",
+        "args": [
+          101,
+          8
+        ],
+        "id": 1,
+        "signature": "CS:101-8"
+      },
+      {
+        "kind": "obj",
+        "args": [
+          42
+        ],
+        "id": 2,
+        "signature": "OBJ:42"
+      },
+      {
+        "kind": "obj",
+        "args": [
+          42
+        ],
+        "id": 2,
+        "signature": "OBJ:42"
+      },
+      {
+        "kind": "func",
+        "args": [
+          7
+        ],
+        "id": 3,
+        "signature": "FUNC:7"
+      },
+      {
+        "kind": "func",
+        "args": [
+          8
+        ],
+        "id": 4,
+        "signature": "FUNC:8"
+      },
+      {
+        "kind": "cs",
+        "args": [
+          102,
+          7
+        ],
+        "id": 5,
+        "signature": "CS:102-7"
+      }
+    ],
+    "contexts": [
+      {
+        "str": "",
+        "length": 0,
+        "elems": [],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "10",
+        "length": 1,
+        "elems": [
+          10
+        ],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "11-10",
+        "length": 2,
+        "elems": [
+          11,
+          10
+        ],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "12-11",
+        "length": 2,
+        "elems": [
+          12,
+          11
+        ],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "12",
+        "length": 1,
+        "elems": [
+          12
+        ],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "",
+        "length": 0,
+        "elems": [],
+        "kind": "CallSiteContext"
+      },
+      {
+        "str": "2-4",
+        "length": 2,
+        "elems": [
+          2,
+          4
+        ],
+        "kind": "ObjContext"
+      },
+      {
+        "str": "3",
+        "length": 1,
+        "elems": [
+          3
+        ],
+        "kind": "FuncContext"
+      }
+    ],
+    "cacheOps": [
+      {
+        "op": "new",
+        "id": 0
+      },
+      {
+        "op": "same",
+        "id": 0
+      },
+      {
+        "op": "lookup",
+        "id": 0
+      },
+      {
+        "op": "update",
+        "ok": true
+      },
+      {
+        "op": "after",
+        "id": 0
+      },
+      {
+        "op": "old",
+        "id": null
+      },
+      {
+        "op": "get",
+        "str": "3"
+      },
+      {
+        "op": "get-missing",
+        "str": null
+      },
+      {
+        "op": "update-missing",
+        "ok": false
+      }
+    ],
+    "selectors": [
+      {
+        "kind": "callsite",
+        "k": 2,
+        "script": [
+          [
+            "empty",
+            7
+          ],
+          [
+            "select",
+            0,
+            100,
+            7
+          ],
+          [
+            "select",
+            0,
+            101,
+            8
+          ],
+          [
+            "select",
+            1,
+            102,
+            7
+          ],
+          [
+            "select",
+            999,
+            103,
+            7
+          ],
+          [
+            "select",
+            0,
+            104,
+            null
+          ]
+        ],
+        "snapshots": [
+          {
+            "step": "empty,7",
+            "id": 0,
+            "ctx": ""
+          },
+          {
+            "step": "select,0,100,7",
+            "id": 1,
+            "ctx": "0"
+          },
+          {
+            "step": "select,0,101,8",
+            "id": 2,
+            "ctx": "1"
+          },
+          {
+            "step": "select,1,102,7",
+            "id": 3,
+            "ctx": "2-0"
+          },
+          {
+            "step": "select,999,103,7",
+            "id": 0,
+            "ctx": ""
+          },
+          {
+            "step": "select,0,104,",
+            "id": 0,
+            "ctx": ""
+          }
+        ]
+      },
+      {
+        "kind": "obj",
+        "k": 2,
+        "script": [
+          [
+            "empty",
+            0
+          ],
+          [
+            "select",
+            0,
+            0,
+            0,
+            -1
+          ],
+          [
+            "select",
+            0,
+            0,
+            0,
+            42
+          ],
+          [
+            "select",
+            1,
+            0,
+            0,
+            43
+          ],
+          [
+            "select",
+            999,
+            0,
+            0,
+            44
+          ]
+        ],
+        "snapshots": [
+          {
+            "step": "empty,0",
+            "id": 0,
+            "ctx": ""
+          },
+          {
+            "step": "select,0,0,0,-1",
+            "id": 0,
+            "ctx": ""
+          },
+          {
+            "step": "select,0,0,0,42",
+            "id": 1,
+            "ctx": "0"
+          },
+          {
+            "step": "select,1,0,0,43",
+            "id": 2,
+            "ctx": "1-0"
+          },
+          {
+            "step": "select,999,0,0,44",
+            "id": 0,
+            "ctx": ""
+          }
+        ]
+      },
+      {
+        "kind": "func",
+        "k": 2,
+        "script": [
+          [
+            "empty",
+            7
+          ],
+          [
+            "select",
+            0,
+            0,
+            8
+          ],
+          [
+            "select",
+            1,
+            0,
+            9
+          ],
+          [
+            "select",
+            999,
+            0,
+            10
+          ]
+        ],
+        "snapshots": [
+          {
+            "step": "empty,7",
+            "id": 0,
+            "ctx": "0"
+          },
+          {
+            "step": "select,0,0,8",
+            "id": 1,
+            "ctx": "1-0"
+          },
+          {
+            "step": "select,1,0,9",
+            "id": 2,
+            "ctx": "2-1"
+          },
+          {
+            "step": "select,999,0,10",
+            "id": 0,
+            "ctx": "0"
+          }
+        ]
+      }
+    ]
+  },
+  "ptaUtils": {
+    "classes": [
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Set",
+        "collection": true
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Map",
+        "collection": true
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Array",
+        "collection": false
+      },
+      {
+        "text": "@proj/main.ts: Set",
+        "collection": false
+      },
+      {
+        "text": "Set",
+        "collection": false
+      }
+    ],
+    "methods": [
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature()",
+        "type": "SetConstructor"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: MapConstructor.construct-signature()",
+        "type": "MapConstructor"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: ArrayConstructor.construct-signature()",
+        "type": "ArrayConstructor"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Set.add(T)",
+        "type": "SetAdd"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Set.forEach(cb)",
+        "type": "Foreach"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Map.set(K, V)",
+        "type": "MapSet"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Map.get(K)",
+        "type": "MapGet"
+      },
+      {
+        "text": "@built-in/lib.es2015.collection.d.ts: Map.forEach(cb)",
+        "type": "Foreach"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Array.push(T[])",
+        "type": "ArrayPush"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Array.forEach(cb)",
+        "type": "Foreach"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Function.call(thisArg)",
+        "type": "FunctionCall"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Function.apply(thisArg)",
+        "type": "FunctionApply"
+      },
+      {
+        "text": "@built-in/lib.es5.d.ts: Function.bind(thisArg)",
+        "type": "FunctionBind"
+      },
+      {
+        "text": "lib.es5.d.ts: Function.callback(x)",
+        "type": "NotBuiltIn"
+      },
+      {
+        "text": "@proj/main.ts: Foo.bar()",
+        "type": "NotBuiltIn"
+      }
+    ],
+    "containers": [
+      {
+        "name": "Set",
+        "fieldName": "field",
+        "stable": true
+      },
+      {
+        "name": "Map",
+        "fieldName": "field",
+        "stable": true
+      },
+      {
+        "name": "Array",
+        "fieldName": "field",
+        "stable": true
+      }
+    ]
+  },
+  "ptaConfig": {
+    "snapshot": {
+      "kLimit": 2,
+      "contextType": 0,
+      "outputDirectoryExists": true,
+      "detectTypeDiff": true,
+      "dotDump": true,
+      "debug": false,
+      "analysisScale": 0,
+      "ptsCollectionType": 0,
+      "ctorName": "PtsSet"
+    },
+    "error": "K Limit too large"
+  }
+}

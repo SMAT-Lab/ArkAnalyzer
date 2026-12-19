@@ -1,0 +1,4094 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "namespaces.ts"
+  },
+  "namespaces": [
+    {
+      "signature": {
+        "name": "Validation",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "namespaces.ts"
+        }
+      },
+      "classes": [
+        {
+          "signature": {
+            "name": "%dflt",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Validation",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "category": 0,
+          "superClassName": "",
+          "implementedInterfaceNames": [],
+          "fields": [],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "%dflt",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%dflt",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "%dflt",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "lettersRegexp",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "RegExp",
+                        "declaringFile": {
+                          "projectName": "built-in",
+                          "fileName": "lib.es5.d.ts"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "numberRegexp",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "RegExp",
+                        "declaringFile": {
+                          "projectName": "built-in",
+                          "fileName": "lib.es5.d.ts"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "lettersRegexp",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Constant",
+                            "value": "/^[A-Za-z]+$/",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "%unk",
+                                  "fileName": "%unk"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "numberRegexp",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Constant",
+                            "value": "/^[0-9]+$/",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "%unk",
+                                  "fileName": "%unk"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "%dflt",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "test",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "%dflt",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "signature": {
+            "name": "FileAccess",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Validation",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "category": 3,
+          "superClassName": "",
+          "implementedInterfaceNames": [],
+          "fields": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "None",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "FileAccess",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  },
+                  "name": "None"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "questionToken": false,
+              "exclamationToken": false
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "Read",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "FileAccess",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  },
+                  "name": "Read"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "questionToken": false,
+              "exclamationToken": false
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "Write",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "FileAccess",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  },
+                  "name": "Write"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "questionToken": false,
+              "exclamationToken": false
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "ReadWrite",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "FileAccess",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  },
+                  "name": "ReadWrite"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "questionToken": false,
+              "exclamationToken": false
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "G",
+                "type": {
+                  "_": "EnumValueType",
+                  "signature": {
+                    "name": "FileAccess",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  },
+                  "name": "G"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "questionToken": false,
+              "exclamationToken": false
+            }
+          ],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "FileAccess",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%statInit",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "FileAccess",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "%0",
+                    "type": {
+                      "_": "NumberType"
+                    }
+                  },
+                  {
+                    "name": "%1",
+                    "type": {
+                      "_": "NumberType"
+                    }
+                  },
+                  {
+                    "name": "%2",
+                    "type": {
+                      "_": "NumberType"
+                    }
+                  },
+                  {
+                    "name": "%3",
+                    "type": {
+                      "_": "StringType"
+                    }
+                  },
+                  {
+                    "name": "%4",
+                    "type": {
+                      "_": "NumberType"
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "StaticFieldRef",
+                            "field": {
+                              "declaringClass": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "None",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "None"
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Constant",
+                            "value": "0",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          "right": {
+                            "_": "BinopExpr",
+                            "op": "<<",
+                            "left": {
+                              "_": "Constant",
+                              "value": "1",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            },
+                            "right": {
+                              "_": "Constant",
+                              "value": "1",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "StaticFieldRef",
+                            "field": {
+                              "declaringClass": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "Read",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "Read"
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%1",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          "right": {
+                            "_": "BinopExpr",
+                            "op": "<<",
+                            "left": {
+                              "_": "Constant",
+                              "value": "1",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            },
+                            "right": {
+                              "_": "Constant",
+                              "value": "2",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "StaticFieldRef",
+                            "field": {
+                              "declaringClass": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "Write",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "Write"
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Local",
+                            "name": "%1",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%2",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          "right": {
+                            "_": "BinopExpr",
+                            "op": "|",
+                            "left": {
+                              "_": "Local",
+                              "name": "Read",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "Read"
+                              }
+                            },
+                            "right": {
+                              "_": "Local",
+                              "name": "Write",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "Write"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "StaticFieldRef",
+                            "field": {
+                              "declaringClass": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "ReadWrite",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "ReadWrite"
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Local",
+                            "name": "%2",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%3",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          },
+                          "right": {
+                            "_": "Constant",
+                            "value": "123",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%4",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          "right": {
+                            "_": "InstanceFieldRef",
+                            "instance": {
+                              "_": "Local",
+                              "name": "%3",
+                              "type": {
+                                "_": "StringType"
+                              }
+                            },
+                            "field": {
+                              "declaringClass": {
+                                "name": "String",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              },
+                              "name": "length",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "StaticFieldRef",
+                            "field": {
+                              "declaringClass": {
+                                "name": "FileAccess",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "G",
+                              "type": {
+                                "_": "EnumValueType",
+                                "signature": {
+                                  "name": "FileAccess",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                },
+                                "name": "G"
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "Local",
+                            "name": "%4",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "signature": {
+            "name": "StringValidator",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Validation",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 8,
+          "decorators": [],
+          "category": 2,
+          "superClassName": "",
+          "implementedInterfaceNames": [],
+          "fields": [],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "StringValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "isAcceptable",
+                "parameters": [
+                  {
+                    "name": "s",
+                    "type": {
+                      "_": "StringType"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  }
+                ],
+                "returnType": {
+                  "_": "BooleanType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": []
+            }
+          ]
+        },
+        {
+          "signature": {
+            "name": "LettersValidator",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Validation",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 8,
+          "decorators": [],
+          "category": 0,
+          "superClassName": "",
+          "implementedInterfaceNames": [
+            "StringValidator"
+          ],
+          "fields": [],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "LettersValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%instInit",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "LettersValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "LettersValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "isAcceptable",
+                "parameters": [
+                  {
+                    "name": "s",
+                    "type": {
+                      "_": "StringType"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  }
+                ],
+                "returnType": {
+                  "_": "BooleanType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "LettersValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "s",
+                    "type": {
+                      "_": "StringType"
+                    }
+                  },
+                  {
+                    "name": "%0",
+                    "type": {
+                      "_": "BooleanType"
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "s",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          },
+                          "right": {
+                            "_": "ParameterRef",
+                            "index": 0,
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          },
+                          "right": {
+                            "_": "InstanceCallExpr",
+                            "instance": {
+                              "_": "Local",
+                              "name": "lettersRegexp",
+                              "type": {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "RegExp",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es5.d.ts"
+                                  }
+                                }
+                              }
+                            },
+                            "method": {
+                              "declaringClass": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              },
+                              "name": "test",
+                              "parameters": [
+                                {
+                                  "name": "string",
+                                  "type": {
+                                    "_": "StringType"
+                                  },
+                                  "isOptional": false,
+                                  "isRest": false
+                                }
+                              ],
+                              "returnType": {
+                                "_": "BooleanType"
+                              }
+                            },
+                            "args": [
+                              {
+                                "_": "Local",
+                                "name": "s",
+                                "type": {
+                                  "_": "StringType"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "_": "ReturnStmt",
+                          "arg": {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "LettersValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "constructor",
+                "parameters": [],
+                "returnType": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "LettersValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  }
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "LettersValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "CallStmt",
+                          "expr": {
+                            "_": "InstanceCallExpr",
+                            "instance": {
+                              "_": "Local",
+                              "name": "this",
+                              "type": {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "LettersValidator",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "method": {
+                              "declaringClass": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "%instInit",
+                              "parameters": [],
+                              "returnType": {
+                                "_": "VoidType"
+                              }
+                            },
+                            "args": []
+                          }
+                        },
+                        {
+                          "_": "ReturnStmt",
+                          "arg": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "LettersValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%statInit",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "LettersValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "LettersValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "signature": {
+            "name": "ZipcodeValidator",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Validation",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 8,
+          "decorators": [],
+          "category": 0,
+          "superClassName": "",
+          "implementedInterfaceNames": [
+            "StringValidator"
+          ],
+          "fields": [],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "ZipcodeValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%instInit",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "ZipcodeValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "ZipcodeValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "isAcceptable",
+                "parameters": [
+                  {
+                    "name": "s",
+                    "type": {
+                      "_": "StringType"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  }
+                ],
+                "returnType": {
+                  "_": "BooleanType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "ZipcodeValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "name": "s",
+                    "type": {
+                      "_": "StringType"
+                    }
+                  },
+                  {
+                    "name": "%0",
+                    "type": {
+                      "_": "NumberType"
+                    }
+                  },
+                  {
+                    "name": "%1",
+                    "type": {
+                      "_": "BooleanType"
+                    }
+                  },
+                  {
+                    "name": "%2",
+                    "type": {
+                      "_": "BooleanType"
+                    }
+                  },
+                  {
+                    "name": "%3",
+                    "type": {
+                      "_": "BooleanType"
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "s",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          },
+                          "right": {
+                            "_": "ParameterRef",
+                            "index": 0,
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%0",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          "right": {
+                            "_": "InstanceFieldRef",
+                            "instance": {
+                              "_": "Local",
+                              "name": "s",
+                              "type": {
+                                "_": "StringType"
+                              }
+                            },
+                            "field": {
+                              "declaringClass": {
+                                "name": "String",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              },
+                              "name": "length",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%1",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          },
+                          "right": {
+                            "_": "ConditionExpr",
+                            "op": "===",
+                            "left": {
+                              "_": "Local",
+                              "name": "%0",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            },
+                            "right": {
+                              "_": "Constant",
+                              "value": "5",
+                              "type": {
+                                "_": "NumberType"
+                              }
+                            },
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%2",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          },
+                          "right": {
+                            "_": "InstanceCallExpr",
+                            "instance": {
+                              "_": "Local",
+                              "name": "numberRegexp",
+                              "type": {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "RegExp",
+                                  "declaringFile": {
+                                    "projectName": "built-in",
+                                    "fileName": "lib.es5.d.ts"
+                                  }
+                                }
+                              }
+                            },
+                            "method": {
+                              "declaringClass": {
+                                "name": "RegExp",
+                                "declaringFile": {
+                                  "projectName": "built-in",
+                                  "fileName": "lib.es5.d.ts"
+                                }
+                              },
+                              "name": "test",
+                              "parameters": [
+                                {
+                                  "name": "string",
+                                  "type": {
+                                    "_": "StringType"
+                                  },
+                                  "isOptional": false,
+                                  "isRest": false
+                                }
+                              ],
+                              "returnType": {
+                                "_": "BooleanType"
+                              }
+                            },
+                            "args": [
+                              {
+                                "_": "Local",
+                                "name": "s",
+                                "type": {
+                                  "_": "StringType"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "%3",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          },
+                          "right": {
+                            "_": "BinopExpr",
+                            "op": "&&",
+                            "left": {
+                              "_": "Local",
+                              "name": "%1",
+                              "type": {
+                                "_": "BooleanType"
+                              }
+                            },
+                            "right": {
+                              "_": "Local",
+                              "name": "%2",
+                              "type": {
+                                "_": "BooleanType"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnStmt",
+                          "arg": {
+                            "_": "Local",
+                            "name": "%3",
+                            "type": {
+                              "_": "BooleanType"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "ZipcodeValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "constructor",
+                "parameters": [],
+                "returnType": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipcodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    },
+                    "declaringNamespace": {
+                      "name": "Validation",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      }
+                    }
+                  }
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "ZipcodeValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "CallStmt",
+                          "expr": {
+                            "_": "InstanceCallExpr",
+                            "instance": {
+                              "_": "Local",
+                              "name": "this",
+                              "type": {
+                                "_": "ClassType",
+                                "signature": {
+                                  "name": "ZipcodeValidator",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  },
+                                  "declaringNamespace": {
+                                    "name": "Validation",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "method": {
+                              "declaringClass": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              },
+                              "name": "%instInit",
+                              "parameters": [],
+                              "returnType": {
+                                "_": "VoidType"
+                              }
+                            },
+                            "args": []
+                          }
+                        },
+                        {
+                          "_": "ReturnStmt",
+                          "arg": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "ZipcodeValidator",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Validation",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%statInit",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 16,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "ZipcodeValidator",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Validation",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "ZipcodeValidator",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Validation",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "namespaces": []
+    },
+    {
+      "signature": {
+        "name": "Shapes",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "namespaces.ts"
+        }
+      },
+      "classes": [
+        {
+          "signature": {
+            "name": "%dflt",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Shapes",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "category": 0,
+          "superClassName": "",
+          "implementedInterfaceNames": [],
+          "fields": [],
+          "methods": [
+            {
+              "signature": {
+                "declaringClass": {
+                  "name": "%dflt",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Shapes",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                },
+                "name": "%dflt",
+                "parameters": [],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "body": {
+                "locals": [
+                  {
+                    "name": "this",
+                    "type": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "%dflt",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ],
+                "cfg": {
+                  "blocks": [
+                    {
+                      "id": 0,
+                      "successors": [],
+                      "predecessors": [],
+                      "stmts": [
+                        {
+                          "_": "AssignStmt",
+                          "left": {
+                            "_": "Local",
+                            "name": "this",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Shapes",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "right": {
+                            "_": "ThisRef",
+                            "type": {
+                              "_": "ClassType",
+                              "signature": {
+                                "name": "%dflt",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                },
+                                "declaringNamespace": {
+                                  "name": "Shapes",
+                                  "declaringFile": {
+                                    "projectName": "save",
+                                    "fileName": "namespaces.ts"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "_": "ReturnVoidStmt"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "namespaces": [
+        {
+          "signature": {
+            "name": "Polygons",
+            "declaringFile": {
+              "projectName": "save",
+              "fileName": "namespaces.ts"
+            },
+            "declaringNamespace": {
+              "name": "Shapes",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            }
+          },
+          "classes": [
+            {
+              "signature": {
+                "name": "%dflt",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "namespaces.ts"
+                },
+                "declaringNamespace": {
+                  "name": "Polygons",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Shapes",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                }
+              },
+              "modifiers": 0,
+              "decorators": [],
+              "category": 0,
+              "superClassName": "",
+              "implementedInterfaceNames": [],
+              "fields": [],
+              "methods": [
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "%dflt",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "%dflt",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  },
+                  "modifiers": 0,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "%dflt",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "%dflt",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "ReturnVoidStmt"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "signature": {
+                "name": "Circle",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "namespaces.ts"
+                },
+                "declaringNamespace": {
+                  "name": "Polygons",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Shapes",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                }
+              },
+              "modifiers": 8,
+              "decorators": [],
+              "category": 0,
+              "superClassName": "",
+              "implementedInterfaceNames": [],
+              "fields": [],
+              "methods": [
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Circle",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "%instInit",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  },
+                  "modifiers": 0,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Circle",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "ReturnVoidStmt"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Circle",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "constructor",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "Circle",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Polygons",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          },
+                          "declaringNamespace": {
+                            "name": "Shapes",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "modifiers": 0,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Circle",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "CallStmt",
+                              "expr": {
+                                "_": "InstanceCallExpr",
+                                "instance": {
+                                  "_": "Local",
+                                  "name": "this",
+                                  "type": {
+                                    "_": "ClassType",
+                                    "signature": {
+                                      "name": "Circle",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Polygons",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        },
+                                        "declaringNamespace": {
+                                          "name": "Shapes",
+                                          "declaringFile": {
+                                            "projectName": "save",
+                                            "fileName": "namespaces.ts"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "method": {
+                                  "declaringClass": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "name": "%instInit",
+                                  "parameters": [],
+                                  "returnType": {
+                                    "_": "VoidType"
+                                  }
+                                },
+                                "args": []
+                              }
+                            },
+                            {
+                              "_": "ReturnStmt",
+                              "arg": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Circle",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "%statInit",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  },
+                  "modifiers": 16,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Circle",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Circle",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "ReturnVoidStmt"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "signature": {
+                "name": "Elliptical",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "namespaces.ts"
+                },
+                "declaringNamespace": {
+                  "name": "Polygons",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "namespaces.ts"
+                  },
+                  "declaringNamespace": {
+                    "name": "Shapes",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                }
+              },
+              "modifiers": 8,
+              "decorators": [],
+              "category": 0,
+              "superClassName": "",
+              "implementedInterfaceNames": [],
+              "fields": [],
+              "methods": [
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Elliptical",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "%instInit",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  },
+                  "modifiers": 0,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Elliptical",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "ReturnVoidStmt"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Elliptical",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "constructor",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "ClassType",
+                      "signature": {
+                        "name": "Elliptical",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Polygons",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          },
+                          "declaringNamespace": {
+                            "name": "Shapes",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "modifiers": 0,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Elliptical",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "CallStmt",
+                              "expr": {
+                                "_": "InstanceCallExpr",
+                                "instance": {
+                                  "_": "Local",
+                                  "name": "this",
+                                  "type": {
+                                    "_": "ClassType",
+                                    "signature": {
+                                      "name": "Elliptical",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Polygons",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        },
+                                        "declaringNamespace": {
+                                          "name": "Shapes",
+                                          "declaringFile": {
+                                            "projectName": "save",
+                                            "fileName": "namespaces.ts"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "method": {
+                                  "declaringClass": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "name": "%instInit",
+                                  "parameters": [],
+                                  "returnType": {
+                                    "_": "VoidType"
+                                  }
+                                },
+                                "args": []
+                              }
+                            },
+                            {
+                              "_": "ReturnStmt",
+                              "arg": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "signature": {
+                    "declaringClass": {
+                      "name": "Elliptical",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "namespaces.ts"
+                      },
+                      "declaringNamespace": {
+                        "name": "Polygons",
+                        "declaringFile": {
+                          "projectName": "save",
+                          "fileName": "namespaces.ts"
+                        },
+                        "declaringNamespace": {
+                          "name": "Shapes",
+                          "declaringFile": {
+                            "projectName": "save",
+                            "fileName": "namespaces.ts"
+                          }
+                        }
+                      }
+                    },
+                    "name": "%statInit",
+                    "parameters": [],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  },
+                  "modifiers": 16,
+                  "decorators": [],
+                  "body": {
+                    "locals": [
+                      {
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Elliptical",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            },
+                            "declaringNamespace": {
+                              "name": "Polygons",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "namespaces.ts"
+                              },
+                              "declaringNamespace": {
+                                "name": "Shapes",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "namespaces.ts"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "cfg": {
+                      "blocks": [
+                        {
+                          "id": 0,
+                          "successors": [],
+                          "predecessors": [],
+                          "stmts": [
+                            {
+                              "_": "AssignStmt",
+                              "left": {
+                                "_": "Local",
+                                "name": "this",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "_": "ThisRef",
+                                "type": {
+                                  "_": "ClassType",
+                                  "signature": {
+                                    "name": "Elliptical",
+                                    "declaringFile": {
+                                      "projectName": "save",
+                                      "fileName": "namespaces.ts"
+                                    },
+                                    "declaringNamespace": {
+                                      "name": "Polygons",
+                                      "declaringFile": {
+                                        "projectName": "save",
+                                        "fileName": "namespaces.ts"
+                                      },
+                                      "declaringNamespace": {
+                                        "name": "Shapes",
+                                        "declaringFile": {
+                                          "projectName": "save",
+                                          "fileName": "namespaces.ts"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "_": "ReturnVoidStmt"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "namespaces": []
+        }
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "namespaces.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "namespaces.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "namespaces.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "namespaces.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": []
+}

@@ -1,0 +1,4000 @@
+{
+ "schema": "arkanalyzer/pta-oracle-golden@1",
+ "oracle": {
+  "commit": "cedbda49ab838ad189d9e396b99fa65988961e8c",
+  "commitShort": "cedbda49ab83",
+  "treeSha256": "9b101bce66a6eb19c1c27c8808f2e89aae1cf254461673c02784bff43ea9e5fa",
+  "builder": "TypeScript PointerAnalysis.pointerAnalysisForMethod",
+  "legacyTs": true,
+  "note": "PTA fixtures are branch-local; the pinned oracle lib/index.js builds them at runtime. targets are sorted canonical PAG-node descriptors with multiplicity; count equals targets.length."
+ },
+ "cases": [
+  {
+   "id": "project-entry",
+   "fixture": "rust/crates/arkanalyzer-core/tests/fixtures/pta/project",
+   "mode": "method",
+   "entry": "entry",
+   "entrySignature": "@project/main.ts: %dflt.entry()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 11,
+   "locals": [
+    {
+     "method": "@project/main.ts: %dflt.entry()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: %dflt.entry()",
+     "local": "a",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: %dflt.entry()",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: Foo.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: Foo.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "project-main",
+   "fixture": "rust/crates/arkanalyzer-core/tests/fixtures/pta/project",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@project/main.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 13,
+   "locals": [
+    {
+     "method": "@project/main.ts: %dflt.main()",
+     "local": "a",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: %dflt.main()",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: %dflt.make()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: Foo.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    },
+    {
+     "method": "@project/main.ts: Foo.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@project/main.ts: Foo"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ArrayFieldOut",
+   "fixture": "tests/resources/pta/ArrayFieldOut",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.%dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 61,
+   "locals": [
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.%dflt.main()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.%dflt.main()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.%dflt.main()",
+     "local": "obj",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.clone(unknown, unknown)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: WeakMap",
+      "new:@built-in/lib.es2015.collection.d.ts: WeakMap<K extends object = object,V = any>"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.clone(unknown, unknown)",
+     "local": "cloneTargets",
+     "count": 1,
+     "targets": [
+      "new:@%unk/%unk: Ctor"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.clone(unknown, unknown)",
+     "local": "map",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: WeakMap",
+      "new:@built-in/lib.es2015.collection.d.ts: WeakMap<K extends object = object,V = any>"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.clone(unknown, unknown)",
+     "local": "target",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.getInit(unknown)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@%unk/%unk: Ctor"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Clone.getInit(unknown)",
+     "local": "target",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.%instInit()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.foo(@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct[])",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@%unk/%unk: Ctor"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.foo(@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct[])",
+     "local": "arr",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.foo(@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct[])",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.goo()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@%unk/%unk: Ctor",
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.goo()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.BtnStruct"
+     ]
+    },
+    {
+     "method": "@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj.goo()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ArrayFieldOut/arrayfieldout.ts: ArrayFieldOutTest.Obj"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Container",
+   "fixture": "tests/resources/pta/Container",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@Container/container.ts: Container.%dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 106,
+   "locals": [
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.SetTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.MapTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "arrayTest",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "mapTest",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.MapTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.%dflt.main()",
+     "local": "setTest",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.SetTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.%instInit()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.getArrayElement()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element[]",
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.getArrayElement()",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element",
+      "newarray:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.getArrayElement()",
+     "local": "%2",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.getArrayElement()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%3",
+     "count": 1,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element[]"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%4",
+     "count": 1,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%5",
+     "count": 2,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element[]",
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%6",
+     "count": 2,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element[]",
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "%7",
+     "count": 2,
+     "targets": [
+      "newarray:@Container/container.ts: Container.Element",
+      "newarray:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "b",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "c",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "ele",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "ele2",
+     "count": 2,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.ArrayTest.test()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.ArrayTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.Element.%instInit()",
+     "local": "this",
+     "count": 4,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.Element.constructor()",
+     "local": "this",
+     "count": 4,
+     "targets": [
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element",
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.Element.getBase()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.MapTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.MapTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Map"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "ele",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "map",
+     "count": 1,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Map"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.MapTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.MapTest.test()",
+     "local": "v",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.SetTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.SetTest"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.test()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Set",
+      "new:@built-in/lib.es2015.collection.d.ts: Set<T = any>"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.test()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.test()",
+     "local": "ele",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.Element"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.test()",
+     "local": "set",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Set",
+      "new:@built-in/lib.es2015.collection.d.ts: Set<T = any>"
+     ]
+    },
+    {
+     "method": "@Container/container.ts: Container.SetTest.test()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@Container/container.ts: Container.SetTest"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Foreach",
+   "fixture": "tests/resources/pta/Foreach",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@Foreach/foreach.ts: Foreach.%dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 77,
+   "locals": [
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM0$arrayForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan, number)",
+     "local": "temp",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM0$arrayForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan, number)",
+     "local": "value",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM1$setForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan)",
+     "local": "temp",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM1$setForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan)",
+     "local": "value",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM2$mapForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan, number)",
+     "local": "temp",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.%AM2$mapForeach(@Foreach/foreach.ts: Foreach.MyCustomSpan, number)",
+     "local": "value",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "newarray:@Foreach/foreach.ts: Foreach.MyCustomSpan|@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "arr",
+     "count": 1,
+     "targets": [
+      "newarray:@Foreach/foreach.ts: Foreach.MyCustomSpan|@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "ele",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.arrayForeach()",
+     "local": "ele2",
+     "count": 2,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.mapForeach()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Map<number,@Foreach/foreach.ts: Foreach.MyCustomSpan>"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.mapForeach()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.mapForeach()",
+     "local": "ele",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.mapForeach()",
+     "local": "s",
+     "count": 1,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Map<number,@Foreach/foreach.ts: Foreach.MyCustomSpan>"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.setForeach()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Set<@Foreach/foreach.ts: Foreach.MyCustomSpan>",
+      "new:@built-in/lib.es2015.collection.d.ts: Set<T = any>"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.setForeach()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.setForeach()",
+     "local": "ele",
+     "count": 1,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.%dflt.setForeach()",
+     "local": "s",
+     "count": 2,
+     "targets": [
+      "new:@built-in/lib.es2015.collection.d.ts: Set<@Foreach/foreach.ts: Foreach.MyCustomSpan>",
+      "new:@built-in/lib.es2015.collection.d.ts: Set<T = any>"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.MyCustomSpan.%instInit()",
+     "local": "this",
+     "count": 4,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    },
+    {
+     "method": "@Foreach/foreach.ts: Foreach.MyCustomSpan.constructor(number)",
+     "local": "this",
+     "count": 4,
+     "targets": [
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan",
+      "new:@Foreach/foreach.ts: Foreach.MyCustomSpan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "closure",
+   "fixture": "tests/resources/pta/closure",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@closure/closure.ts: ClosureTest.%dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 740,
+   "locals": [
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%AM1$outerFunction1([outerInput])",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%basicNestedMethod4$basicOuterMethod4([base], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%basicNestedMethod4$basicOuterMethod4([base], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%closures0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%basicNestedMethod4$basicOuterMethod4([base], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "base",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%basicNestedMethod4$basicOuterMethod4([base], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "input",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%10",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%4",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%7",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "count",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "flag",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "innerInput",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.%innerFunction1$outerFunction1([count, flag], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "result",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.[static]%dflt()",
+     "local": "globalValue",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.basicOuterMethod4()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.basicOuterMethod4()",
+     "local": "base",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.callMethod4()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.callMethod4()",
+     "local": "callMethod",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.%dflt.%basicNestedMethod4$basicOuterMethod4([base], @closure/closure.ts: ClosureTest.NumberValue)"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%1",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%10",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%11",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%12",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%2",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%3",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%4",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%5",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%6",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%7",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%8",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "%9",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "basicTest",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "closureClass",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "closureClassNamespace",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "multipleNestedTest",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "result1",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "result2",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.main()",
+     "local": "result3",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%3",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "count",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "flag",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "innerFunction2",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.%dflt.%AM1$outerFunction1([outerInput])"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.%dflt.outerFunction1(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%AM0$basicOuterMethod2([index], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "index",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%AM0$basicOuterMethod2([index], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%AM1$basicOuterMethod3([output])",
+     "local": "output",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%AM1$basicOuterMethod3([output])",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%basicNestedMethod1$basicOuterMethod1([output], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%basicNestedMethod1$basicOuterMethod1([output], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "input",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%basicNestedMethod1$basicOuterMethod1([output], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "output",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%instInit()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod1()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod1()",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod1()",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod1()",
+     "local": "output",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod1()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:any"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "index",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "basicNestedMethod3",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.BasicTest.%AM1$basicOuterMethod3([output])"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "output",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.basicOuterMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BasicTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BasicTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BooleanValue.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BooleanValue.constructor(boolean)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.BooleanValue.getValue()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%0",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%12",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%4",
+     "count": 1,
+     "targets": [
+      "new:@built-in/lib.es2015.iterable.d.ts: IterableIterator<T>"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%8",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "count",
+     "count": 5,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "nums",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%innerFunction2$outerFunction2([count, nums], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "outerInput",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%1",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%3",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%4",
+     "count": 4,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%5",
+     "count": 4,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%6",
+     "count": 4,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%7",
+     "count": 4,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%8",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "count",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "nums",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue|@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.ClosureClass.outerFunction2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM2$outerMethod2([a], @closure/closure.ts: ClosureTest.NumberValue[])",
+     "local": "a",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM2$outerMethod2([a], @closure/closure.ts: ClosureTest.NumberValue[])",
+     "local": "listener",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM2$outerMethod2([a], @closure/closure.ts: ClosureTest.NumberValue[])",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM3$%AM2$outerMethod2([a, listener], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "a",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM3$%AM2$outerMethod2([a, listener], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "item",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM3$%AM2$outerMethod2([a, listener], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "listener",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM3$%AM2$outerMethod2([a, listener], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "a",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "nestedInNestedMethod3",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM5$%AM4$outerMethod3([a, b])"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])",
+     "local": "x",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM5$%AM4$outerMethod3([a, b])",
+     "local": "a",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM5$%AM4$outerMethod3([a, b])",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM5$%AM4$outerMethod3([a, b])",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%instInit()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%instInit()",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%instInit()",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue[]"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "a",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "b",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested1Method1$outerMethod1([a], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "c",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested2Method1$%nested1Method1$outerMethod1([a, b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested2Method1$%nested1Method1$outerMethod1([a, b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "a",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested2Method1$%nested1Method1$outerMethod1([a, b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "b",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested2Method1$%nested1Method1$outerMethod1([a, b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "c",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested3Method1$%nested2Method1$%nested1Method1$outerMethod1([a, b, c])",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested3Method1$%nested2Method1$%nested1Method1$outerMethod1([a, b, c])",
+     "local": "a",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested3Method1$%nested2Method1$%nested1Method1$outerMethod1([a, b, c])",
+     "local": "b",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nested3Method1$%nested2Method1$%nested1Method1$outerMethod1([a, b, c])",
+     "local": "c",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedInNestedMethod4$%nestedMethod4$outerMethod4([a, b])",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedInNestedMethod4$%nestedMethod4$outerMethod4([a, b])",
+     "local": "a",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedInNestedMethod4$%nestedMethod4$outerMethod4([a, b])",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedMethod4$outerMethod4([b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedMethod4$outerMethod4([b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%closures0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedMethod4$outerMethod4([b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedMethod4$outerMethod4([b], @closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "x",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.callMethod4()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.callMethod4()",
+     "local": "callMethod",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedMethod4$outerMethod4([b], @closure/closure.ts: ClosureTest.NumberValue)"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.callMethod4()",
+     "local": "callMethod2",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.MultipleNestedTest.%nestedInNestedMethod4$%nestedMethod4$outerMethod4([a, b])"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.callMethod4()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%2",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%3",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "a",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod1(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "x",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:@closure/closure.ts: ClosureTest.NumberValue[]"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "a",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod2(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "a",
+     "count": 3,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "nestedMethod3",
+     "count": 1,
+     "targets": [
+      "fn:@closure/closure.ts: ClosureTest.MultipleNestedTest.%AM4$outerMethod3([a])"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod3(@closure/closure.ts: ClosureTest.StringValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod4()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod4()",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.MultipleNestedTest.outerMethod4()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.MultipleNestedTest"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.NumberValue.%instInit()",
+     "local": "this",
+     "count": 34,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.NumberValue.constructor(number)",
+     "local": "this",
+     "count": 34,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.NumberValue.getValue()",
+     "local": "this",
+     "count": 24,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.StringValue.%instInit()",
+     "local": "this",
+     "count": 17,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.StringValue.constructor(string)",
+     "local": "this",
+     "count": 17,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.StringValue.getValue()",
+     "local": "this",
+     "count": 13,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue",
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "%6",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "count",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "res",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.%innerFunction3$outerFunction3([count, size, outerInput], @closure/closure.ts: ClosureTest.StringValue)",
+     "local": "size",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%2",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "count",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.%dflt.outerFunction3(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "size",
+     "count": 2,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.%innerFunction4$outerFunction4([flag, outerInput])",
+     "local": "%3",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.%innerFunction4$outerFunction4([flag, outerInput])",
+     "local": "flag",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.%innerFunction4$outerFunction4([flag, outerInput])",
+     "local": "outerInput",
+     "count": 7,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "flag",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.BooleanValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "outerInput",
+     "count": 6,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue",
+      "new:@closure/closure.ts: ClosureTest.NumberValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "res",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.StringValue"
+     ]
+    },
+    {
+     "method": "@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass.outerFunction4(@closure/closure.ts: ClosureTest.NumberValue)",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@closure/closure.ts: ClosureTest.closureNamespace.ClosureClass"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ExportNew-bitvector",
+   "fixture": "tests/resources/pta/ExportNew",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@ExportNew/imp.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "callsite",
+   "ptsCollection": "bitvector",
+   "sdk": null,
+   "pagNodes": 72,
+   "locals": [
+    {
+     "method": "@ExportNew/exp.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: %dflt.[static]%dflt()",
+     "local": "p",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: Du.%instInit()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: Du.constructor()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.%instInit()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.%instInit()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.constructor()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.foo()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp2.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp2.ts: %dflt.[static]%dflt()",
+     "local": "p",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test1()",
+     "local": "lo",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test1()",
+     "local": "lo2",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test2()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test2()",
+     "local": "lo2",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: ImportTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: ImportTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ExportNew-set",
+   "fixture": "tests/resources/pta/ExportNew",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@ExportNew/imp.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "callsite",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 72,
+   "locals": [
+    {
+     "method": "@ExportNew/exp.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: %dflt.[static]%dflt()",
+     "local": "p",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: Du.%instInit()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: Du.constructor()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.%instInit()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: Du",
+      "new:@ExportNew/exp.ts: Du"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.%instInit()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.constructor()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp.ts: ExpTest.foo()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest",
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp2.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/exp2.ts: %dflt.[static]%dflt()",
+     "local": "p",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test1()",
+     "local": "lo",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test1()",
+     "local": "lo2",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test2()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: %dflt.test2()",
+     "local": "lo2",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: ImportTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    },
+    {
+     "method": "@ExportNew/imp.ts: ImportTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew/imp.ts: ImportTest"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ExportNew2-bitvector",
+   "fixture": "tests/resources/pta/ExportNew2",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@ExportNew2/imp.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "callsite",
+   "ptsCollection": "bitvector",
+   "sdk": null,
+   "pagNodes": 18,
+   "locals": [
+    {
+     "method": "@ExportNew2/exp.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew2/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew2/exp.ts: %dflt.[static]%dflt()",
+     "local": "p",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew2/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew2/exp.ts: ExpTest.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew2/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew2/exp.ts: ExpTest.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew2/exp.ts: ExpTest"
+     ]
+    },
+    {
+     "method": "@ExportNew2/exp.ts: ExpTest.foo()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew2/exp.ts: ExpTest"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ExportNew3-bitvector",
+   "fixture": "tests/resources/pta/ExportNew3",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@ExportNew3/use.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "callsite",
+   "ptsCollection": "bitvector",
+   "sdk": null,
+   "pagNodes": 27,
+   "locals": [
+    {
+     "method": "@ExportNew3/config.ts: %dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/config.ts: Config"
+     ]
+    },
+    {
+     "method": "@ExportNew3/config.ts: %dflt.[static]%dflt()",
+     "local": "config",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/config.ts: Config"
+     ]
+    },
+    {
+     "method": "@ExportNew3/config.ts: Config.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/config.ts: Config"
+     ]
+    },
+    {
+     "method": "@ExportNew3/config.ts: Config.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/config.ts: Config"
+     ]
+    },
+    {
+     "method": "@ExportNew3/config.ts: Config.edit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/config.ts: Config"
+     ]
+    },
+    {
+     "method": "@ExportNew3/use.ts: %dflt.main()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/vector.ts: Vector"
+     ]
+    },
+    {
+     "method": "@ExportNew3/use.ts: %dflt.main()",
+     "local": "vector",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/vector.ts: Vector"
+     ]
+    },
+    {
+     "method": "@ExportNew3/vector.ts: Vector.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/vector.ts: Vector"
+     ]
+    },
+    {
+     "method": "@ExportNew3/vector.ts: Vector.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/vector.ts: Vector"
+     ]
+    },
+    {
+     "method": "@ExportNew3/vector.ts: Vector.editConfig()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@ExportNew3/vector.ts: Vector"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FunctionType",
+   "fixture": "tests/resources/pta/FunctionType",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": null,
+   "pagNodes": 312,
+   "locals": [
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt.%instInit()",
+     "local": "this",
+     "count": 3,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt.constructor()",
+     "local": "this",
+     "count": 3,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM1$ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM1$ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM2$ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM2$ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM3$ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.%AM3$ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.[static]%dflt()",
+     "local": "%0",
+     "count": 3,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.[static]%dflt()",
+     "local": "obj",
+     "count": 3,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt",
+      "new:@FunctionType/functionType.ts: functionType.%AC1$%dflt-%dflt"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+     "local": "%0",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+     "local": "%1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+     "local": "b",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.main()",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f1",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.%AM2$ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f1",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.%AM3$ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f1_new",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.%AM3$ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f1",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.%AM1$ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke1Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%1",
+     "count": 1,
+     "targets": [
+      "newarray:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "test_instance_2",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2_new",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "test_instance",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2_new",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2BindReturn(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "test_instance",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke2Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "test_instance_1",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2_new",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "test_instance",
+     "count": 1,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f2",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke3Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f3",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f3",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f3_new",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "f3",
+     "count": 1,
+     "targets": [
+      "fn:@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke4Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "newarray:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Apply(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Bind(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.ptrInvoke5Call(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "heapObj2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.%dflt.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Param.%instInit()",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Param.constructor(string, string)",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.%instInit()",
+     "local": "this",
+     "count": 5,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.[static]testStatic(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.constructor()",
+     "local": "this",
+     "count": 5,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg1",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "arg2",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Param",
+      "new:@FunctionType/functionType.ts: functionType.Param"
+     ]
+    },
+    {
+     "method": "@FunctionType/functionType.ts: functionType.Test.test(@FunctionType/functionType.ts: functionType.Param, @FunctionType/functionType.ts: functionType.Param)",
+     "local": "this",
+     "count": 2,
+     "targets": [
+      "new:@FunctionType/functionType.ts: functionType.Test",
+      "new:@FunctionType/functionType.ts: functionType.Test"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "AVMetadataLiteral",
+   "fixture": "tests/resources/pta/AVMetadataLiteral",
+   "mode": "method",
+   "entry": "main",
+   "entrySignature": "@AVMetadataLiteral/avmetadata.ts: %dflt.main()",
+   "kLimit": 2,
+   "context": "func",
+   "ptsCollection": "set",
+   "sdk": "tests/resources/Sdk",
+   "pagNodes": 22,
+   "locals": [
+    {
+     "method": "@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata.%instInit()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata"
+     ]
+    },
+    {
+     "method": "@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata.constructor()",
+     "local": "this",
+     "count": 1,
+     "targets": [
+      "new:@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata"
+     ]
+    },
+    {
+     "method": "@AVMetadataLiteral/avmetadata.ts: %dflt.main()",
+     "local": "m",
+     "count": 1,
+     "targets": [
+      "new:@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata"
+     ]
+    },
+    {
+     "method": "@AVMetadataLiteral/avmetadata.ts: %dflt.makeMetadata()",
+     "local": "%0",
+     "count": 1,
+     "targets": [
+      "new:@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata"
+     ]
+    },
+    {
+     "method": "@AVMetadataLiteral/avmetadata.ts: %dflt.makeMetadata()",
+     "local": "meta",
+     "count": 1,
+     "targets": [
+      "new:@AVMetadataLiteral/avmetadata.ts: %AC0$%dflt-makeMetadata"
+     ]
+    }
+   ]
+  }
+ ]
+}

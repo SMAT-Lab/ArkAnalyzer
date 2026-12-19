@@ -1,0 +1,5464 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "cheat_sheet_classes.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "testcase2",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericsTestCase2",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericsTestCase2",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "testcase3",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ParameterPropertiesTestCase3",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ParameterPropertiesTestCase3",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "NumberType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "GenericsTestCase2",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [
+                            {
+                              "name": "value",
+                              "type": {
+                                "_": "GenericType",
+                                "name": "Type"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "GenericsTestCase2",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "test",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "testcase2",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [
+                            {
+                              "name": "x",
+                              "type": {
+                                "_": "NumberType"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            },
+                            {
+                              "name": "y",
+                              "type": {
+                                "_": "NumberType"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Constant",
+                            "value": "20",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          {
+                            "_": "Constant",
+                            "value": "40",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "testcase3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "testcase3",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "x",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "testcase3",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "y",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "%2",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          },
+                          {
+                            "_": "Local",
+                            "name": "%3",
+                            "type": {
+                              "_": "NumberType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "Updatable",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 2,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Updatable",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "[key: string]",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": []
+    },
+    {
+      "signature": {
+        "name": "Serializable",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 2,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Serializable",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "toString",
+            "parameters": [],
+            "returnType": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": []
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "Account",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Account",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "id",
+            "type": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Account",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Account",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Account",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [
+              {
+                "name": "id",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Account",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Account",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "id",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "id",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Account",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Account",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "id",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "id",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Account",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Account",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "User",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "Account",
+      "implementedInterfaceNames": [
+        "Updatable",
+        "Serializable"
+      ],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "userCount",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 17,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "displayName",
+            "type": {
+              "_": "BooleanType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": true,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "name",
+            "type": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": true
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "attributes",
+            "type": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Map",
+                "declaringFile": {
+                  "projectName": "built-in",
+                  "fileName": "lib.es2015.collection.d.ts"
+                }
+              },
+              "typeParameters": [
+                {
+                  "_": "AnyType"
+                },
+                {
+                  "_": "UnknownType"
+                }
+              ]
+            }
+          },
+          "modifiers": 1,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "roles",
+            "type": {
+              "_": "ArrayType",
+              "elementType": {
+                "_": "StringType"
+              },
+              "dimensions": 1
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "selectIndex",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "role",
+            "type": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "createdAt",
+            "type": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Date",
+                "declaringFile": {
+                  "projectName": "built-in",
+                  "fileName": "lib.es5.d.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 2048,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "verifyName",
+            "type": {
+              "_": "FunctionType",
+              "signature": {
+                "declaringClass": {
+                  "name": "User",
+                  "declaringFile": {
+                    "projectName": "save",
+                    "fileName": "cheat_sheet_classes.ts"
+                  }
+                },
+                "name": "%AM1$%instInit",
+                "parameters": [
+                  {
+                    "name": "name",
+                    "type": {
+                      "_": "StringType"
+                    },
+                    "isOptional": false,
+                    "isRest": false
+                  }
+                ],
+                "returnType": {
+                  "_": "VoidType"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "ArrayType",
+                  "elementType": {
+                    "_": "StringType"
+                  },
+                  "dimensions": 1
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "ArrayType",
+                  "elementType": {
+                    "_": "StringType"
+                  },
+                  "dimensions": 1
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "%4",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Date",
+                    "declaringFile": {
+                      "projectName": "built-in",
+                      "fileName": "lib.es5.d.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "StringType"
+                          },
+                          "dimensions": 1
+                        }
+                      },
+                      "right": {
+                        "_": "NewArrayExpr",
+                        "elementType": {
+                          "_": "StringType"
+                        },
+                        "size": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "StringType"
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "index": {
+                          "_": "Constant",
+                          "value": "0",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "user",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "roles",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "StringType"
+                            },
+                            "dimensions": 1
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "StringType"
+                          },
+                          "dimensions": 1
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "selectIndex",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ArrayType",
+                          "elementType": {
+                            "_": "StringType"
+                          },
+                          "dimensions": 1
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "roles",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "StringType"
+                            },
+                            "dimensions": 1
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "selectIndex",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ArrayRef",
+                        "array": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ArrayType",
+                            "elementType": {
+                              "_": "StringType"
+                            },
+                            "dimensions": 1
+                          }
+                        },
+                        "index": {
+                          "_": "Local",
+                          "name": "%2",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        },
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "role",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Date",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Date",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Date",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%4",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Date",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "DateConstructor",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          },
+                          "name": "construct-signature",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Date",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "createdAt",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Date",
+                              "declaringFile": {
+                                "projectName": "built-in",
+                                "fileName": "lib.es5.d.ts"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Date",
+                            "declaringFile": {
+                              "projectName": "built-in",
+                              "fileName": "lib.es5.d.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "verifyName",
+                          "type": {
+                            "_": "FunctionType",
+                            "signature": {
+                              "declaringClass": {
+                                "name": "User",
+                                "declaringFile": {
+                                  "projectName": "save",
+                                  "fileName": "cheat_sheet_classes.ts"
+                                }
+                              },
+                              "name": "%AM1$%instInit",
+                              "parameters": [
+                                {
+                                  "name": "name",
+                                  "type": {
+                                    "_": "StringType"
+                                  },
+                                  "isOptional": false,
+                                  "isRest": false
+                                }
+                              ],
+                              "returnType": {
+                                "_": "VoidType"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%AM1$%instInit",
+                        "type": {
+                          "_": "FunctionType",
+                          "signature": {
+                            "declaringClass": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            },
+                            "name": "%AM1$%instInit",
+                            "parameters": [
+                              {
+                                "name": "name",
+                                "type": {
+                                  "_": "StringType"
+                                },
+                                "isOptional": false,
+                                "isRest": false
+                              }
+                            ],
+                            "returnType": {
+                              "_": "VoidType"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [
+              {
+                "name": "id",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              },
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "User",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "id",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "id",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "name",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 1,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [
+                            {
+                              "name": "id",
+                              "type": {
+                                "_": "StringType"
+                              },
+                              "isOptional": false,
+                              "isRest": false
+                            }
+                          ],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Account",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "id",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "name",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "name",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "setName",
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "name",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "name",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "name",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%AM0",
+            "parameters": [
+              {
+                "name": "result",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": []
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "sync",
+            "parameters": [
+              {
+                "name": "cb",
+                "type": {
+                  "_": "FunctionType",
+                  "signature": {
+                    "declaringClass": {
+                      "name": "User",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "cheat_sheet_classes.ts"
+                      }
+                    },
+                    "name": "%AM0",
+                    "parameters": [
+                      {
+                        "name": "result",
+                        "type": {
+                          "_": "StringType"
+                        },
+                        "isOptional": false,
+                        "isRest": false
+                      }
+                    ],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  }
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cb",
+                "type": {
+                  "_": "FunctionType",
+                  "signature": {
+                    "declaringClass": {
+                      "name": "User",
+                      "declaringFile": {
+                        "projectName": "save",
+                        "fileName": "cheat_sheet_classes.ts"
+                      }
+                    },
+                    "name": "%AM0",
+                    "parameters": [
+                      {
+                        "name": "result",
+                        "type": {
+                          "_": "StringType"
+                        },
+                        "isOptional": false,
+                        "isRest": false
+                      }
+                    ],
+                    "returnType": {
+                      "_": "VoidType"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "cb",
+                        "type": {
+                          "_": "FunctionType",
+                          "signature": {
+                            "declaringClass": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            },
+                            "name": "%AM0",
+                            "parameters": [
+                              {
+                                "name": "result",
+                                "type": {
+                                  "_": "StringType"
+                                },
+                                "isOptional": false,
+                                "isRest": false
+                              }
+                            ],
+                            "returnType": {
+                              "_": "VoidType"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "FunctionType",
+                          "signature": {
+                            "declaringClass": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            },
+                            "name": "%AM0",
+                            "parameters": [
+                              {
+                                "name": "result",
+                                "type": {
+                                  "_": "StringType"
+                                },
+                                "isOptional": false,
+                                "isRest": false
+                              }
+                            ],
+                            "returnType": {
+                              "_": "VoidType"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "Get-accountID",
+            "parameters": [],
+            "returnType": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "id",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "Set-accountID",
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "value",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "Account",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "id",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "makeRequest",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 1,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "handleRequest",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 2,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statBlock0",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "NumberType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "UnopExpr",
+                        "op": "-",
+                        "arg": {
+                          "_": "Constant",
+                          "value": "1",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "User",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "#userCount",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%AM1$%instInit",
+            "parameters": [
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "name",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "name",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "StaticFieldRef",
+                        "field": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "userCount",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Constant",
+                        "value": "0",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "StaticCallExpr",
+                        "method": {
+                          "declaringClass": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%statBlock0",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "User",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "registerUser",
+            "parameters": [
+              {
+                "name": "user",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "user",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "User",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "user",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "User",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "GenericsTestCase2",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "typeParameters": [
+        {
+          "_": "GenericType",
+          "name": "Type"
+        }
+      ],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericsTestCase2",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "content",
+            "type": {
+              "_": "GenericType",
+              "name": "Type"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericsTestCase2",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericsTestCase2",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericsTestCase2",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [
+              {
+                "name": "value",
+                "type": {
+                  "_": "GenericType",
+                  "name": "Type"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "GenericsTestCase2",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericsTestCase2",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "value",
+                "type": {
+                  "_": "GenericType",
+                  "name": "Type"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "Type"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "GenericType",
+                          "name": "Type"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "GenericsTestCase2",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "GenericsTestCase2",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "content",
+                          "type": {
+                            "_": "GenericType",
+                            "name": "Type"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "value",
+                        "type": {
+                          "_": "GenericType",
+                          "name": "Type"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "GenericsTestCase2",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "GenericsTestCase2",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "GenericsTestCase2",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "ParameterPropertiesTestCase3",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ParameterPropertiesTestCase3",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "x",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 4,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ParameterPropertiesTestCase3",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "y",
+            "type": {
+              "_": "NumberType"
+            }
+          },
+          "modifiers": 4,
+          "decorators": [],
+          "questionToken": false,
+          "exclamationToken": false
+        }
+      ],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ParameterPropertiesTestCase3",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ParameterPropertiesTestCase3",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ParameterPropertiesTestCase3",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [
+              {
+                "name": "x",
+                "type": {
+                  "_": "NumberType"
+                },
+                "isOptional": false,
+                "isRest": false
+              },
+              {
+                "name": "y",
+                "type": {
+                  "_": "NumberType"
+                },
+                "isOptional": false,
+                "isRest": false
+              }
+            ],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "ParameterPropertiesTestCase3",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ParameterPropertiesTestCase3",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "x",
+                "type": {
+                  "_": "NumberType"
+                }
+              },
+              {
+                "name": "y",
+                "type": {
+                  "_": "NumberType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "x",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 0,
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "y",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      },
+                      "right": {
+                        "_": "ParameterRef",
+                        "index": 1,
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "x",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "x",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "InstanceFieldRef",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ParameterPropertiesTestCase3",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "field": {
+                          "declaringClass": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "y",
+                          "type": {
+                            "_": "NumberType"
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "y",
+                        "type": {
+                          "_": "NumberType"
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "ParameterPropertiesTestCase3",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ParameterPropertiesTestCase3",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ParameterPropertiesTestCase3",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "Animal",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 32,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Animal",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Animal",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Animal",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "getName",
+            "parameters": [],
+            "returnType": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 32,
+          "decorators": []
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Animal",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "printName",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Animal",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "StringType"
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "StringType"
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Animal",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "getName",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "StringType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      },
+                      "right": {
+                        "_": "BinopExpr",
+                        "op": "+",
+                        "left": {
+                          "_": "Constant",
+                          "value": "hello,",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        },
+                        "right": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "StringType"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "console",
+                          "type": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "%unk",
+                            "declaringFile": {
+                              "projectName": "%unk",
+                              "fileName": "%unk"
+                            }
+                          },
+                          "name": "log",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "UnknownType"
+                          }
+                        },
+                        "args": [
+                          {
+                            "_": "Local",
+                            "name": "%1",
+                            "type": {
+                              "_": "StringType"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Animal",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Animal",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Animal",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Animal",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Animal",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Animal",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "signature": {
+        "name": "Dog",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "cheat_sheet_classes.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "Animal",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Dog",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%instInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Dog",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Dog",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "getName",
+            "parameters": [],
+            "returnType": {
+              "_": "StringType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Dog",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Constant",
+                        "value": "Dog",
+                        "type": {
+                          "_": "StringType"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Dog",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "constructor",
+            "parameters": [],
+            "returnType": {
+              "_": "ClassType",
+              "signature": {
+                "name": "Dog",
+                "declaringFile": {
+                  "projectName": "save",
+                  "fileName": "cheat_sheet_classes.ts"
+                }
+              }
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Dog",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Dog",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Animal",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Animal",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "CallStmt",
+                      "expr": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "this",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "Dog",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "cheat_sheet_classes.ts"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          },
+                          "name": "%instInit",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "VoidType"
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "ReturnStmt",
+                      "arg": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "Dog",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "cheat_sheet_classes.ts"
+              }
+            },
+            "name": "%statInit",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 16,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "Dog",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "cheat_sheet_classes.ts"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "Dog",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "cheat_sheet_classes.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [],
+  "exportInfos": []
+}
