@@ -12,7 +12,7 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::ir::{IrArena, StmtKind, ValueData};
-use arkanalyzer_core::lowering::ir_transformer::IrTransformer;
+use arkanalyzer_core::frontend::arkts::lowering::ir_transformer::IrTransformer;
 use arkanalyzer_core::registry::Registry;
 
 fn transform_stmts(src: &str) -> (Registry, IrArena, Vec<arkanalyzer_core::base::ir::StmtId>) {

@@ -248,7 +248,7 @@ fn apply_function_reference_annotation_types(scene: &mut Scene, assigned: &std::
 
 pub(in crate::inference) fn parameters_match_args(scene: &Scene, signature: &crate::model::ark_signature::MethodSignature, args: &[ValueId]) -> bool {
     for (parameter, &arg) in signature.method_sub_signature.parameters.iter().zip(args) {
-        let arg_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+        let arg_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
         if is_unknown_type(scene, arg_type) || is_unclear(arg_type) {
             continue;
         }
@@ -316,12 +316,12 @@ pub(in crate::inference) fn select_overload_signature(scene: &Scene, class: &cra
             }
         }
     }
-    let mut current = crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class);
+    let mut current = crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class);
     while let Some(super_class) = current {
         if let Some(signature) = select_overload_signature(scene, super_class, name, args) {
             return Some(signature);
         }
-        current = crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, super_class);
+        current = crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, super_class);
     }
     fallback
 }

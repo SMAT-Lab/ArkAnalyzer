@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use crate::base::r#type::TypeData;
 use crate::base::r#type::predicates::is_unclear;
-use crate::model::builder::ark_method_builder::{find_class_in_file, resolve_import_file};
+use crate::frontend::arkts::builder::ark_method_builder::{find_class_in_file, resolve_import_file};
 use crate::registry::type_ids::BUILTIN_ARRAY;
 use crate::registry::{Registry, SdkGlobal};
 

@@ -1,6 +1,6 @@
 {
  "oracle": {
-  "commit": "cedbda49ab838ad189d9e396b99fa65988961e8c",
+  "commit": "a26551964c655d8240191a6dfecee93e763fcc2c",
   "builder": "TypeScript CallGraphBuilder",
   "legacyTs": true,
   "fixtureRoot": "tests/resources/callgraph",

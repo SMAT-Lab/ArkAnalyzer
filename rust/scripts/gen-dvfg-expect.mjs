@@ -22,7 +22,7 @@
 // Usage (from the repository root):
 //   ARKANALYZER_ORACLE=<oracle-root> node rust/scripts/gen-dvfg-expect.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,7 @@ function resolveOracleRoot() {
 
 const oracleRoot = resolveOracleRoot();
 const oracle = require(path.join(oracleRoot, 'lib/index.js'));
+const oracleMeta = JSON.parse(readFileSync(path.join(oracleRoot, 'oracle.json'), 'utf8'));
 const { CallGraph, DVFG, DVFGBuilder, MFPDataFlowSolver, ReachingDefProblem, Scene, SceneConfig } = oracle;
 
 function buildScene() {
@@ -129,7 +130,7 @@ function main() {
 
     const report = {
         oracle: {
-            commit: 'cedbda49ab838ad189d9e396b99fa65988961e8c',
+            commit: oracleMeta.commit,
             sample: 'tests/samples/DVFGTest.ts',
             fixture: 'tests/resources/reachingDef',
         },

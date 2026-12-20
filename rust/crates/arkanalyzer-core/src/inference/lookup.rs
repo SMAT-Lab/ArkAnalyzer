@@ -183,7 +183,7 @@ pub(in crate::inference) fn refine_class_receiver_type(scene: &Scene, base: Valu
     let StmtKind::Assign { right: init_right, .. } = scene.ir_arena.stmt(last.into()).kind else {
         return base_type;
     };
-    let init_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, init_right);
+    let init_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, init_right);
     let Some(TypeData::Class { class_sig_id: init_sig_id, .. }) = scene.registry.type_canonicalizer.get_ref(init_type) else {
         return base_type;
     };
@@ -203,7 +203,7 @@ pub(in crate::inference) fn refine_class_receiver_type(scene: &Scene, base: Valu
             .registry
             .class_sig_canonicalizer
             .get_model(class_sig_id.max(0) as usize)
-            .and_then(|class| crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class))
+            .and_then(|class| crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class))
             .map(|class| class.get_class_sig_id());
     }
     base_type

@@ -33,7 +33,7 @@ fn facade_exposes_source_and_view_tree_printers() {
     assert!(arkanalyzer::dump_file_to_source(&mut scene, &file).contains("class Foo"));
 
     let class = scene.get_class_with_name("Foo").expect("class");
-    let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(&scene, &class);
+    let tree = arkanalyzer::graph::viewtree::build_view_tree_for_class(&scene, &class);
     let json: serde_json::Value = serde_json::from_str(&arkanalyzer::dump_view_tree_to_json(&tree)).expect("json");
     assert!(json.get("root").is_some());
     assert!(json["root"].is_null(), "a plain class has no ArkUI tree");

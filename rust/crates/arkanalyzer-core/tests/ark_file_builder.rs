@@ -12,11 +12,11 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::ir::IrArena;
+use arkanalyzer_core::frontend::arkts::builder::AstView;
+use arkanalyzer_core::frontend::arkts::builder::ark_file_builder::build_ark_file;
 use arkanalyzer_core::graph::cfg::Cfg;
 use arkanalyzer_core::model::ark_class::ArkClass;
 use arkanalyzer_core::model::ark_file::{ArkFile, language};
-use arkanalyzer_core::model::builder::AstView;
-use arkanalyzer_core::model::builder::ark_file_builder::build_ark_file;
 use arkanalyzer_core::registry::Registry;
 
 fn find_class_by_name(reg: &Registry, ark_file: &ArkFile, name: &str) -> Option<ArkClass> {

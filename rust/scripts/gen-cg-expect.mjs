@@ -189,7 +189,7 @@ function main() {
     }
     const report = {
         oracle: {
-            commit: oracleMeta.commit ?? 'cedbda49ab838ad189d9e396b99fa65988961e8c',
+            commit: oracleMeta.commit ?? 'unknown',
             builder: 'TypeScript CallGraphBuilder',
             legacyTs: true,
             fixtureRoot: 'tests/resources/callgraph',

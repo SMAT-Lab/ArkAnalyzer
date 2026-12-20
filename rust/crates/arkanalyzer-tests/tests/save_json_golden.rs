@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 const MANIFEST: &str = include_str!("save_json_expect/oracle_manifest.json");
 const GAPS: &str = include_str!("save_json_expect/save_json_gaps.json");
+const LOCK: &str = include_str!("../../../oracle.lock.json");
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("repository root")
@@ -41,6 +42,11 @@ fn build_scene() -> Scene {
     scene.build_scene_from_project_dir(&config);
     scene.infer_types(1);
     scene
+}
+
+fn locked_commit_short() -> String {
+    let lock: Value = serde_json::from_str(LOCK).expect("valid oracle lock");
+    lock["commitShort"].as_str().expect("oracle lock commitShort").to_string()
 }
 
 fn escape_pointer_segment(segment: &str) -> String {
@@ -122,7 +128,8 @@ fn sample_json_matches_mainline_expected_json_exactly() {
 #[test]
 fn every_save_fixture_json_matches_mainline_oracle_with_documented_gaps() {
     let manifest: Value = serde_json::from_str(MANIFEST).expect("valid save JSON oracle manifest");
-    assert_eq!(manifest["oracleCommit"], "cedbda49ab83");
+    let locked_commit = locked_commit_short();
+    assert_eq!(manifest["oracleCommit"], locked_commit);
     assert_eq!(manifest["fixture"], "tests/resources/save");
     assert_eq!(manifest["config"]["enableLeadingComments"], false);
     assert_eq!(manifest["config"]["inferTypes"], true);
@@ -154,7 +161,7 @@ fn every_save_fixture_json_matches_mainline_oracle_with_documented_gaps() {
         let updated = json!({
             "note": "Exact JSON-path gaps between the mainline TS JsonPrinter oracle and Rust dump_file_to_json for tests/resources/save. Regenerate with SAVE_JSON_UPDATE_GAPS=1 cargo test -p arkanalyzer-tests --test save_json_golden; remove entries as Rust matches the oracle at those paths.",
             "generator": "rust/scripts/gen-save-json-expect.mjs",
-            "oracleCommit": "cedbda49ab83",
+            "oracleCommit": locked_commit,
             "fixture": "tests/resources/save",
             "config": {"enableLeadingComments": false, "inferTypes": true},
             "totals": {"files": observed.len(), "exactFiles": exact_files, "leafDiffs": leaf_diffs},

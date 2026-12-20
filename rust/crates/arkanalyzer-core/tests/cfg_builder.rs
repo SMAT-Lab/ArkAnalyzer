@@ -12,8 +12,8 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::ir::{IrArena, StmtId, StmtKind};
+use arkanalyzer_core::frontend::arkts::cfg_builder::CfgBuilder;
 use arkanalyzer_core::graph::cfg::Cfg;
-use arkanalyzer_core::graph::cfg_builder::CfgBuilder;
 use arkanalyzer_core::registry::Registry;
 
 fn build_cfg(src: &str, parameters: &[(String, u32)], this_type_id: u32) -> (Registry, IrArena, Cfg) {

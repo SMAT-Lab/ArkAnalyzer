@@ -2,6 +2,9 @@
 
 ArkAnalyzer 的 Rust 引擎文档。先看 [architecture/README.md](architecture/README.md) 了解整体边界，再看 [modules/README.md](modules/README.md) 了解各 crate；使用 API 从 [api/api-reference.md](api/api-reference.md) 开始。
 
+当前锁定基线：`arkanalyzer-master@a2655196`（2026-12-19 重锁，oracle 锁见 [rust/oracle.lock.json](../../rust/oracle.lock.json)）；
+`cargo xtask parity --fail-on-diff` 为 38/38 逐字节一致。当前缺口与历史测量的边界见 [roadmap.md](roadmap/roadmap.md)。
+
 ## 架构
 
 - [architecture/README.md](architecture/README.md) — 一层架构、目录、依赖方向、Scene 数据流与布局

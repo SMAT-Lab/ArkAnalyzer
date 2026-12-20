@@ -66,14 +66,14 @@ project files ──► CppFrontend ──► AstParser.runCppAst(manifest)
 |---|---|---|
 | 语言枚举 | 已有 `CXX = 4` | `rust/crates/arkanalyzer-core/src/model/ark_file.rs:12` |
 | 扩展名识别 | `.c/.cc/.cpp/.cxx/.h/.hh/.hpp → CXX` | `rust/crates/arkanalyzer-core/src/utils/file_utils.rs:21-30` |
-| 前端分派 | **不存在**。`Scene::try_build_project_file` 对任何后缀都走 ArkTS parser | `rust/crates/arkanalyzer-core/src/scene.rs:855-940` |
+| 前端分派 | `frontend` 负责源码到 ArkIR：ArkTS 走 `frontend/arkts`，CXX 显式跳过 | `rust/crates/arkanalyzer-core/src/frontend/` |
 | 配置面 | `SceneOptions` 无 `languages.cpp`、无 `ccjson` 字段；只有 `include_dirs` | `rust/crates/arkanalyzer-core/src/config.rs:13-27,142` |
-| 可复用机制 | `value_transformer.rs`(3494)、`ir_transformer.rs`(762)、`graph/cfg_builder.rs`(2434) 已移植，但**具体绑定 `arkanalyzer_parser::ast::Arena`，无 AST 抽象层** | `common/value_transformer.rs:22`、无 `pub trait` 抽象（`grep "pub trait"` 仅 `CanonKey`） |
+| 可复用机制 | `frontend/arkts/lowering` 与 `frontend/arkts/cfg_builder` 已移植，但**具体绑定 `arkanalyzer_parser::ast::Arena`，无 AST 抽象层** | 无 `pub trait` 抽象（`grep "pub trait"` 仅 `CanonKey`） |
 | 模型扩展 | `ClassCategory::UNION`、`HeritageClassWithInfo`、CXX 修饰位已就位 | `model/ark_class.rs:16,23-27`、`model/ark_base_model.rs:22-30` |
 | C++ 专属类型 | 缺 `PointerType`/`SmartPointerType`/`ReferenceType`/`CxxIntegralType`/`CxxFloatingPointType` | `grep PointerType rust/` 无命中 |
 | napi | 已导出 handle 化 `NativeScene` 等，但 TS 侧 `src/native/` 未创建 | `docs/rust/architecture/napi-protocol.md`、`rust/crates/arkanalyzer-napi/src/lib.rs` |
 
-**最危险的一条**：Rust 的 `get_file_language` 会返回 `CXX`，但 `Scene` 不区分语言，`.cpp` 会被当成 TS 源文件喂给 ArkTS parser。当前只是因为 `support_file_exts` 默认不含 C++ 后缀才没有暴露；一旦按 C++ 配置打开扫描，就会静默产出垃圾模型。**接入的第一件事应是「显式分派或显式跳过」，而不是「先接上解析」**。
+**已落地的第一件事**：`frontend` 显式分派。`support_file_exts` 即使包含 C++ 后缀，CXX 文件也会跳过，不再被 ArkTS parser 消费。完整 C++ 模型构建仍未接入。
 
 ### 1.5 环境与分发事实
 
@@ -304,7 +304,7 @@ pub struct CppOptions {
 
 ## 8. 里程碑
 
-1. **M0（1–2 周）**：分派与降级先行——`frontend/mod.rs` + `CppOptions` + `.cpp` 不被 ArkTS parser 消费；无 runner 时 warn 跳过。**先修 §1.4 的静默误解析**。
+1. **M0（已做分派与跳过）**：`frontend/mod.rs` 分派 ArkTS / CXX；`.cpp` 不被 ArkTS parser 消费；C++ 模型未就绪时跳过。`CppOptions` 与 runner 仍未接入。
 2. **M1（3–4 周）**：`arkanalyzer-cxx-dumper` target + JSONL 协议；`ProcessRunner`；用 Node shim 交叉验证协议（仅验证阶段，不进入产品依赖）。
 3. **M2（4–6 周）**：wire 解码 + arena + filter，G1 通过。
 4. **M3（8–10 周）**：L2 模型构建，G2 通过（`enable_method_body_build=false` 的签名级）。

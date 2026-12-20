@@ -13,7 +13,7 @@
 
 use arkanalyzer_core::base::ir::StringIntern;
 use arkanalyzer_core::base::r#type::TypeData;
-use arkanalyzer_core::lowering::value_transformer::literal_node_to_value;
+use arkanalyzer_core::frontend::arkts::lowering::value_transformer::literal_node_to_value;
 use arkanalyzer_core::registry::Registry;
 
 fn lit_const(src: &str) -> (Registry, StringIntern, arkanalyzer_core::base::constant::Constant) {
@@ -89,7 +89,7 @@ fn transform_expr(src: &str) -> (Registry, arkanalyzer_core::base::ir::IrArena, 
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result.value)
 }
@@ -133,7 +133,7 @@ fn prebuild_stmts_parameters_and_this() {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let num = reg.number_type_id();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, num);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, num);
     let params = vec![("a".to_string(), num), ("b".to_string(), num)];
     let stmts = vt.prebuild_stmts(&mut arena, &params, &indexmap::IndexMap::new());
     assert_eq!(stmts.len(), 3);
@@ -142,7 +142,13 @@ fn prebuild_stmts_parameters_and_this() {
     assert_eq!(arena.stmt_to_string(&reg, stmts[2], 0), "this = this: number");
 }
 
-fn transform_full(src: &str) -> (Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::lowering::value_transformer::ValueAndStmts) {
+fn transform_full(
+    src: &str,
+) -> (
+    Registry,
+    arkanalyzer_core::base::ir::IrArena,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
+) {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
@@ -151,7 +157,7 @@ fn transform_full(src: &str) -> (Registry, arkanalyzer_core::base::ir::IrArena, 
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result)
 }
@@ -183,7 +189,7 @@ fn property_access_complex_base_generates_temp() {
 #[test]
 fn more_than_one_address_classification() {
     use arkanalyzer_core::base::ir::{LocalData, ValueData};
-    use arkanalyzer_core::lowering::value_transformer::more_than_one_address;
+    use arkanalyzer_core::frontend::arkts::lowering::value_transformer::more_than_one_address;
     let mut strings = arkanalyzer_core::base::ir::StringIntern::default();
     let local = ValueData::Local(LocalData::new(strings.intern("x"), 0));
     assert!(!more_than_one_address(&local));
@@ -471,7 +477,7 @@ fn transform_stmt_expr(
 ) -> (
     arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::lowering::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
 ) {
     let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
@@ -479,7 +485,7 @@ fn transform_stmt_expr(
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let expr = ast.get(stmt).node_field("expression").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result)
 }
@@ -592,8 +598,8 @@ fn transform_with_class(
 ) -> (
     arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::lowering::value_transformer::ValueAndStmts,
-    arkanalyzer_core::lowering::value_transformer::ValueTransformer,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer,
 ) {
     let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
@@ -603,7 +609,7 @@ fn transform_with_class(
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let mut cls = arkanalyzer_core::model::ark_class::ArkClass::new(1, None);
     cls.set_signature(&mut reg, &arkanalyzer_core::model::ark_signature::ClassSignature::new("C", 1, None));
     cls.set_category(arkanalyzer_core::model::ark_class::class_category::CLASS);
@@ -745,7 +751,7 @@ fn transform_decl_list(
 ) -> (
     arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::lowering::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
 ) {
     let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
@@ -753,7 +759,7 @@ fn transform_decl_list(
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, decl_list, &utf16);
     (reg, arena, result)
 }
@@ -880,7 +886,7 @@ fn arrow_function_without_model_context_falls_back() {
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     assert!(matches!(arena.value(result.value), arkanalyzer_core::base::ir::ValueData::Local(_)));
     assert_eq!(vt.pending_nested.len(), 1);

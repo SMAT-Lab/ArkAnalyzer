@@ -21,7 +21,7 @@ use crate::base::ir::ValueData;
 use crate::base::ir::ValueId;
 use crate::base::r#type::TypeData;
 use crate::base::r#type::predicates::is_unclear;
-use crate::lowering::value_transformer::value_type_id_with_reg;
+use crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg;
 use crate::scene::Scene;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -283,7 +283,7 @@ pub(in crate::inference) fn resolve_ptr_invokes(scene: &mut Scene) {
         let ValueData::PtrInvokeExpr { ptr, .. } = &scene.ir_arena.values[index] else {
             continue;
         };
-        let ptr_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *ptr);
+        let ptr_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *ptr);
         if let Some(signature_id) = function_method_sig_id(scene, ptr_type) {
             updates.push((index, signature_id));
         } else if let Some(signature_id) = function_class_call_signature(scene, ptr_type) {

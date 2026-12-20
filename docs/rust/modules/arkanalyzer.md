@@ -208,7 +208,7 @@ impl IrArena {
 
 ### 6.2 架构
 
-`pub use arkanalyzer_core::graph::cfg::*`。控制流的构建在 core 的 `cfg_builder`，不在门面。
+`pub use arkanalyzer_core::graph::cfg::*`。控制流的构建在 core 的 `frontend/arkts/cfg_builder`，不在门面。
 
 ### 6.3 关键接口
 

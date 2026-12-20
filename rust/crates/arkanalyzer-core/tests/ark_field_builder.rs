@@ -12,11 +12,11 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::r#type::type_to_string;
+use arkanalyzer_core::frontend::arkts::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
 use arkanalyzer_core::model::ark_base_model::modifier_type;
 use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::ark_field::field_category;
 use arkanalyzer_core::model::ark_signature::ClassSignature;
-use arkanalyzer_core::model::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
 use arkanalyzer_core::registry::Registry;
 
 #[test]

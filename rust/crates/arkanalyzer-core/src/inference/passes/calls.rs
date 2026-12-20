@@ -217,7 +217,7 @@ pub(in crate::inference) fn resolve_array_callback_parameters(scene: &mut Scene)
         let Some(arg) = arg else {
             continue;
         };
-        let arg_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+        let arg_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
         let Some(callback_id) = function_method_sig_id(scene, arg_type) else {
             continue;
         };
@@ -331,7 +331,7 @@ fn collect_callback_parameter_updates(scene: &Scene, hits: Vec<usize>) -> Vec<(u
     for value_index in hits {
         let real_generics = match &scene.ir_arena.values[value_index] {
             ValueData::InstanceInvokeExpr { base, .. } => {
-                let base_type_id = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);
+                let base_type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);
                 match scene.registry.type_canonicalizer.get_ref(base_type_id) {
                     Some(TypeData::Class {
                         real_generic_type_ids: Some(reals), ..
@@ -363,7 +363,7 @@ fn collect_callback_parameter_updates(scene: &Scene, hits: Vec<usize>) -> Vec<(u
             let Some(target_id) = function_method_sig_id(scene, parameter.type_id).or_else(|| function_field_call_signature(scene, parameter.type_id).map(|(id, _)| id)) else {
                 continue;
             };
-            let arg_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+            let arg_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
             let callback_id = function_method_sig_id(scene, arg_type).or_else(|| value_method_sig_id(scene, arg));
             let Some(callback_id) = callback_id else {
                 continue;

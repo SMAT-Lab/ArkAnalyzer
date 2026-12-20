@@ -22,14 +22,14 @@ use crate::dfx::statistics::STAGE_BUILDER_BODIES;
 use crate::dfx::statistics::STAGE_BUILDER_FILES;
 use crate::dfx::statistics::STAGE_BUILDER_SDK;
 use crate::dfx::statistics::StageStatistics;
-use crate::graph::cfg_builder::CfgBuilder;
+use crate::frontend::arkts::builder::AstView;
+use crate::frontend::arkts::builder::ClassTarget;
+use crate::frontend::arkts::builder::ark_file_builder::build_ark_file;
+use crate::frontend::arkts::builder::ark_method_builder::wire_nested_into_class;
+use crate::frontend::arkts::cfg_builder::CfgBuilder;
 use crate::model::ark_file::ArkFile;
 use crate::model::ark_signature::ClassSignature;
 use crate::model::ark_signature::FileSignature;
-use crate::model::builder::AstView;
-use crate::model::builder::ClassTarget;
-use crate::model::builder::ark_file_builder::build_ark_file;
-use crate::model::builder::ark_method_builder::wire_nested_into_class;
 use std::path::Path;
 
 /// Rebuild a file's top-level class order from the registry's chronological add log. The
@@ -341,7 +341,7 @@ impl Scene {
 
     fn build_sdk_file(&mut self, sdk_name: &str, sdk_path_norm: &str, file: &str) {
         let lang = get_file_language(file);
-        if lang == crate::model::ark_file::language::CXX {
+        if !crate::frontend::should_build_file(file) {
             return;
         }
         let relative = path_relative(sdk_path_norm, file);
@@ -362,7 +362,7 @@ impl Scene {
         ark_file.set_line_starts(crate::base::position::build_line_starts(&utf16));
         let script_kind = if is_ets { 8 } else { 3 };
         let components: Vec<String> = if is_ets {
-            crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
+            crate::frontend::arkts::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
         } else {
             Vec::new()
         };
@@ -413,7 +413,7 @@ impl Scene {
             return;
         };
         let void_id = self.registry.void_type_id();
-        let sub = crate::model::ark_signature::MethodSubSignature::new(crate::model::builder::ark_signature_builder::COMPONENT_POP_FUNCTION, Vec::new(), void_id, false);
+        let sub = crate::model::ark_signature::MethodSubSignature::new(crate::frontend::arkts::builder::ark_signature_builder::COMPONENT_POP_FUNCTION, Vec::new(), void_id, false);
         let sig = crate::model::ark_signature::MethodSignature::new(common_cid, sub, None);
         let mut mtd = crate::model::ark_method::ArkMethod::new(common_cid);
         mtd.set_implementation_signature(&mut self.registry, sig);
@@ -579,6 +579,9 @@ impl Scene {
             self.syntax_error_file_paths.push(project_file.to_string());
         }
         crate::base::position::clear_line_starts_cache();
+        if !crate::frontend::should_build_file(project_file) {
+            return Ok(());
+        }
         let mut ark_file = ArkFile::new(get_file_language(project_file));
         ark_file.set_file_path(project_file);
         ark_file.set_project_dir(&self.real_project_dir);
@@ -635,7 +638,7 @@ impl Scene {
         crate::dfx::build_counters::add("project.deferred", deferred_started.elapsed().as_nanos() as u64);
         if !file_aborted {
             let class_bodies_started = std::time::Instant::now();
-            crate::model::builder::ark_class_builder::build_deferred_class_bodies(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, ast_view.ast, ast_view.text);
+            crate::frontend::arkts::builder::ark_class_builder::build_deferred_class_bodies(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, ast_view.ast, ast_view.text);
             crate::dfx::build_counters::add("project.class_bodies", class_bodies_started.elapsed().as_nanos() as u64);
         }
         ark_file.set_project_file(true);
@@ -646,7 +649,7 @@ impl Scene {
         }
         merge_file_class_order(&self.registry, ark_file);
         let metadata_started = std::time::Instant::now();
-        let stmt_comments = crate::model::builder::metadata_builder::attach_file_metadata(&mut self.registry, ark_file, source_text, &self.options, &self.ir_arena, &self.cfgs);
+        let stmt_comments = crate::frontend::arkts::builder::metadata_builder::attach_file_metadata(&mut self.registry, ark_file, source_text, &self.options, &self.ir_arena, &self.cfgs);
         self.stmt_leading_comments.extend(stmt_comments);
         crate::dfx::build_counters::add("project.metadata", metadata_started.elapsed().as_nanos() as u64);
         if !self.options.save_source_code_by_default {
@@ -664,7 +667,7 @@ impl Scene {
         deferred_functions: Vec<(arkanalyzer_parser::ast::NodeId, crate::model::ark_method::ArkMethod)>,
     ) {
         for (node, mut mtd) in deferred_functions {
-            crate::model::builder::ark_method_builder::build_deferred_method_body(
+            crate::frontend::arkts::builder::ark_method_builder::build_deferred_method_body(
                 &mut self.registry,
                 &mut self.ir_arena,
                 &mut self.cfgs,
@@ -702,7 +705,7 @@ impl Scene {
         let nested = std::mem::take(&mut cb.nested_methods);
         let nested_classes = std::mem::take(&mut cb.nested_classes);
         wire_nested_into_class(&mut self.registry, &mut self.cfgs, &mut default_cls, nested, nested_classes);
-        crate::model::builder::ark_class_builder::sync_class_methods_from_registry(&mut self.registry, &mut default_cls);
+        crate::frontend::arkts::builder::ark_class_builder::sync_class_methods_from_registry(&mut self.registry, &mut default_cls);
         self.registry.register_class(default_cls.get_class_sig_id(), default_cls.clone());
         let mut body = crate::model::ark_body::ArkBody::from_owned_names(&mut self.ir_arena, locals, cfg_id);
         // TS's BodyBuilder.handleGlobalAndClosure deletes the outer method's globals from
@@ -719,6 +722,9 @@ fn scan_component_file(project_file: &str, real_project_dir: &str, support_file_
     if !support_file_exts.iter().any(|e| e == &ext) {
         return Vec::new();
     }
+    if !crate::frontend::should_build_file(project_file) {
+        return Vec::new();
+    }
     let relative = path_relative(real_project_dir, project_file);
     if relative.starts_with("..") || Path::new(&relative).is_absolute() {
         return Vec::new();
@@ -726,34 +732,7 @@ fn scan_component_file(project_file: &str, real_project_dir: &str, support_file_
     let Ok(source_text) = std::fs::read_to_string(project_file) else {
         return Vec::new();
     };
-    let script_kind = if ext == ".ets" { 8 } else { 3 };
-    let components: Vec<String> = if ext == ".ets" {
-        crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
-    } else {
-        Vec::new()
-    };
-    let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
-    let extend_components: Vec<(String, String)> = if ext == ".ets" {
-        crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS
-            .iter()
-            .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
-            .map(|n| (n.to_string(), format!("{}Attribute", n)))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options(
-        project_file,
-        &source_text,
-        99,
-        script_kind,
-        arkanalyzer_parser::parser::EtsOptions {
-            components,
-            styles_type,
-            extend_components,
-            ..Default::default()
-        },
-    );
+    let (ast, root) = crate::frontend::arkts::parse_tree(project_file, &source_text, &ext);
     crate::base::position::clear_line_starts_cache();
     let utf16: Vec<u16> = source_text.encode_utf16().collect();
     let statements = ast.get(root).nodes_field("statements");
@@ -768,7 +747,7 @@ fn discover_component_declaration(ast: &arkanalyzer_parser::ast::Arena, child: a
     if !matches!(ast.get(child).kind, 264 | 265) {
         return;
     }
-    let decorators = crate::model::builder::builder_utils::build_decorators(ast, child, utf16);
+    let decorators = crate::frontend::arkts::builder::builder_utils::build_decorators(ast, child, utf16);
     if !decorators.iter().any(|d| crate::model::ark_base_model::COMPONENT_DECORATORS.contains(&d.get_kind())) {
         return;
     }
@@ -805,6 +784,9 @@ enum ProjectFileParseOutcome {
 fn project_file_job(project_file: &str, real_project_dir: &str, project_name: &str, support_file_exts: &[String]) -> Option<ProjectFileJob> {
     let ext = extname(project_file);
     if !support_file_exts.iter().any(|e| e == &ext) {
+        return None;
+    }
+    if !crate::frontend::should_build_file(project_file) {
         return None;
     }
     let relative = path_relative(real_project_dir, project_file);
@@ -845,34 +827,7 @@ fn parse_project_file_job(job: ProjectFileJob) -> ProjectFileParseOutcome {
 }
 
 pub(super) fn parse_project_file_text(project_file: &str, source_text: &str, ext: &str) -> arkanalyzer_parser::parser::ParseResult {
-    let script_kind = if ext == ".ets" { 8 } else { 3 };
-    let components: Vec<String> = if ext == ".ets" {
-        crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS.iter().map(|s| s.to_string()).collect()
-    } else {
-        Vec::new()
-    };
-    let styles_type = if ext == ".ets" { "T".to_string() } else { String::new() };
-    let extend_components: Vec<(String, String)> = if ext == ".ets" {
-        crate::model::builder::ark_signature_builder::DEFAULT_COMPONENTS
-            .iter()
-            .filter(|n| !matches!(**n, "ContentSlot" | "ForEach" | "LazyForEach" | "WithTheme"))
-            .map(|n| (n.to_string(), format!("{}Attribute", n)))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    arkanalyzer_parser::parser::parse_with_full_options_result(
-        project_file,
-        source_text,
-        99,
-        script_kind,
-        arkanalyzer_parser::parser::EtsOptions {
-            components,
-            styles_type,
-            extend_components,
-            ..Default::default()
-        },
-    )
+    crate::frontend::arkts::parse_with_ext(project_file, source_text, ext)
 }
 
 fn run_project_parse_worker(

@@ -484,7 +484,7 @@ pub(in crate::inference) fn enum_value_underlying_type(scene: &Scene, type_id: u
     let StmtKind::Assign { right, .. } = scene.ir_arena.stmt(last.into()).kind else {
         return None;
     };
-    let type_id = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
+    let type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
     if type_id == 0 || is_unclear(type_id) { None } else { Some(type_id) }
 }
 
@@ -497,7 +497,7 @@ pub(in crate::inference) fn field_lookup_in_class(scene: &Scene, class: &ArkClas
         if hit.is_some() {
             return hit;
         }
-        current = crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class_ref);
+        current = crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class_ref);
     }
     None
 }
@@ -571,7 +571,7 @@ fn resolve_export_info_type(scene: &mut Scene, file: &crate::model::ark_file::Ar
     }
     let origin = info.get_origin_name();
     if let Some(from) = info.get_from() {
-        let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+        let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
         if origin == crate::base::names::source::ALL {
             let class = target.get_default_class(&scene.registry)?;
             return class_model_type_id(scene, &class);
@@ -604,7 +604,7 @@ fn find_file_symbol_type(scene: &mut Scene, file: &crate::model::ark_file::ArkFi
     if let Some(alias) = scene.file_type_alias_index.get(&file.get_file_sig_id()).and_then(|map| map.get(name)).copied() {
         return Some(alias);
     }
-    if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(&scene.registry, file, name) {
+    if let Some(class) = crate::frontend::arkts::builder::ark_method_builder::find_class_in_file(&scene.registry, file, name) {
         return class_model_type_id(scene, &class);
     }
     if let Some(default_class) = file.get_default_class(&scene.registry) {
@@ -619,7 +619,7 @@ fn find_file_symbol_type(scene: &mut Scene, file: &crate::model::ark_file::ArkFi
     }
     if let Some(import) = file.get_import_info(name).cloned() {
         let from = import.get_from()?.to_string();
-        let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
+        let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
         if !visited.insert(target.get_file_sig_id()) {
             return None;
         }

@@ -3,7 +3,8 @@
 - crate：`arkanalyzer`（版本 `0.1.0-beta.5`）
 - 语言标准：Rust 2024，最低 Rust 1.85
 - 角色：Rust 侧唯一对外门面。`arkanalyzer-core`、`arkanalyzer-parser` 是实现 crate，外部使用者不需要直接依赖。
-- 状态：beta。公共 API 已覆盖 Scene/模型/IR/CFG、查询与反向引用、源码/行表、callgraph/RTA、模块构建、source/Graph/ViewTree printer 与 PTA 报告；类型推导与 JSON 输出仍在与 TS 对齐，签名可能随迁移调整。
+- 状态：beta。公共 API 已覆盖 Scene/模型/IR/CFG、查询与反向引用、源码/行表、callgraph/RTA、模块构建、source/Graph/ViewTree printer 与 PTA 报告；类型推导、text IR、JSON/DOT/source 输出均有锁定基线的 oracle 门禁。签名可能随迁移调整。
+- 当前锁定基线：`arkanalyzer-master@a2655196`（2026-12-19 重锁），见 [`rust/oracle.lock.json`](../../../rust/oracle.lock.json)。
 
 本文按“怎么用”组织：先场景构建，再查询与输出，再逐类列出模型、IR、CFG、类型、签名与错误。每个类型给出公共字段与方法签名，非显而易见的语义差异写在方法说明里。
 
@@ -226,7 +227,7 @@ pub struct Scene { /* 12 个公共字段 */ }
 | `pub fn get_file_languages(&self) -> Vec<(String, i32)>` | 所有文件（项目 + SDK）的路径到语言 id |
 | `pub fn has_main_method(&self) -> bool` | 是否存在名为 `main` 的方法 |
 | `pub fn get_entry_points(&self) -> Vec<i32>` | 入口方法 sig id（`pick_entries`） |
-| `pub fn infer_types(&mut self, times: u32)` | 尽力而为的类型推导，迭代 times 轮；尚未与 TS 推导链逐 IR 对齐 |
+| `pub fn infer_types(&mut self, times: u32)` | 迭代 times 轮；当前锁定基线下 `--infer 1` 的 38/38 语料 text IR 已与 TS 逐字节一致 |
 | `pub fn clear(&mut self)` | 重置为 `Scene::new()` |
 
 ### 4.3 构建语义
@@ -396,7 +397,7 @@ pub fn build_scene_config_from_project(
 | `pub fn dump_file(scene: &mut Scene, file: &ArkFile, format: DumpFormat) -> Result<String>` | 按格式 dump 单个文件 |
 | `pub fn dump_project(scene: &mut Scene, format: DumpFormat) -> Result<String>` | 按格式 dump 全部项目文件 |
 
-当前三种格式的实现都返回 `Ok`；`Result` 是为后续可失败格式预留的签名。JSON 输出为初版，尚未与 TS golden 对齐。
+当前三种格式的实现都返回 `Ok`；`Result` 是为后续可失败格式预留的签名。JSON 输出由 `save_json_golden` 对照锁定基线的 oracle golden。
 
 ---
 
@@ -839,7 +840,7 @@ pub struct FileAst {
 
 - `arena.get(node)` 取 `Node`，再用 `node.node_field("name")` / `nodes_field("statements")` / `str_field(..)` 遍历；节点类型与 `arkanalyzer::parser::ast` 同一套（不是 `ohos-typescript` 的 `ts.SourceFile`）。
 - 常驻 AST 需要 `SceneOptions::save_ast_by_default = true`（JSON `saveAstByDefault`）或先 `Scene::set_ast(file_id, ast)`；默认关闭，`get_ast` 返回 `None`，用 `parse_ast` 按需重解析（不占常驻内存）。
-- `clear_ast(file_id)` 丢弃常驻 AST。`FileAst::node_count()` 给节点数；`FileAst::view()` 返回 `AstView`，可直接传给 `model/builder` 的 AST 辅助函数。
+- `clear_ast(file_id)` 丢弃常驻 AST。`FileAst::node_count()` 给节点数；`FileAst::view()` 返回 `AstView`，可直接传给 `frontend/arkts/builder` 的 AST 辅助函数。
 
 ---
 
@@ -1089,7 +1090,7 @@ println!("{}", call_graph_json(&graph));
 - 类身份按类签名 id；命名空间内的类需要 `Scene::get_all_classes()`（`get_classes()` 只含顶层类），调用图与 RTA 内部已使用前者。
 - `Callback<T>` 形参、函数类型实参、形参转发、字段回调（`this.cb = fn` / `this.cb()`）与闭包捕获都参与回调绑定，回调边记为 `Virtual`。
 - 数组字面量视为 `Array` 实例，因此 `array.push(...)` 这类内建调用能通过实例化闸门。
-- 已知限制：无指针分析、无 CG 统计（`CGStat`）、无 `DummyMainCreater`；SDK 接收者类型缺失时只能保留 virtual 节点。
+- 已知限制：没有 TS 的 `CGStat` 对象（Rust 以 `CallGraphStats` 暴露统计）；没有完整的 `DummyMainCreater`，`CallGraph::add_dummy_main` 只建虚拟根和入口边，不合成方法体/CFG。PTA 已在 `graph::pta` 中实现，但不属于 `api::*` 冻结面。SDK 接收者类型缺失时只能保留 virtual 节点。
 
 ---
 
@@ -1204,7 +1205,7 @@ let text = arkanalyzer::dump_project_text(&mut scene);
 ### 15.9 当前限制
 
 - 当前实现进度、对齐口径与已知缺口以 [roadmap.md](../roadmap/roadmap.md) 和 [roadmap-drift.md](../roadmap/roadmap-drift.md) 为准。
-- C++ frontend / ABC 不在当前 Rust 路径。
+- C++ 模型构建 / ABC 不在当前 Rust 路径。`frontend` 会识别 CXX 文件并跳过，不把它们交给 ArkTS parser。
 - 不支持的能力会返回 `ArkError::Unsupported`，不会静默降级。
 
 ### 15.10 示例

@@ -1,7 +1,7 @@
 {
   "note": "Exact JSON-path gaps between the mainline TS JsonPrinter oracle and Rust dump_file_to_json for tests/resources/save. Regenerate with SAVE_JSON_UPDATE_GAPS=1 cargo test -p arkanalyzer-tests --test save_json_golden; remove entries as Rust matches the oracle at those paths.",
   "generator": "rust/scripts/gen-save-json-expect.mjs",
-  "oracleCommit": "cedbda49ab83",
+  "oracleCommit": "a26551964c65",
   "fixture": "tests/resources/save",
   "config": {
     "enableLeadingComments": false,

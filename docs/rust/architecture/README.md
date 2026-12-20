@@ -120,7 +120,7 @@ arkanalyzer-parser   ArkTS/TS 词法与语法，向下没有依赖
 | `arkanalyzer-xtask` | 开发工具 | `check-all`、`native-smoke`、`parity`、绑定与版本校验 |
 | `arkanalyzer-tests` | 门面与 core | 跨 crate 集成与黄金测试，不发布 |
 
-C++ 前端不进这条 napi 链。扩展名可以识别 `.c` / `.cpp` 等为 `CXX`，但 `Scene` 构建仍把文件交给 ArkTS parser。接入方案见 [cpp-frontend.md](cpp-frontend.md)：复用现有 Clang dumper，边界放在独立进程和 `.ast.flat`，Rust 只写解码与建模。
+C++ 前端不进这条 napi 链。`frontend` 负责源码到 ArkIR：ArkTS 走 `frontend/arkts`，CXX 文件显式跳过。完整 C++ 建模尚未接入。接入方案见 [cpp-frontend.md](cpp-frontend.md)：复用现有 Clang dumper，边界放在独立进程和 `.ast.flat`，Rust 只写解码与建模。
 
 ## 4. 分层约束
 
@@ -187,11 +187,11 @@ napi 改走门面之后才能宣称 frozen；在此之前任何 core 内部重�
 
 **`scene` 是唯一存储根。** 模型、语句、CFG 不各自持有一份数据。`Scene` 上有 `registry`、一个 `ir_arena`、一份 `cfgs`，其余模块用 id 指回来。类名、方法名、别名索引在 `infer_types` 开始时重建，删除模型后作废。
 
-**core 内部按阶段分层。** `base` / `model` / `registry` 是内核，`lowering` / `inference` / `graph` / `dataflow` / `transform` 是构建与分析层，`scene` 负责编排，`save` 负责输出，`config` / `sdk` / `module_builder` 负责项目准备，`dfx` 只保留诊断，`utils` 只保留通用底层容器。
+**core 内部按阶段分层。** `base` / `model` / `registry` 是内核，`frontend` 把源码转成 ArkIR，`inference` / `graph` / `dataflow` / `transform` 是分析层，`scene` 负责编排，`save` 负责输出，`config` / `sdk` / `module_builder` 负责项目准备，`dfx` 只保留诊断，`utils` 只保留通用底层容器。
 
 **parser 不知道 Scene。** `scanner` 产 token，`parser` 产 `ParseResult`（arena、根节点、诊断），`ast` 是节点。core 的 builder 消费这棵 AST。诊断记不记成构建失败，由 `scene` 决定。
 
-**构建沿一条链走。** `config` 与 `sdk` 给出文件和 SDK 声明，parser 给出 AST，`model/builder` 写成模型和 IR，`graph/cfg_builder` 把 CFG 挂进 `Scene.cfgs`，`inference` 做多轮推导，`save` 与 `graph` 在这之后读 Scene。`dataflow` 与 `transform` 是按需分析，不在每次构建里自动跑。
+**构建沿一条链走。** `config` 与 `sdk` 给出文件和 SDK 声明，`frontend` 把源码转成 ArkIR（parser 给出 AST，`frontend/arkts/builder` 写成模型，`lowering` 写出方法体 IR，`cfg_builder` 把 CFG 挂进 `Scene.cfgs`），`inference` 做多轮推导，`save` 与 `graph` 在这之后读 Scene。`dataflow` 与 `transform` 是按需分析，不在每次构建里自动跑。
 
 **napi 只做适配。** `handles` 用 `(scene_id, kind, id)` 指向 Scene 里的对象。`convert` 只拷贝位置、签名、类型这种小对象。`api/scene` 一次返回列式快照或 `ARKB`，不把每条语句拆成一次调用。
 
@@ -225,11 +225,8 @@ config + sdk
 parser
     AST arena、ParseDiagnostic
         ↓
-model/builder
-    ArkFile / ArkClass / ArkMethod，方法体里的 IR
-        ↓
-graph/cfg_builder
-    方法 CFG，挂到 Scene.cfgs
+frontend/arkts
+    解析、建模、方法体 IR、方法 CFG，挂到 Scene.cfgs
         ↓
 inference::infer_types
     重建索引 → hydrate 调用签名 → 多轮 class / new-expr

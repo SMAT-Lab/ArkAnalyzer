@@ -27,7 +27,7 @@ pub(crate) fn expand_export_all(scene: &mut Scene) {
             let Some(from) = info.get_from().map(|value| value.to_string()) else {
                 continue;
             };
-            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, &from) else {
+            let Some(target) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, &from) else {
                 continue;
             };
             collect_export_all_additions(&file, &target, &mut additions);
@@ -147,7 +147,7 @@ pub(in crate::inference) fn resolve_local_export_types(scene: &mut Scene) {
                 // default method; Rust's ExportRef has no alias arm, so only the clause type
                 // changes (ark_export stays unset just like before this pass).
                 next.set_export_clause_type(crate::model::ark_export::export_type::TYPE);
-            } else if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(&scene.registry, &file, &origin) {
+            } else if let Some(class) = crate::frontend::arkts::builder::ark_method_builder::find_class_in_file(&scene.registry, &file, &origin) {
                 next.ark_export = Some(crate::model::ark_export::ExportRef::Class(class.get_class_sig_id() as u32));
                 next.set_export_clause_type(crate::model::ark_export::export_type::CLASS);
             } else if let Some(method_id) = default_class

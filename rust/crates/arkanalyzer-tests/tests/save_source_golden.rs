@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 const GOLDEN: &str = include_str!("save_source_expect/save_sources.json");
 const GAPS: &str = include_str!("save_source_expect/save_source_gaps.json");
+const LOCK: &str = include_str!("../../../oracle.lock.json");
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("repository root")
@@ -31,6 +32,11 @@ fn gaps_path() -> PathBuf {
 
 fn golden() -> Value {
     serde_json::from_str(GOLDEN).expect("valid save source oracle golden")
+}
+
+fn locked_commit_short() -> String {
+    let lock: Value = serde_json::from_str(LOCK).expect("valid oracle lock");
+    lock["commitShort"].as_str().expect("oracle lock commitShort").to_string()
 }
 
 fn gaps() -> Value {
@@ -281,7 +287,7 @@ fn project_source_dump_concatenates_every_file_in_rust_order() {
 #[test]
 fn save_source_oracle_golden_replays_mainline_expectations() {
     let golden = golden();
-    assert_eq!(golden["oracleCommit"], "cedbda49ab83");
+    assert_eq!(golden["oracleCommit"], locked_commit_short());
     assert_eq!(golden["fixture"], "tests/resources/save");
     assert_eq!(golden["config"]["enableLeadingComments"], false);
     assert_eq!(golden["config"]["inferTypes"], true);

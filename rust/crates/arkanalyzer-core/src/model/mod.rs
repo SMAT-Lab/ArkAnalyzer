@@ -23,5 +23,4 @@ pub mod ark_method;
 pub mod ark_module;
 pub mod ark_namespace;
 pub mod ark_signature;
-pub mod builder;
 pub mod method_name_index;

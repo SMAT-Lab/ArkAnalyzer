@@ -45,6 +45,7 @@ function resolveOracleRoot() {
 
 const oracleRoot = resolveOracleRoot();
 const oracle = require(path.join(oracleRoot, 'lib/index.js'));
+const oracleMeta = JSON.parse(readFileSync(path.join(oracleRoot, 'oracle.json'), 'utf8'));
 const { Scene, SceneConfig, SignatureCanonicalizerRegistry, SourceFilePrinter } = oracle;
 
 const EXPECTATIONS = [
@@ -208,7 +209,7 @@ writeFileSync(
     `${JSON.stringify(
         {
             generator: 'rust/scripts/gen-save-source-expect.mjs',
-            oracleCommit: 'cedbda49ab83',
+            oracleCommit: oracleMeta.commitShort,
             fixture: 'tests/resources/save',
             config: { enableLeadingComments: false, inferTypes: true },
             files,

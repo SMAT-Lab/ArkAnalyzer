@@ -28,8 +28,8 @@ impl FileAst {
         self.arena.nodes.len()
     }
 
-    pub fn view(&self) -> crate::model::builder::AstView<'_> {
-        crate::model::builder::AstView { ast: &self.arena, text: &self.text }
+    pub fn view(&self) -> crate::frontend::arkts::builder::AstView<'_> {
+        crate::frontend::arkts::builder::AstView { ast: &self.arena, text: &self.text }
     }
 }
 
@@ -61,6 +61,9 @@ impl Scene {
             None => std::fs::read_to_string(file.get_absolute_file_path()).ok()?,
         };
         let path = file.get_absolute_file_path();
+        if !crate::frontend::should_build_file(path) {
+            return None;
+        }
         let ext = crate::config::files::extname(path);
         let parsed = super::build::parse_project_file_text(path, &source_text, &ext);
         Some(FileAst {

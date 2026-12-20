@@ -86,7 +86,7 @@ fn resolve_class_through_exports(scene: &Scene, file: &crate::model::ark_file::A
     if !visited.insert(file.get_file_sig_id()) {
         return None;
     }
-    if let Some(class) = crate::model::builder::ark_method_builder::find_class_in_file(&scene.registry, file, name) {
+    if let Some(class) = crate::frontend::arkts::builder::ark_method_builder::find_class_in_file(&scene.registry, file, name) {
         return Some(class);
     }
     if let Some(class) = resolve_class_export(scene, file, name, visited) {
@@ -103,16 +103,16 @@ fn resolve_class_export(scene: &Scene, file: &crate::model::ark_file::ArkFile, n
         }
     }
     let from = info.get_from()?;
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
     resolve_class_through_exports(scene, &target, &info.get_origin_name(), visited)
 }
 
 fn resolve_class_import(scene: &Scene, file: &crate::model::ark_file::ArkFile, name: &str, visited: &mut HashSet<i32>) -> Option<ArkClass> {
     let info = file.get_import_info(name)?;
     let from = info.get_from()?;
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
     if info.is_default() {
-        crate::model::builder::ark_method_builder::find_default_export_class(&scene.registry, &target)
+        crate::frontend::arkts::builder::ark_method_builder::find_default_export_class(&scene.registry, &target)
     } else {
         resolve_class_through_exports(scene, &target, &info.get_origin_name(), visited)
     }
@@ -122,10 +122,10 @@ pub(in crate::inference) fn find_imported_class(scene: &Scene, file_id: i32, nam
     let file = scene.registry.file_sig_canonicalizer.get_model(file_id as usize)?;
     let info = file.get_import_info(name)?;
     let from = info.get_from()?.to_string();
-    let target_file = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
+    let target_file = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
     let mut visited = std::collections::HashSet::new();
     if info.is_default() {
-        crate::model::builder::ark_method_builder::find_default_export_class(&scene.registry, &target_file)
+        crate::frontend::arkts::builder::ark_method_builder::find_default_export_class(&scene.registry, &target_file)
             .or_else(|| resolve_class_through_exports(scene, &target_file, &info.get_origin_name(), &mut visited))
     } else {
         resolve_class_through_exports(scene, &target_file, &info.get_origin_name(), &mut visited)
@@ -702,7 +702,7 @@ fn resolve_qualified_named_class(scene: &mut Scene, name: &str, generic_ids: &Op
                 return false;
             };
             info.get_from()
-                .is_none_or(|from| crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from).is_none())
+                .is_none_or(|from| crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from).is_none())
         })
     });
     if import_shadowed_qualified {

@@ -153,7 +153,7 @@ fn apply_unresolved_array_type(scene: &mut Scene, field_sig_id: i32, initializer
     let StmtKind::Assign { right, .. } = scene.ir_arena.stmt(last.into()).kind else {
         return false;
     };
-    let init_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
+    let init_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
     let init_is_any_array = matches!(
         scene.registry.type_canonicalizer.get_ref(init_type),
         Some(TypeData::Array { base_type_id, .. }) if matches!(scene.registry.type_canonicalizer.get_ref(*base_type_id), Some(TypeData::Any))

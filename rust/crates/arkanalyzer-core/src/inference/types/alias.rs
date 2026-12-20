@@ -102,7 +102,7 @@ fn resolve_alias_through_exports(scene: &Scene, file: &crate::model::ark_file::A
     if let Some(info) = file.get_export_info(name) {
         let alias_id = info
             .get_from()
-            .and_then(|from| crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from))
+            .and_then(|from| crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from))
             .and_then(|target| resolve_alias_through_exports(scene, &target, &info.get_origin_name(), visited));
         if let Some(alias_id) = alias_id {
             return Some(alias_id);
@@ -111,7 +111,7 @@ fn resolve_alias_through_exports(scene: &Scene, file: &crate::model::ark_file::A
     if let Some(info) = file.get_import_info(name) {
         let alias_id = info
             .get_from()
-            .and_then(|from| crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from))
+            .and_then(|from| crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from))
             .and_then(|target| resolve_alias_through_exports(scene, &target, &info.get_origin_name(), visited));
         if let Some(alias_id) = alias_id {
             return Some(alias_id);
@@ -124,7 +124,7 @@ pub(in crate::inference) fn imported_alias(scene: &Scene, file_id: i32, name: &s
     let file = scene.registry.file_sig_canonicalizer.get_model(file_id as usize)?;
     let info = file.get_import_info(name)?;
     let from = info.get_from()?.to_string();
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, &from)?;
     let mut visited = std::collections::HashSet::new();
     resolve_alias_through_exports(scene, &target, &info.get_origin_name(), &mut visited)
 }

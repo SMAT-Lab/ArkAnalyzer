@@ -18,6 +18,7 @@ use serde_json::Value;
 use std::path::Path;
 
 const GOLDEN: &str = include_str!("save_dot_expect/save_dots.json");
+const LOCK: &str = include_str!("../../../oracle.lock.json");
 
 fn repo_root() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("repository root")
@@ -33,10 +34,15 @@ fn build_scene() -> Scene {
     scene
 }
 
+fn locked_commit_short() -> String {
+    let lock: Value = serde_json::from_str(LOCK).expect("valid oracle lock");
+    lock["commitShort"].as_str().expect("oracle lock commitShort").to_string()
+}
+
 #[test]
 fn dot_dump_matches_mainline_oracle_for_every_save_fixture() {
     let golden: Value = serde_json::from_str(GOLDEN).expect("valid save DOT oracle golden");
-    assert_eq!(golden["oracleCommit"], "cedbda49ab83");
+    assert_eq!(golden["oracleCommit"], locked_commit_short());
     assert_eq!(golden["fixture"], "tests/resources/save");
     assert_eq!(golden["config"]["enableLeadingComments"], false);
     assert_eq!(golden["config"]["inferTypes"], true);

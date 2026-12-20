@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use arkanalyzer_core::graph::view_tree::{ViewTree, ViewTreeNode};
+use arkanalyzer_core::graph::viewtree::{ViewTree, ViewTreeNode};
 use arkanalyzer_core::model::ark_class::ArkClass;
 use arkanalyzer_core::model::ark_file::ArkFile;
 use arkanalyzer_core::scene::Scene;
@@ -171,7 +171,7 @@ fn find_class(scene: &Scene, file: &ArkFile, namespace: Option<&str>, name: &str
 }
 
 fn tree_for_class(scene: &Scene, class: &ArkClass) -> ViewTree {
-    arkanalyzer_core::graph::view_tree_builder::build_view_tree(scene, class)
+    arkanalyzer_core::graph::viewtree::build_view_tree(scene, class)
 }
 
 #[test]

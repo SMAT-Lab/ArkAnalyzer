@@ -1,6 +1,6 @@
 {
   "generator": "rust/scripts/gen-save-json-expect.mjs",
-  "oracleCommit": "cedbda49ab83",
+  "oracleCommit": "a26551964c65",
   "fixture": "tests/resources/save",
   "config": {
     "enableLeadingComments": false,

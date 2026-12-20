@@ -13,9 +13,9 @@
 
 use arkanalyzer_core::base::position::build_line_starts;
 use arkanalyzer_core::base::r#type::type_to_string;
+use arkanalyzer_core::frontend::arkts::builder::method_builder::{build_method_name, build_nested_method_name, build_parameters, build_return_type};
+use arkanalyzer_core::frontend::arkts::builder::ts_node2_type::TypeBuildContext;
 use arkanalyzer_core::model::ark_signature::ClassSignature;
-use arkanalyzer_core::model::builder::method_builder::{build_method_name, build_nested_method_name, build_parameters, build_return_type};
-use arkanalyzer_core::model::builder::ts_node2_type::TypeBuildContext;
 use arkanalyzer_core::registry::Registry;
 use indexmap::IndexMap;
 

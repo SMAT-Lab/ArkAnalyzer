@@ -18,6 +18,9 @@ C++ 前端不在 Rust 路径内，继续由 TypeScript 侧提供。
 re-export 保留兼容但不在冻结范围内。错误、格式与调用图种类枚举标了
 `#[non_exhaustive]`，错误码通过 `ArkError::code()`（`ARK_E_*`）稳定暴露。
 
+当前锁定 TS 基线：`arkanalyzer-master@a2655196`（2026-12-19 重锁，见
+`oracle.lock.json`）；`cargo xtask parity --fail-on-diff` 为 38/38 逐字节一致。
+
 MSRV 为 Rust 1.85（workspace 默认成员，即除 `arkanalyzer-napi` 之外的 crate）；
 `arkanalyzer-napi` 依赖 napi 3，声明 MSRV 1.88，由 native CI 用 stable 构建。
 

@@ -12,7 +12,7 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::r#type::type_to_string;
-use arkanalyzer_core::model::builder::ts_node2_type::{TypeBuildContext, build_generic_type, build_type_parameters, ts_node2_type};
+use arkanalyzer_core::frontend::arkts::builder::ts_node2_type::{TypeBuildContext, build_generic_type, build_type_parameters, ts_node2_type};
 use arkanalyzer_core::registry::Registry;
 
 fn parse_class(src: &str) -> (arkanalyzer_parser::ast::Arena, arkanalyzer_parser::ast::NodeId, Vec<u16>) {

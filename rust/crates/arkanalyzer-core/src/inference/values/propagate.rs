@@ -23,10 +23,10 @@ use crate::base::ir::ValueData;
 use crate::base::ir::ValueId;
 use crate::base::r#type::TypeData;
 use crate::base::r#type::predicates::is_unclear;
+use crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg;
 use crate::inference::scratch::scratch_assign_right;
 use crate::inference::scratch::scratch_field_inferred;
 use crate::inference::scratch::scratch_invoke_assigns;
-use crate::lowering::value_transformer::value_type_id_with_reg;
 use crate::registry::SdkGlobal;
 use crate::scene::Scene;
 use std::collections::HashMap;
@@ -150,7 +150,7 @@ pub(in crate::inference) fn resolve_for_of_cast_types(scene: &mut Scene) {
         if !invoke_name(scene, iterator_invoke).ends_with("Symbol.iterator") {
             continue;
         }
-        let iterable_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *iterable_local);
+        let iterable_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *iterable_local);
         if let Some(TypeData::Array { base_type_id, .. }) = scene.registry.type_canonicalizer.get_ref(iterable_type) {
             if !is_unclear(*base_type_id) && *base_type_id != scene.registry.unknown_type_id() {
                 updates.push((index, *base_type_id));
@@ -263,7 +263,7 @@ pub(in crate::inference) fn resolve_invoke_assign_locals(scene: &mut Scene) {
         let ValueData::InstanceInvokeExpr { base, invoke } = scene.ir_arena.value(right) else {
             continue;
         };
-        let base_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);
+        let base_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);
         if is_unclear(base_type) {
             continue;
         }
@@ -346,7 +346,7 @@ fn first_clear_return_type(scene: &Scene, cfg: &crate::graph::cfg::Cfg) -> Optio
             let StmtKind::Return { op } = scene.ir_arena.stmt(*stmt_id).kind else {
                 continue;
             };
-            let type_id = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, op);
+            let type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, op);
             if is_unclear(type_id) || matches!(scene.registry.type_canonicalizer.get_ref(type_id), Some(TypeData::Unknown)) {
                 continue;
             }
@@ -376,7 +376,7 @@ pub(in crate::inference) fn resolve_binop_types(scene: &mut Scene) {
         let op1 = binop.op1;
         let op2 = binop.op2;
         let operator = binop.operator;
-        let new_type = crate::lowering::value_transformer::binop_type_id(&mut scene.registry, &scene.ir_arena, op1, op2, operator.as_str());
+        let new_type = crate::frontend::arkts::lowering::value_transformer::binop_type_id(&mut scene.registry, &scene.ir_arena, op1, op2, operator.as_str());
         if new_type != scene.registry.unknown_type_id() {
             updates.push((index, new_type));
         }
@@ -542,7 +542,7 @@ pub(in crate::inference) fn propagate_assigned_source_types(scene: &mut Scene) {
         if !is_unclear(local.type_id) && local.type_id != unknown && !is_anonymous_function_type(scene, local.type_id) {
             continue;
         }
-        let source_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
+        let source_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, right);
         if source_type == 0 || source_type == unknown {
             continue;
         }
@@ -634,7 +634,7 @@ fn method_first_return_type(scene: &Scene, model: &crate::model::ark_method::Ark
     let cfg = scene.cfgs.get(body.get_cfg()? as usize)?;
     cfg.iter_stmts().find_map(|stmt_id| match &scene.ir_arena.stmt(stmt_id).kind {
         StmtKind::Return { op } if *op != 0.into() => {
-            let type_id = crate::lowering::value_transformer::value_type_id(&scene.ir_arena, *op);
+            let type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id(&scene.ir_arena, *op);
             (!is_unknown_type(scene, type_id)).then_some(type_id)
         }
         _ => None,
@@ -686,7 +686,7 @@ pub(in crate::inference) fn resolve_field_assignment_types(scene: &mut Scene) {
             continue;
         };
         let source = resolve_chain(scene, (*right).into());
-        let mut type_id = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, source.into());
+        let mut type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, source.into());
         if is_unknown_type(scene, type_id) || is_unclear(type_id) || matches!(scene.registry.type_canonicalizer.get_ref(type_id), Some(TypeData::Any)) {
             if let Some(direct) = clear_direct_local_type(scene, *right) {
                 type_id = direct;

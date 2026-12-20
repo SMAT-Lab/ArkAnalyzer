@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use arkanalyzer_core::graph::view_tree_builder::build_view_tree;
+use arkanalyzer_core::graph::viewtree::build_view_tree;
 use arkanalyzer_core::save::view_tree_printer::dump_view_tree_to_dot;
 use arkanalyzer_core::scene::Scene;
 
@@ -27,7 +27,7 @@ fn resources_scene(dir: &str) -> Scene {
 
 #[test]
 fn builds_a_method_level_view_tree_for_a_builder_method() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree_for_method;
+    use arkanalyzer_core::graph::viewtree::build_view_tree_for_method;
     let scene = resources_scene("bindContentCover");
     let file = scene
         .get_files()
@@ -50,7 +50,7 @@ fn builds_a_method_level_view_tree_for_a_builder_method() {
 
 #[test]
 fn recursion_guard_cuts_self_referencing_builders() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree;
+    use arkanalyzer_core::graph::viewtree::build_view_tree;
     let scene = resources_scene("recursion");
     let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry).ends_with("SelfRefBuilder.ets")).expect("file");
     let class = file
@@ -73,7 +73,7 @@ fn recursion_guard_cuts_self_referencing_builders() {
 
 #[test]
 fn recursion_guard_cuts_mutually_recursive_components() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree;
+    use arkanalyzer_core::graph::viewtree::build_view_tree;
     let scene = resources_scene("recursion");
     let file = scene
         .get_files()

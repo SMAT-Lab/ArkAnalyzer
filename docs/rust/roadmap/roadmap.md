@@ -1,28 +1,32 @@
 # ArkAnalyzer Rust 化路线图（以 `arkanalyzer-master` 主干为基线）
 
-> 状态：v3，2026-12-16 重写。
+> 状态：v3，2026-12-16 重写；2026-12-19 重锁基线。
 > v2 以 `rust-poc` 分支为基线（分叉点 `4b59f3b`，2026-12-01），分支已经落后主干并出现 IR 语义漂移；
 > 本版把**唯一契约来源**改为主干 `arkanalyzer-master`，`rust/` 只作为 Rust 代码载体。
 >
-> 主干快照：`cedbda49`（2026-12-15，`package.json` 版本 `2.0.0-beta.3`）。
-> Rust 快照：`rust-poc` 已 **rebase 到主干 `cedbda49`**（2026-12-16，`git rebase -X ours mainline`，450 个提交重放），
-> 复验：`tsc --noEmit` 0 error、`cargo test` 860 passed / 0 failed、IR parity 26/38。rebase 前的旧历史在 tag
-> `pre-mainline-rebase-20261216`，工作树快照在分支 `wip/pre-mainline-rebase`。
+> **当前锁定基线（2026-12-19）**：`arkanalyzer-master@a2655196`（`2.0.0-beta.3`）。
+> oracle 由该提交的源码重新构建：`tsc 4.9.5`、478 个产物文件、
+> `treeSha256 = 8e770470…`（完整值见 [oracle.lock.json](../../../rust/oracle.lock.json)）。
+> 新锁相对旧锁 `cedbda49`：主干多 10 个提交；非 C++ `src` 41 个文件、+855 / −267 行。
+> 2026-12-19 复跑 `cargo xtask parity --fail-on-diff`：**38/38 exact、0 diff、+0 / −0**。
+>
+> 下文保留 v3 首版（2026-12-16 以 `cedbda49` 为基线）的分析与历史测量；未标注“当前”的旧数字不是当前状态。
+> 当前契约、当前基线和当前门禁以上面的锁定块与 [`oracle.lock.json`](../../../rust/oracle.lock.json) 为准。
 > 度量环境：macOS arm64 / Node v24.14.1 / rustc 1.100.1；命令与产物见 §2.6。
 >
 > 配套文档：[architecture/README.md](../architecture/README.md)（crate 边界与依赖方向）、[napi-protocol.md](../architecture/napi-protocol.md)（ABI）、
 > [ts-vs-rust-api.md](../api/ts-vs-rust-api.md)（API 对照）、
 > [optimization-rust-vs-ts.md](../memory/optimization-rust-vs-ts.md)（内存布局设计）。
-> **这些文档仍写在 `rust-poc` 口径上**，随本路线图逐份 rebase，见 §5。
+> API 现状以 [api-reference.md](../api/api-reference.md) 与 [supported-syntax.md](../api/supported-syntax.md) 为准。
 
-## 0. 结论摘要
+## 0. 当前基线摘要（2026-12-19）
 
-1. 迁移对象是主干 TS 分析面：**202 个文件 / 73,550 行**。`frontend/cppFrontend`（35 文件 / 17,021 行）不在范围内（D2）。
-2. Rust 侧已有 **7 crate / 334 个 `.rs` / 71,913 行**，`cargo test --workspace --locked` **854 passed / 0 failed**；`cargo fmt --check` 与 `cargo clippy --workspace --all-targets -- -D warnings` 通过（本轮修掉 2 个既有测试文件的格式偏差后）；能力覆盖 Scene、模型、IR、CFG、推导、CHA/RTA、PTA、VFG 首片、SSA 定义侧、save、CLI、统计。
-3. 分支落后主干：**21 commits / 53 个 `src` 文件 / +2,313 −1,799 行**，其中 `Stmt`→`BasicBlock`→`Cfg` 归属链重构（`d215ce72`）**改变了 IR 语义**。
-4. 旧口径「31/44 目录逐字节一致」**不可由分支源码复现**：同一份 Rust 产物，对标检出目录里的 `lib/` 是 31/44，对标分支源码现编译是 **21/44**；对标主干现编译是 31/44（+982/−879 行）。
-5. 目标因此改为：在**主干 HEAD**上同时满足三条契约（IR 逐字节、TS API、行为/性能），且 **oracle 必须可从源码复现并入库**。
-6. 路线重排为 R0 基线重建 → R1 构建链对齐 → R2 门面 rebase → R3 分析子系统 → R4 外围 → R5 稳定；R6（内存与流式）并行。
+1. 迁移对象是当前主干 TS 分析面：`src/` 共 **239 个 `.ts` / 91,161 行**；去掉 C++ 前端后为 **204 个文件 / 74,138 行**。`frontend/cppFrontend`（35 文件 / 17,023 行）仍不在范围内（D2）。
+2. Rust workspace 有 8 个 crate（含 `arkanalyzer-measure`）；Scene、模型、IR、CFG、类型推导、text/DOT/source/JSON 输出、CHA/RTA、PTA、VFG/DVFG、到达定义、SSA、模块化构建、CLI 与统计都有实现。2026-12-19 `cargo test --workspace --locked` 实测：**1095 passed / 0 failed / 1 ignored**（169 个 suite，含 doctest）。
+3. 当前锁定：oracle 由 `arkanalyzer-master@a2655196` 源码构建（478 产物，`treeSha256=8e770470…`）。`cargo xtask parity --fail-on-diff` 复验为 **38/38 逐字节一致**。
+4. 主要仍缺：C++ 前端 / ABC / ArkTS 1.2、`pass` 层与验证器的纯 Rust 实现、通用数据流求解器框架、完整 `DummyMainCreater`，以及 TS 同名对象层兼容 API。对象图、ID+Registry、克隆返回、`Result` 等形态差异见 API 对照。
+5. 验收仍是三条契约：IR 逐字节、TS API（npm 门面）、行为/性能；另有“锁定 oracle 必须从 pinned 源码可复现”这一前提。
+6. 里程碑顺序不变：R0 基线重建 → R1 构建链对齐 → R2 门面 rebase → R3 分析子系统 → R4 外围 → R5 稳定；R6（内存与流式）并行。
 
 ## 1. 基线
 
@@ -33,13 +37,12 @@
 - **旧 oracle 本身不可复现**：`cargo xtask parity` 用的 TS 侧是仓库里的 `lib/`（gitignore，2026-12-14 11:57 构建；该时刻之后仍有 73 个提交触及 `src`）。本轮把它和源码现编译对比，行为不一致（§2.5 口径 A vs B），所以「31/44」这个数字今天无法从代码推出来。
 - **主干自己在做同一件事**：`perf/position-refactor`、`perf/keep-unique-string`、`perf/remove-s2b-map`、`stmt-bb-cfg chain`，以及 13 个新增的布局不变量用例，写的是与 Rust 布局决策（M1.7）同一套东西。基线错位会让 Rust 侧返工两次。
 
-### 1.2 三个位置的角色
+### 1.2 位置与角色
 
 | 位置 | 角色 | 说明 |
 |---|---|---|
-| `arkanalyzer-master`（`master` @ `cedbda49`） | **唯一契约来源** | TS 分析面、`src/index.ts` 导出、`tests/resources` 语料、`tests/samples/perf` 性能基线 |
-| `arkanalyzer`（`rust-poc`） | Rust 代码载体 | `rust/`、`src/native/`、`packages/arkanalyzer-native/`；不得在此改 TS 分析语义 |
-| `arkanalyzer`（`master`） | 只读参照 | rebase 目标；`rust-poc` 落后 21 个提交 |
+| `arkanalyzer-master`（`master` @ `a2655196`） | **唯一契约来源** | TS 分析面、`src/index.ts` 导出、`tests/resources` 语料、`tests/samples/perf` 性能基线 |
+| `arkanalyzer`（`rust-poc` @ `5d638b74`） | Rust 代码载体 | `rust/`、`src/native/`、`packages/arkanalyzer-native/`；不得在此改 TS 分析语义 |
 
 ### 1.3 口径
 
@@ -47,7 +50,7 @@
 |---|---|---|
 | IR 等价 | 同一项目 + SDK，`--infer 1`，text IR 逐字节 | §2.6 |
 | API 等价 | `lib/index.d.ts` 的 API Extractor 基线零未批准差异；`src/index.ts` 导出列表不变 | `tests/native/api-compat.test.ts` |
-| 行为等价 | 主干 `tests/unit` 全绿（158 个测试文件）在 native 路径上复跑 | `npm run testonce` |
+| 行为等价 | 主干 `tests/unit` 全绿（当前 167 个测试文件）在 native 路径上复跑 | `npm run testonce` |
 | 性能/内存 | 主干自带 harness，`stages[].rssPeakBytes` / `durationMs` | `PERF_ROUNDS=3 npm run perf:scene_board` |
 | 漂移 | 主干每个提交对 Rust 的语义影响，归纳为「行为 / 布局 / 接口」三类 | §3.4 |
 
@@ -55,28 +58,28 @@
 
 ### 2.1 主干规模与结构
 
-`src/` 共 237 个 `.ts` / 90,571 行；去掉 C++ 前端后 **202 文件 / 73,550 行**。
+`src/` 共 239 个 `.ts` / 91,161 行；去掉 C++ 前端后 **204 文件 / 74,138 行**（2026-12-19 重算）。
 
 | 区域 | 文件 | 行 | 备注 |
 |---|---|---|---|
-| `core/base` | 12 | 7,288 | `Type`(2,572)、`Expr`(1,748)、`Stmt`、`Ref`、`Local` |
-| `core/common` | 26 | 13,758 | `TypeInference`(1,669)、`ArkValueTransformer`(2,482)、`IRInference`(1,424)、`CanonicalizerValidator`(1,395) |
-| `core/model` | 23 | 11,582 | `ArkClass`(1,734)、`ArkSignature`(1,345)、`ArkMethod`(1,184) |
-| `core/graph` | 19 | 8,171 | `CfgBuilder`(1,664)、`ViewTreeBuilder`(1,645)、`BasicBlock`、`Cfg` |
+| `core/base` | 12 | 7,286 | `Type`、`Expr`、`Stmt`、`Ref`、`Local` |
+| `core/common` | 26 | 13,724 | `TypeInference`、`ArkValueTransformer`、`IRInference`、`CanonicalizerValidator` |
+| `core/model` | 23 | 11,645 | `ArkClass`、`ArkSignature`、`ArkMethod` |
+| `core/graph` | 19 | 8,190 | `CfgBuilder`、`ViewTreeBuilder`、`BasicBlock`、`Cfg` |
 | `core/inference` | 6 | 2,479 | `ModelInference` / `abc` / `arkts` |
 | `core/dataflow` | 2 | 441 | `ReachingDef` |
-| `frontend`（ArkTS 部分） | 11 | 3,939 | `ModuleBuilder`(1,773) + `arktsFrontend` + `common` |
-| `save` | 29 | 6,285 | `SourceStmt`(1,057)、`arkir`、`json`、`dot` |
-| `callgraph` | 25 | 8,971 | `PagBuilder`(1,604)、`RapidTypeAnalysis`(1,238)、`Pag`(1,215) |
+| `frontend`（ArkTS 部分） | 11 | 3,943 | `ModuleBuilder` + `arktsFrontend` + `common` |
+| `save` | 29 | 6,285 | `SourceStmt`、`arkir`、`json`、`dot` |
+| `callgraph` | 25 | 8,971 | `PagBuilder`、`RapidTypeAnalysis`、`Pag` |
 | `VFG` | 2 | 254 | `DVFG` + builder |
 | `transformer` | 4 | 367 | `StaticSingleAssignmentFormer` |
-| `utils` | 24 | 5,155 | `CfgStructualAnalysis`(1,469)、`entryMethodUtils` |
+| `utils` | 26 | 5,701 | `CfgStructualAnalysis`、`entryMethodUtils` |
 | `statistics` | 2 | 814 | 阶段统计 |
 | `cli` / `pass` | 4 / 10 | 697 / 1,310 | `pass` 在主干是独立入口层 |
-| `Scene.ts` / `Config.ts` / `index.ts` | 3 | 2,039 | 门面与配置 |
-| `frontend/cppFrontend` | 35 | 17,021 | **不在范围**（D2） |
+| `Scene.ts` / `Config.ts` / `index.ts` | 3 | 2,031 | 门面与配置 |
+| `frontend/cppFrontend` | 35 | 17,023 | **不在范围**（D2） |
 
-契约面：`src/index.ts` **96 条导出语句**（含 `export *`）；`tests/unit` **158 个测试文件 / 35,611 行**；`tests/resources` **38 个工程语料目录**。
+契约面：`src/index.ts` **96 条导出语句**（含 `export *`）；`tests/unit` **167 个测试文件 / 35,988 行**；`tests/resources` **38 个工程语料目录**。
 
 ### 2.2 主干不是分层的
 
@@ -113,7 +116,7 @@
 
 这些用例就是 Rust 布局 v2 的验收清单，不需要另造一套。
 
-### 2.4 Rust 侧资产
+### 2.4 Rust 侧资产（v3 首版快照，2026-12-16）
 
 | crate | src 文件/行 | 测试文件/行 | `#[test]` |
 |---|---|---|---|
@@ -137,7 +140,9 @@ napi 适配器 **221 处 `#[napi]` 标注**（handle、枚举、按名查询、�
 | `src/native/`（9 个文件） | 约 2,600 行 | 加载 `.node`、校验 ABI、handle 缓存、DTO 转换、`scene-proxy` 把 native Scene 灌回现有 TS 类 |
 | `packages/arkanalyzer-native/`（6 个文件） | 约 200 行 | 平台包分发 `arkanalyzer-native` |
 
-### 2.5 双轨漂移（本轮核心测量）
+### 2.5 双轨漂移（v3 首版历史测量，2026-12-16）
+
+> 以下数字记录的是 2026-12-16 首次重写时的旧分叉与旧 oracle，不是 2026-12-19 锁定基线的现状。
 
 **分叉事实**：`rust-poc` 从 `4b59f3b`（2026-12-01 10:34）分出；主干此后 21 个提交、`src` 侧 53 个文件、+2,313 −1,799 行；`rust-poc` 侧 454 个提交。
 
@@ -171,9 +176,9 @@ napi 适配器 **221 处 `#[napi]` 标注**（handle、枚举、按名查询、�
 - 差异目录集合稳定（13 个：`Sdk`、`arkIRTransformer`、`callgraph`、`cfg`、`classTransformer`、`exports`、`inferType`、`model`、`pta`、`reachingDef`、`save`、`type`、`viewtree`），但**行构成随 oracle 变**：`cfg` 在 B 口径 93 行、C 口径 3 行；`save` B 124 行、C 12 行——因为 Rust 早就按 `@built-in/...` 打印，B 把这项算成了 Rust 的缺陷。
 - 主干口径下的 13 个差异是**真差异**：内建签名泛型/参数类型（`Object.entries`、`hasOwnProperty`）、`Iterator` 结果类型、块内语句顺序、`CompilationErrorFile` 默认体、联合类型打印顺序、`Sdk` 跨文件枚举。
 
-**门禁口径（2026-12-16 起）**：oracle 由 `cedbda49ab83` 构建（`rust/oracle.lock.json` 锁定，`treeSha256 = 9b101bce…`），
-语料取 pinned 主干 `tests/resources` 的 **38 个目录**，`cargo xtask parity` 结果为 **38/38 逐字节一致、0 diff、+0 −0**（2026-12-17；第五轮 worktree：Sample 数组联合顺序/Intl alias/Map.get 条件 + broken-symlink 空 IR 文件后）。
-逐目录数字与六类差异的具体样例见 [roadmap-drift.md](roadmap-drift.md)。
+**当前门禁（2026-12-19 重锁）**：oracle 由 `a2655196` 构建，锁在 [`rust/oracle.lock.json`](../../../rust/oracle.lock.json)（478 个产物文件、`treeSha256 = 8e770470…`；tsc 4.9.5），
+语料取 pinned 主干 `tests/resources` 的 **38 个目录**。`cargo xtask parity --fail-on-diff` 结果为
+**38/38 逐字节一致、0 diff、+0 / −0**；逐目录结果见 [roadmap-drift.md](roadmap-drift.md)。
 
 **语料也分叉**：分支有 44 个语料目录，主干只有 38 个；分支多出的 6 个（`condExprTempBranch`、`emptyForLoop`、`genericTypeLiteral`、`moduleMainEntry`、`nsAnonNumbering`、`nsAnonObject`）只用于分支自己的回归，主干没有对应输入。
 
@@ -390,6 +395,14 @@ R1 -> R6（内存与流式，可与 R3/R4 并行）
 
 ## 4. 下一步
 
+### 4.1 当前下一步（2026-12-19 重锁后）
+
+1. 已重锁 `a2655196` 并复验 IR parity 38/38、`cargo test --workspace --locked` 1095/0；后续保持 `oracle.lock.json` 与保存的 golden 元数据锁步。
+2. 在清除当前基线的文档矛盾后，再处理功能性缺口：C++ / ABC / ArkTS 1.2 的归属决策、`pass` 层、通用数据流求解器、完整 `DummyMainCreater`。
+3. 继续收敛 API 差距：模型编辑/校验入口、enums/类型重导出、稳定化 PTA/VFG/dataflow/SSA/模块公共 API。
+
+### 4.2 已完成记录（2026-12-16—18，历史）
+
 1. ✅ **R0-a（已完成）**：`rust/scripts/build-oracle.sh`（缓存、锁、`--check`、`--print-root`、`--print-resources`）+ `rust/oracle.lock.json`；`compare-ts-ir.sh` 与 `cargo xtask parity` 只接受 oracle，新增 `cargo xtask oracle`。
 2. ✅ **R0-b（已完成：rebase）**：维护者定「rebase 到主干」。执行 `git rebase -X ours mainline`（`mainline` = 从 `../arkanalyzer-master` fetch 的 `cedbda49`），450 个提交重放，冲突按 D8 取主干；随后把工作树快照 `wip/pre-mainline-rebase` cherry-pick 回分支。复验：`tsc --noEmit` 0、`cargo test` 860/0、`fmt`/`clippy` 干净、`cargo xtask oracle --check` 通过、IR parity 26/38。旧历史保留在 tag `pre-mainline-rebase-20261216`；远端 `bbsun/rust-poc` 仍是旧历史，需 force-push（**尚未执行**，等维护者确认时机）。
 3. ✅ **R0-c（已切换）**：`parity` 的语料由 oracle 的 pinned 提交给出（38 个目录），6 个分支专属 fixture 跳过并提示；其去留待 D9 判定（当前无测试引用）。
@@ -401,13 +414,14 @@ R1 -> R6（内存与流式，可与 R3/R4 并行）
 
 ## 5. 文档与引用
 
-本版重写后，`docs/rust/` 下其余文档仍写在 `rust-poc` 口径上，需逐份 rebase：
+2026-12-19 重锁时的文档状态：
 
 | 文档 | 状态 | 处理 |
 |---|---|---|
-| [architecture/README.md](../architecture/README.md) | 结构描述仍有效 | 补 R0 后的目录变化即可 |
+| [architecture/README.md](../architecture/README.md) | 结构描述有效 | 保持与当前实现同步 |
 | [napi-protocol.md](../architecture/napi-protocol.md) | 协议仍有效 | 补「JSON 镜像先建块」约束 |
-| [roadmap-drift.md](roadmap-drift.md) | **本版新增，主口径** | 每次 oracle 变化后重跑 `cargo xtask parity` 整表替换 |
-| [ts-vs-rust-api.md](../api/ts-vs-rust-api.md) / [api-reference.md](../api/api-reference.md) | 大体有效 | 按主干 `src/index.ts` 96 条导出重新核对 |
-| [baseline.md](../memory/baseline.md) / [optimization-rust-vs-ts.md](../memory/optimization-rust-vs-ts.md) | 采集口径可复用，结论待 R6 重测 | 与主干 harness 对齐 |
-| [layout-and-ids.md](../memory/layout-and-ids.md) | **需按主干布局 v2 重写** | R1 前完成 |
+| [roadmap-drift.md](roadmap-drift.md) | **当前主口径** | 已按 `a2655196` 重跑；每次 oracle 变化后重跑 `cargo xtask parity` 整表替换 |
+| [ts-vs-rust-api.md](../api/ts-vs-rust-api.md) / [api-reference.md](../api/api-reference.md) | 已按当前基线复核 | 继续按 `src/index.ts` 和当前 Rust API 更新 |
+| [supported-syntax.md](../api/supported-syntax.md) / [testing.md](../development/testing.md) | 已移除过时的能力声明 | 历史分类只作底稿，不再作为当前缺口依据 |
+| [baseline.md](../memory/baseline.md) / [optimization-rust-vs-ts.md](../memory/optimization-rust-vs-ts.md) | 历史测量与优化记录 | 旧数字不做当前结论；R6 重测后再更新当前性能表 |
+| [layout-and-ids.md](../memory/layout-and-ids.md) | 设计与提案记录 | 仅以其中已实现状态为准 |

@@ -795,7 +795,7 @@ impl NativeScene {
     pub fn build_view_tree(&self, class_id: i32) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| {
             let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
-            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            let tree = arkanalyzer::graph::viewtree::build_view_tree_for_class(scene, &class);
             Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_json(&tree))
         })
     }
@@ -804,7 +804,7 @@ impl NativeScene {
     pub fn dump_view_tree_dot(&self, class_id: i32) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| {
             let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
-            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            let tree = arkanalyzer::graph::viewtree::build_view_tree_for_class(scene, &class);
             Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_dot(&tree))
         })
     }

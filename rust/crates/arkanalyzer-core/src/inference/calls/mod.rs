@@ -383,7 +383,7 @@ fn bind_generic_parameters(scene: &Scene, invoke: &InvokeExprData, parameters: &
         let Some(TypeData::Generic { name, .. }) = scene.registry.type_canonicalizer.get_ref(parameter.type_id) else {
             continue;
         };
-        let arg_type = crate::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
+        let arg_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, arg);
         if arg_type != 0 && !is_unclear(arg_type) {
             bindings.entry(name.clone()).or_insert(arg_type);
         }
@@ -560,14 +560,14 @@ fn resolve_direct_or_static_class_invoke(scene: &mut Scene, class: &ArkClass, na
 
 fn resolve_super_class_invoke(scene: &mut Scene, class: &ArkClass, name: &str) -> Option<(i32, u32)> {
     let super_started = detail_timer(scene);
-    let mut parent_id = crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class).map(|current| current.get_class_sig_id());
+    let mut parent_id = crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, class).map(|current| current.get_class_sig_id());
     while let Some(current_id) = parent_id {
         let (signature, next_id) = match scene.registry.class_sig_canonicalizer.get_model(current_id as usize) {
             Some(current) => {
                 let signature = current
                     .get_method_ref_with_name(&scene.registry, name)
                     .and_then(|method| method.get_signature(&scene.registry).cloned());
-                let next_id = crate::model::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, current).map(|next| next.get_class_sig_id());
+                let next_id = crate::frontend::arkts::builder::ark_method_builder::resolve_super_class_ref(&scene.registry, current).map(|next| next.get_class_sig_id());
                 (signature, next_id)
             }
             None => (None, None),

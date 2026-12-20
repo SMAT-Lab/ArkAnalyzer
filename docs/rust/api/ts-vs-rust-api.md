@@ -1,7 +1,7 @@
 # TS API 与 Rust API 差异
 
-> 口径：TS 侧以 `src/index.ts` 的导出为准（npm 包对外的全部符号）；Rust 侧以 `arkanalyzer` 门面 crate（`0.1.0-beta.1`）的导出为准，必要时参考其可达的 `arkanalyzer-core` 公共项。
-> 结论基于当前 HEAD 实读源码，不含"计划中"的能力。
+> 口径：TS 侧以 `src/index.ts` 的导出为准（npm 包对外的全部符号）；Rust 侧以 `arkanalyzer` 门面 crate（`0.1.0-beta.5`）的导出为准，必要时参考其可达的 `arkanalyzer-core` 公共项。
+> 结论基于锁定基线 `arkanalyzer-master@a2655196`（2026-12-19 重锁）实读源码，不含"计划中"的能力。
 
 图例：✅ 能力等价｜🔁 名称或形态不同但能力等价｜🟡 部分覆盖（字段/ID 能拼出来，但没有对应 API）｜❌ TS 有、Rust 无｜➕ Rust 独有
 
@@ -33,7 +33,7 @@
 | AST 访问 | `ts`（ohos-typescript）、`ArkFile.getAST()` | `Scene::get_ast(file_id) -> Option<&FileAst>`（需 `save_ast_by_default` 或 `set_ast`）、`Scene::parse_ast(file_id)` 按需重解析、`set_ast`/`clear_ast` | ✅ |
 | 错误模型 | 抛异常 | `ArkError` + `Result<T>` | 🔁 |
 
-一句话：Rust 已覆盖 TS 的**模型 / IR / CFG / 类型 / 签名 / AST / 输出**，以及调用图、PTA、ViewTree、VFG/DVFG、ReachingDef、SSA、模块化加载与统计；C++ 前端、VFG 的完整算子语义等仍在收敛。
+一句话：Rust 已覆盖 TS 的**模型 / IR / CFG / 类型 / 签名 / AST / 输出**，以及调用图、PTA、ViewTree、VFG/DVFG、ReachingDef、SSA、模块化加载与统计；C++ 前端、通用数据流求解器、完整 `DummyMainCreater`，以及 TS 同名对象层的兼容接口仍未迁移。
 
 ---
 
@@ -99,7 +99,7 @@ let file = class.and_then(|c| scene.get_file(c.get_declaring_file_id()));
 | TS | Rust |
 |---|---|
 | `FileSignature`/`ClassSignature`/`NamespaceSignature`/`MethodSignature`/`MethodSubSignature`/`FieldSignature` | 同名结构体 |
-| `ArkSignatureBuilder` | core 的 `model::builder::ark_signature_builder::ArkSignatureBuilder` 有若干 `build_*_from_*_name` 辅助；未从门面重导出，功能少于 TS |
+| `ArkSignatureBuilder` | core 的 `frontend::arkts::builder::ark_signature_builder::ArkSignatureBuilder` 有若干 `build_*_from_*_name` 辅助；未从门面重导出，功能少于 TS |
 | `signature.toString()` | `to_string_repr(&reg)`（`MethodSubSignature` 多一个 `ptr_name`） |
 | `MethodSignature.getClassName()`、`getDeclaringClassSignature()` 等便捷方法 | `get_class_name()` 仅 `ClassSignature` 有；其余靠 id 回查 |
 | `ArkSignature.canonicalize` 单例 | `Registry` 内的 canonicalizer，随 `Scene` 生命周期 |
@@ -578,12 +578,13 @@ std::fs::write("out/file.ir", text)?;
 
 同日第二批补齐：`ArkFile`/`ArkNamespace` 的 name/id 查找与顶层集合 helper、`get_source_text_by_full_position`、`get_import_info_by`/`get_export_info_by`、`get_view_tree(&scene)`（class/method）、`get_generics_types`/`get_real_types`、`get_alias_type_by_name`/`get_alias_type_map_ids`、`remove_predecessor_block_at`、`get_file_languages`/`has_main_method`/`get_entry_points`。
 
-仍缺、按影响排序：
+仍缺、按影响排序（2026-12-19 重核）：
 
-1. **模块化加载与内存驱逐**（`disposeModule` 等）：大工程（万级文件）的关键路径，Rust 目前只能全量构建。
-2. **ViewTree 的缓存语义**：`get_view_tree(&scene)` / `has_view_tree(&scene)` 已有（按需构建）；TS 的 `setViewTree()` 缓存形态未做。
-3. **模型编辑/遍历的零散缺口**：`getField()`、`forEachMethod()`、`removeArkClass()/removeNamespace()`、`getDeclaringArkNamespace()`、`validate()` 等。
-4. **调用图 / VFG / 数据流 / SSA**：完整子系统；其中 CHA/RTA 已有 `build_cha_call_graph` / `build_rta_call_graph` 入口。
+1. **C++ 前端、ABC、ArkTS 1.2 与 `pass` 层**：不属于当前纯 Rust 路径；`pass`/验证器通过 TS 的 native 镜像运行。
+2. **通用数据流求解器**：只有到达定义入口，缺 `FlowGraph` / `TransferFunction` / `DataFlowProblem` / `Solution` / `MFPDataFlowSolver` 对应的可扩展框架。
+3. **完整 `DummyMainCreater`**：`CallGraph::add_dummy_main` 只建虚拟根和入口边，不合成 dummy main 的方法体、局部变量与 CFG。
+4. **模型编辑与校验的零散缺口**：`buildBody()`、`forEachMethod()`、`validate()`、`toString()`、`removeImportInfo()` / `removeExportInfo()` 等；部分可用替代入口，部分确实未提供。
+5. **Rust API 稳定性与同名兼容层**：PTA/VFG/SSA/dataflow/模块入口多数不在 `api::*` + `prelude` 冻结面；Rust 不提供 TS 类层次/Printer 对象层的一比一兼容。
 
 ### ❌ 保留项（判定：不补）
 

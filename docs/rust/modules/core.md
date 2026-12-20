@@ -14,7 +14,7 @@
 
 ### 1.1 特性
 
-根对象。一次构建把项目文件和 SDK 声明放进同一个 `Scene`：parser 产出 AST，`model/builder` 写模型和 IR，`cfg_builder` 把 CFG 挂进 `cfgs`，然后 [inference](#inference) 做多轮推导。
+根对象。一次构建把项目文件和 SDK 声明放进同一个 `Scene`：`frontend` 把源码转成 ArkIR（解析、建模、降级、CFG），然后 [inference](#inference) 做多轮推导。CXX 文件当前跳过。
 
 `try_build_scene_from_project_dir` 在项目路径缺失时返回 `ArkError`；`build_scene_from_project_dir` 尽量继续。解析诊断记入 `parse_diagnostics`，不自动让构建失败。类名、方法名、类型别名索引在 `infer_types` 开始时重建，`remove_*` 之后作废。构建收尾释放 `stmt_to_block`，只保留起始块。
 
@@ -84,7 +84,7 @@ pub fn statistics_report(&self) -> Option<String>;
 
 `SceneOptions.parse_threads` 控制解析阶段线程数（JSON `parseThreads`、CLI `--threads`）：`0` = 自动（`available_parallelism`），`1` = 顺序；`resolved_parse_threads()` 返回生效值。
 
-C++ 的 `ccjson` 与语言分派还不在这里。扩展名可以标成 `CXX`，构建仍走 ArkTS parser。见 [cpp-frontend.md](../architecture/cpp-frontend.md)。
+C++ 的 `ccjson` 还不在这里。语言分派在 `frontend`：ArkTS 走 `frontend/arkts` 的解析与建模链，CXX 文件显式跳过。见 [cpp-frontend.md](../architecture/cpp-frontend.md)。
 
 ### 2.2 架构
 
@@ -214,11 +214,11 @@ impl ArkBody {
 
 ## 5. builder
 
-路径：`model/builder/`。
+路径：`frontend/arkts/builder/`。
 
 ### 5.1 特性
 
-把 parser 的 AST 写成 [model](#model)。每个构建器写回 `Scene` 的 registry 与 IR arena，不单独持有存储。方法体里的值与语句变换在 `lowering/value_transformer/` 的 transformer。控制流交给 [graph](#graph) 的 `cfg_builder`。
+把 parser 的 AST 写成 [model](#model)。每个构建器写回 `Scene` 的 registry 与 IR arena，不单独持有存储。方法体里的值与语句变换在 `frontend/arkts/lowering/value_transformer/`。控制流交给 `frontend/arkts/cfg_builder`。
 
 ### 5.2 架构
 
@@ -231,7 +231,7 @@ ts_node2_type         AST 类型节点 → TypeId
 metadata_builder      leading / trailing 注释与 JSDoc
 ```
 
-其余文件对应字段、导入、导出、签名。完整列表在 [关键三层](#关键三层) 的 `model/` 与 `model/builder/`。
+其余文件对应字段、导入、导出、签名。完整列表在 [关键三层](#关键三层) 的 `frontend/arkts/`。
 
 ### 5.3 关键接口
 
@@ -273,7 +273,7 @@ pub fn type_to_string(reg: &Registry, type_id: u32) -> String;
 
 ### 6.4 与 TS IR 的对照
 
-TS 侧是 `src/core/base` 的类层次（`Stmt.ts`、`Expr.ts`、`Ref.ts`、`Local.ts`、`Constant.ts`）。Rust 侧是 `base/ir.rs` 的 `Stmt` / `StmtKind` / `ValueData`，值与语句都进同一个 `IrArena`。text IR 门禁是 `cargo xtask parity`（`--infer 1`，oracle `cedbda49`）。2026-12-16 这一跑：**26/38 目录逐字节一致，12 个目录 +972 / −869**。按目录的增删行在 [roadmap-drift.md](../roadmap/roadmap-drift.md)。
+TS 侧是 `src/core/base` 的类层次（`Stmt.ts`、`Expr.ts`、`Ref.ts`、`Local.ts`、`Constant.ts`）。Rust 侧是 `base/ir.rs` 的 `Stmt` / `StmtKind` / `ValueData`，值与语句都进同一个 `IrArena`。text IR 门禁是 `cargo xtask parity`（`--infer 1`，oracle `a2655196`）。2026-12-19 重锁后这一跑：**38/38 目录逐字节一致、+0 / −0**。按目录的增删行在 [roadmap-drift.md](../roadmap/roadmap-drift.md)。
 
 存储不一样。TS 语句自己持有 `block`、起止位置、操作数位置和 `metadata`，值是对象并互相引用。Rust 的 `Stmt` 是 24 B：`common: StmtCommon`（12 B，`origin_full_position` 与 `block` 打包在一个字里）+ `kind: StmtKind`（12 B）。操作数位置、调用实参、别名定义都进 `IrArena` 的侧池（`operand_positions: Vec<u8>`、`invoke_args`、`alias_type_defines`），操作数是 `ValueId`；块归属走 `StmtCommon::block()`。
 
@@ -357,7 +357,7 @@ TS 侧是 `src/core/base` 的类层次（`Stmt.ts`、`Expr.ts`、`Ref.ts`、`Loc
 
 ## 7. 原 common 领域（已归位）
 
-路径：`registry/`、`lowering/`、`inference/`、`dfx/`、`scene/memory_objects/`。原 `common/` 兼容门面已在 M5 删除。
+路径：`registry/`、`frontend/arkts/lowering/`、`inference/`、`dfx/`、`scene/memory_objects/`。原 `common/` 兼容门面已在 M5 删除。
 
 ### 7.1 特性
 
@@ -391,7 +391,7 @@ Scene 上的图：CFG、支配、CHA 调用图、RTA、VFG 首片、ViewTree、�
 
 ### 8.2 架构
 
-`cfg_builder` 从方法体 IR 建 if / loop / switch / try。`call_graph` 是 CHA。`rta` 在 CHA 上按已实例化类裁边。`vfg` 仍是首片。文件树见 [关键三层](#关键三层) 的 `graph/` 与 `graph/pta/`。
+CFG 数据结构在 `graph/cfg/`。从方法体 IR 建 if / loop / switch / try 的 `cfg_builder` 在 `frontend/arkts/`。`call_graph` 是 CHA。`rta` 在 CHA 上按已实例化类裁边。`vfg` 仍是首片。文件树见 [关键三层](#关键三层) 的 `graph/` 与 `graph/pta/`。
 
 ### 8.3 关键接口
 
@@ -766,9 +766,9 @@ dump_pta_snapshot(...)                           // CSR：points_to.offsets / no
 
 从 [architecture/README.md](../architecture/README.md) 第 8 节移来。二层总图仍在该文。这里只展开会改变行为的目录。上面各节是模块说明；napi 与 parser 的三层分工写在本节末尾，模块正文见 [napi.md](napi.md)、[parser.md](parser.md)。
 
-### 20.1 `model/` 与 `model/builder/`
+### 20.1 `model/` 与 `frontend/arkts/`
 
-`model/` 是建好之后的对象，`builder/` 负责从 AST 写进 Scene。
+`model/` 是建好之后的对象。源码到 ArkIR 的转换在 `frontend/arkts/`：`builder/` 从 AST 写进 Scene，`lowering/` 降级方法体，`cfg_builder/` 生成 CFG。
 
 ```text
 model/
@@ -783,33 +783,38 @@ model/
 ├── ark_export.rs
 ├── ark_signature.rs
 ├── ark_base_model.rs
-├── ark_metadata.rs        # 注释与 JSDoc
-└── builder/
-    ├── ark_file_builder.rs
-    ├── ark_class_builder.rs
-    ├── ark_method_builder/
-    │   ├── mod.rs
-    │   ├── declaration.rs
-    │   ├── constructor.rs
-    │   ├── lookup.rs
-    │   └── wiring.rs
-    ├── method_builder.rs
-    ├── ark_field_builder.rs
-    ├── ark_namespace_builder.rs
-    ├── ark_import_builder.rs
-    ├── ark_export_builder.rs
-    ├── ark_signature_builder.rs
-    ├── body_builder.rs          # 方法体 IR，交给 cfg_builder
-    ├── metadata_builder.rs
-    ├── ts_node2_type/           # AST 类型节点 → TypeId
-    │   ├── mod.rs
-    │   ├── context.rs
-    │   ├── reference.rs
-    │   ├── composite.rs
-    │   ├── query.rs
-    │   ├── generics.rs
-    │   └── literal.rs
-    └── builder_utils.rs
+└── ark_metadata.rs        # 注释与 JSDoc
+
+frontend/arkts/
+├── parse.rs
+├── builder/
+│   ├── ark_file_builder.rs
+│   ├── ark_class_builder.rs
+│   ├── ark_method_builder/
+│   │   ├── mod.rs
+│   │   ├── declaration.rs
+│   │   ├── constructor.rs
+│   │   ├── lookup.rs
+│   │   └── wiring.rs
+│   ├── method_builder.rs
+│   ├── ark_field_builder.rs
+│   ├── ark_namespace_builder.rs
+│   ├── ark_import_builder.rs
+│   ├── ark_export_builder.rs
+│   ├── ark_signature_builder.rs
+│   ├── body_builder.rs          # 方法体 IR，交给 cfg_builder
+│   ├── metadata_builder.rs
+│   ├── ts_node2_type/           # AST 类型节点 → TypeId
+│   │   ├── mod.rs
+│   │   ├── context.rs
+│   │   ├── reference.rs
+│   │   ├── composite.rs
+│   │   ├── query.rs
+│   │   ├── generics.rs
+│   │   └── literal.rs
+│   └── builder_utils.rs
+├── lowering/
+└── cfg_builder/
 ```
 
 名字和类型不复制在模型上，解析时读 `registry/`。
@@ -875,15 +880,11 @@ CFG 和调用图直接放在 `graph/`。指针分析单独成 `pta/`，因为它
 
 ```text
 graph/
-├── cfg.rs                 # 起始块缓存；rebuild_stmt_maps 恢复按语句查询
-├── cfg_builder/
-│   ├── mod.rs             # CfgBuilder 状态与 build_cfg
-│   ├── statement_graph.rs
-│   ├── blocks.rs
-│   ├── conditionals.rs
-│   ├── loops.rs
-│   ├── switch.rs
-│   └── try_finally.rs
+├── cfg/                   # CFG 数据结构；构建在 frontend/arkts/cfg_builder
+│   ├── mod.rs
+│   ├── block_order.rs
+│   ├── block_stmts.rs
+│   └── edge_list.rs
 ├── dominance.rs
 ├── call_graph.rs          # CHA
 ├── rta/
@@ -1053,12 +1054,12 @@ scene/
 └── memory_objects/        # 原 dfx/memory_objects.rs
 ```
 
-### 20.9 `lowering/value_transformer/`
+### 20.9 `frontend/arkts/lowering/value_transformer/`
 
-AST 表达式与声明的降级实现已迁到 `lowering/value_transformer/`；旧 `common::value_transformer` 兼容路径已在 M5 删除，workspace 使用方已迁移到 `lowering::value_transformer`：
+AST 表达式与声明的降级实现在 `frontend/arkts/lowering/value_transformer/`；旧 `common::value_transformer` 兼容路径已在 M5 删除：
 
 ```text
-lowering/value_transformer/
+frontend/arkts/lowering/value_transformer/
 ├── mod.rs                 # ValueTransformer 状态、分发、pending/drain
 ├── literals.rs            # 字面量、this、标识符、模板字符串
 ├── expressions.rs         # 二元/一元、条件、await/yield、类型操作
@@ -1071,10 +1072,10 @@ lowering/value_transformer/
 └── lookup.rs              # 方法/类/签名查找与类型辅助
 ```
 
-`lowering/ir_transformer/` 承载 AST 语句与控制流降级，旧 `common/ir_transformer.rs` 兼容路径已在 M5 删除，workspace 使用方直接使用 `lowering::ir_transformer`：
+`frontend/arkts/lowering/ir_transformer/` 承载 AST 语句与控制流降级，旧 `common/ir_transformer.rs` 兼容路径已在 M5 删除：
 
 ```text
-lowering/ir_transformer/
+frontend/arkts/lowering/ir_transformer/
 ├── mod.rs                 # DUMMY_* 常量、IrTransformer 与门面
 ├── statements.rs          # 声明、块、return/throw/for/while/switch/try 语句
 ├── expressions.rs         # 逻辑表达式短路控制流

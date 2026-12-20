@@ -46,17 +46,17 @@ impl Scene {
             true
         };
         let mut super_visited = std::collections::HashSet::new();
-        crate::model::builder::ark_method_builder::ensure_super_constructors(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &cls, &mut super_visited);
-        if crate::model::builder::ark_method_builder::need_default_constructor(&self.registry, &cls, is_library) {
-            crate::model::builder::ark_method_builder::build_default_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &mut cls);
+        crate::frontend::arkts::builder::ark_method_builder::ensure_super_constructors(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &cls, &mut super_visited);
+        if crate::frontend::arkts::builder::ark_method_builder::need_default_constructor(&self.registry, &cls, is_library) {
+            crate::frontend::arkts::builder::ark_method_builder::build_default_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &mut cls);
             self.registry.register_class(cls.get_class_sig_id(), cls.clone());
         }
         if cls.is_default_ark_class(&self.registry) {
             return;
         }
         if let Some(ctor) = cls.get_method_with_name(&self.registry, crate::base::names::source::CONSTRUCTOR_NAME) {
-            crate::model::builder::ark_method_builder::replace_super_2_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
-            crate::model::builder::ark_method_builder::add_init_in_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
+            crate::frontend::arkts::builder::ark_method_builder::replace_super_2_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
+            crate::frontend::arkts::builder::ark_method_builder::add_init_in_constructor(&mut self.registry, &mut self.ir_arena, &mut self.cfgs, &ctor, &cls);
         }
     }
 }

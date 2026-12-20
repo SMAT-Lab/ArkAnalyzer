@@ -12,9 +12,9 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::position::build_line_starts;
+use arkanalyzer_core::frontend::arkts::builder::AstView;
+use arkanalyzer_core::frontend::arkts::builder::method_builder::{MethodSignatureContext, build_method_signature, is_method_implementation};
 use arkanalyzer_core::model::ark_signature::ClassSignature;
-use arkanalyzer_core::model::builder::AstView;
-use arkanalyzer_core::model::builder::method_builder::{MethodSignatureContext, build_method_signature, is_method_implementation};
 use arkanalyzer_core::registry::Registry;
 
 fn setup(src: &str) -> (Registry, arkanalyzer_parser::ast::Arena, arkanalyzer_parser::ast::NodeId, Vec<u16>, Vec<u32>, i32, ClassSignature) {

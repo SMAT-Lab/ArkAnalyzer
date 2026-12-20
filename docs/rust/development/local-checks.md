@@ -113,7 +113,7 @@ oracle 规则：
 - 主干源码来源优先级：`--repo` > `ARKANALYZER_MAINLINE` > `../arkanalyzer-master` > 本仓库；版本优先级：`--commit` > `ARKANALYZER_ORACLE_COMMIT` > `rust/oracle.lock.json` > `master`。
 - `ARKANALYZER_ORACLE=<root>` 指定已构建的 oracle；不设置时由 `compare-ts-ir.sh` 自动解析。
 - 锁里记 `commit` / `tscVersion` / `files` / `treeSha256`；任何一个变了，`--check` 都会失败并要求重新评审差异。
-- 当前锁定：`cedbda49ab83`（`arkanalyzer-master` 的 HEAD，`2.0.0-beta.3`），474 个产物文件。
+- 当前锁定：`a26551964c65`（`arkanalyzer-master` 的 HEAD，`2.0.0-beta.3`），478 个产物文件。
 
 ## Clippy 阈值
 
@@ -215,25 +215,6 @@ PATH=/tmp/node-shim:$PATH node node_modules/vitest/vitest.mjs run tests/unit/nat
 ```
 
 `pnpm run build` 的 `prebuild` 步骤会调用 `npm`（用于安装 ohos-typescript tarball），在无 npm 的环境需按上述方式手动准备。
-
-## IR 基线对比（脚本已入库）
-
-```bash
-bash script/diag/parity-all.sh                # 全量：27/36，附每个差异资源的行数
-bash script/diag/parity-one.sh cfg            # 单资源；参数必须是 tests/resources 下一级目录名
-```
-
-两者都从同一 project 根生成 TS 与 Rust 输出，避免了「一侧用子目录、一侧用资源根」导致的路径前缀差异（该陷阱曾使同一 fixture 被读成 4 行或 136 行）。
-
-环境变量：`PARITY_WORKDIR`（默认 `/tmp/arkanalyzer-parity`）、`PARITY_NODE`、`PARITY_TS_DUMP`、`PARITY_SKIP`。
-
-当前基线（2026-12-12）：
-
-```text
-text_pass=27/36
-Sdk 606 · cfg 940 · model 265 · inferType 214 · type 188
-arkIRTransformer 131 · save 79 · exports 39 · classTransformer 20
-```
 
 ## native-on 门禁
 

@@ -12,10 +12,10 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::position::FullPosition;
+use arkanalyzer_core::frontend::arkts::builder::method_builder::check_and_update_method;
 use arkanalyzer_core::model::ark_class::ArkClass;
 use arkanalyzer_core::model::ark_method::ArkMethod;
 use arkanalyzer_core::model::ark_signature::{ClassSignature, MethodSignature, MethodSubSignature};
-use arkanalyzer_core::model::builder::method_builder::check_and_update_method;
 use arkanalyzer_core::registry::Registry;
 
 fn make_cls(reg: &mut Registry) -> ArkClass {

@@ -11,7 +11,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use arkanalyzer_core::model::builder::ark_signature_builder::ArkSignatureBuilder;
+use arkanalyzer_core::frontend::arkts::builder::ark_signature_builder::ArkSignatureBuilder;
 use arkanalyzer_core::registry::Registry;
 use std::collections::HashSet;
 

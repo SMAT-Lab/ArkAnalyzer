@@ -88,6 +88,6 @@ pub fn dump_file_dep_graph_dot(scene: &Scene) -> String {
 }
 
 fn resolve_import_target(scene: &Scene, file: &ArkFile, from: &str, index_by_path: &std::collections::HashMap<&str, usize>) -> Option<usize> {
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
     index_by_path.get(target.get_absolute_file_path()).copied()
 }

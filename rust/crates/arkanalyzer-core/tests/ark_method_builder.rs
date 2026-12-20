@@ -12,11 +12,11 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::ir::IrArena;
+use arkanalyzer_core::frontend::arkts::builder::ark_method_builder::build_ark_method_from_class;
+use arkanalyzer_core::frontend::arkts::builder::{AstView, ClassTarget};
 use arkanalyzer_core::graph::cfg::Cfg;
 use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::ark_signature::ClassSignature;
-use arkanalyzer_core::model::builder::ark_method_builder::build_ark_method_from_class;
-use arkanalyzer_core::model::builder::{AstView, ClassTarget};
 use arkanalyzer_core::registry::Registry;
 
 #[test]

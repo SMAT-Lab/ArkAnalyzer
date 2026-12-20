@@ -12,8 +12,8 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::ir::{IrArena, StmtKind};
+use arkanalyzer_core::frontend::arkts::builder::{AstView, DeclaringMethod};
 use arkanalyzer_core::graph::cfg::Cfg;
-use arkanalyzer_core::model::builder::{AstView, DeclaringMethod};
 use arkanalyzer_core::registry::Registry;
 
 fn build_body(src: &str) -> (Registry, IrArena, Option<Cfg>) {
@@ -22,7 +22,7 @@ fn build_body(src: &str) -> (Registry, IrArena, Option<Cfg>) {
     let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let func_node = ast.children(root)[0];
-    let cfg = arkanalyzer_core::model::builder::body_builder::build_method_body(
+    let cfg = arkanalyzer_core::frontend::arkts::builder::body_builder::build_method_body(
         &mut arena,
         &mut reg,
         AstView { ast: &ast, text: &utf16 },

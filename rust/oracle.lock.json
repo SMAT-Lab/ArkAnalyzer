@@ -1,8 +1,8 @@
 {
-  "commit": "cedbda49ab838ad189d9e396b99fa65988961e8c",
-  "commitShort": "cedbda49ab83",
+  "commit": "a26551964c655d8240191a6dfecee93e763fcc2c",
+  "commitShort": "a26551964c65",
   "repoHint": "arkanalyzer-master",
   "tscVersion": "4.9.5",
-  "files": 474,
-  "treeSha256": "9b101bce66a6eb19c1c27c8808f2e89aae1cf254461673c02784bff43ea9e5fa"
+  "files": 478,
+  "treeSha256": "8e7704707cdfbb01049d0658e29af09cabf4c228e95f0c56312460f082c91b44"
 }

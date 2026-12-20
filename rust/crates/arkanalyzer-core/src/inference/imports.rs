@@ -36,7 +36,7 @@ pub(in crate::inference) fn default_import_type(scene: &Scene, file_id: i32, cla
         return None;
     }
     let from = info.get_from()?;
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
     let export = target.get_export_infos().into_iter().find(|export| export.is_default())?;
     let Some(ExportRef::Local(local_name)) = export.ark_export else {
         return None;
@@ -65,7 +65,7 @@ pub(in crate::inference) fn namespace_import_type(scene: &mut Scene, file_id: i3
         return None;
     }
     let from = info.get_from()?;
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from)?;
     let class = target.get_default_class(&scene.registry)?;
     let signature = scene.registry.class_sig_canonicalizer.get_ref(class.get_class_sig_id() as usize)?.clone();
     Some(scene.registry.class_type_id(&signature, None))
@@ -84,7 +84,7 @@ pub(in crate::inference) fn resolve_default_import_instances(scene: &mut Scene) 
             let Some(from) = info.get_from() else {
                 continue;
             };
-            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
+            let Some(target) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
                 continue;
             };
             let Some(export) = target.get_export_infos().into_iter().find(|export| export.is_default()) else {
@@ -351,7 +351,7 @@ pub(in crate::inference) fn resolve_namespace_class_constructors(scene: &mut Sce
                 continue;
             }
             let file = &files[*file_index];
-            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
+            let Some(target) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
                 continue;
             };
             let Some(class) = target.get_classes(&scene.registry).into_iter().find(|class| class.get_name(&scene.registry) == name) else {
@@ -440,7 +440,7 @@ fn collect_namespace_import_aliases(scene: &Scene, parents: &std::collections::H
             let Some(from) = info.get_from() else {
                 continue;
             };
-            let Some(target) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
+            let Some(target) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, file, from) else {
                 continue;
             };
             let Some(namespace) = target.get_namespaces(&scene.registry).into_iter().find(|namespace| namespace.get_name(&scene.registry) == origin) else {
@@ -603,7 +603,7 @@ fn apply_namespace_var_updates(scene: &mut Scene, updates: Vec<(u32, i32, Option
 pub(in crate::inference) fn dynamic_import_promise_type(scene: &mut Scene, specifier: &str) -> Option<u32> {
     let mut target_file_id = None;
     for candidate in scene.project_file_refs() {
-        if let Some(file) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, candidate, specifier) {
+        if let Some(file) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, candidate, specifier) {
             target_file_id = Some(file.get_file_sig_id());
             break;
         }
@@ -671,7 +671,7 @@ fn collect_dynamic_import_module_locals(scene: &Scene, files: &[crate::model::ar
         }
         let mut resolved = None;
         for candidate in files {
-            if let Some(file) = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, candidate, &target) {
+            if let Some(file) = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, candidate, &target) {
                 resolved = Some(file.get_file_sig_id());
                 break;
             }
@@ -778,7 +778,7 @@ pub(in crate::inference) fn resolve_namespace_import_member_type(scene: &mut Sce
         return None;
     }
     let from = info.get_from()?.to_string();
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, &from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, &from)?;
     let mut visited = std::collections::HashSet::new();
     export_member_type_id(scene, &target, member, &mut visited)
 }
@@ -817,7 +817,7 @@ pub(in crate::inference) fn resolve_import_type_spec(scene: &mut Scene, spec: &s
         return None;
     }
     let file = scene.registry.file_sig_canonicalizer.get_model(file_id.max(0) as usize)?.clone();
-    let target = crate::model::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, from)?;
+    let target = crate::frontend::arkts::builder::ark_method_builder::resolve_import_file(&scene.registry, &file, from)?;
     let mut parts = qualifier.split('.');
     let first = parts.next()?;
     let mut current = if first == "default" {

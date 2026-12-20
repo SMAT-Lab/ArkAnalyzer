@@ -11,21 +11,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-pub mod block_order;
-pub mod block_stmts;
 pub mod call_graph;
 pub mod cfg;
-pub mod cfg_builder;
 pub mod cha;
 pub mod depends_graph;
 pub mod dominance;
 pub mod dvfg;
-pub mod edge_list;
-pub mod ets_component;
 pub mod module_dep_graph;
 pub mod pta;
 pub mod rta;
 pub mod vfg;
-pub mod view_tree;
-pub mod view_tree_builder;
 pub mod viewtree;

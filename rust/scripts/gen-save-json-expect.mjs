@@ -27,7 +27,7 @@
 // always comes from the pinned oracle built by `rust/scripts/build-oracle.sh`.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,7 @@ function resolveOracleRoot() {
 
 const oracleRoot = resolveOracleRoot();
 const oracle = require(path.join(oracleRoot, 'lib/index.js'));
+const oracleMeta = JSON.parse(readFileSync(path.join(oracleRoot, 'oracle.json'), 'utf8'));
 const { Scene, SceneConfig, JsonPrinter, SignatureCanonicalizerRegistry } = oracle;
 
 if (SignatureCanonicalizerRegistry && SignatureCanonicalizerRegistry.dispose) {
@@ -88,7 +89,7 @@ writeFileSync(
     `${JSON.stringify(
         {
             generator: 'rust/scripts/gen-save-json-expect.mjs',
-            oracleCommit: 'cedbda49ab83',
+            oracleCommit: oracleMeta.commitShort,
             fixture: 'tests/resources/save',
             config: { enableLeadingComments: false, inferTypes: true, printer: 'JsonPrinter.dump()' },
             files: files.map(file => ({ name: file.name, bytes: file.bytes, sha256: file.sha256 })),

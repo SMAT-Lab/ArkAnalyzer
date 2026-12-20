@@ -111,7 +111,7 @@ fn serialize_array_ref_value(reg: &Registry, arena: &IrArena, value: &ValueData)
     };
     // TS `ArkArrayRef.getType()` = the array's element type (and StringType for a
     // string receiver), not a fixed unknown.
-    let base_type = crate::lowering::value_transformer::value_type_id_with_reg(arena, reg, *base);
+    let base_type = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(arena, reg, *base);
     let element_type = match reg.type_canonicalizer.get_ref(base_type) {
         Some(TypeData::Array { base_type_id, .. }) => *base_type_id,
         Some(TypeData::String) => base_type,

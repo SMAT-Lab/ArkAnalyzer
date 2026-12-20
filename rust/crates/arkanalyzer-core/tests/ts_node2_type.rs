@@ -12,7 +12,7 @@
 // limitations under the License.
 
 use arkanalyzer_core::base::r#type::type_to_string;
-use arkanalyzer_core::model::builder::ts_node2_type::{TypeBuildContext, ts_node2_type};
+use arkanalyzer_core::frontend::arkts::builder::ts_node2_type::{TypeBuildContext, ts_node2_type};
 use arkanalyzer_core::registry::Registry;
 
 fn annot_type(reg: &mut Registry, annot: &str, ctx: &TypeBuildContext) -> u32 {

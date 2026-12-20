@@ -1,6 +1,9 @@
 # TS / Rust 测试：覆盖对照与 fixture
 
 > 本文由「TS UT 与 Rust 集成测试对照」和「TS / Rust 共用测试 fixture 的结构调整」合并而成。
+> 当前能力和门禁状态（2026-12-19 重锁基线）以 [roadmap.md](../roadmap/roadmap.md) 和
+> [supported-syntax.md](../api/supported-syntax.md) 为准。A 部分的逐文件“25 / 25 / 92”统计是
+> 2026-12-16 的早期核查，已过时，不再作为当前能力依据。
 
 ## A. TS UT 与 Rust 集成测试对照
 
@@ -22,19 +25,14 @@
 | `inference.rs` | `InferArray.test.ts`、`ExprInfer.test.ts`（部分） | `infer_types(1)` 后返回类型保持、局部变量类型可读出 |
 | `smoke.rs` | `BuildScene.test.ts`（最小冒烟） | 空项目可构建、文件注册成功 |
 
-### 2. 暂未覆盖
+### 2. 当前测试面
 
-全量逐文件状态见第 4 节：142 个 TS 用例文件中，**25 个已覆盖、25 个可补未覆盖、92 个受阻**。下表按受阻原因归类：
+2026-12-19 重锁时，`arkanalyzer-tests` 已有模块/流式构建、CHA/RTA、PTA、VFG/DVFG、到达定义、
+SSA、ViewTree、统计、工具类，以及 save 的 text/DOT/source/JSON golden 对照。
+逐文件覆盖仍需按当前测试清单重新审计，不能沿用后面第 4 节的旧分类。
 
-| TS UT | 原因 |
-|---|---|
-| `ModuleBuilder.test.ts`、`ModuleCache.test.ts`、`ModuleDepth.test.ts`、`AnalyseByModule.test.ts` | Rust 无模块系统，见 roadmap §3.2 P0 |
-| `AnalysisAlgorithm.test.ts`、`CallGraphUtils*.test.ts`、`DummyMain.test.ts` | 无调用图/指针分析 |
-| `StaticSingleAssignmentFormer.test.ts` | 无 SSA |
-| `StageStatistics.test.ts`、`MemoryMonitor.test.ts` | 无统计与内存观测 |
-| `ASTRansformer`/`AstTreeUtils.test.ts`、`FrontendBuilder.test.ts` | 不暴露 AST |
-| `IntMap`/`PackedSparseMap`/`IntWorkList`/`Canonicalizer` 等工具单测 | 工具未从门面导出 |
-| `Anonymous.test.ts`、`LocalClassResolution.test.ts`、`ImportCircularDependency.test.ts` | Rust 有对应能力，但缺 fixture；可后续补（第 4.2 节列了具体做法） |
+本文早期版本曾把模块系统、调用图/PTA、VFG、数据流/SSA、ViewTree、统计、AST 和工具类列为
+“受阻原因”；这些结论已被后续实现取代，只保留在第 4 节作历史记录，不应当作当前缺口。
 
 ### 3. 补测试的约定
 
@@ -43,9 +41,9 @@
 3. 优先断言**语义关系**（id 回链、边对称、去重命中），避免断言内部下标与固定计数，降低脆弱性。
 4. 公共查找逻辑放 `tests/common/mod.rs`，新增用例直接复用，不要重复构建 Scene。
 
-### 4. 全量清单（142 个 TS 用例文件）
+### 4. 历史全量清单（2026-12-16 分类，已过时）
 
-> 统计口径：`tests/unit/**/*.test.ts` 共 142 个文件；状态按「该文件的主要能力在 Rust 是否可测」分类，**不代表逐条 it 已等价移植**。
+> 统计口径：`tests/unit/**/*.test.ts` 共 142 个文件；状态按「该文件的主要能力在 Rust 是否可测」分类，**不代表逐条 it 已等价移植**。本节只保留 2026-12-16 的审计底稿，当前覆盖请重新统计。
 
 | 状态 | 数量 | 含义 |
 |---|---|---|
@@ -130,7 +128,7 @@
 | `reproduce_issues.test.ts` | 历史 bug 回归，需逐条确认 Rust 是否复现 |
 | `save/PrinterUtils.test.ts` | 待评估 |
 
-#### 4.4 受阻
+#### 4.4 历史受阻清单（2026-12-16 分类）
 
 | 分组 | 数量 | 文件 |
 |---|---|---|

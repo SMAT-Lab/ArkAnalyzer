@@ -13,10 +13,10 @@
 
 use arkanalyzer_core::base::ir::IrArena;
 use arkanalyzer_core::base::r#type::type_to_string;
+use arkanalyzer_core::frontend::arkts::builder::ark_class_builder::build_normal_ark_class;
+use arkanalyzer_core::frontend::arkts::builder::{AstView, ClassTarget};
 use arkanalyzer_core::graph::cfg::Cfg;
 use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
-use arkanalyzer_core::model::builder::ark_class_builder::build_normal_ark_class;
-use arkanalyzer_core::model::builder::{AstView, ClassTarget};
 use arkanalyzer_core::registry::Registry;
 
 #[test]
