@@ -386,8 +386,19 @@ pub(in crate::inference) fn resolve_namespace_var_accesses(scene: &mut Scene) {
         return;
     }
     let indexes = collect_namespace_var_indexes(scene);
-    let updates = collect_namespace_var_updates(scene, &indexes);
+    let pending = collect_namespace_var_updates(scene, &indexes);
+    let mut updates = Vec::with_capacity(pending.len());
+    for update in pending {
+        let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&update.signature);
+        updates.push((update.value_index, field_sig_id, temp_field_sig_id, update.type_id));
+    }
     apply_namespace_var_updates(scene, updates);
+}
+
+struct NamespaceVarUpdate {
+    value_index: u32,
+    signature: crate::model::ark_signature::FieldSignature,
+    type_id: u32,
 }
 
 type NamespaceClassIndex = std::collections::HashMap<String, (usize, i32)>;
@@ -523,9 +534,30 @@ fn collect_namespace_member_classes(scene: &mut Scene, parents: &std::collection
     namespace_member_classes
 }
 
-fn collect_namespace_var_updates(scene: &mut Scene, indexes: &NamespaceVarIndexes) -> Vec<(u32, i32, Option<u32>, u32)> {
-    let mut updates: Vec<(u32, i32, Option<u32>, u32)> = Vec::new();
-    for (index, value) in scene.ir_arena.values.iter().enumerate() {
+fn collect_namespace_var_updates(scene: &Scene, indexes: &NamespaceVarIndexes) -> Vec<NamespaceVarUpdate> {
+    let threads = scene.options.resolved_parse_threads();
+    let value_count = scene.ir_arena.values.len();
+    if threads <= 1 || value_count < 2 {
+        return collect_namespace_var_updates_range(scene, indexes, 0, value_count);
+    }
+    let chunk_size = value_count.div_ceil(threads);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..value_count)
+            .step_by(chunk_size)
+            .map(|start| {
+                let end = (start + chunk_size).min(value_count);
+                scope.spawn(move || collect_namespace_var_updates_range(scene, indexes, start, end))
+            })
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().expect("namespace var worker panicked")).collect()
+    })
+}
+
+fn collect_namespace_var_updates_range(scene: &Scene, indexes: &NamespaceVarIndexes, start: usize, end: usize) -> Vec<NamespaceVarUpdate> {
+    let mut updates: Vec<NamespaceVarUpdate> = Vec::new();
+    let unknown_type_id = scene.registry.unknown_type_id();
+    for index in start..end {
+        let value = &scene.ir_arena.values[index];
         let ValueData::InstanceFieldRef { base, field, .. } = value else {
             continue;
         };
@@ -545,7 +577,7 @@ fn collect_namespace_var_updates(scene: &mut Scene, indexes: &NamespaceVarIndexe
             }
         }
         let Some(table_hit) = table_hit else {
-            push_namespace_class_update(&mut scene.registry, indexes, &full_path, &field_name, index as u32, &mut updates);
+            push_namespace_class_update(indexes, &full_path, &field_name, index as u32, unknown_type_id, &mut updates);
             continue;
         };
         let ((namespace_name, _), type_id) = &indexes.table[table_hit];
@@ -553,37 +585,38 @@ fn collect_namespace_var_updates(scene: &mut Scene, indexes: &NamespaceVarIndexe
             continue;
         };
         let signature = crate::model::ark_signature::FieldSignature::new_class(&field_name, class_id, *type_id, true, None);
-        let (field_sig_id, temp_field_sig_id) = scene.registry.route_field_signature(&signature);
-        updates.push((index as u32, field_sig_id, temp_field_sig_id, *type_id));
+        updates.push(NamespaceVarUpdate {
+            value_index: index as u32,
+            signature,
+            type_id: *type_id,
+        });
     }
     updates
 }
 
-fn push_namespace_class_update(
-    registry: &mut crate::registry::Registry,
-    indexes: &NamespaceVarIndexes,
-    full_path: &str,
-    field_name: &str,
-    value_index: u32,
-    updates: &mut Vec<(u32, i32, Option<u32>, u32)>,
-) {
+fn push_namespace_class_update(indexes: &NamespaceVarIndexes, full_path: &str, field_name: &str, value_index: u32, unknown: u32, updates: &mut Vec<NamespaceVarUpdate>) {
     if indexes.class_index.contains_key(full_path) {
         let parent_path = &full_path[..full_path.rfind('.').unwrap_or(0)];
         let Some(&(_, parent_class)) = indexes.class_index.get(parent_path) else {
             return;
         };
-        let unknown = registry.unknown_type_id();
         let signature = crate::model::ark_signature::FieldSignature::new_class(field_name, parent_class, unknown, true, None);
-        let (field_sig_id, temp_field_sig_id) = registry.route_field_signature(&signature);
-        updates.push((value_index, field_sig_id, temp_field_sig_id, unknown));
+        updates.push(NamespaceVarUpdate {
+            value_index,
+            signature,
+            type_id: unknown,
+        });
         return;
     }
     let Some(&(parent_class, member_type)) = indexes.member_classes.get(full_path) else {
         return;
     };
     let signature = crate::model::ark_signature::FieldSignature::new_class(field_name, parent_class, member_type, true, None);
-    let (field_sig_id, temp_field_sig_id) = registry.route_field_signature(&signature);
-    updates.push((value_index, field_sig_id, temp_field_sig_id, member_type));
+    updates.push(NamespaceVarUpdate {
+        value_index,
+        signature,
+        type_id: member_type,
+    });
 }
 
 fn apply_namespace_var_updates(scene: &mut Scene, updates: Vec<(u32, i32, Option<u32>, u32)>) {

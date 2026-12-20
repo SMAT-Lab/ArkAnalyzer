@@ -52,7 +52,7 @@ fn collect_namespace_class_ids(reg: &Registry, namespace_id: u32, ids: &mut Vec<
     }
 }
 
-pub(in crate::inference) fn infer_class(scene: &mut Scene, fields: &[InferField], method_ids: &[crate::base::ids::MethodId]) {
+pub(in crate::inference) fn infer_class(scene: &mut Scene, fields: &[InferField], methods: &[InferMethod]) {
     let fields_started = detail_timer(scene);
     for field in fields {
         infer_field(scene, field);
@@ -61,16 +61,8 @@ pub(in crate::inference) fn infer_class(scene: &mut Scene, fields: &[InferField]
         scene.statistics.count("infer.field_ms", fields_started.elapsed().as_millis() as u64);
     }
     let methods_started = detail_timer(scene);
-    for &method_id in method_ids {
-        let model_started = detail_timer(scene);
-        let Some(model) = scene.registry.method_sig_canonicalizer.get_model(method_id.get() as usize) else {
-            continue;
-        };
-        let method = InferMethod::from_model(model);
-        if let Some(started) = model_started {
-            scene.statistics.count("infer.method_model_ns", started.elapsed().as_nanos() as u64);
-        }
-        infer_method(scene, &method);
+    for method in methods {
+        infer_method(scene, method);
     }
     if let Some(methods_started) = methods_started {
         scene.statistics.count("infer.class_methods_ms", methods_started.elapsed().as_millis() as u64);
@@ -210,6 +202,7 @@ pub(in crate::inference) struct InferMethod {
     pub(in crate::inference) signature_id: Option<u32>,
     pub(in crate::inference) body: Option<std::sync::Arc<crate::model::ark_body::ArkBody>>,
     pub(in crate::inference) generic_type_ids: Option<Vec<u32>>,
+    pub(in crate::inference) stmt_ids: Option<Vec<u32>>,
 }
 
 impl InferMethod {
@@ -218,8 +211,34 @@ impl InferMethod {
             signature_id: method.get_method_sig_id(),
             body: method.body.clone(),
             generic_type_ids: method.get_generic_type_ids().map(|ids| ids.to_vec()),
+            stmt_ids: None,
         }
     }
+}
+
+pub(in crate::inference) struct PreparedClass {
+    pub(in crate::inference) fields: Vec<InferField>,
+    pub(in crate::inference) methods: Vec<InferMethod>,
+}
+
+pub(in crate::inference) fn prepare_class(scene: &Scene, class_id: i32) -> Option<PreparedClass> {
+    let class = scene.registry.class_sig_canonicalizer.get_model(class_id as usize)?;
+    let fields = collect_class_fields(scene, class);
+    let mut methods = Vec::new();
+    for method_id in class.get_method_ids(&scene.registry, true) {
+        let Some(model) = scene.registry.method_sig_canonicalizer.get_model(method_id.get() as usize) else {
+            continue;
+        };
+        let mut method = InferMethod::from_model(model);
+        method.stmt_ids = method
+            .body
+            .as_deref()
+            .and_then(|body| body.get_cfg())
+            .and_then(|cfg_id| scene.cfgs.get(cfg_id as usize))
+            .map(|cfg| cfg.iter_stmts().map(|stmt| stmt.get()).collect());
+        methods.push(method);
+    }
+    Some(PreparedClass { fields, methods })
 }
 
 fn infer_method(scene: &mut Scene, method: &InferMethod) {
@@ -237,7 +256,14 @@ fn infer_method(scene: &mut Scene, method: &InferMethod) {
         record_method_time(scene, started);
         return;
     };
-    let stmt_ids: Vec<u32> = scene.cfgs[cfg_id as usize].iter_stmts().map(|stmt| stmt.get()).collect();
+    let computed_stmt_ids;
+    let stmt_ids: &[u32] = match &method.stmt_ids {
+        Some(ids) => ids.as_slice(),
+        None => {
+            computed_stmt_ids = scene.cfgs[cfg_id as usize].iter_stmts().map(|stmt| stmt.get()).collect::<Vec<u32>>();
+            &computed_stmt_ids
+        }
+    };
     let stmt_started = timer(scene);
     let previous_class = scene.current_inference_class;
     scene.current_inference_class = method
@@ -246,7 +272,7 @@ fn infer_method(scene: &mut Scene, method: &InferMethod) {
         .map(|signature| signature.declaring_class_sig_id)
         .unwrap_or(-1);
     let mut visited = HashSet::new();
-    for &stmt_id in &stmt_ids {
+    for &stmt_id in stmt_ids {
         visited.clear();
         infer_stmt(scene, Some(method), stmt_id, &mut visited);
     }

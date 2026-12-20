@@ -38,6 +38,23 @@ fn parallel_parse_matches_sequential_scene_snapshot() {
 }
 
 #[test]
+fn parallel_inference_matches_sequential_scene_snapshot() {
+    for project in [MODULES, REGRESSIONS] {
+        let mut snapshots = Vec::new();
+        for threads in [1usize, 4] {
+            let mut config = SceneConfig::new(None);
+            config.build_from_project_dir(project, &[]);
+            config.options.parse_threads = threads;
+            let mut scene = Scene::new();
+            scene.build_scene_from_project_dir(&config);
+            scene.infer_types(1);
+            snapshots.push(dump_scene_snapshot(&scene, false));
+        }
+        assert_eq!(snapshots[0], snapshots[1], "parallel inference must not change the scene snapshot for {project}");
+    }
+}
+
+#[test]
 fn parse_threads_option_is_configurable() {
     let options = serde_json::json!({"parseThreads": 6});
     let config = SceneConfig::new(Some(&options));

@@ -84,3 +84,9 @@ Status: accepted (2026-12-16)
 Context: 门面 `lib.rs` 除 `api::*` 外还通配 `pub use arkanalyzer_core::{base, common, graph, model, save, utils}` 并 re-export parser；这等于把 44k 行内部实现写进公共契约（architecture.md §6 已记录该偏差），且会让 M1.7 布局不变量与 M6 改造全部成为 breaking。
 Decision: 2.1.0 冻结范围 = `api::*` + `prelude` 白名单，冻结清单以实际导出项为基线写入 api-reference.md，并在 CI 加 `cargo public-api` 对比。2.1.0 前完成：移除 core 通配 re-export；`arkanalyzer_parser as parser` 收进 `api::parser` 并标注 unstable；`arkanalyzer-napi` 去掉对 `arkanalyzer-core` 的直接依赖。
 Consequences: 内部重排不再构成 breaking；代价是 napi 需要一次性改走门面，且部分 core 类型要新增门面再导出。`SignatureCanonicalizerRegistry::getInstance()` 2.1.0 保留、2.2 弃用并给静态替代。
+
+## ADR-015: C++ 前端交接 = 子进程 + 共享内存
+Status: accepted (2026-12-20)
+Context: Rust 引擎不再经过 napi。当前 TS 路径虽在 Node 进程内调用 addon，但每个 TU 仍把 `Finish()` 字节写成 `.ast.flat` 再读回，并铺成 JS 对象树。进程内链接 LLVM 能省掉映射，但会把 Clang 崩溃和 LLVM 构建依赖带进分析进程。用户选定子进程 + 共享内存。
+Decision: Rust 侧 C++ 前端通过独立进程 `arkanalyzer-cxx-dumper` 批量解析。数据面把 wire v13 FlatBuffers 写入按 TU 创建的共享内存；控制面用 JSONL 通知、用 ack 释放。TS / N-API 继续使用 `.ast.flat` 文件。运行期仍依赖 dumper 与 LLVM 运行时；Rust 构建期不链接 LLVM。C++ 是否进入 2.1.0 仍以 ADR-011 为准。
+Consequences: 需要跨平台 shm 封装与背压（未 ack 映射数 ≤ `maxPendingAstResults`）。CI 无 LLVM 时用预生成 `.ast.flat` 字节做解码语料。方案细节见 `docs/rust/architecture/cpp-frontend.md` §4.2。

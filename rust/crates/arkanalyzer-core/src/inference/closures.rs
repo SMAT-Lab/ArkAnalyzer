@@ -212,19 +212,40 @@ pub(in crate::inference) fn resolve_closure_field_types(scene: &mut Scene) {
             groups.entry(outer).or_default().push(id as u32);
         }
     }
-    for (outer_id, children) in groups {
-        // Captured names come from the nearest enclosing method that declares them, so walk
-        // the outer chain and let nearer methods shadow farther ones (`nested1Method1`'s
-        // parameter `b: NumberValue` shadows outerMethod1's `b: StringValue`).
-        let outer_types = collect_outer_types(scene, outer_id);
-        if outer_types.is_empty() {
-            continue;
-        }
-        for child_id in children {
-            let updates = collect_closure_type_updates(scene, child_id, &outer_types);
-            apply_closure_type_updates(scene, updates);
-        }
+    let groups: Vec<(u32, Vec<u32>)> = groups.into_iter().collect();
+    let threads = scene.options.resolved_parse_threads();
+    let all_updates: Vec<Vec<(ValueId, ValueId, u32)>> = if threads <= 1 || groups.len() < 2 {
+        let scene: &Scene = scene;
+        groups.iter().map(|(outer_id, children)| collect_group_closure_updates(scene, *outer_id, children)).collect()
+    } else {
+        let scene: &Scene = scene;
+        let chunk_size = groups.len().div_ceil(threads);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = groups
+                .chunks(chunk_size)
+                .map(|chunk| scope.spawn(move || chunk.iter().map(|(outer_id, children)| collect_group_closure_updates(scene, *outer_id, children)).collect::<Vec<_>>()))
+                .collect();
+            handles.into_iter().flat_map(|handle| handle.join().expect("closure field worker panicked")).collect()
+        })
+    };
+    for updates in all_updates {
+        apply_closure_type_updates(scene, updates);
     }
+}
+
+fn collect_group_closure_updates(scene: &Scene, outer_id: u32, children: &[u32]) -> Vec<(ValueId, ValueId, u32)> {
+    // Captured names come from the nearest enclosing method that declares them, so walk
+    // the outer chain and let nearer methods shadow farther ones (`nested1Method1`'s
+    // parameter `b: NumberValue` shadows outerMethod1's `b: StringValue`).
+    let outer_types = collect_outer_types(scene, outer_id);
+    if outer_types.is_empty() {
+        return Vec::new();
+    }
+    let mut updates = Vec::new();
+    for &child_id in children {
+        updates.extend(collect_closure_type_updates(scene, child_id, &outer_types));
+    }
+    updates
 }
 
 /// A captured function-typed local called inside a nested arrow (`cb()` where `cb` comes from
@@ -249,9 +270,30 @@ fn captured_function_locals(scene: &Scene, method_id: u32) -> Option<(u32, HashM
 }
 
 pub(in crate::inference) fn resolve_captured_function_pointer_calls(scene: &mut Scene) {
-    let mut replacements: Vec<(usize, u32, Box<InvokeExprData>)> = Vec::new();
     let class_count = scene.registry.class_sig_canonicalizer.size();
-    for class_id in 0..class_count {
+    let threads = scene.options.resolved_parse_threads();
+    let replacements: Vec<(usize, u32, Box<InvokeExprData>)> = if threads <= 1 || class_count < 2 {
+        collect_captured_replacements_for_classes(scene, 0, class_count)
+    } else {
+        let scene: &Scene = scene;
+        let chunk_size = class_count.div_ceil(threads);
+        let ranges: Vec<(usize, usize)> = (0..class_count).step_by(chunk_size).map(|start| (start, (start + chunk_size).min(class_count))).collect();
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = ranges
+                .into_iter()
+                .map(|(start, end)| scope.spawn(move || collect_captured_replacements_for_classes(scene, start, end)))
+                .collect();
+            handles.into_iter().flat_map(|handle| handle.join().expect("captured function worker panicked")).collect()
+        })
+    };
+    for (index, ptr, invoke) in replacements {
+        rewrite_value(scene, index, ValueData::PtrInvokeExpr { ptr: ptr.into(), invoke });
+    }
+}
+
+fn collect_captured_replacements_for_classes(scene: &Scene, start: usize, end: usize) -> Vec<(usize, u32, Box<InvokeExprData>)> {
+    let mut replacements: Vec<(usize, u32, Box<InvokeExprData>)> = Vec::new();
+    for class_id in start..end {
         let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id) else {
             continue;
         };
@@ -272,9 +314,7 @@ pub(in crate::inference) fn resolve_captured_function_pointer_calls(scene: &mut 
             collect_captured_function_replacements(scene, cfg, &function_locals, &mut replacements);
         }
     }
-    for (index, ptr, invoke) in replacements {
-        rewrite_value(scene, index, ValueData::PtrInvokeExpr { ptr: ptr.into(), invoke });
-    }
+    replacements
 }
 
 pub(in crate::inference) fn resolve_ptr_invokes(scene: &mut Scene) {

@@ -75,9 +75,9 @@ pub(crate) use passes::values::sync_unknown_field_locals;
 use passes::values::sync_unknown_invoke_locals;
 use types::alias::resolve_alias_type_defines;
 use types::alias::resolve_type_aliases;
-use values::method::collect_class_fields;
 use values::method::collect_class_ids;
 use values::method::infer_class;
+use values::method::prepare_class;
 use values::propagate::infer_async_return_promises;
 use values::propagate::propagate_anonymous_assignment_types;
 use values::propagate::propagate_assigned_source_types;
@@ -146,16 +146,26 @@ fn infer_classes(scene: &mut Scene) {
         }
         ids
     };
-    for class_id in class_ids {
-        let model_started = detail_timer(scene);
-        let (fields, method_ids) = match scene.registry.class_sig_canonicalizer.get_model(class_id as usize) {
-            Some(class) => (collect_class_fields(scene, class), class.get_method_ids(&scene.registry, true)),
-            None => continue,
-        };
-        if let Some(started) = model_started {
-            scene.statistics.count("infer.class_model_ns", started.elapsed().as_nanos() as u64);
-        }
-        infer_class(scene, &fields, &method_ids);
+    let model_started = detail_timer(scene);
+    let threads = scene.options.resolved_parse_threads();
+    let prepared = if threads <= 1 || class_ids.len() < 2 {
+        class_ids.iter().map(|&class_id| prepare_class(scene, class_id)).collect::<Vec<_>>()
+    } else {
+        let scene: &Scene = scene;
+        let chunk_size = class_ids.len().div_ceil(threads);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = class_ids
+                .chunks(chunk_size)
+                .map(|chunk| scope.spawn(move || chunk.iter().map(|&class_id| prepare_class(scene, class_id)).collect::<Vec<_>>()))
+                .collect();
+            handles.into_iter().flat_map(|handle| handle.join().expect("class prepare worker panicked")).collect()
+        })
+    };
+    if let Some(started) = model_started {
+        scene.statistics.count("infer.class_model_ns", started.elapsed().as_nanos() as u64);
+    }
+    for class in prepared.into_iter().flatten() {
+        infer_class(scene, &class.fields, &class.methods);
     }
 }
 
@@ -298,47 +308,27 @@ fn mix_fingerprint(hash: u64, value: u64) -> u64 {
 fn inference_fingerprint(scene: &Scene) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     hash = mix_fingerprint(hash, scene.ir_arena.values.len() as u64);
-    for value in &scene.ir_arena.values {
-        hash = match value {
-            ValueData::Local(local) => mix_fingerprint(hash, u64::from(local.type_id)),
-            ValueData::InstanceFieldRef { field, .. } => {
-                let mut hash = mix_fingerprint(hash, field.get_field_sig_id() as u64);
-                hash = mix_fingerprint(hash, u64::from(field.temp_sig().map_or(u32::MAX, |id| id.get())));
-                hash = mix_fingerprint(hash, u64::from(field.instantiated_type_id.map_or(u32::MAX, |id| id.get())));
-                if field.is_dynamic() {
-                    hash = mix_fingerprint(hash, 1);
-                }
-                hash
-            }
-            ValueData::StaticFieldRef { field } => {
-                let mut hash = mix_fingerprint(hash, field.get_field_sig_id() as u64);
-                hash = mix_fingerprint(hash, u64::from(field.temp_sig().map_or(u32::MAX, |id| id.get())));
-                mix_fingerprint(hash, u64::from(field.instantiated_type_id.map_or(u32::MAX, |id| id.get())))
-            }
-            ValueData::ParameterRef { param_type_id, .. } | ValueData::ThisRef { type_id: param_type_id } | ValueData::CaughtExceptionRef { type_id: param_type_id } => {
-                mix_fingerprint(hash, u64::from(*param_type_id))
-            }
-            ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => {
-                let mut hash = mix_fingerprint(hash, invoke.method_sig_id as u64);
-                hash = mix_fingerprint(hash, u64::from(invoke.temp_method_sig_id.unwrap_or(u32::MAX)));
-                hash = mix_fingerprint(hash, u64::from(invoke.instantiated_type_id.map_or(u32::MAX, |id| id.get())));
-                let args = scene.ir_arena.invoke_args_of(invoke);
-                hash = mix_fingerprint(hash, args.len() as u64);
-                for arg in args {
-                    hash = mix_fingerprint(hash, u64::from(arg.get()));
-                }
-                hash
-            }
-            ValueData::NewExpr { class_type_id }
-            | ValueData::CastExpr { type_id: class_type_id, .. }
-            | ValueData::UnopExpr { type_id: class_type_id, .. }
-            | ValueData::InstanceOfExpr { check_type_id: class_type_id, .. } => mix_fingerprint(hash, u64::from(*class_type_id)),
-            ValueData::NewArrayExpr { base_type_id, size, .. } => mix_fingerprint(mix_fingerprint(hash, u64::from(*base_type_id)), u64::from(size.get())),
-            ValueData::NormalBinopExpr { binop } | ValueData::ConditionExpr { binop } => mix_fingerprint(hash, u64::from(binop.type_id)),
-            ValueData::ClosureFieldRef { type_id, .. } => mix_fingerprint(hash, u64::from(*type_id)),
-            ValueData::ArrayRef { base, index } => mix_fingerprint(mix_fingerprint(hash, u64::from(base.get())), u64::from(index.get())),
-            _ => mix_fingerprint(hash, 0),
-        };
+    let arena = &scene.ir_arena;
+    let threads = scene.options.resolved_parse_threads();
+    if threads <= 1 || arena.values.len() < 131_072 {
+        for value in &arena.values {
+            hash = fingerprint_value(hash, value, arena);
+        }
+    } else {
+        const CHUNK: usize = 65_536;
+        let chunks: Vec<&[ValueData]> = arena.values.chunks(CHUNK).collect();
+        let per_thread = chunks.len().div_ceil(threads);
+        let partials: Vec<Vec<u64>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = chunks
+                .chunks(per_thread)
+                .enumerate()
+                .map(|(group_index, group)| scope.spawn(move || fingerprint_group(arena, group, group_index)))
+                .collect();
+            handles.into_iter().map(|handle| handle.join().expect("fingerprint worker panicked")).collect()
+        });
+        for partial in partials.into_iter().flatten() {
+            hash = mix_fingerprint(hash, partial);
+        }
     }
     hash = mix_fingerprint(hash, scene.registry.method_sig_canonicalizer.size() as u64);
     for id in 0..scene.registry.method_sig_canonicalizer.size() {
@@ -354,6 +344,63 @@ fn inference_fingerprint(scene: &Scene) -> u64 {
     hash = mix_fingerprint(hash, scene.registry.temp_method_sig_canonicalizer.total_registered() as u64);
     hash = mix_fingerprint(hash, scene.registry.type_canonicalizer.size() as u64);
     hash
+}
+
+fn fingerprint_group(arena: &crate::base::ir::IrArena, group: &[&[ValueData]], base_index: usize) -> Vec<u64> {
+    group
+        .iter()
+        .enumerate()
+        .map(|(offset, chunk)| {
+            let mut partial = 0x9e37_79b9_7f4a_7c15u64 ^ (base_index + offset) as u64;
+            for value in *chunk {
+                partial = fingerprint_value(partial, value, arena);
+            }
+            partial
+        })
+        .collect()
+}
+
+fn fingerprint_value(hash: u64, value: &ValueData, arena: &crate::base::ir::IrArena) -> u64 {
+    match value {
+        ValueData::Local(local) => mix_fingerprint(hash, u64::from(local.type_id)),
+        ValueData::InstanceFieldRef { field, .. } => {
+            let mut hash = mix_fingerprint(hash, field.get_field_sig_id() as u64);
+            hash = mix_fingerprint(hash, u64::from(field.temp_sig().map_or(u32::MAX, |id| id.get())));
+            hash = mix_fingerprint(hash, u64::from(field.instantiated_type_id.map_or(u32::MAX, |id| id.get())));
+            if field.is_dynamic() {
+                hash = mix_fingerprint(hash, 1);
+            }
+            hash
+        }
+        ValueData::StaticFieldRef { field } => {
+            let mut hash = mix_fingerprint(hash, field.get_field_sig_id() as u64);
+            hash = mix_fingerprint(hash, u64::from(field.temp_sig().map_or(u32::MAX, |id| id.get())));
+            mix_fingerprint(hash, u64::from(field.instantiated_type_id.map_or(u32::MAX, |id| id.get())))
+        }
+        ValueData::ParameterRef { param_type_id, .. } | ValueData::ThisRef { type_id: param_type_id } | ValueData::CaughtExceptionRef { type_id: param_type_id } => {
+            mix_fingerprint(hash, u64::from(*param_type_id))
+        }
+        ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => {
+            let mut hash = mix_fingerprint(hash, invoke.method_sig_id as u64);
+            hash = mix_fingerprint(hash, u64::from(invoke.temp_method_sig_id.unwrap_or(u32::MAX)));
+            hash = mix_fingerprint(hash, u64::from(invoke.instantiated_type_id.map_or(u32::MAX, |id| id.get())));
+            let args = arena.invoke_args_of(invoke);
+            hash = mix_fingerprint(hash, args.len() as u64);
+            for arg in args {
+                hash = mix_fingerprint(hash, u64::from(arg.get()));
+            }
+            hash
+        }
+        ValueData::NewExpr { class_type_id }
+        | ValueData::CastExpr { type_id: class_type_id, .. }
+        | ValueData::UnopExpr { type_id: class_type_id, .. }
+        | ValueData::InstanceOfExpr { check_type_id: class_type_id, .. } => mix_fingerprint(hash, u64::from(*class_type_id)),
+        ValueData::NewArrayExpr { base_type_id, size, .. } => mix_fingerprint(mix_fingerprint(hash, u64::from(*base_type_id)), u64::from(size.get())),
+        ValueData::NormalBinopExpr { binop } | ValueData::ConditionExpr { binop } => mix_fingerprint(hash, u64::from(binop.type_id)),
+        ValueData::ClosureFieldRef { type_id, .. } => mix_fingerprint(hash, u64::from(*type_id)),
+        ValueData::ArrayRef { base, index } => mix_fingerprint(mix_fingerprint(hash, u64::from(base.get())), u64::from(index.get())),
+        _ => mix_fingerprint(hash, 0),
+    }
 }
 
 fn timer(scene: &Scene) -> Option<std::time::Instant> {

@@ -13,6 +13,7 @@
 - ADR-007 第一单元 = arkts-parser，scaffold — accepted
 - ADR-008 内置 SDK 资产嵌入 — accepted
 - ADR-009 app record 语料与噪声 — accepted
+- ADR-015 C++ 前端交接 = 子进程 + 共享内存 — accepted（C++ 仍不进入 2.1.0，见 ADR-011）
 
 ## 研究文件（事实，非决策）
 - docs/rust/architecture/ohos-typescript.md — fork 差异 / Rust 解析器现状 / 14 条陷阱

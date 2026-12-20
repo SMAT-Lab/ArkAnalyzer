@@ -120,7 +120,7 @@ arkanalyzer-parser   ArkTS/TS 词法与语法，向下没有依赖
 | `arkanalyzer-xtask` | 开发工具 | `check-all`、`native-smoke`、`parity`、绑定与版本校验 |
 | `arkanalyzer-tests` | 门面与 core | 跨 crate 集成与黄金测试，不发布 |
 
-C++ 前端不进这条 napi 链。`frontend` 负责源码到 ArkIR：ArkTS 走 `frontend/arkts`，CXX 文件显式跳过。完整 C++ 建模尚未接入。接入方案见 [cpp-frontend.md](cpp-frontend.md)：复用现有 Clang dumper，边界放在独立进程和 `.ast.flat`，Rust 只写解码与建模。
+C++ 前端不进这条 napi 链。`frontend` 负责源码到 ArkIR：ArkTS 走 `frontend/arkts`，CXX 文件显式跳过。完整 C++ 建模尚未接入。接入方案见 [cpp-frontend.md](cpp-frontend.md)：复用现有 Clang dumper，独立进程批量解析，FlatBuffers 经共享内存交给 Rust，Rust 只写解码与建模。
 
 ## 4. 分层约束
 

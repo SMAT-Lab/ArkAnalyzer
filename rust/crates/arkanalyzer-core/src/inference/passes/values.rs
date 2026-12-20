@@ -228,6 +228,8 @@ pub(in crate::inference) fn sync_keyof_parameter_values(scene: &mut Scene) {
     }
 }
 
+type ParameterSyncMethod = (Option<u32>, bool, Option<std::sync::Arc<crate::model::ark_body::ArkBody>>);
+
 pub(in crate::inference) fn sync_parameter_refs(scene: &mut Scene) {
     let class_ids: Vec<i32> = {
         let mut ids = Vec::new();
@@ -236,7 +238,7 @@ pub(in crate::inference) fn sync_parameter_refs(scene: &mut Scene) {
         }
         ids
     };
-    let mut methods: Vec<(Option<u32>, bool, Option<std::sync::Arc<crate::model::ark_body::ArkBody>>)> = Vec::new();
+    let mut methods: Vec<ParameterSyncMethod> = Vec::new();
     for class_id in class_ids {
         let Some(class) = scene.registry.class_sig_canonicalizer.get_model(class_id as usize) else {
             continue;
@@ -248,11 +250,32 @@ pub(in crate::inference) fn sync_parameter_refs(scene: &mut Scene) {
             methods.push((method.get_method_sig_id(), method.get_name(&scene.registry).starts_with("%AM"), method.body.clone()));
         }
     }
+    let threads = scene.options.resolved_parse_threads();
+    let updates: Vec<(ValueId, u32)> = if threads <= 1 || methods.len() < 2 {
+        collect_parameter_ref_updates(scene, &methods)
+    } else {
+        let scene_ref: &Scene = scene;
+        let chunk_size = methods.len().div_ceil(threads);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = methods.chunks(chunk_size).map(|chunk| scope.spawn(move || collect_parameter_ref_updates(scene_ref, chunk))).collect();
+            handles.into_iter().flat_map(|handle| handle.join().expect("parameter ref worker panicked")).collect()
+        })
+    };
+    for (value_id, type_id) in updates {
+        if let ValueData::ParameterRef { param_type_id, .. } = &mut scene.ir_arena.values[value_id.get() as usize] {
+            *param_type_id = type_id;
+        }
+    }
+}
+
+fn collect_parameter_ref_updates(scene: &Scene, methods: &[ParameterSyncMethod]) -> Vec<(ValueId, u32)> {
+    let mut updates = Vec::new();
     for (signature_id, is_anonymous, body) in methods {
+        let signature_id = *signature_id;
         let Some(signature_id) = signature_id else {
             continue;
         };
-        let Some(signature) = scene.registry.method_sig_canonicalizer.get(signature_id as usize) else {
+        let Some(signature) = scene.registry.method_sig_canonicalizer.get_ref(signature_id as usize) else {
             continue;
         };
         let types: Vec<u32> = signature
@@ -260,7 +283,7 @@ pub(in crate::inference) fn sync_parameter_refs(scene: &mut Scene) {
             .parameters
             .iter()
             .map(|parameter| {
-                if is_anonymous && matches!(scene.registry.type_canonicalizer.get_ref(parameter.type_id), Some(TypeData::Generic { .. })) {
+                if *is_anonymous && matches!(scene.registry.type_canonicalizer.get_ref(parameter.type_id), Some(TypeData::Generic { .. })) {
                     0
                 } else {
                     parameter.type_id
@@ -288,14 +311,15 @@ pub(in crate::inference) fn sync_parameter_refs(scene: &mut Scene) {
             }
         }
         for value_id in value_ids {
-            let ValueData::ParameterRef { index, param_type_id } = &mut scene.ir_arena.values[value_id.get() as usize] else {
+            let ValueData::ParameterRef { index, .. } = &scene.ir_arena.values[value_id.get() as usize] else {
                 continue;
             };
-            if let Some(type_id) = types.get(*index as usize) {
-                *param_type_id = *type_id;
+            if let Some(&type_id) = types.get(*index as usize) {
+                updates.push((value_id, type_id));
             }
         }
     }
+    updates
 }
 
 pub(in crate::inference) fn sync_this_locals(scene: &mut Scene) {

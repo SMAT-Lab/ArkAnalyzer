@@ -33,9 +33,25 @@ pub(in crate::inference) fn resolve_function_reference_locals(scene: &mut Scene)
 }
 
 fn collect_function_reference_updates(scene: &Scene) -> Vec<(ValueId, u32, i32)> {
+    let files = scene.get_files();
+    let threads = scene.options.resolved_parse_threads();
+    if threads <= 1 || files.len() < 2 {
+        return collect_function_reference_updates_for_files(scene, &files);
+    }
+    let chunk_size = files.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = files
+            .chunks(chunk_size)
+            .map(|chunk| scope.spawn(move || collect_function_reference_updates_for_files(scene, chunk)))
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().expect("function reference worker panicked")).collect()
+    })
+}
+
+fn collect_function_reference_updates_for_files(scene: &Scene, files: &[ArkFile]) -> Vec<(ValueId, u32, i32)> {
     let mut updates: Vec<(ValueId, u32, i32)> = Vec::new();
-    for file in scene.get_files() {
-        let functions = file_function_signatures(scene, &file);
+    for file in files {
+        let functions = file_function_signatures(scene, file);
         if functions.is_empty() {
             continue;
         }
@@ -58,7 +74,7 @@ fn collect_function_reference_updates(scene: &Scene) -> Vec<(ValueId, u32, i32)>
             );
         }
         for class in scan_classes {
-            collect_class_function_reference_updates(scene, &file, &class, &functions, &mut updates);
+            collect_class_function_reference_updates(scene, file, &class, &functions, &mut updates);
         }
     }
     updates

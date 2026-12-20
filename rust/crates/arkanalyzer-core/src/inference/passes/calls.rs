@@ -289,10 +289,29 @@ pub(in crate::inference) fn resolve_callback_parameters(scene: &mut Scene) {
 }
 
 fn collect_callback_invoke_hits(scene: &Scene) -> Vec<usize> {
+    let threads = scene.options.resolved_parse_threads();
+    let value_count = scene.ir_arena.values.len();
+    if threads <= 1 || value_count < 2 {
+        return collect_callback_invoke_hits_range(scene, 0, value_count);
+    }
+    let chunk_size = value_count.div_ceil(threads);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..value_count)
+            .step_by(chunk_size)
+            .map(|start| {
+                let end = (start + chunk_size).min(value_count);
+                scope.spawn(move || collect_callback_invoke_hits_range(scene, start, end))
+            })
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().expect("callback hit worker panicked")).collect()
+    })
+}
+
+fn collect_callback_invoke_hits_range(scene: &Scene, start: usize, end: usize) -> Vec<usize> {
     // Only invokes whose signature already has a function-typed parameter. Storing every
     // invoke was about 2M entries and was rebuilt on each converge round.
     let mut hits: Vec<usize> = Vec::new();
-    for index in 0..scene.ir_arena.values.len() {
+    for index in start..end {
         let (method_sig_id, temp_method_sig_id) = match &scene.ir_arena.values[index] {
             ValueData::InstanceInvokeExpr { invoke, .. } | ValueData::StaticInvokeExpr { invoke } | ValueData::PtrInvokeExpr { invoke, .. } => (invoke.method_sig_id, invoke.temp_method_sig_id),
             _ => continue,
@@ -327,8 +346,23 @@ fn collect_callback_invoke_hits(scene: &Scene) -> Vec<usize> {
 }
 
 fn collect_callback_parameter_updates(scene: &Scene, hits: Vec<usize>) -> Vec<(u32, Vec<u32>, Option<Vec<u32>>)> {
+    let threads = scene.options.resolved_parse_threads();
+    if threads <= 1 || hits.len() < 2 {
+        return collect_callback_parameter_updates_for_hits(scene, &hits);
+    }
+    let chunk_size = hits.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = hits
+            .chunks(chunk_size)
+            .map(|chunk| scope.spawn(move || collect_callback_parameter_updates_for_hits(scene, chunk)))
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().expect("callback parameter worker panicked")).collect()
+    })
+}
+
+fn collect_callback_parameter_updates_for_hits(scene: &Scene, hits: &[usize]) -> Vec<(u32, Vec<u32>, Option<Vec<u32>>)> {
     let mut updates: Vec<(u32, Vec<u32>, Option<Vec<u32>>)> = Vec::new();
-    for value_index in hits {
+    for &value_index in hits {
         let real_generics = match &scene.ir_arena.values[value_index] {
             ValueData::InstanceInvokeExpr { base, .. } => {
                 let base_type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, *base);

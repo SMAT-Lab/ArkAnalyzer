@@ -1,9 +1,10 @@
 # Rust 引擎接入 C++ 前端：方案分析
 
-> 状态：分析稿（未实施），2026-12-11。对应 roadmap 中 **M4.9 C++ / ABC 前端** 的 C++ 部分。
+> 状态：方案已选定交接形态（未实施），2026-12-20。对应 roadmap 中 **M4.9 C++ / ABC 前端** 的 C++ 部分。
 > 2026-12-16 决策（roadmap 11.1 D2 / ADR-011）：C++ 与 ABC **不进入 2.1.0**，本条只作为 2.2 或独立产品线的方案输入；
-> 若启动，先做「`.ast.flat` 解码 + 最小模型」的独立立项评估。
-> 结论先行：**复用现有 Clang dumper，把边界放在进程（`.ast.flat` + 批量 runner），Rust 侧新写解码器与 C++ 模型/IR 构建**；不重写 Clang 前端。
+> 若启动，先做「wire 解码 + 最小模型」的独立立项评估。
+> 2026-12-20 决策（ADR-015）：交接采用 **子进程 + 共享内存**。
+> 结论先行：**复用现有 Clang dumper，独立进程跑批量解析，FlatBuffers 字节经共享内存交给 Rust；Rust 侧新写解码器与 C++ 模型/IR 构建**；不重写 Clang 前端。
 
 ---
 
@@ -121,14 +122,14 @@ project files ──► CppFrontend ──► AstParser.runCppAst(manifest)
 - 代价：Rust 产物链接 `clangTooling/clangFrontend/...` 与 `libLLVM`（Linux 走 `libLLVM.so`，其它平台 `LLVM::LLVM`）；体积和 ABI 风险转移到 Rust 二进制；clang 崩溃会带走分析进程；`cargo install` 用户必须在构建机装 LLVM 19。
 - 缺口：回调只给路径 → 若要零拷贝需给 `FileAstItem` 加 `bytes`（改动点集中在 `cppAstDumper.cpp:223-227,508`）。
 
-### B. 独立批量 runner 子进程（**推荐**）
+### B. 独立批量 runner 子进程 + 共享内存（**已选定**，ADR-015）
 
-- 做法：新增 target `arkanalyzer-cxx-dumper`（`#ifndef AST_JSON_NO_MAIN` 下已有 `main`，几乎是加壳），CLI 形如：
-  `arkanalyzer-cxx-dumper --manifest <path|-> --result-jsonl <path|->`，内部直接调 `ParseCppAstWithManifest`，回调把 `{index,rc,flat}` 写成一行 JSON。
-- 为什么需要 JSONL 而不是让 Rust 扫 `outputDir`：slug 规则有 200 字符截断与 `xxh3_64` 前缀（`flat_output_path.cpp:26-53`），靠文件名反查是脆的；JSONL 把 `index` 与 `rc` 显式回传，与现有 N-API 回调语义一一对应。
-- 优点：复用现有文件契约（本来就要落盘）；进程隔离；Rust 构建期**不需要 LLVM**；与现有 4 平台打包路径一致；并行/背压仍由 C++ 侧负责。
-- 代价：需要维护一个 C++ target 与一个 CLI 协议；Rust 用户仍需拿到 dumper 二进制与 LLVM 运行时。
-- 判据：batch 是一次进程启动，IPC 成本可忽略；这是**性价比最高**的形态。
+- 做法：新增 target `arkanalyzer-cxx-dumper`。一次 Scene 拉起一个子进程，内部仍调现有 worklist / `std::thread` 池。`Finish()` 已返回 `vector<uint8_t>`（`astFlatStreamer.cpp:273-275`）；runner 把这段字节写入按 TU 创建的共享内存，控制面用 JSONL 通知 Rust。
+- 为什么数据面走共享内存：当前 napi 回调只传路径，每个 TU 都要 `WriteFlatPayloadToFile` 再 `readFileSync`（`cppAstDumper.cpp:92-108`、`CxxAstFlatInfo.ts`）。Rust 改造后不再经过 Node，可以把同一段 FlatBuffers 映射进分析进程，解码器原地读。
+- 为什么控制面仍用 JSONL：slug 规则有 200 字符截断与 `xxh3_64` 前缀（`flat_output_path.cpp:26-53`），靠文件名反查是脆的；JSONL 回传 `index` / `rc` / shm 名 / 字节数，与现有回调语义对应。
+- 优点：进程隔离（Clang 崩溃留在 dumper）；Rust 构建期**不需要 LLVM**；与现有 4 平台打包路径一致；并行/背压仍由 C++ 侧负责；交接成本接近进程内传字节。
+- 代价：需要维护 C++ target、跨平台 shm 封装（Unix `shm_open`/`mmap`，Windows `CreateFileMapping`/`MapViewOfFile`）和 ack 协议；Rust 用户仍需拿到 dumper 二进制与 LLVM 运行时。
+- TS / N-API 路径继续写 `.ast.flat`，本决策只约束 Rust 引擎。`logAstInfo` 或显式调试开关仍可额外落盘。
 
 ### C. Node shim 子进程（PoC 捷径）
 
@@ -151,16 +152,17 @@ project files ──► CppFrontend ──► AstParser.runCppAst(manifest)
 
 ### 对比
 
-| 维度 | A 进程内 C ABI | **B 子进程 runner** | C Node shim | D 自建 clang | E TS 保留 |
+| 维度 | A 进程内 C ABI | **B 子进程 + 共享内存** | C Node shim | D 自建 clang | E TS 保留 |
 |---|---|---|---|---|---|
-| 与现有契约一致 | 路径契约可直接复用，零拷贝需加 bytes | 直接复用 | 直接复用 | 重新定义 | 复用模型 |
+| 与现有契约一致 | 路径契约可直接复用，零拷贝需加 bytes | wire v13 不变，交接改为 shm | 直接复用文件契约 | 重新定义 | 复用模型 |
 | 保真上限 | = 同一份 Clang AST | = 同一份 Clang AST | = 同一份 | 无法保证 | = TS |
 | Rust 构建期依赖 | **需 LLVM 19** | 无 | 无 | 需 libclang | 无 |
 | 运行期依赖 | 进程内 libLLVM | dumper + libLLVM | Node + addon | libclang | Node + addon |
 | 故障隔离 | 差 | 好 | 好 | 中 | 好 |
+| 交接 | 同进程切片 | shm 映射，FlatBuffers 原地读 | 写盘再读 | 重新定义 | 复用模型 |
 | 分发 | 二进制变大 | 新增 1 个 exe | 复用平台包 | 新增 | 复用 |
-| 主要风险 | 链接/体积/崩溃 | 协议维护 | 用户环境 | 语义不可对齐 | 双引擎漂移 |
-| 结论 | 后续可选 | **首选** | 仅 PoC | 否 | 裁剪版 |
+| 主要风险 | 链接/体积/崩溃 | shm / ack 协议维护 | 用户环境 | 语义不可对齐 | 双引擎漂移 |
+| 结论 | 仅当 shm 仍不够时再评估 | **已选定** | 仅 PoC | 否 | 裁剪版 |
 
 ---
 
@@ -188,24 +190,60 @@ rust/crates/arkanalyzer-core/src/frontend/
     ├── ast.rs             # CxxArena：Vec<CxxNode> + children/parent/header_units: Vec<u32>
     ├── decode.rs          # wire → arena、loc 合成、丢无 loc 节点
     ├── filter.rs          # access 继承 / modifierFlags / fileName 重写
-    ├── runner.rs          # trait CxxRunner + ProcessRunner + DisabledRunner
+    ├── runner.rs          # trait CxxRunner + ShmProcessRunner + DisabledRunner
+    ├── shm.rs             # 跨平台共享内存映射与释放
     ├── build/             # file/class/field/method/namespace/body builders
     ├── transform/         # value_transformer / ir_transformer / cfg_builder 的 C++ 版
     └── infer/             # CxxInference 对应物
 ```
 
-### 4.2 Runner 抽象
+### 4.2 Runner 抽象与共享内存协议
 
 ```rust
 pub trait CxxRunner {
-    fn run(&mut self, batch: &CxxBatch) -> Result<Vec<CxxRecord>, CxxRunnerError>;
+    fn run(&mut self, batch: &CxxBatch, on_record: &mut dyn FnMut(CxxRecord) -> Result<(), CxxRunnerError>)
+        -> Result<(), CxxRunnerError>;
 }
 ```
 
-- `CxxBatch`：`files`、`ccjson`、`include_dirs`、`output_dir`（临时目录，runner 负责创建/清理）、`max_parallel`、`max_pending`。
-- `CxxRecord`：`index`、`exit_code`、`flat_path`（可选 `bytes`）。
-- `ProcessRunner`：按可执行文件解析顺序查找——`ARKANALYZER_CXX_DUMPER` → 平台包 `@arkanalyzer/cxx-ast-parser-*/dumper/` → `PATH`；找不到返回 `Disabled`，由上层 warn 并跳过 CXX。
+- `CxxBatch`：`files`、`ccjson`、`include_dirs`、`max_parallel`、`max_pending`。默认不设 `output_dir`。
+- `CxxRecord`：`index`、`exit_code`、映射中的 FlatBuffers 字节（失败时为空）。消费完成后 runner 向 dumper 发 ack，释放该槽。
+- `ShmProcessRunner`：按可执行文件解析顺序查找——`ARKANALYZER_CXX_DUMPER` → 平台包 `@arkanalyzer/cxx-ast-parser-*/dumper/` → `PATH`；找不到返回 `Disabled`，由上层 warn 并跳过 CXX。
 - `DisabledRunner`：显式禁用路径，保证「没有 dumper 时行为可预测」，而不是落到 ArkTS parser。
+- 一次 Scene 只跑一个 dumper 进程。`max_parallel` 只约束 dumper 内线程；不要再乘上 Rust 侧 `parse_threads`。
+- 每个 CXX 文件在一次构建里只 dump 一次。模块化路径不得先 imports 再全量各 dump 一遍。
+
+CLI：
+
+```text
+arkanalyzer-cxx-dumper --manifest <path>
+```
+
+manifest 仍用现有字段：`files` / `defaultCcJson` / `ccJsonPaths[]` / `includeDirs[]` / `maxParallelProcesses` / `maxPendingAstResults`。`outputDir` 仅在调试落盘时出现。
+
+控制面：
+
+- dumper stdout，一行一条：`{"index":0,"exitCode":0,"shm":"/arkcxx.<pid>.<n>","bytes":12345}`
+- 失败：`shm` 为空串，`bytes` 为 0，`exitCode != 0`
+- Rust stdin 回 ack：`{"release":0}`
+- 日志走 stderr，避免污染 JSONL
+
+数据面：
+
+1. worker 完成 TU 后，`Finish()` 得到字节，按实际长度创建共享内存并写入。
+2. 未 ack 的映射数不超过 `maxPendingAstResults`（`≤0` 时沿用现在的 `2 * workers`）。达到上限时 worker 等待，与现有队列背压同一处。
+3. Rust `map` 该对象，按 wire v13 解码；建模完成后发 `release`。
+4. dumper 收到 ack 后 `unmap` 并删除该共享内存对象。
+5. 子进程退出时，Rust 释放仍持有的映射；dumper 清理未 ack 的对象。
+
+平台封装：
+
+| 平台 | 创建 / 映射 | 名字 |
+|---|---|---|
+| Linux / macOS | `shm_open` + `ftruncate` + `mmap` | `/arkcxx.<pid>.<seq>` |
+| Windows | `CreateFileMappingW` + `MapViewOfFile` | `Local\arkcxx.<pid>.<seq>` |
+
+CI 与无 LLVM 的 Rust 测试继续消费预生成的 `.ast.flat` 字节文件；那是 wire 语料，不是运行期交接。
 
 ### 4.3 解码器要点
 
@@ -245,7 +283,7 @@ pub struct CppOptions {
 
 | 层 | 内容 | Rust 行数（估） | 工期 |
 |---|---|---|---|
-| L0 | runner + CMake target + CLI 协议 + 打包 | 300 | 2 周 |
+| L0 | runner + CMake target + JSONL/shm/ack + 打包 | 400–600 | 2–3 周 |
 | L1 | wire 解码 + arena + filter + stats | 800–1,200 | 2–3 周 |
 | L2 | 文件/命名空间/类/字段/方法/枚举/union/模板/继承/导入导出 | 4,000–5,000 | 6–8 周 |
 | L3 | BodyBuilder + ValueTransformer + CfgBuilder + IRInference | 8,000–10,000 | 3–4 个月 |
@@ -276,7 +314,7 @@ pub struct CppOptions {
 
 | Gate | 内容 | 通过标准 |
 |---|---|---|
-| **G0** | 契约固化 + 语料 | `wire v13`/manifest 字段写进文档；用 CI（有 LLVM）对 `tests/cppResources` 的 93 个源文件生成 `.ast.flat` + TS 侧 IR/JSON golden，入库 |
+| **G0** | 契约固化 + 语料 | `wire v13` / manifest / shm+JSONL+ack 写进文档；用 CI（有 LLVM）对 `tests/cppResources` 的 93 个源文件生成 `.ast.flat` 字节 + TS 侧 IR/JSON golden，入库 |
 | **G1** | 解码对拍 | Rust `CxxArena` 序列化后与 TS `CxxAstDecoder` 的 dump **字段级全等**（含 presence、空串 vs 缺省） |
 | **G2** | 模型对拍 | `ArkFile/ArkClass/ArkMethod/ArkField` 签名集合 + `built_file_order` 与 TS 一致（先关 method body，只比签名） |
 | **G3** | IR 对拍 | `--format text` IR dump 逐字节一致（复用 `rust/scripts/compare-ts-ir.sh` 的形态，扩展成 C++ 语料） |
@@ -297,7 +335,8 @@ pub struct CppOptions {
 | 平台矩阵缺口（无 darwin-x64） | Intel Mac 不可用 | 明确不支持；或要求本地自建 |
 | 1.5 万行直译的维护成本 | 双份 C++ 语义 | 里程碑化投入；合流列为后续重构；与 TS 侧同步修改流程写入贡献指南 |
 | Clang 版本漂移 | wire 语义/attrs 变化 | 版本号进 wire（已有 v13）+ 平台包锁 LLVM 19；升级走 wire 版本升级流程 |
-| 大工程 OOM | 分析失败 | 复用原生背压；Rust 侧 decode 后立即建模型并释放 AST |
+| 大工程 OOM | 分析失败 | 未 ack 的 shm 映射数 ≤ `maxPendingAstResults`；Rust 侧 decode 后立即建模型并 `release` |
+| 共享内存泄漏或跨平台名字差异 | 大工程句柄耗尽、Windows 映射失败 | Unix `/arkcxx.*` 与 Windows `Local\arkcxx.*` 分封装；进程退出时双侧清理 |
 | 模板/宏语义不完整 | 与用户预期不符 | 沿用 TS 侧「受限支持」口径，文档标注，不追求超越 TS |
 
 ---
@@ -305,8 +344,8 @@ pub struct CppOptions {
 ## 8. 里程碑
 
 1. **M0（已做分派与跳过）**：`frontend/mod.rs` 分派 ArkTS / CXX；`.cpp` 不被 ArkTS parser 消费；C++ 模型未就绪时跳过。`CppOptions` 与 runner 仍未接入。
-2. **M1（3–4 周）**：`arkanalyzer-cxx-dumper` target + JSONL 协议；`ProcessRunner`；用 Node shim 交叉验证协议（仅验证阶段，不进入产品依赖）。
-3. **M2（4–6 周）**：wire 解码 + arena + filter，G1 通过。
+2. **M1（3–4 周）**：`arkanalyzer-cxx-dumper` target + JSONL/shm/ack 协议；`ShmProcessRunner`；用预生成 `.ast.flat` 交叉验证解码入口（Node shim 仅验证阶段，不进入产品依赖）。
+3. **M2（4–6 周）**：wire 解码 + arena + filter，G1 通过。解码输入是 shm 映射或语料字节，语义相同。
 4. **M3（8–10 周）**：L2 模型构建，G2 通过（`enable_method_body_build=false` 的签名级）。
 5. **M4（3–4 个月）**：L3 方法体/CFG/IR，G3 通过。
 6. **M5**：L4 推导 + G4 混合工程 + 平台包与文档。
@@ -317,9 +356,10 @@ pub struct CppOptions {
 
 ## 9. 未决问题
 
-1. **产品定位**：Rust 用户是否需要「零外部依赖」的 C++？若需要，最终得回到方案 A（进程内链接 LLVM）或自建前端——成本差一个量级，需先定。
+1. ~~**交接形态**~~：已定，子进程 + 共享内存（ADR-015）。
 2. **代码落位**：`frontend/cxx` 放进 `arkanalyzer-core`（本文建议），还是独立 crate + hook？后者利于 feature 化与可选依赖，但要设计反向注入。
 3. **顺序策略**：batch 回填能否稳定复现 TS 的 DFS 构建序？需要先用现有 fixture 做一次实测再定。
-4. **上游协同**：能否把 batch runner 与 wire 语义在 TS 侧一并收敛（例如让 TS 也改用 batch），避免两边各维护一套驱动逻辑？
+4. **上游协同**：TS / N-API 是否继续走 `.ast.flat` 文件（当前决定：是），还是以后也改共享内存？
 5. **语法子集边界**：模板实例化、宏、重载决议的支持深度是否与 TS 侧完全对齐，还是允许 Rust 侧更窄并在文档标注？
 6. **是否保留方案 E 作为裁剪版**：若只服务「混合工程调用图」，投入可从 7–8 人月降到 1 人月量级，但会成为长期双引擎。
+7. **启动时机**：ADR-011 仍把 C++ 排除在 2.1.0 之外。是否现在启动 2.2 的 L0–L2，尚未拍板。

@@ -649,53 +649,31 @@ pub(in crate::inference) fn resolve_field_assignment_types(scene: &mut Scene) {
             assign_right.entry((*left).into()).or_insert((*right).into());
         }
     }
-    let resolve_chain = |_scene: &Scene, mut value: u32| -> u32 {
-        for _ in 0..4 {
-            let Some(&next) = assign_right.get(&value) else {
-                break;
-            };
-            if next == value {
-                break;
-            }
-            value = next;
-        }
-        value
-    };
     let mut inferred = scratch_field_inferred();
     inferred.clear();
-    for stmt in &scene.ir_arena.stmts {
-        let StmtKind::Assign { left, right } = &stmt.kind else {
-            continue;
-        };
-        let field = match scene.ir_arena.value(*left) {
-            ValueData::InstanceFieldRef { field, .. } | ValueData::StaticFieldRef { field } => Some(field.clone()),
-            _ => None,
-        };
-        let Some(field) = field else {
-            continue;
-        };
-        let signature = if field.get_field_sig_id() >= 0 {
-            scene.registry.field_sig_canonicalizer.get(field.get_field_sig_id() as usize)
-        } else {
-            field.temp_sig().and_then(|id| scene.registry.temp_field_sig_canonicalizer.get(id.get() as usize))
-        };
-        let Some(signature) = signature else {
-            continue;
-        };
-        let Some(class_id) = signature.declaring_class_sig_id else {
-            continue;
-        };
-        let source = resolve_chain(scene, (*right).into());
-        let mut type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, source.into());
-        if is_unknown_type(scene, type_id) || is_unclear(type_id) || matches!(scene.registry.type_canonicalizer.get_ref(type_id), Some(TypeData::Any)) {
-            if let Some(direct) = clear_direct_local_type(scene, *right) {
-                type_id = direct;
+    let threads = scene.options.resolved_parse_threads();
+    let stmt_count = scene.ir_arena.stmts.len();
+    if threads <= 1 || stmt_count < 2 {
+        collect_field_assignment_candidates(scene, &assign_right, 0, stmt_count, &mut inferred);
+    } else {
+        let scene_ref: &Scene = scene;
+        let assign = &assign_right;
+        let chunk_size = stmt_count.div_ceil(threads);
+        let chunks: Vec<Vec<((i32, String), u32)>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..stmt_count)
+                .step_by(chunk_size)
+                .map(|start| {
+                    let end = (start + chunk_size).min(stmt_count);
+                    scope.spawn(move || collect_field_assignment_candidates_vec(scene_ref, assign, start, end))
+                })
+                .collect();
+            handles.into_iter().map(|handle| handle.join().expect("field assignment worker panicked")).collect()
+        });
+        for chunk in chunks {
+            for (key, type_id) in chunk {
+                inferred.entry(key).or_insert(type_id);
             }
         }
-        if is_unknown_type(scene, type_id) || is_unclear(type_id) {
-            continue;
-        }
-        inferred.entry((class_id, signature.field_name.clone())).or_insert(type_id);
     }
     if inferred.is_empty() {
         return;
@@ -721,6 +699,62 @@ pub(in crate::inference) fn resolve_field_assignment_types(scene: &mut Scene) {
             signature.type_id = type_id;
         }
     }
+}
+
+fn collect_field_assignment_candidates(scene: &Scene, assign_right: &std::collections::HashMap<u32, u32>, start: usize, end: usize, inferred: &mut std::collections::HashMap<(i32, String), u32>) {
+    for stmt in &scene.ir_arena.stmts[start..end] {
+        let StmtKind::Assign { left, right } = &stmt.kind else {
+            continue;
+        };
+        let field = match scene.ir_arena.value(*left) {
+            ValueData::InstanceFieldRef { field, .. } | ValueData::StaticFieldRef { field } => Some(field.clone()),
+            _ => None,
+        };
+        let Some(field) = field else {
+            continue;
+        };
+        let signature = if field.get_field_sig_id() >= 0 {
+            scene.registry.field_sig_canonicalizer.get(field.get_field_sig_id() as usize)
+        } else {
+            field.temp_sig().and_then(|id| scene.registry.temp_field_sig_canonicalizer.get(id.get() as usize))
+        };
+        let Some(signature) = signature else {
+            continue;
+        };
+        let Some(class_id) = signature.declaring_class_sig_id else {
+            continue;
+        };
+        let source = resolve_assign_chain(assign_right, (*right).into());
+        let mut type_id = crate::frontend::arkts::lowering::value_transformer::value_type_id_with_reg(&scene.ir_arena, &scene.registry, source.into());
+        if is_unknown_type(scene, type_id) || is_unclear(type_id) || matches!(scene.registry.type_canonicalizer.get_ref(type_id), Some(TypeData::Any)) {
+            if let Some(direct) = clear_direct_local_type(scene, *right) {
+                type_id = direct;
+            }
+        }
+        if is_unknown_type(scene, type_id) || is_unclear(type_id) {
+            continue;
+        }
+        inferred.entry((class_id, signature.field_name.clone())).or_insert(type_id);
+    }
+}
+
+fn collect_field_assignment_candidates_vec(scene: &Scene, assign_right: &std::collections::HashMap<u32, u32>, start: usize, end: usize) -> Vec<((i32, String), u32)> {
+    let mut inferred = std::collections::HashMap::new();
+    collect_field_assignment_candidates(scene, assign_right, start, end, &mut inferred);
+    inferred.into_iter().collect()
+}
+
+fn resolve_assign_chain(assign_right: &std::collections::HashMap<u32, u32>, mut value: u32) -> u32 {
+    for _ in 0..4 {
+        let Some(&next) = assign_right.get(&value) else {
+            break;
+        };
+        if next == value {
+            break;
+        }
+        value = next;
+    }
+    value
 }
 
 fn clear_direct_local_type(scene: &Scene, right: ValueId) -> Option<u32> {
