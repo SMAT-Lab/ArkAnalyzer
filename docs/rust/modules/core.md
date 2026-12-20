@@ -651,21 +651,55 @@ pub fn parse_json5(text: &str) -> Value;
 
 这些函数只在 core 内部使用。对外判断类型走 `Scene::get_type` 与 `type_to_string`。文件收集由 `SceneConfig::build_from_project_dir` 调用 `get_all_files`。
 
-<a id="error"></a>
+<a id="pass"></a>
 
-## 18. error
+## 18. pass
 
-路径：`error.rs`。
+路径：`pass/`。
 
 ### 18.1 特性
 
-引擎的 `ArkError` 与 `Result`。门面原样再导出，见 [arkanalyzer 的 error](arkanalyzer.md#error)。配置错误和项目路径不存在从 `Scene::try_build_*` 传出。解析诊断先记在 `Scene.parse_diagnostics`。napi 再收成带 `code` 的 JS 错误，见 [napi 的 error](napi.md#error)。
+Scene 建完之后的 IR 访问框架，对应 TS `src/pass`。`ScenePassMgr` 按文件、类、方法遍历，`Dispatcher` 按 `StmtKind` / `ValueData` 分派语句和嵌套值。`validators::SceneValidator` 是内置校验器。这与 `inference/passes/` 的类型推导阶段不是同一层。
+
+`instanceof` 改成枚举匹配。上下文参数按 Rust 类型存放。TS 的 `src/pass` 仍保留，供现有 Vitest 与 native 镜像路径使用。
 
 ### 18.2 架构
 
-一个枚举加类型别名。没有错误码字段；稳定 code 在 napi 层映射。
+```text
+pass/
+├── context.rs
+├── visitor.rs           # File/Class/Method pass 与分层 Context
+├── dispatcher.rs
+├── scene_pass_mgr.rs
+└── validators/
+    ├── scene_validator.rs
+    ├── models.rs
+    ├── checks.rs
+    └── summary.rs
+```
 
 ### 18.3 关键接口
+
+```rust
+ScenePassMgr::new(props).run(&scene);
+SceneValidator::new().validate(&scene) -> SceneSummary;
+```
+
+<a id="error"></a>
+
+## 19. error
+
+路径：`error.rs`。
+
+### 19.1 特性
+
+引擎的 `ArkError` 与 `Result`。门面原样再导出，见 [arkanalyzer 的 error](arkanalyzer.md#error)。配置错误和项目路径不存在从 `Scene::try_build_*` 传出。解析诊断先记在 `Scene.parse_diagnostics`。napi 再收成带 `code` 的 JS 错误，见 [napi 的 error](napi.md#error)。
+
+### 19.2 架构
+
+一个枚举加类型别名。没有错误码字段；稳定 code 在 napi 层映射。
+
+### 19.3 关键接口
 
 ```rust
 pub enum ArkError {
@@ -682,17 +716,17 @@ pub type Result<T> = std::result::Result<T, ArkError>;
 
 <a id="内存布局"></a>
 
-## 19. 内存布局
+## 20. 内存布局
 
 路径：决策全文在 [layout-and-ids.md](../memory/layout-and-ids.md)。方案空间（S1–S8，含 SoA / CSR / 字符串驻留）在 [optimization-rust-vs-ts.md](../memory/optimization-rust-vs-ts.md)。这里写引擎当前采用的布局，以及尚未落地的那几项要长成什么样、什么条件下才做。
 
-### 19.1 特性
+### 20.1 特性
 
 当前瓶颈是查表和解析，不是把结构体拆成列。`viewtree`（304 文件）端到端约 1.76 s，峰值 RSS 约 33 MB，其中 SDK 占大头。源码默认懒读后，`scene` RSS 下降约 13%，`viewtree` 下降约 10%。因此热数据保持数组套结构体（AoS）。SoA、全局字符串驻留、方法级 Arena 都先不做。
 
 已经落地的是：一个 Scene 一块 Arena、两段 TypeId、id newtype、构建期临时索引用完即弃、模块驱逐代替拆 Arena。PTA 的列式快照在出边界时打成 CSR，IR 本体不是 CSR。
 
-### 19.2 架构
+### 20.2 架构
 
 一块 `Scene` 里的常驻数据：
 
@@ -743,7 +777,7 @@ points_to.nodes[range]                  这些目标的 id
 
 明确不做：全局字符串 interner、方法级或文件级 Arena、现在就把全部裸 id 换成 newtype、没有 profiling 证据时上 SoA / CSR 或给热结构加 `#[repr(C)]`。
 
-### 19.3 关键接口
+### 20.3 关键接口
 
 布局不另暴露一套 API。调用方仍用这些入口碰到底层存储：
 
@@ -762,11 +796,11 @@ dump_pta_snapshot(...)                           // CSR：points_to.offsets / no
 
 <a id="关键三层"></a>
 
-## 20. 关键三层
+## 21. 关键三层
 
 从 [architecture/README.md](../architecture/README.md) 第 8 节移来。二层总图仍在该文。这里只展开会改变行为的目录。上面各节是模块说明；napi 与 parser 的三层分工写在本节末尾，模块正文见 [napi.md](napi.md)、[parser.md](parser.md)。
 
-### 20.1 `model/` 与 `frontend/arkts/`
+### 21.1 `model/` 与 `frontend/arkts/`
 
 `model/` 是建好之后的对象。源码到 ArkIR 的转换在 `frontend/arkts/`：`builder/` 从 AST 写进 Scene，`lowering/` 降级方法体，`cfg_builder/` 生成 CFG。
 
@@ -819,7 +853,7 @@ frontend/arkts/
 
 名字和类型不复制在模型上，解析时读 `registry/`。
 
-### 20.2 `base/`、`config/`、`sdk/`、`registry/`
+### 21.2 `base/`、`config/`、`sdk/`、`registry/`
 
 `base` 是与工程无关的数据；`registry` 是挂在 `Scene.registry` 上的表和变换；原 `common/` 兼容门面已在 M5 删除。
 
@@ -874,7 +908,7 @@ registry/
 
 一个 Scene 一个 `IrArena`。判断临时类型只走 `is_unclear` / `is_formal` / `is_temp`。
 
-### 20.3 `graph/` 与 `graph/pta/`
+### 21.3 `graph/` 与 `graph/pta/`
 
 CFG 和调用图直接放在 `graph/`。指针分析单独成 `pta/`，因为它有自己的 PAG 和求解循环。
 
@@ -957,7 +991,7 @@ graph/
 
 `Cfg` 存在 `Scene.cfgs`。PTA 的列式结果由 `save/snapshot` 打成 CSR，不在 `pta/` 里做 napi。
 
-### 20.4 `inference/` 的阶段
+### 21.4 `inference/` 的阶段
 
 推导编排在 `inference/mod.rs`，具体 pass、类型解析、值传播、调用解析和查找按职责分目录：
 
@@ -998,7 +1032,7 @@ inference/
 
 具体规则在 `registry/type_ids`、`inference/sdk` 和两个 transformer。
 
-### 20.5 `save/`
+### 21.5 `save/`
 
 输出全部在这里一次生成。
 
@@ -1025,17 +1059,17 @@ save/
 └── binary.rs              # ARKB：魔数 + 版本 1
 ```
 
-### 20.6 `napi/api/` 与 `convert/`
+### 21.6 `napi/api/` 与 `convert/`
 
 `api/` 每个文件对应一种 handle。重活集中在 `api/scene.rs`：构建、推导、快照、调用图、PTA、ViewTree、模块驱逐。`file` / `class` / `method` / `field` / `namespace` / `body` / `cfg` / `ir` / `types` 按 id 读 Scene，不重建 IR。
 
 `convert/` 只产生小 DTO。类型过边界是 `type_id + kind`，TS 工厂再恢复成 `ClassType` 等。
 
-### 20.7 parser 的三层分工
+### 21.7 parser 的三层分工
 
 `scanner_tables.rs` 与 `character_codes.rs` 侍候 `scanner`。`factory.rs` 与 `for_each_child.rs` 侍候 `ast`。`syntax_kind` 与各类 flags 是枚举，没有 Scene。`serialize.rs` 给黄金对比用，源码回写不在 parser，在 `save/source_printer.rs`。
 
-### 20.8 `scene/`
+### 21.8 `scene/`
 
 `Scene` 的构建、查询、索引、修改、模块生命周期和 IR 释放按职责拆分，`mod.rs` 只保留类型定义与门面：
 
@@ -1054,7 +1088,7 @@ scene/
 └── memory_objects/        # 原 dfx/memory_objects.rs
 ```
 
-### 20.9 `frontend/arkts/lowering/value_transformer/`
+### 21.9 `frontend/arkts/lowering/value_transformer/`
 
 AST 表达式与声明的降级实现在 `frontend/arkts/lowering/value_transformer/`；旧 `common::value_transformer` 兼容路径已在 M5 删除：
 

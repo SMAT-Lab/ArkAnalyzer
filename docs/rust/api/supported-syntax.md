@@ -14,6 +14,7 @@
 - 模块发现、模块依赖图、按模块构建与释放
 - callgraph（CHA/RTA）、PTA、VFG/DVFG、dataflow（到达定义）、SSA、statistics
 - 稀疏集合工具（`IntMap` / `PackedSparseMap` / `SparseBitVector`）与轻量 `Logger`（facade 可访问）
+- Scene IR 访问框架与校验器（`pass::ScenePassMgr`、`pass::validators::SceneValidator`）
 
 当前 Rust 路径不支持或仍不等价：
 
@@ -22,7 +23,5 @@
 - 完整的 `DummyMainCreater`（Rust 的 `CallGraph::add_dummy_main` 只建虚拟根和入口边，不合成方法体/CFG）
 - TS 同名的对象层兼容 API；Rust 使用 ID + `Registry` 和函数式入口，详见
   [ts-vs-rust-api.md](ts-vs-rust-api.md)
-
-`pass` 层与验证器仍在 TS 侧运行（native 模式通过 napi 镜像使用），没有纯 Rust 等价实现。
 
 不支持的能力必须返回明确错误，不能静默降级。

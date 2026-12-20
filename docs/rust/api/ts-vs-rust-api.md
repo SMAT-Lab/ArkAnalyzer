@@ -580,7 +580,7 @@ std::fs::write("out/file.ir", text)?;
 
 仍缺、按影响排序（2026-12-19 重核）：
 
-1. **C++ 前端、ABC、ArkTS 1.2 与 `pass` 层**：不属于当前纯 Rust 路径；`pass`/验证器通过 TS 的 native 镜像运行。
+1. **C++ 前端、ABC、ArkTS 1.2**：不属于当前纯 Rust 路径。`pass` 层已迁到 `arkanalyzer-core::pass`；TS `src/pass` 仍保留给现有 Vitest 与 native 镜像。
 2. **通用数据流求解器**：只有到达定义入口，缺 `FlowGraph` / `TransferFunction` / `DataFlowProblem` / `Solution` / `MFPDataFlowSolver` 对应的可扩展框架。
 3. **完整 `DummyMainCreater`**：`CallGraph::add_dummy_main` 只建虚拟根和入口边，不合成 dummy main 的方法体、局部变量与 CFG。
 4. **模型编辑与校验的零散缺口**：`buildBody()`、`forEachMethod()`、`validate()`、`toString()`、`removeImportInfo()` / `removeExportInfo()` 等；部分可用替代入口，部分确实未提供。

@@ -24,7 +24,7 @@
 1. 迁移对象是当前主干 TS 分析面：`src/` 共 **239 个 `.ts` / 91,161 行**；去掉 C++ 前端后为 **204 个文件 / 74,138 行**。`frontend/cppFrontend`（35 文件 / 17,023 行）仍不在范围内（D2）。
 2. Rust workspace 有 8 个 crate（含 `arkanalyzer-measure`）；Scene、模型、IR、CFG、类型推导、text/DOT/source/JSON 输出、CHA/RTA、PTA、VFG/DVFG、到达定义、SSA、模块化构建、CLI 与统计都有实现。2026-12-19 `cargo test --workspace --locked` 实测：**1095 passed / 0 failed / 1 ignored**（169 个 suite，含 doctest）。
 3. 当前锁定：oracle 由 `arkanalyzer-master@a2655196` 源码构建（478 产物，`treeSha256=8e770470…`）。`cargo xtask parity --fail-on-diff` 复验为 **38/38 逐字节一致**。
-4. 主要仍缺：C++ 前端 / ABC / ArkTS 1.2、`pass` 层与验证器的纯 Rust 实现、通用数据流求解器框架、完整 `DummyMainCreater`，以及 TS 同名对象层兼容 API。对象图、ID+Registry、克隆返回、`Result` 等形态差异见 API 对照。
+4. 主要仍缺：C++ 前端 / ABC / ArkTS 1.2、通用数据流求解器框架、完整 `DummyMainCreater`，以及 TS 同名对象层兼容 API。`pass` 层已迁到 `arkanalyzer-core::pass`。对象图、ID+Registry、克隆返回、`Result` 等形态差异见 API 对照。
 5. 验收仍是三条契约：IR 逐字节、TS API（npm 门面）、行为/性能；另有“锁定 oracle 必须从 pinned 源码可复现”这一前提。
 6. 里程碑顺序不变：R0 基线重建 → R1 构建链对齐 → R2 门面 rebase → R3 分析子系统 → R4 外围 → R5 稳定；R6（内存与流式）并行。
 
@@ -322,7 +322,7 @@ R1 -> R6（内存与流式，可与 R3/R4 并行）
 | G7 主干测试在 native 路径全绿 | ✅ 2026-12-17 复测 **1818 passed / 0 failed / 1 skipped**（162/162 files）；native 专用 59/59 | R2 |
 | G8 分析子系统 | ✅ **CHA/RTA 84/84 主干 golden exact**、**PTA 424/424 locals exact（12/12 cases）**、**DVFG golden**、**reaching-def 13/13 methods、365/365 statements + DVFG 369/369 edges exact**、**SSA former 完整移植 + golden** | R3 |
 | G9 输出面 | ✅ **text parity 38/38、DOT 14/14、source 14/14 + 8/8、JSON 14/14 byte-exact、CLI `ir`/cg/pta stats 覆盖** | R4 |
-| G10 `pass` 层 | ✅ 决策：**保留 TS + native 镜像**（不迁 Rust；`PassMgr`/`SceneValidator`/`CanonicalizerValidator` 4 files 50/50 native tests） | R4 |
+| G10 `pass` 层 | ✅ 2026-12-20 已迁到 `arkanalyzer-core::pass`；TS `src/pass` 仍保留。`CanonicalizerValidator` 仍在 `src/core/common` | R4 |
 | G11 注释 / JSDoc | 🟡 模型级已有；SDK 与语句级未覆盖 | R3 |
 | G12 AST 面 | ⏸ 决策待定：`AstTreeUtils` 是否要 Rust 等价（倾向「AST 只留 TS」） | R5 |
 | G13 内存预算 | ✅ **M6.4 gate：photos Within（increment 242.3 MiB）、scene_board Within（127/127 modules，increment 774.42 MiB ≤819.2 soft，peak 780.34 MiB）**；normal peak 2,969.8 MB ≤3,067.6；M6.2 RSS two-module −75.6%/scene_board −52.3%；M6.5 archive；M6.6 napi/TS；streaming 1.37× full；仅 HomeGraph 外部集成待 | R6 |
@@ -376,7 +376,7 @@ R1 -> R6（内存与流式，可与 R3/R4 并行）
 
 1. **oracle 构建成本**：每次 sync 都要 tsc 全量 + 跑 38 个目录。是否只在主干改动触达 `core/**` 时全量、其余用增量？需要在 R0 用实测数据定阈值。
 2. **联合类型打印顺序**：主干按「每一处引用」的顺序渲染，Rust 侧当前按 canonical 身份排序。改为按引用位置存序会引入类型身份膨胀（旧实测：改为保序会让 `Sdk` 差异 253 → 328 行）。R1 需给出方案。
-3. ✅ **`pass` 层归属（2026-12-18 决策）**：保留 TS + native 镜像，不迁 Rust。`pass/`（10 文件 / 1,310 行）是 TS 类层次上的 IR 访问器；native 模式 `PassMgr`/`SceneValidator`/`SceneValidatorFwk`/`CanonicalizerValidator` 4 files 50/50 tests 通过，napi 场景镜像足以支撑，无需 Rust 重复 visitor 类层次。
+3. ✅ **`pass` 层归属**：2026-12-18 曾决定保留 TS；2026-12-20 已把 `src/pass` 与 validators 迁到 `arkanalyzer-core::pass`。`CanonicalizerValidator` 不在 `src/pass`，仍留 TS。
 4. **性能口径**：主干 harness（TS 全量 Scene，2026-12-16 基线 3,598 MB / 85.5 s）与 HomeGraph 侧索引器（3,067.6 MB 预算）不是同一指标。R6 需定义一套「Rust 侧同口径」基线。
 5. **npm 平台包形态**：单 fat 包 vs per-platform 子包（`packages/arkanalyzer-native/package.json` 当前 `os`/`cpu` 全开且只装本机 `.node`）。R5 前拍板。
 6. **主干预算与 Rust 的对比单位**：主干把内存优化写进了 TS，Rust 的「内存优势」需要用同一 harness 重新证明，不能引用旧数字。

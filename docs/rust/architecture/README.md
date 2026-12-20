@@ -191,7 +191,7 @@ napi 改走门面之后才能宣称 frozen；在此之前任何 core 内部重�
 
 **parser 不知道 Scene。** `scanner` 产 token，`parser` 产 `ParseResult`（arena、根节点、诊断），`ast` 是节点。core 的 builder 消费这棵 AST。诊断记不记成构建失败，由 `scene` 决定。
 
-**构建沿一条链走。** `config` 与 `sdk` 给出文件和 SDK 声明，`frontend` 把源码转成 ArkIR（parser 给出 AST，`frontend/arkts/builder` 写成模型，`lowering` 写出方法体 IR，`cfg_builder` 把 CFG 挂进 `Scene.cfgs`），`inference` 做多轮推导，`save` 与 `graph` 在这之后读 Scene。`dataflow` 与 `transform` 是按需分析，不在每次构建里自动跑。
+**构建沿一条链走。** `config` 与 `sdk` 给出文件和 SDK 声明，`frontend` 把源码转成 ArkIR（parser 给出 AST，`frontend/arkts/builder` 写成模型，`lowering` 写出方法体 IR，`cfg_builder` 把 CFG 挂进 `Scene.cfgs`），`inference` 做多轮推导，`pass` 可在 Scene 建完后遍历 IR 并跑校验，`save` 与 `graph` 在这之后读 Scene。`dataflow` 与 `transform` 是按需分析，不在每次构建里自动跑。
 
 **napi 只做适配。** `handles` 用 `(scene_id, kind, id)` 指向 Scene 里的对象。`convert` 只拷贝位置、签名、类型这种小对象。`api/scene` 一次返回列式快照或 `ARKB`，不把每条语句拆成一次调用。
 

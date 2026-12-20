@@ -13,7 +13,7 @@
 
 use crate::base::ir::IrArena;
 use crate::base::names::synthetic::{DEFAULT_ARK_CLASS_NAME, DEFAULT_ARK_METHOD_NAME};
-use crate::base::position::build_line_starts;
+use crate::base::position::{FullPosition, build_line_starts};
 use crate::frontend::arkts::builder::ark_class_builder::build_normal_ark_class;
 use crate::frontend::arkts::builder::ark_export_builder::{
     build_export_assignment, build_export_declaration, build_export_info, build_export_type_alias_declaration, build_export_variable_statement, is_exported,
@@ -42,6 +42,7 @@ fn gen_default_ark_class(reg: &mut Registry, ark_file: &mut ArkFile) {
     let sig = MethodSignature::new(cls.get_class_sig_id(), sub, None);
     let mut default_method = ArkMethod::new(cls.get_class_sig_id());
     default_method.set_implementation_signature(reg, sig);
+    default_method.set_impl_origin_full_position(FullPosition::DEFAULT);
     cls.default_method_sig_id = default_method.get_method_sig_id();
     cls.add_method(reg, &default_method);
     ark_file.set_default_class_id(cls.get_class_sig_id());

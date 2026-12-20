@@ -253,6 +253,7 @@ fn gen_ns_default_class(reg: &mut Registry, ns: &mut ArkNamespace) {
     let sig = MethodSignature::new(cls.get_class_sig_id(), sub, None);
     let mut default_method = ArkMethod::new(cls.get_class_sig_id());
     default_method.set_implementation_signature(reg, sig);
+    default_method.set_impl_origin_full_position(crate::base::position::FullPosition::DEFAULT);
     cls.default_method_sig_id = default_method.get_method_sig_id();
     cls.add_method(reg, &default_method);
     ns.default_class_sig_id = cls.get_class_sig_id();

@@ -245,7 +245,7 @@ pub fn get_file_sig_id(&self) -> i32 { ... }
 - `ts` 依赖 `ohos-typescript`，不能由 Rust AST 直接替代；`getAST/setAST` 在 Rust 侧有等价（`Scene::get_ast/set_ast/parse_ast`，节点走 `arkanalyzer::parser::ast`）。
 - `SignatureCanonicalizerRegistry.getInstance()` 需要单独做单例门面。
 - `instanceof` 和 `Map` key 依赖 TS wrapper 缓存。
-- C++/ABC、`pass` 层以及 TS 同名对象层仍未迁到 Rust；callgraph、PTA、VFG、SSA 已有 Rust 实现，通用数据流求解器框架尚未移植。
+- C++/ABC 以及 TS 同名对象层仍未迁到 Rust；`pass` 层已在 `arkanalyzer-core::pass`；callgraph、PTA、VFG、SSA 已有 Rust 实现，通用数据流求解器框架尚未移植。
 
 ---
 

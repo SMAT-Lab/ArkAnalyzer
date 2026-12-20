@@ -45,6 +45,8 @@ fn file_with_classes() {
     assert_eq!(ark_file.get_top_class_sig_ids().len(), 3);
     let dc = ark_file.get_default_class(&reg).unwrap();
     assert_eq!(dc.get_name(&reg), "%dflt");
+    let default_method = dc.get_method_with_name(&reg, "%dflt").expect("default method");
+    assert_eq!(default_method.get_impl_origin_full_position(), Some(arkanalyzer_core::base::position::FullPosition::DEFAULT));
     let ca = find_class_by_name(&reg, &ark_file, "A").unwrap();
     assert!(ca.get_field_with_name(&mut reg, "x").is_some());
     let cb = find_class_by_name(&reg, &ark_file, "B").unwrap();

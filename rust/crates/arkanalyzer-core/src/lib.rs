@@ -22,6 +22,7 @@ pub mod inference;
 pub use config::json5;
 pub mod model;
 pub mod module_builder;
+pub mod pass;
 pub mod registry;
 pub mod save;
 pub mod scene;
