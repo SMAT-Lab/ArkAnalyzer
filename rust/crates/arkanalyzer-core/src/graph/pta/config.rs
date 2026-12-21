@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Pointer analysis configuration.
 //!
 //! Ported from `src/callgraph/pointerAnalysis/PointerAnalysisConfig.ts`. The TypeScript
@@ -54,6 +67,13 @@ pub struct PointerAnalysisConfig {
     pub pts_collection_type: PtsCollectionType,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PtaFlags {
+    pub detect_type_diff: bool,
+    pub dot_dump: bool,
+    pub debug: bool,
+}
+
 impl PointerAnalysisConfig {
     pub const MAX_K_LIMIT: usize = 5;
 
@@ -64,22 +84,17 @@ impl PointerAnalysisConfig {
             k_limit,
             ContextType::Func,
             output_directory,
-            false,
-            false,
-            false,
+            PtaFlags::default(),
             PtaAnalysisScale::WholeProgram,
             PtsCollectionType::Set,
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         k_limit: usize,
         context_type: ContextType,
         output_directory: impl Into<PathBuf>,
-        detect_type_diff: bool,
-        dot_dump: bool,
-        debug: bool,
+        flags: PtaFlags,
         analysis_scale: PtaAnalysisScale,
         pts_collection_type: PtsCollectionType,
     ) -> Result<Self, PtaConfigError> {
@@ -92,9 +107,9 @@ impl PointerAnalysisConfig {
             k_limit,
             context_type,
             output_directory,
-            detect_type_diff,
-            dot_dump,
-            debug,
+            detect_type_diff: flags.detect_type_diff,
+            dot_dump: flags.dot_dump,
+            debug: flags.debug,
             analysis_scale,
             pts_collection_type,
         })
@@ -110,7 +125,7 @@ impl PointerAnalysisConfig {
 
 #[cfg(test)]
 mod tests {
-    use super::{ContextType, PointerAnalysisConfig, PtaAnalysisScale, PtaConfigError};
+    use super::{ContextType, PointerAnalysisConfig, PtaAnalysisScale, PtaConfigError, PtaFlags};
     use crate::graph::pta::pts_ds::PtsCollectionType;
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
@@ -146,7 +161,19 @@ mod tests {
     #[test]
     fn new_keeps_explicit_field_values() {
         let dir = temp_dir("explicit");
-        let config = PointerAnalysisConfig::new(1, ContextType::CallSite, dir.clone(), true, true, false, PtaAnalysisScale::MethodLevel, PtsCollectionType::BitVector).expect("config");
+        let config = PointerAnalysisConfig::new(
+            1,
+            ContextType::CallSite,
+            dir.clone(),
+            PtaFlags {
+                detect_type_diff: true,
+                dot_dump: true,
+                debug: false,
+            },
+            PtaAnalysisScale::MethodLevel,
+            PtsCollectionType::BitVector,
+        )
+        .expect("config");
         assert_eq!(config.context_type, ContextType::CallSite);
         assert_eq!(config.analysis_scale, PtaAnalysisScale::MethodLevel);
         assert_eq!(config.pts_collection_type, PtsCollectionType::BitVector);

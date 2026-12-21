@@ -5,7 +5,12 @@ on:
     branches:
       - rust-poc
       - rust
+    tags:
+      - "native-v*"
     paths:
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "rust/rust-toolchain.toml"
       - "rust/crates/arkanalyzer-napi/**"
       - "rust/crates/arkanalyzer-core/**"
       - "rust/crates/arkanalyzer/**"
@@ -18,6 +23,9 @@ on:
       - ".github/workflows/native-ci.yml"
   pull_request:
     paths:
+      - "rust/Cargo.toml"
+      - "rust/Cargo.lock"
+      - "rust/rust-toolchain.toml"
       - "rust/crates/arkanalyzer-napi/**"
       - "src/native/**"
       - "packages/arkanalyzer-native/**"
@@ -102,6 +110,8 @@ jobs:
 
       - name: Stage platform binary
         run: node packages/arkanalyzer-native/script/build.js
+        env:
+          ARKANALYZER_PROFILE: debug
 
       - name: Typecheck
         run: npx tsc --noEmit -p tsconfig.json
@@ -133,7 +143,27 @@ jobs:
           pattern: arkanalyzer-native-*
           merge-multiple: true
 
+      - name: Verify staged binaries and tag
+        run: |
+          set -euo pipefail
+          expected="arkanalyzer-linux-x64.node arkanalyzer-linux-arm64.node arkanalyzer-darwin-x64.node arkanalyzer-darwin-arm64.node arkanalyzer-win32-x64.node"
+          for binary in $expected; do
+            test -f "packages/arkanalyzer-native/bin/${binary}"
+          done
+          count="$(find packages/arkanalyzer-native/bin -maxdepth 1 -name '*.node' | wc -l | tr -d ' ')"
+          test "${count}" = "5"
+          version="$(node -p "require('./packages/arkanalyzer-native/package.json').version")"
+          test "${GITHUB_REF_NAME}" = "native-v${version}"
+
+      - name: Compute npm dist-tag
+        id: disttag
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            *-*) echo "tag=beta" >> "$GITHUB_OUTPUT" ;;
+            *) echo "tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Publish platform package
-        run: npm publish packages/arkanalyzer-native --access public --provenance
+        run: npm publish packages/arkanalyzer-native --access public --provenance --tag ${{ steps.disttag.outputs.tag }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -26,9 +26,13 @@ import { Scene, SceneBuildStage } from '../../src/Scene';
 import { SignatureCanonicalizerRegistry } from '../../src/core/common/SignatureCanonicalizerRegistry';
 import { Canonicalizer } from '../../src/utils/Canonicalizer';
 import { SparseBitVector } from '../../src/utils/SparseBitVector';
-import type { Sdk } from '../../src/Config';
+import { SceneConfig, type Sdk } from '../../src/Config';
 import { ModelUtils } from '../../src/core/common/ModelUtils';
 import { TypeInference } from '../../src/core/common/TypeInference';
+import { ArkClass } from '../../src/core/model/ArkClass';
+import { ClassSignature } from '../../src/core/model/ArkSignature';
+import { ArkAssignStmt } from '../../src/core/base/Stmt';
+import { ArkNewExpr } from '../../src/core/base/Expr';
 
 /** Create a real Scene. */
 function makeScene(): Scene {
@@ -1278,32 +1282,6 @@ describe('ModuleBuilder tests', () => {
             }
         });
 
-        it('keeps @Component in Scene.customComponentMap after module unload', () => {
-            const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-custom-comp-'));
-            try {
-                const modulePath = path.join(tmpDir, 'entry');
-                fs.mkdirSync(modulePath, { recursive: true });
-                fs.writeFileSync(
-                    path.join(modulePath, 'comp.ets'),
-                    '@Component\nexport struct MyComp {\n  build() {}\n}\n'
-                );
-                const scene = makeLoadModuleSceneStub();
-                const builder = new ModuleBuilder(scene);
-                const module = builder.registerModule(modulePath, '@ohos/entry');
-                const moduleId = builder.getModuleId(module);
-                builder.loadModule(moduleId, ModuleDepthLevel.SIGNATURES);
-                const sig = scene.getCustomComponent('MyComp');
-                expect(sig).toBeDefined();
-
-                builder.unload(moduleId);
-                // Map must outlive IR so ViewTree can still resolve the component.
-                expect(scene.getCustomComponent('MyComp')).toBe(sig);
-                expect(module.getFilesMap().size).toBe(0);
-            } finally {
-                fs.rmSync(tmpDir, { recursive: true, force: true });
-            }
-        });
-
         it('BODIES config builds method bodies', () => {
             const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mm-load-bodies-'));
             try {
@@ -1544,5 +1522,136 @@ describe('ModuleBuilder tests', () => {
                 fs.rmSync(tmpDir, { recursive: true, force: true });
             }
         });
+    });
+});
+
+describe('custom component unload tests', () => {
+    const projectDir = path.resolve(__dirname, '..', 'resources', 'viewtree', 'project');
+
+    function setupProject() {
+        const config = new SceneConfig();
+        config.getSdksObj().push({ moduleName: '', name: 'etsSdk', path: path.resolve(__dirname, '..', 'resources', 'Sdk') });
+        config.buildFromJson(path.join(projectDir, 'test-config.json'));
+        const scene = new Scene();
+        scene.config(config);
+        const builder = new ModuleBuilder(scene);
+        builder.prepareModules();
+        builder.analyzeModuleDependencies();
+        builder.buildSdkModules();
+        for (const id of builder.getTopoOrder()) {
+            builder.loadModule(id, ModuleDepthLevel.BODIES);
+        }
+
+        const modules = [...builder.modulesIterator()];
+        const entry = modules.find(module => path.basename(module.getModulePath()) === 'entry')!;
+        const worldclock = modules.find(module => path.basename(module.getModulePath()) === 'worldclock')!;
+        const findClass = (module: ArkModule, fileName: string, className: string): ArkClass => {
+            const file = [...module.getFilesMap().values()].find(item => path.basename(item.getFilePath()) === fileName)!;
+            return file.getClassWithName(className)!;
+        };
+        return {
+            scene,
+            builder,
+            entry,
+            worldclock,
+            worldclockId: builder.getModuleId(worldclock),
+            pageCls: findClass(entry, 'Page.ets', 'Page'),
+            cityCls: findClass(worldclock, 'City.ets', 'City'),
+            renameCls: findClass(worldclock, 'RenameTest.ets', 'RenameTest'),
+        };
+    }
+
+    function findComponentSignature(arkClass: ArkClass, className: string): ClassSignature | undefined {
+        const stmts = arkClass.getMethodWithName('build')?.getBody()?.getCfg()?.getStmts() ?? [];
+        for (const stmt of stmts) {
+            if (!(stmt instanceof ArkAssignStmt)) {
+                continue;
+            }
+            const rightOp = stmt.getRightOp();
+            if (!(rightOp instanceof ArkNewExpr)) {
+                continue;
+            }
+            const signature = rightOp.getClassType().getClassSignature();
+            if (signature.getClassName() === className) {
+                return signature;
+            }
+        }
+        return undefined;
+    }
+
+    let ctx: ReturnType<typeof setupProject>;
+
+    beforeEach(() => {
+        ctx = setupProject();
+    });
+
+    it('keeps @Component formal signature in classSigCanonicalizer after module unload', () => {
+        const { builder, worldclock, worldclockId, cityCls } = ctx;
+        const sig = cityCls.getSignature();
+        const sigId = cityCls.getClassSigID();
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        expect(reg.getClassId(sig)).toBe(sigId);
+
+        builder.unload(worldclockId);
+
+        expect(reg.getClassId(sig)).toBe(sigId);
+        expect(reg.classSigCanonicalizer.get(sigId)).toBe(sig);
+        expect(worldclock.getFilesMap().size).toBe(0);
+    });
+
+    it('keeps formal component signatures while removing ArkClass models after unload', () => {
+        const { builder, worldclockId, cityCls } = ctx;
+        const sig = cityCls.getSignature();
+        const sigId = cityCls.getClassSigID();
+
+        builder.unload(worldclockId);
+
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        expect(reg.getClassById(sigId)).toBeUndefined();
+        expect(reg.getClassId(sig)).toBe(sigId);
+        expect(reg.classSigCanonicalizer.get(sigId)).toBe(sig);
+    });
+
+    it('builds custom component stub with formal signature after component module unload', () => {
+        const { scene, builder, worldclockId, pageCls, cityCls, renameCls } = ctx;
+        const reg = SignatureCanonicalizerRegistry.getInstance();
+        const citySig = cityCls.getSignature();
+        const renameSig = renameCls.getSignature();
+        const citySigId = cityCls.getClassSigID();
+        const renameSigId = renameCls.getClassSigID();
+        const cityIrSig = findComponentSignature(pageCls, 'City');
+        const renameIrSig = findComponentSignature(pageCls, 'RenameTest');
+
+        expect(cityIrSig).toBeDefined();
+        expect(renameIrSig).toBeDefined();
+        expect(reg.getClassId(cityIrSig!)).toBe(citySigId);
+        expect(reg.getClassId(renameIrSig!)).toBe(renameSigId);
+
+        builder.unload(worldclockId);
+
+        expect(scene.getClass(citySig)).toBeNull();
+        expect(scene.getClass(renameSig)).toBeNull();
+        expect(reg.getClassId(citySig)).toBe(citySigId);
+        expect(reg.getClassId(renameSig)).toBe(renameSigId);
+
+        const root = pageCls.getViewTree()!.getRoot();
+        expect(root).not.toBeNull();
+        expect(root!.name).toBe('Column');
+        expect(root!.children.length).toBe(2);
+        expect(root!.children.every(node => node.isCustomComponent())).toBe(true);
+        expect(root!.attributes.has('width')).toBe(true);
+
+        const expectedSigIds: Record<string, number> = {
+            City: citySigId,
+            RenameTest: renameSigId,
+        };
+        const nodeSigIds = root!.children.map(node => {
+            expect(node.children.length).toBe(0);
+            const sig = node.signature as ClassSignature;
+            expect(sig.getDeclaringFileSigID()).toBeGreaterThan(0);
+            expect(reg.getClassId(sig)).toBe(expectedSigIds[sig.getClassName()]);
+            return reg.getClassId(sig);
+        });
+        expect(nodeSigIds).toEqual([citySigId, renameSigId]);
     });
 });

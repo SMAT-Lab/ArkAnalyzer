@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use crate::model::ark_module::ArkModule;
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
@@ -26,6 +39,7 @@ impl ModuleDepGraph {
         self.modules.insert(module_id, module);
     }
 
+    #[doc(alias = "getModule")]
     pub fn get_module(&self, module_id: i32) -> Option<&ArkModule> {
         self.modules.get(&module_id)
     }
@@ -34,10 +48,12 @@ impl ModuleDepGraph {
         self.path_to_id.get(module_path).copied()
     }
 
+    #[doc(alias = "getModuleCount")]
     pub fn get_module_count(&self) -> usize {
         self.modules.len()
     }
 
+    #[doc(alias = "getModules")]
     pub fn get_modules(&self) -> &IndexMap<i32, ArkModule> {
         &self.modules
     }
@@ -69,33 +85,37 @@ impl ModuleDepGraph {
         }
     }
 
+    #[doc(alias = "hasDependencyEdge")]
     pub fn has_dependency_edge(&self, src_id: i32, dst_id: i32) -> bool {
         self.succ_edges.get(&src_id).map(|edges| edges.iter().any(|(id, _)| *id == dst_id)).unwrap_or(false)
     }
 
+    #[doc(alias = "getEdgeType")]
     pub fn get_edge_type(&self, src_id: i32, dst_id: i32) -> Option<u32> {
         self.succ_edges.get(&src_id).and_then(|edges| edges.iter().find(|(id, _)| *id == dst_id).map(|(_, kind)| *kind))
     }
 
+    #[doc(alias = "getSuccModuleIDs")]
     pub fn get_succ_module_ids(&self, module_id: i32) -> Vec<i32> {
         self.succ_edges.get(&module_id).map(|edges| edges.iter().map(|(id, _)| *id).collect()).unwrap_or_default()
     }
 
+    #[doc(alias = "getPredModuleIDs")]
     pub fn get_pred_module_ids(&self, module_id: i32) -> Vec<i32> {
         self.pred_edges.get(&module_id).map(|edges| edges.iter().map(|(id, _)| *id).collect()).unwrap_or_default()
     }
 
+    #[doc(alias = "getEdgeCount")]
     pub fn get_edge_count(&self) -> usize {
         self.succ_edges.values().map(|edges| edges.len()).sum()
     }
 
+    #[doc(alias = "getTopoOrder")]
     pub fn get_topo_order(&self) -> Option<Vec<i32>> {
         let mut in_degree: IndexMap<i32, usize> = self.modules.keys().map(|&id| (id, 0)).collect();
-        for edges in self.succ_edges.values() {
-            for (dst, _) in edges {
-                if let Some(degree) = in_degree.get_mut(dst) {
-                    *degree += 1;
-                }
+        for dst in self.succ_edges.values().flatten().map(|(dst, _)| dst) {
+            if let Some(degree) = in_degree.get_mut(dst) {
+                *degree += 1;
             }
         }
         let mut ready: Vec<i32> = in_degree.iter().filter(|(_, degree)| **degree == 0).map(|(id, _)| *id).collect();
@@ -107,22 +127,29 @@ impl ModuleDepGraph {
             let mut successors = self.get_succ_module_ids(module_id);
             successors.sort_unstable();
             for successor in successors {
-                if let Some(degree) = in_degree.get_mut(&successor) {
-                    *degree -= 1;
-                    if *degree == 0 {
-                        ready.push(successor);
-                        ready.sort_unstable();
-                    }
-                }
+                self.release_successor(successor, &mut in_degree, &mut ready);
             }
         }
         (order.len() == self.modules.len()).then_some(order)
     }
 
+    fn release_successor(&self, successor: i32, in_degree: &mut IndexMap<i32, usize>, ready: &mut Vec<i32>) {
+        let Some(degree) = in_degree.get_mut(&successor) else {
+            return;
+        };
+        *degree -= 1;
+        if *degree == 0 {
+            ready.push(successor);
+            ready.sort_unstable();
+        }
+    }
+
+    #[doc(alias = "hasCycle")]
     pub fn has_cycle(&self) -> bool {
         self.get_topo_order().is_none()
     }
 
+    #[doc(alias = "getSccGroups")]
     pub fn get_scc_groups(&self) -> Vec<Vec<i32>> {
         let mut state = TarjanState {
             index: 0,
@@ -140,6 +167,7 @@ impl ModuleDepGraph {
         state.groups
     }
 
+    #[doc(alias = "getCycleModules")]
     pub fn get_cycle_modules(&self) -> Vec<i32> {
         let mut cyclic: Vec<i32> = Vec::new();
         for group in self.get_scc_groups() {
@@ -173,17 +201,22 @@ impl ModuleDepGraph {
         }
         let own_index = *state.indices.get(&module_id).unwrap_or(&0);
         if state.low_links.get(&module_id) == Some(&own_index) {
-            let mut group: Vec<i32> = Vec::new();
-            while let Some(member) = state.stack.pop() {
-                state.on_stack.remove(&member);
-                group.push(member);
-                if member == module_id {
-                    break;
-                }
-            }
-            group.sort_unstable();
+            let group = self.pop_scc_group(module_id, state);
             state.groups.push(group);
         }
+    }
+
+    fn pop_scc_group(&self, module_id: i32, state: &mut TarjanState) -> Vec<i32> {
+        let mut group: Vec<i32> = Vec::new();
+        while let Some(member) = state.stack.pop() {
+            state.on_stack.remove(&member);
+            group.push(member);
+            if member == module_id {
+                break;
+            }
+        }
+        group.sort_unstable();
+        group
     }
 }
 

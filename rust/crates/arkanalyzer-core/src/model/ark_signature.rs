@@ -1,4 +1,17 @@
-use crate::common::consts::{UNKNOWN_CLASS_NAME, UNKNOWN_NAMESPACE_NAME};
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use crate::base::names::synthetic::{UNKNOWN_CLASS_NAME, UNKNOWN_NAMESPACE_NAME};
 use crate::utils::canonicalizer::CanonKey;
 use crate::utils::hash_utils::{hash_combine_u32, hash_string32};
 use crate::utils::path_transfer::transfer2_unix_path;
@@ -25,6 +38,7 @@ impl FileSignature {
         }
     }
 
+    #[doc(alias = "isUnclear")]
     pub fn is_unclear(&self) -> bool {
         false
     }
@@ -67,6 +81,7 @@ impl NamespaceSignature {
         self.hash_code = h;
     }
 
+    #[doc(alias = "isUnclear")]
     pub fn is_unclear(&self) -> bool {
         self.declaring_file_sig_id == 0 && self.namespace_name != UNKNOWN_NAMESPACE_NAME
     }
@@ -109,10 +124,12 @@ impl ClassSignature {
         self.hash_code = h;
     }
 
+    #[doc(alias = "getClassName")]
     pub fn get_class_name(&self) -> &str {
         &self.class_name
     }
 
+    #[doc(alias = "isUnclear")]
     pub fn is_unclear(&self) -> bool {
         self.declaring_file_sig_id == 0 && self.class_name != UNKNOWN_CLASS_NAME
     }
@@ -177,8 +194,19 @@ impl FieldSignature {
         self.hash_code = h;
     }
 
+    #[doc(alias = "isUnclear")]
     pub fn is_unclear(&self) -> bool {
         self.declaring_class_sig_id == Some(-1) || self.declaring_class_sig_id == Some(0) || self.declaring_namespace_sig_id == Some(-1)
+    }
+}
+
+impl crate::registry::temp_signature_canonicalizer::TempShare for FieldSignature {
+    fn share_hash(&self) -> u64 {
+        (self.hash_code as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ u64::from(self.type_id)
+    }
+
+    fn share_eq(&self, other: &Self) -> bool {
+        self.type_id == other.type_id && self.equals(other)
     }
 }
 
@@ -273,10 +301,12 @@ impl MethodSignature {
         }
     }
 
+    #[doc(alias = "isUnclear")]
     pub fn is_unclear(&self) -> bool {
         self.declaring_class_sig_id == -1 || self.declaring_class_sig_id == 0
     }
 
+    #[doc(alias = "isMatch")]
     pub fn is_match(&self, other: &MethodSignature) -> bool {
         self.declaring_class_sig_id == other.declaring_class_sig_id
             && self.declaring_class_temp_sig_id == other.declaring_class_temp_sig_id
@@ -295,7 +325,7 @@ impl CanonKey for MethodSignature {
     }
 }
 
-use crate::common::registry::Registry;
+use crate::registry::Registry;
 
 impl FileSignature {
     pub fn to_string_repr(&self) -> String {
@@ -305,17 +335,16 @@ impl FileSignature {
 
 impl NamespaceSignature {
     pub fn to_string_repr(&self, reg: &Registry) -> String {
-        if let Some(ns_id) = self.declaring_namespace_sig_id {
-            if ns_id >= 0 {
-                if let Some(ns) = reg.namespace_sig_canonicalizer.get(ns_id as usize) {
-                    return format!("{}.{}", ns.to_string_repr(reg), self.namespace_name);
-                }
-            }
+        if let Some(ns_id) = self.declaring_namespace_sig_id
+            && ns_id >= 0
+            && let Some(ns) = reg.namespace_sig_canonicalizer.get(ns_id as usize)
+        {
+            return format!("{}.{}", ns.to_string_repr(reg), self.namespace_name);
         }
         let file = reg.file_sig_canonicalizer.get(self.declaring_file_sig_id as usize);
         let file_str = match file {
             Some(f) => f.to_string_repr(),
-            None => FileSignature::new(crate::common::consts::UNKNOWN_PROJECT_NAME, crate::common::consts::UNKNOWN_FILE_NAME).to_string_repr(),
+            None => FileSignature::new(crate::base::names::synthetic::UNKNOWN_PROJECT_NAME, crate::base::names::synthetic::UNKNOWN_FILE_NAME).to_string_repr(),
         };
         format!("{}{}", file_str, self.namespace_name)
     }
@@ -323,17 +352,16 @@ impl NamespaceSignature {
 
 impl ClassSignature {
     pub fn to_string_repr(&self, reg: &Registry) -> String {
-        if let Some(ns_id) = self.declaring_namespace_sig_id {
-            if ns_id >= 0 {
-                if let Some(ns) = reg.namespace_sig_canonicalizer.get(ns_id as usize) {
-                    return format!("{}.{}", ns.to_string_repr(reg), self.class_name);
-                }
-            }
+        if let Some(ns_id) = self.declaring_namespace_sig_id
+            && ns_id >= 0
+            && let Some(ns) = reg.namespace_sig_canonicalizer.get(ns_id as usize)
+        {
+            return format!("{}.{}", ns.to_string_repr(reg), self.class_name);
         }
         let file = reg.file_sig_canonicalizer.get(self.declaring_file_sig_id as usize);
         let file_str = match file {
             Some(f) => f.to_string_repr(),
-            None => FileSignature::new(crate::common::consts::UNKNOWN_PROJECT_NAME, crate::common::consts::UNKNOWN_FILE_NAME).to_string_repr(),
+            None => FileSignature::new(crate::base::names::synthetic::UNKNOWN_PROJECT_NAME, crate::base::names::synthetic::UNKNOWN_FILE_NAME).to_string_repr(),
         };
         format!("{}{}", file_str, self.class_name)
     }
@@ -351,44 +379,46 @@ impl FieldSignature {
 
     fn declaring_signature_string(&self, reg: &Registry) -> String {
         if let Some(class_id) = self.declaring_class_sig_id {
-            if class_id >= 0 {
-                if let Some(sig) = reg.class_sig_canonicalizer.get(class_id as usize) {
-                    if sig.class_name == crate::common::consts::DEFAULT_ARK_CLASS_NAME {
-                        if let Some(namespace_id) = sig.declaring_namespace_sig_id {
-                            if let Some(namespace_sig) = reg.namespace_sig_canonicalizer.get(namespace_id as usize) {
-                                return namespace_sig.to_string_repr(reg);
-                            }
-                        }
-                    }
-                    return sig.to_string_repr(reg);
-                }
+            if class_id >= 0
+                && let Some(sig) = reg.class_sig_canonicalizer.get(class_id as usize)
+            {
+                return Self::class_signature_repr(&sig, reg);
             }
-        } else if let Some(ns_id) = self.declaring_namespace_sig_id {
-            if ns_id >= 0 {
-                if let Some(sig) = reg.namespace_sig_canonicalizer.get(ns_id as usize) {
-                    return sig.to_string_repr(reg);
-                }
-            }
+        } else if let Some(ns_id) = self.declaring_namespace_sig_id
+            && ns_id >= 0
+            && let Some(sig) = reg.namespace_sig_canonicalizer.get(ns_id as usize)
+        {
+            return sig.to_string_repr(reg);
         }
         if let Some(temp_id) = self.declaring_class_temp_sig_id {
             if let Some(sig) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
                 return sig.to_string_repr(reg);
             }
             let formal_id = reg.temp_class_sig_canonicalizer.get_replacement(temp_id as usize);
-            if formal_id != -1 {
-                if let Some(sig) = reg.class_sig_canonicalizer.get(formal_id as usize) {
-                    return sig.to_string_repr(reg);
-                }
+            if formal_id != -1
+                && let Some(sig) = reg.class_sig_canonicalizer.get(formal_id as usize)
+            {
+                return sig.to_string_repr(reg);
             }
         }
         reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).filter(|value| !value.is_empty()).unwrap_or_else(|| {
             format!(
                 "@{}/{}: {}",
-                crate::common::consts::UNKNOWN_PROJECT_NAME,
-                crate::common::consts::UNKNOWN_FILE_NAME,
-                crate::common::consts::UNKNOWN_CLASS_NAME
+                crate::base::names::synthetic::UNKNOWN_PROJECT_NAME,
+                crate::base::names::synthetic::UNKNOWN_FILE_NAME,
+                crate::base::names::synthetic::UNKNOWN_CLASS_NAME
             )
         })
+    }
+
+    fn class_signature_repr(sig: &ClassSignature, reg: &Registry) -> String {
+        if sig.class_name == crate::base::names::synthetic::DEFAULT_ARK_CLASS_NAME
+            && let Some(namespace_id) = sig.declaring_namespace_sig_id
+            && let Some(namespace_sig) = reg.namespace_sig_canonicalizer.get(namespace_id as usize)
+        {
+            return namespace_sig.to_string_repr(reg);
+        }
+        sig.to_string_repr(reg)
     }
 }
 
@@ -410,29 +440,31 @@ impl MethodSignature {
 
     pub(crate) fn declaring_class_string(&self, reg: &Registry) -> String {
         if self.declaring_class_sig_id >= 0 {
-            if let Some(sig) = reg.class_sig_canonicalizer.get(self.declaring_class_sig_id as usize) {
-                let value = sig.to_string_repr(reg);
-                if !value.is_empty() {
-                    return value;
-                }
+            let value = reg
+                .class_sig_canonicalizer
+                .get(self.declaring_class_sig_id as usize)
+                .map(|sig| sig.to_string_repr(reg))
+                .filter(|value| !value.is_empty());
+            if let Some(value) = value {
+                return value;
             }
         } else if let Some(temp_id) = self.declaring_class_temp_sig_id {
             if let Some(sig) = reg.temp_class_sig_canonicalizer.get(temp_id as usize) {
                 return sig.to_string_repr(reg);
             }
             let formal_id = reg.temp_class_sig_canonicalizer.get_replacement(temp_id as usize);
-            if formal_id != -1 {
-                if let Some(sig) = reg.class_sig_canonicalizer.get(formal_id as usize) {
-                    return sig.to_string_repr(reg);
-                }
+            if formal_id != -1
+                && let Some(sig) = reg.class_sig_canonicalizer.get(formal_id as usize)
+            {
+                return sig.to_string_repr(reg);
             }
         }
         reg.class_sig_canonicalizer.get(0).map(|s| s.to_string_repr(reg)).filter(|value| !value.is_empty()).unwrap_or_else(|| {
             format!(
                 "@{}/{}: {}",
-                crate::common::consts::UNKNOWN_PROJECT_NAME,
-                crate::common::consts::UNKNOWN_FILE_NAME,
-                crate::common::consts::UNKNOWN_CLASS_NAME
+                crate::base::names::synthetic::UNKNOWN_PROJECT_NAME,
+                crate::base::names::synthetic::UNKNOWN_FILE_NAME,
+                crate::base::names::synthetic::UNKNOWN_CLASS_NAME
             )
         })
     }

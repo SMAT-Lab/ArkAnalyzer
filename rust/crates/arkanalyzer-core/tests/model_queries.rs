@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::scene::Scene;
 
@@ -72,20 +85,31 @@ fn method_resolves_its_cfg_and_the_starting_block_survives_the_build() {
     let method = scene.get_method_with_name("bar").expect("method");
     let cfg = method.get_cfg(&scene).expect("cfg");
     assert!(!cfg.blocks.is_empty());
-    assert!(cfg.stmt_to_block.is_empty(), "the build releases the statement index");
-    assert!(cfg.get_starting_block().is_some(), "the starting block must survive the build");
+    // Ownership lives on the statements themselves; there is no build-phase side map to release.
+    let map = cfg.get_stmt_to_block();
+    assert_eq!(map.len(), cfg.get_stmts().len());
+    assert!(cfg.get_stmts().iter().all(|&stmt| scene.ir_arena.stmt(stmt).common.block().is_some()));
+    assert!(cfg.get_stmts().iter().all(|&stmt| cfg.stmt_cfg(&scene.ir_arena, stmt) == Some(cfg.id)));
+    assert!(cfg.get_starting_block(&scene.ir_arena).is_some(), "the starting block must survive the build");
 }
 
 #[test]
-fn rebuilding_the_statement_index_restores_per_statement_lookups() {
+fn get_stmt_to_block_is_fresh_and_reflects_the_current_structure() {
     let mut scene = build_scene();
     let method = scene.get_method_with_name("bar").expect("method");
     let cfg_id = method.get_cfg_id().expect("cfg id") as usize;
-    let before = scene.cfgs[cfg_id].get_starting_block().expect("starting block");
-    scene.cfgs[cfg_id].rebuild_stmt_maps();
-    let cfg = &scene.cfgs[cfg_id];
-    assert!(!cfg.stmt_to_block.is_empty());
-    assert_eq!(cfg.get_starting_block(), Some(before));
+    let before = scene.cfgs[cfg_id].get_starting_block(&scene.ir_arena).expect("starting block");
+    let first = scene.cfgs[cfg_id].get_stmt_to_block();
+    let second = scene.cfgs[cfg_id].get_stmt_to_block();
+    assert!(!first.is_empty());
+    assert_eq!(first, second);
+    assert_eq!(scene.cfgs[cfg_id].get_starting_block(&scene.ir_arena), Some(before));
+
+    let starting = scene.cfgs[cfg_id].starting_stmt.expect("starting stmt");
+    let inserted = scene.ir_arena.add_stmt(arkanalyzer_core::base::ir::StmtKind::ReturnVoid);
+    assert_eq!(scene.cfgs[cfg_id].insert_after(&mut scene.ir_arena, &[inserted], starting), 1);
+    let current = scene.cfgs[cfg_id].get_stmt_to_block();
+    assert_eq!(current.get(&inserted), Some(&before));
 }
 
 #[test]

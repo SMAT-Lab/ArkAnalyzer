@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Built-in API classification for the pointer analysis.
 //!
 //! Ported from `src/callgraph/pointerAnalysis/PTAUtils.ts`. The classifiers take the
@@ -7,9 +20,9 @@
 
 use std::collections::HashMap;
 
-use crate::common::registry::Registry;
-use crate::common::type_inference::builtin_class_signature;
 use crate::model::ark_signature::FieldSignature;
+use crate::registry::Registry;
+use crate::registry::type_ids::builtin_class_signature;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BuiltApiType {
@@ -61,10 +74,12 @@ const BUILTIN_API_PATTERNS: &[(&str, BuiltApiType)] = &[
 
 const FUNCTION_METHOD_PREFIX: &str = "lib.es5.d.ts: Function.";
 
+#[doc(alias = "isCollectionClass")]
 pub fn is_collection_class(class_signature_text: &str) -> bool {
     class_signature_text.ends_with("lib.es2015.collection.d.ts: Set") || class_signature_text.ends_with("lib.es2015.collection.d.ts: Map")
 }
 
+#[doc(alias = "getBuiltInApiType")]
 pub fn get_built_in_api_type(method_signature_text: &str) -> BuiltApiType {
     for (pattern, api_type) in BUILTIN_API_PATTERNS {
         if method_signature_text.contains(pattern) {
@@ -118,6 +133,7 @@ impl ContainerFieldCache {
         Self::default()
     }
 
+    #[doc(alias = "getOrCreate")]
     pub fn get_or_create(&mut self, class_name: &str, registry: &mut Registry) -> FieldSignature {
         if let Some(signature) = self.cache.get(class_name) {
             return signature.clone();
@@ -135,8 +151,8 @@ impl ContainerFieldCache {
 #[cfg(test)]
 mod tests {
     use super::{BuiltApiType, ContainerFieldCache, container_field_signature, get_built_in_api_type, is_collection_class};
-    use crate::common::registry::Registry;
     use crate::model::ark_signature::FieldSignature;
+    use crate::registry::Registry;
 
     #[test]
     fn collection_classes_are_recognized_by_suffix() {

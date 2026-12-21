@@ -43,6 +43,6 @@
     "vitest": "^1.5.0"
   },
   "optionalDependencies": {
-    "arkanalyzer-native": "0.1.0-beta.3"
+    "arkanalyzer-native": "0.1.0-beta.5"
   }
 }

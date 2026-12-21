@@ -1,6 +1,19 @@
-//! Build `perf_scene`, run it, and attach `sample(1)` on macOS.
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
-use super::cli::{BuildMode, MeasureArgs};
+//! Build the measurement example, run it, and attach `sample(1)` on macOS.
+
+use super::cli::{MEASUREMENT_PROFILE, MeasureArgs};
 use super::hot;
 use super::report::{self, PrintedRun};
 use crate::workspace;
@@ -8,18 +21,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// `sample` suspends every thread this often. Its default of 1 ms dominates a long build.
-const SAMPLE_INTERVAL_MS: &str = "10";
-/// Stop sampling after this many seconds so the rest of the build runs uninterrupted.
-const SAMPLE_SECONDS: &str = "20";
-
 pub(super) struct MeasureResult {
     pub(super) ok: bool,
     pub(super) scene_json: Option<PathBuf>,
 }
 
-pub(super) fn run(flags: &[String], mode: BuildMode) -> MeasureResult {
-    let args = match super::cli::parse_measure_args(flags, mode) {
+pub(super) fn run(flags: &[String]) -> MeasureResult {
+    let args = match super::cli::parse_measure_args(flags) {
         Ok(args) => args,
         Err(error) => {
             eprintln!("{error}");
@@ -27,10 +35,12 @@ pub(super) fn run(flags: &[String], mode: BuildMode) -> MeasureResult {
         }
     };
     let root = workspace::canonical_root();
-    if !build_example(&root, mode) {
+    let build_started = Instant::now();
+    if !build_example(&root, args.page_allocator) {
         return failed();
     }
-    let binary = example_binary(&root, mode);
+    let build = build_started.elapsed();
+    let binary = example_binary(&root, args.page_allocator);
     if !binary.exists() {
         eprintln!("scene binary not found: {}", binary.display());
         return failed();
@@ -52,7 +62,11 @@ pub(super) fn run(flags: &[String], mode: BuildMode) -> MeasureResult {
     };
     let pid = child.id();
     let sample_file = out.join("rust-hot.txt");
-    let sample = if args.hot_top == 0 { None } else { start_sample(pid, &sample_file, &out) };
+    let sample = if args.hot_top == 0 {
+        None
+    } else {
+        start_sample(pid, &sample_file, &out, args.sample_interval_ms, args.sample_seconds)
+    };
     let status = match child.wait() {
         Ok(status) => status,
         Err(error) => {
@@ -62,7 +76,8 @@ pub(super) fn run(flags: &[String], mode: BuildMode) -> MeasureResult {
     };
     let wall = started.elapsed();
     finish_sample(sample);
-    finish_report(&root, &args, &out, pid, wall, status.code().unwrap_or(1), status.success())
+    let timing = RunTiming { wall, build };
+    finish_report(&root, &args, &out, pid, timing, status.code().unwrap_or(1), status.success())
 }
 
 fn failed() -> MeasureResult {
@@ -81,13 +96,25 @@ fn prepare_out(root: &Path, args: &MeasureArgs) -> Result<PathBuf, String> {
 fn spawn_scene(root: &Path, binary: &Path, args: &MeasureArgs, out: &Path) -> Result<std::process::Child, String> {
     let scene_json = out.join("scene.json");
     let stage_text = out.join("stage-report.txt");
-    println!("running {} --project {} --infer {}", binary.display(), args.project, args.infer);
-    Command::new(binary)
+    println!("running {} --project {}", binary.display(), args.project);
+    let mut command = Command::new(binary);
+    command
         .arg("--project")
         .arg(&args.project)
-        .arg("--infer")
-        .arg(args.infer.to_string())
         .args(args.retain_source.then_some("--retain-source"))
+        .args(args.alloc_count.then_some("--alloc-count"))
+        .args(args.streaming.then_some("--streaming"))
+        .args(args.dispose_modules.then_some("--dispose-modules"));
+    if let Some(bytes) = args.memory_budget_bytes {
+        command.arg("--memory-budget-bytes").arg(bytes.to_string());
+    }
+    if let Some(threads) = args.parse_threads {
+        command.arg("--threads").arg(threads.to_string());
+    }
+    if args.streaming {
+        command.arg("--evict-at").arg(args.evict_at.to_string());
+    }
+    command
         .arg("--quiet")
         .arg("--report")
         .arg(&scene_json)
@@ -107,7 +134,12 @@ fn finish_sample(sample: Option<std::process::Child>) {
     }
 }
 
-fn finish_report(root: &Path, args: &MeasureArgs, out: &Path, pid: u32, wall: Duration, exit_code: i32, process_ok: bool) -> MeasureResult {
+struct RunTiming {
+    wall: Duration,
+    build: Duration,
+}
+
+fn finish_report(root: &Path, args: &MeasureArgs, out: &Path, pid: u32, timing: RunTiming, exit_code: i32, process_ok: bool) -> MeasureResult {
     let scene_json = out.join("scene.json");
     let stage_text = out.join("stage-report.txt");
     let sample_file = out.join("rust-hot.txt");
@@ -117,7 +149,8 @@ fn finish_report(root: &Path, args: &MeasureArgs, out: &Path, pid: u32, wall: Du
     let printed = PrintedRun {
         args,
         pid,
-        wall,
+        wall: timing.wall,
+        build: timing.build,
         exit_code,
         scene: scene.as_ref(),
         stages_text: &stages_text,
@@ -141,10 +174,15 @@ fn finish_report(root: &Path, args: &MeasureArgs, out: &Path, pid: u32, wall: Du
     }
 }
 
-fn build_example(root: &Path, mode: BuildMode) -> bool {
+fn example_name(page_allocator: bool) -> &'static str {
+    if page_allocator { "perf_streaming" } else { "perf_scene" }
+}
+
+fn build_example(root: &Path, page_allocator: bool) -> bool {
     let manifest = root.join("rust").join("Cargo.toml");
-    let profile = mode.cargo_profile();
-    println!("+ cargo build --profile {profile} --manifest-path {} -p arkanalyzer --example perf_scene", manifest.display());
+    let profile = MEASUREMENT_PROFILE;
+    let example = example_name(page_allocator);
+    println!("+ cargo build --profile {profile} --manifest-path {} -p arkanalyzer --example {example}", manifest.display());
     Command::new("cargo")
         .arg("build")
         .arg("--profile")
@@ -154,24 +192,24 @@ fn build_example(root: &Path, mode: BuildMode) -> bool {
         .arg("-p")
         .arg("arkanalyzer")
         .arg("--example")
-        .arg("perf_scene")
+        .arg(example)
         .current_dir(root)
         .status()
         .map(|status| status.success())
         .unwrap_or(false)
 }
 
-fn example_binary(root: &Path, mode: BuildMode) -> PathBuf {
+fn example_binary(root: &Path, page_allocator: bool) -> PathBuf {
     let mut path = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| root.join("rust").join("target"));
-    path.push(mode.target_dir());
+    path.push(MEASUREMENT_PROFILE);
     path.push("examples");
-    path.push("perf_scene");
+    path.push(example_name(page_allocator));
     #[cfg(windows)]
     path.set_extension("exe");
     path
 }
 
-fn start_sample(pid: u32, file: &Path, out: &Path) -> Option<std::process::Child> {
+fn start_sample(pid: u32, file: &Path, out: &Path, interval_ms: u32, seconds: u32) -> Option<std::process::Child> {
     if !cfg!(target_os = "macos") || !Path::new("/usr/bin/sample").exists() {
         return None;
     }
@@ -183,11 +221,11 @@ fn start_sample(pid: u32, file: &Path, out: &Path) -> Option<std::process::Child
             return None;
         }
     };
-    println!("sampling pid {pid} for {SAMPLE_SECONDS}s every {SAMPLE_INTERVAL_MS} ms with sample(1) -> {}", file.display());
+    println!("sampling pid {pid} for {seconds}s every {interval_ms} ms with sample(1) -> {}", file.display());
     match Command::new("/usr/bin/sample")
         .arg(pid.to_string())
-        .arg(SAMPLE_SECONDS)
-        .arg(SAMPLE_INTERVAL_MS)
+        .arg(seconds.to_string())
+        .arg(interval_ms.to_string())
         .arg("-mayDie")
         .arg("-file")
         .arg(file)
@@ -259,5 +297,21 @@ mod tests {
     fn formats_unix_epoch_as_utc() {
         assert_eq!(utc_stamp(0), "19700101-000000");
         assert_eq!(utc_stamp(86_400), "19700102-000000");
+    }
+
+    #[test]
+    fn selects_the_measurement_example_for_the_allocator() {
+        assert_eq!(example_name(false), "perf_scene");
+        assert_eq!(example_name(true), "perf_streaming");
+        let streaming = example_binary(Path::new("/repo"), true);
+        assert_eq!(streaming.file_stem().and_then(|name| name.to_str()), Some("perf_streaming"));
+        assert_eq!(streaming.parent().and_then(|dir| dir.file_name()).and_then(|name| name.to_str()), Some("examples"));
+        assert_eq!(
+            streaming.parent().and_then(|dir| dir.parent()).and_then(|dir| dir.file_name()).and_then(|name| name.to_str()),
+            Some("perf")
+        );
+        let scene = example_binary(Path::new("/repo"), false);
+        assert_eq!(scene.file_stem().and_then(|name| name.to_str()), Some("perf_scene"));
+        assert_eq!(scene.parent().and_then(|dir| dir.file_name()).and_then(|name| name.to_str()), Some("examples"));
     }
 }

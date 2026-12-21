@@ -97,60 +97,84 @@ function internType(type: Type): number {
     return getExistingID(type) ?? internChild(type);
 }
 
+type TypeDtoOf<K extends TypeDto['_']> = Extract<TypeDto, { _: K }>;
+
+const PRIMITIVE_TYPE_FACTORIES: Record<string, () => Type> = {
+    AnyType: () => AnyType.getInstance(),
+    UnknownType: () => UnknownType.getInstance(),
+    VoidType: () => VoidType.getInstance(),
+    NeverType: () => NeverType.getInstance(),
+    BooleanType: () => BooleanType.getInstance(),
+    NumberType: () => NumberType.getInstance(),
+    BigIntType: () => BigIntType.getInstance(),
+    StringType: () => StringType.getInstance(),
+    NullType: () => NullType.getInstance(),
+    UndefinedType: () => UndefinedType.getInstance(),
+};
+
+function internOptionalType(dto: TypeDto | undefined): number | undefined {
+    return dto === undefined ? undefined : internType(deserializeType(dto));
+}
+
+function deserializeArrayType(dto: TypeDtoOf<'ArrayType'>): Type {
+    const baseTypeId = internType(deserializeType(dto.elementType));
+    return resolveChild(ArrayType.getOrCreate(baseTypeId, dto.dimensions));
+}
+
+function deserializeUnionType(dto: TypeDtoOf<'UnionType'>): Type {
+    const typeIds = dto.types.map(member => internType(deserializeType(member)));
+    return resolveChild(UnionType.getOrCreate(typeIds));
+}
+
+function deserializeClassType(dto: TypeDtoOf<'ClassType'>): Type {
+    const classSignature = deserializeClassSignature(dto.signature);
+    const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
+    return resolveChild(ClassType.getOrCreate(classSignature, genericIds));
+}
+
+function deserializeFunctionType(dto: TypeDtoOf<'FunctionType'>): Type {
+    const methodSignature = deserializeMethodSignature(dto.signature);
+    const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
+    return resolveChild(FunctionType.getOrCreate(methodSignature, genericIds));
+}
+
+function deserializeGenericType(dto: TypeDtoOf<'GenericType'>): Type {
+    const defaultId = internOptionalType(dto.defaultType);
+    const constraintId = internOptionalType(dto.constraint);
+    return resolveChild(GenericType.getOrCreate(dto.name, defaultId, constraintId));
+}
+
+function deserializeLexicalEnvType(dto: TypeDtoOf<'LexicalEnvType'>): Type {
+    const nested = deserializeMethodSignature(dto.method);
+    const closures = dto.closures.map(localDto => new Local(localDto.name, internType(deserializeType(localDto.type))));
+    return resolveChild(LexicalEnvType.getOrCreate(nested, closures));
+}
+
+function deserializeUnclearReferenceType(dto: TypeDtoOf<'UnclearReferenceType'>): Type {
+    const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
+    return resolveChild(UnclearReferenceType.getOrCreate(dto.name, genericIds));
+}
+
 export function deserializeType(dto: TypeDto): Type {
+    const primitive = PRIMITIVE_TYPE_FACTORIES[dto._ ?? ''];
+    if (primitive !== undefined) {
+        return primitive();
+    }
     switch (dto._) {
-        case 'AnyType':
-            return AnyType.getInstance();
-        case 'UnknownType':
-            return UnknownType.getInstance();
-        case 'VoidType':
-            return VoidType.getInstance();
-        case 'NeverType':
-            return NeverType.getInstance();
-        case 'BooleanType':
-            return BooleanType.getInstance();
-        case 'NumberType':
-            return NumberType.getInstance();
-        case 'BigIntType':
-            return BigIntType.getInstance();
-        case 'StringType':
-            return StringType.getInstance();
-        case 'NullType':
-            return NullType.getInstance();
-        case 'UndefinedType':
-            return UndefinedType.getInstance();
-        case 'ArrayType': {
-            const baseTypeId = internType(deserializeType(dto.elementType));
-            return resolveChild(ArrayType.getOrCreate(baseTypeId, dto.dimensions));
-        }
-        case 'UnionType': {
-            const typeIds = dto.types.map(member => internType(deserializeType(member)));
-            return resolveChild(UnionType.getOrCreate(typeIds));
-        }
-        case 'ClassType': {
-            const classSignature = deserializeClassSignature(dto.signature);
-            const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
-            return resolveChild(ClassType.getOrCreate(classSignature, genericIds));
-        }
-        case 'FunctionType': {
-            const methodSignature = deserializeMethodSignature(dto.signature);
-            const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
-            return resolveChild(FunctionType.getOrCreate(methodSignature, genericIds));
-        }
-        case 'GenericType': {
-            const defaultId = dto.defaultType === undefined ? undefined : internType(deserializeType(dto.defaultType));
-            const constraintId = dto.constraint === undefined ? undefined : internType(deserializeType(dto.constraint));
-            return resolveChild(GenericType.getOrCreate(dto.name, defaultId, constraintId));
-        }
-        case 'LexicalEnvType': {
-            const nested = deserializeMethodSignature(dto.method);
-            const closures = dto.closures.map(localDto => new Local(localDto.name, internType(deserializeType(localDto.type))));
-            return resolveChild(LexicalEnvType.getOrCreate(nested, closures));
-        }
-        case 'UnclearReferenceType': {
-            const genericIds = dto.typeParameters?.map(member => internType(deserializeType(member)));
-            return resolveChild(UnclearReferenceType.getOrCreate(dto.name, genericIds));
-        }
+        case 'ArrayType':
+            return deserializeArrayType(dto);
+        case 'UnionType':
+            return deserializeUnionType(dto);
+        case 'ClassType':
+            return deserializeClassType(dto);
+        case 'FunctionType':
+            return deserializeFunctionType(dto);
+        case 'GenericType':
+            return deserializeGenericType(dto);
+        case 'LexicalEnvType':
+            return deserializeLexicalEnvType(dto);
+        case 'UnclearReferenceType':
+            return deserializeUnclearReferenceType(dto);
         default:
             throw new JsonDeserializeError(`unsupported type dto ${dto._ ?? dto.kind}`);
     }
@@ -173,7 +197,29 @@ export function deserializeFieldSignature(dto: FieldSignatureDto): FieldSignatur
     return resolved;
 }
 
+const SIMPLE_VALUE_KINDS = new Set(['Local', 'Constant', 'ThisRef', 'ParameterRef', 'NewExpr', 'BinopExpr', 'ConditionExpr', 'UnopExpr']);
+const REFERENCE_VALUE_KINDS = new Set(['InstanceFieldRef', 'StaticFieldRef', 'ArrayRef', 'ClosureFieldRef', 'GlobalRef', 'NewArrayExpr', 'DeleteExpr']);
+const EXPRESSION_VALUE_KINDS = new Set(['AwaitExpr', 'YieldExpr', 'TypeOfExpr', 'InstanceOfExpr', 'CastExpr', 'StaticCallExpr', 'InstanceCallExpr']);
+
+function valueDtoLabel(dto: ValueDto): string | undefined {
+    return dto._ ?? (dto as { kind?: string }).kind;
+}
+
 function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
+    const kind = dto._ ?? '';
+    if (SIMPLE_VALUE_KINDS.has(kind)) {
+        return deserializeSimpleValue(dto, locals);
+    }
+    if (REFERENCE_VALUE_KINDS.has(kind)) {
+        return deserializeReferenceValue(dto, locals);
+    }
+    if (EXPRESSION_VALUE_KINDS.has(kind)) {
+        return deserializeExpressionValue(dto, locals);
+    }
+    throw new JsonDeserializeError(`unsupported value dto ${valueDtoLabel(dto)}`);
+}
+
+function deserializeSimpleValue(dto: ValueDto, locals: Map<string, Local>): Value {
     switch (dto._) {
         case 'Local': {
             const existing = locals.get(dto.name);
@@ -198,6 +244,13 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
             return new ArkParameterRef(dto.index, internType(deserializeType(dto.type)));
         case 'NewExpr':
             return new ArkNewExpr(internType(deserializeType(dto.classType)));
+        default:
+            throw new JsonDeserializeError(`unsupported value dto ${valueDtoLabel(dto)}`);
+    }
+}
+
+function deserializeReferenceValue(dto: ValueDto, locals: Map<string, Local>): Value {
+    switch (dto._) {
         case 'InstanceFieldRef': {
             const base = deserializeValue(dto.instance, locals);
             if (!(base instanceof Local)) {
@@ -232,6 +285,13 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
             }
             return new ArkDeleteExpr(field);
         }
+        default:
+            throw new JsonDeserializeError(`unsupported value dto ${valueDtoLabel(dto)}`);
+    }
+}
+
+function deserializeExpressionValue(dto: ValueDto, locals: Map<string, Local>): Value {
+    switch (dto._) {
         case 'AwaitExpr':
             return new ArkAwaitExpr(deserializeValue(dto.arg, locals));
         case 'YieldExpr':
@@ -243,16 +303,23 @@ function deserializeValue(dto: ValueDto, locals: Map<string, Local>): Value {
         case 'CastExpr':
             return new ArkCastExpr(deserializeValue(dto.arg, locals), internType(deserializeType(dto.type)));
         case 'StaticCallExpr':
-            return new ArkStaticInvokeExpr(deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
+            return new ArkStaticInvokeExpr(
+                deserializeMethodSignature(dto.method),
+                dto.args.map(arg => deserializeValue(arg, locals))
+            );
         case 'InstanceCallExpr': {
             const base = deserializeValue(dto.instance, locals);
             if (!(base instanceof Local)) {
                 throw new JsonDeserializeError('instance invoke base must be a Local');
             }
-            return new ArkInstanceInvokeExpr(base, deserializeMethodSignature(dto.method), dto.args.map(arg => deserializeValue(arg, locals)));
+            return new ArkInstanceInvokeExpr(
+                base,
+                deserializeMethodSignature(dto.method),
+                dto.args.map(arg => deserializeValue(arg, locals))
+            );
         }
         default:
-            throw new JsonDeserializeError(`unsupported value dto ${dto._ ?? dto.kind}`);
+            throw new JsonDeserializeError(`unsupported value dto ${valueDtoLabel(dto)}`);
     }
 }
 
@@ -291,29 +358,50 @@ function deserializeStmt(dto: StmtDto, locals: Map<string, Local>): Stmt {
     }
 }
 
-export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
+function deserializeLocals(localDtos: MethodBodyDto['locals']): Map<string, Local> {
     const locals = new Map<string, Local>();
-    for (const localDto of dto.locals) {
+    for (const localDto of localDtos) {
         locals.set(localDto.name, new Local(localDto.name, internType(deserializeType(localDto.type))));
     }
-    const cfg = new Cfg();
+    return locals;
+}
+
+function isUnhandledStmt(stmtDto: StmtDto): boolean {
+    const candidate = stmtDto as { _?: string; kind?: string };
+    return candidate._ === 'UnhandledStmt' || candidate.kind === 'UnhandledStmt';
+}
+
+function deserializeBlocks(dto: MethodBodyDto, locals: Map<string, Local>): Map<number, BasicBlock> {
     const blocks = new Map<number, BasicBlock>();
     for (const blockDto of dto.cfg.blocks) {
         const block = new BasicBlock(blockDto.id);
         for (const stmtDto of blockDto.stmts) {
-            if ((stmtDto as { _?: string; kind?: string })._ === 'UnhandledStmt' || (stmtDto as { kind?: string }).kind === 'UnhandledStmt') {
+            if (isUnhandledStmt(stmtDto)) {
                 continue;
             }
             block.addStmt(deserializeStmt(stmtDto, locals));
         }
         blocks.set(blockDto.id, block);
     }
-    const orderedBlocks = dto.cfg.blockOrder === undefined
-        ? dto.cfg.blocks
-        : dto.cfg.blockOrder.map(id => dto.cfg.blocks.find(candidate => candidate.id === id)).filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== undefined);
-    for (const blockDto of orderedBlocks) {
+    return blocks;
+}
+
+function orderedBlockDtos(dto: MethodBodyDto): MethodBodyDto['cfg']['blocks'] {
+    if (dto.cfg.blockOrder === undefined) {
+        return dto.cfg.blocks;
+    }
+    return dto.cfg.blockOrder
+        .map(id => dto.cfg.blocks.find(candidate => candidate.id === id))
+        .filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== undefined);
+}
+
+function addOrderedBlocks(cfg: Cfg, dto: MethodBodyDto, blocks: Map<number, BasicBlock>): void {
+    for (const blockDto of orderedBlockDtos(dto)) {
         cfg.addBlock(blocks.get(blockDto.id)!);
     }
+}
+
+function linkBlockEdges(dto: MethodBodyDto, blocks: Map<number, BasicBlock>): void {
     for (const blockDto of dto.cfg.blocks) {
         const block = blocks.get(blockDto.id);
         if (block === undefined) {
@@ -332,11 +420,17 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
             }
         }
     }
+}
+
+function bindStmtCfgs(cfg: Cfg): void {
     for (const block of cfg.getBlocks()) {
         for (const stmt of block.getStmts()) {
             stmt.setCfg(cfg);
         }
     }
+}
+
+function setStartingStmt(cfg: Cfg, dto: MethodBodyDto, blocks: Map<number, BasicBlock>): void {
     const firstBlock = dto.cfg.blocks.find(block => block.stmts.length > 0);
     if (firstBlock !== undefined) {
         const starting = blocks.get(firstBlock.id)?.getStmts()[0];
@@ -344,6 +438,16 @@ export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
             cfg.setStartingStmt(starting);
         }
     }
+}
+
+export function deserializeMethodBody(dto: MethodBodyDto): ArkBody {
+    const locals = deserializeLocals(dto.locals);
+    const blocks = deserializeBlocks(dto, locals);
+    const cfg = new Cfg();
+    addOrderedBlocks(cfg, dto, blocks);
+    linkBlockEdges(dto, blocks);
+    bindStmtCfgs(cfg);
+    setStartingStmt(cfg, dto, blocks);
     return new ArkBody(new Set(locals.values()), cfg);
 }
 

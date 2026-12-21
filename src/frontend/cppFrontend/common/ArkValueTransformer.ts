@@ -701,7 +701,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         if (!superConstructor) {
             return this.unprocessedNodeToValueAndStmts(cxxInheritedCtorInitExpr);
         }
-        let base = clsInitMtd.getBody()?.getLocals().get(THIS_NAME);
+        let base = clsInitMtd.getBody()?.getLocalsStorage().get(THIS_NAME);
         if (base === undefined) {
             return this.unprocessedNodeToValueAndStmts(cxxInheritedCtorInitExpr);
         }
@@ -743,7 +743,7 @@ export class ArkCxxValueTransformer extends ArkValueTransformer {
         buildDefaultConstructor(superClass);
         const superConstructor = superClass.getMethodWithName(CONSTRUCTOR_NAME);
         if (superConstructor !== null) {
-            let base = clsInitMtd.getBody()?.getLocals().get(THIS_NAME);
+            let base = clsInitMtd.getBody()?.getLocalsStorage().get(THIS_NAME);
             if (base === undefined) {
                 return this.cxxNewExpressionToValueAndStmts(cxxConstructExpr);
             }

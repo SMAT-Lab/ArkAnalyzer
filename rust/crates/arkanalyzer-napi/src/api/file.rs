@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! ArkFile bindings.
 
 use napi_derive::napi;
@@ -164,9 +177,7 @@ impl NativeFile {
                         id: class.get_class_sig_id(),
                     })
                     .collect();
-                for namespace in file.get_namespaces(&scene.registry) {
-                    crate::api::scene::collect_namespace_classes(&scene_handle, scene, &namespace, &mut classes);
-                }
+                collect_file_classes(&scene_handle, scene, file, &mut classes);
                 Ok(classes)
             })
         })
@@ -207,9 +218,7 @@ impl NativeFile {
                     .get_model(id.max(0) as usize)
                     .ok_or_else(|| not_found(format!("file not found: {id}")))?;
                 let mut namespaces = Vec::new();
-                for namespace in file.get_namespaces(&scene.registry) {
-                    crate::api::scene::collect_namespaces(&scene_handle, scene, &namespace, &mut namespaces);
-                }
+                collect_file_namespaces(&scene_handle, scene, file, &mut namespaces);
                 Ok(namespaces)
             })
         })
@@ -334,5 +343,17 @@ impl NativeFile {
                     .map(|info| export_dto(info, &scene.registry)))
             })
         })
+    }
+}
+
+fn collect_file_classes(scene_handle: &SharedScene, scene: &arkanalyzer::Scene, file: &arkanalyzer::ArkFile, classes: &mut Vec<crate::api::class::NativeClass>) {
+    for namespace in file.get_namespaces(&scene.registry) {
+        crate::api::scene::collect_namespace_classes(scene_handle, scene, &namespace, classes);
+    }
+}
+
+fn collect_file_namespaces(scene_handle: &SharedScene, scene: &arkanalyzer::Scene, file: &arkanalyzer::ArkFile, namespaces: &mut Vec<crate::api::namespace::NativeNamespace>) {
+    for namespace in file.get_namespaces(&scene.registry) {
+        crate::api::scene::collect_namespaces(scene_handle, scene, &namespace, namespaces);
     }
 }

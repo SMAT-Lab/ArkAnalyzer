@@ -37,6 +37,7 @@ import { CONSTRUCTOR_NAME, PROMISE } from '../../common/TSConst';
 import { ModifierType } from '../../model/ArkBaseModel';
 import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
 import { cloneText } from '../../common/StringUtils';
+import { CompactMap } from '../../../utils/HighPerfUtils/CompactMap';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'CfgBuilder');
 
@@ -1134,7 +1135,7 @@ export class CfgBuilder {
 
     public buildCfg(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: Trap[];
     } {
@@ -1147,7 +1148,7 @@ export class CfgBuilder {
 
     public buildCfgForSimpleArrowFunction(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: Trap[];
     } {
@@ -1181,7 +1182,7 @@ export class CfgBuilder {
 
     public buildNormalCfg(): {
         locals: Set<Local>;
-        globals: Map<string, GlobalRef> | null;
+        globals: CompactMap<string, GlobalRef> | null;
         aliasTypeMap: Map<string, [AliasType, ArkAliasTypeDefineStmt]>;
         traps: Trap[];
     } {

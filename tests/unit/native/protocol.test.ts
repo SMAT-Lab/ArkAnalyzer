@@ -40,22 +40,22 @@ describe('native protocol', () => {
     it('reads the enable flag from the environment', () => {
         const saved = process.env[NATIVE_ENABLE_ENV];
         const savedMode = process.env[NATIVE_MODE_ENV];
-        delete process.env[NATIVE_ENABLE_ENV];
-        delete process.env[NATIVE_MODE_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
+        Reflect.deleteProperty(process.env, NATIVE_MODE_ENV);
         expect(nativeMode()).toBe('on');
         expect(nativeCoreEnabled()).toBe(true);
         process.env[NATIVE_MODE_ENV] = 'off';
         expect(nativeCoreEnabled()).toBe(false);
-        delete process.env[NATIVE_MODE_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_MODE_ENV);
         process.env[NATIVE_ENABLE_ENV] = '1';
         expect(nativeCoreEnabled()).toBe(true);
         if (saved === undefined) {
-            delete process.env[NATIVE_ENABLE_ENV];
+            Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         } else {
             process.env[NATIVE_ENABLE_ENV] = saved;
         }
         if (savedMode === undefined) {
-            delete process.env[NATIVE_MODE_ENV];
+            Reflect.deleteProperty(process.env, NATIVE_MODE_ENV);
         } else {
             process.env[NATIVE_MODE_ENV] = savedMode;
         }
@@ -65,7 +65,7 @@ describe('native protocol', () => {
         const keys = [NATIVE_MODE_ENV, NATIVE_ENABLE_ENV, LEGACY_TS_ENV];
         const saved = keys.map(key => [key, process.env[key]] as const);
         for (const key of keys) {
-            delete process.env[key];
+            Reflect.deleteProperty(process.env, key);
         }
         expect(nativeMode()).toBe('on');
         expect(nativeCoreEnabled()).toBe(true);
@@ -82,7 +82,7 @@ describe('native protocol', () => {
         expect(nativeMode()).toBe('off');
         for (const [key, value] of saved) {
             if (value === undefined) {
-                delete process.env[key];
+                Reflect.deleteProperty(process.env, key);
             } else {
                 process.env[key] = value;
             }
@@ -95,15 +95,15 @@ describe('native protocol', () => {
         process.env[NATIVE_ENABLE_ENV] = '1';
         process.env[LEGACY_TS_ENV] = '1';
         expect(sceneProxyNativeCoreEnabled()).toBe(false);
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         expect(sceneProxyNativeCoreEnabled()).toBe(true);
         if (savedNative === undefined) {
-            delete process.env[NATIVE_ENABLE_ENV];
+            Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         } else {
             process.env[NATIVE_ENABLE_ENV] = savedNative;
         }
         if (savedLegacy === undefined) {
-            delete process.env[LEGACY_TS_ENV];
+            Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         } else {
             process.env[LEGACY_TS_ENV] = savedLegacy;
         }
@@ -113,7 +113,7 @@ describe('native protocol', () => {
         const savedNative = process.env[NATIVE_ENABLE_ENV];
         const savedLegacy = process.env[LEGACY_TS_ENV];
         process.env[NATIVE_ENABLE_ENV] = '1';
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         expect(LEGACY_TS_ENV).toBe('ARKANALYZER_LEGACY_TS');
         expect(legacyTsForced()).toBe(false);
         expect(nativeCoreEnabled()).toBe(true);
@@ -121,12 +121,12 @@ describe('native protocol', () => {
         expect(legacyTsForced()).toBe(true);
         expect(nativeCoreEnabled()).toBe(false);
         if (savedNative === undefined) {
-            delete process.env[NATIVE_ENABLE_ENV];
+            Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         } else {
             process.env[NATIVE_ENABLE_ENV] = savedNative;
         }
         if (savedLegacy === undefined) {
-            delete process.env[LEGACY_TS_ENV];
+            Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         } else {
             process.env[LEGACY_TS_ENV] = savedLegacy;
         }

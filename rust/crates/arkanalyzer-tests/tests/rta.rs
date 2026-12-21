@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 
 use arkanalyzer_core::graph::call_graph::{CallEdgeKind, CallGraph, build_call_graph};
@@ -239,18 +252,20 @@ fn connects_instance_callback_fields_to_the_invocation_site() {
 }
 
 #[test]
-fn unresolved_calls_survive_in_the_rta_graph() {
+fn unresolved_calls_are_dropped_from_the_rta_graph_like_mainline() {
     let scene = build_scene(UNRESOLVED_FIXTURE);
-    let graph = build_rta_call_graph(&scene, &RtaOptions::whole_project());
     let use_promise = method_id(&scene, "%dflt", "callUnknown");
-    let sites = graph.get_callees(use_promise);
-    assert!(!sites.is_empty(), "callUnknown must own call sites");
-    let node = sites
-        .iter()
-        .filter_map(|site| graph.get_node(site.callee))
-        .find(|node| node.kind == arkanalyzer_core::graph::call_graph::CallGraphNodeKind::Virtual)
-        .expect("virtual callee node expected");
-    assert!(node.kind == arkanalyzer_core::graph::call_graph::CallGraphNodeKind::Virtual);
+    let static_graph = build_call_graph(&scene);
+    let static_sites = static_graph.get_callees(use_promise);
+    assert!(
+        static_sites
+            .iter()
+            .filter_map(|site| static_graph.get_node(site.callee))
+            .any(|node| node.kind == arkanalyzer_core::graph::call_graph::CallGraphNodeKind::Virtual),
+        "the static graph keeps unresolved virtual callees"
+    );
+    let graph = build_rta_call_graph(&scene, &RtaOptions::whole_project());
+    assert!(graph.get_call_sites_of(use_promise).is_empty(), "mainline RTA records no edge for an unresolved callee");
 }
 
 #[test]
@@ -396,10 +411,13 @@ fn method_id(scene: &arkanalyzer_core::scene::Scene, class_name: &str, method_na
             if class.get_name(&scene.registry) != class_name {
                 continue;
             }
-            for method in class.get_methods(&scene.registry, true) {
-                if method.get_name(&scene.registry) == method_name {
-                    return method.get_method_sig_id().expect("method sig id") as i32;
-                }
+            let found = class
+                .get_methods(&scene.registry, true)
+                .into_iter()
+                .find(|method| method.get_name(&scene.registry) == method_name)
+                .map(|method| method.get_method_sig_id().expect("method sig id") as i32);
+            if let Some(id) = found {
+                return id;
             }
         }
     }

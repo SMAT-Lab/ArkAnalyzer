@@ -1,6 +1,6 @@
 # 二层模块
 
-一层与二层总图见 [../architecture.md](../architecture.md) 第 8 节。每个 crate 一篇，篇内每个模块写特性、自身架构和关键暴露接口。跨模块的数据流细节见 [../implementation-architecture.md](../implementation-architecture.md)。
+一层与二层总图见 [architecture/README.md](../architecture/README.md) 第 8 节，跨模块的 Scene 数据流与布局见同文第 9 节。每个 crate 一篇，篇内每个模块写特性、自身架构和关键暴露接口。
 
 门面模块大多是再导出，语义在 [core.md](core.md)。关键三层也在该文末节。
 

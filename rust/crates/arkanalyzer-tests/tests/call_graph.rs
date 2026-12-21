@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 
 use arkanalyzer_core::graph::call_graph::build_call_graph;
@@ -154,12 +167,19 @@ fn method_id(scene: &SceneModel, class_name: &str, method_name: &str) -> i32 {
             if class.get_name(&scene.registry) != class_name {
                 continue;
             }
-            for method in class.get_methods(&scene.registry, true) {
-                if method.get_name(&scene.registry) == method_name {
-                    return method.get_method_sig_id().expect("method sig id") as i32;
-                }
+            if let Some(method_id) = class_method_id(scene, &class, method_name) {
+                return method_id;
             }
         }
     }
     panic!("method not found: {class_name}.{method_name}");
+}
+
+fn class_method_id(scene: &SceneModel, class: &arkanalyzer_core::model::ark_class::ArkClass, method_name: &str) -> Option<i32> {
+    for method in class.get_methods(&scene.registry, true) {
+        if method.get_name(&scene.registry) == method_name {
+            return Some(method.get_method_sig_id().expect("method sig id") as i32);
+        }
+    }
+    None
 }

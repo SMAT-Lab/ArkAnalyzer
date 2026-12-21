@@ -1,7 +1,20 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! `cargo xtask oracle`: build, verify, or (re)pin the TypeScript oracle.
 //!
 //! The oracle is the TS side of every IR parity check. It is produced from a pinned
-//! mainline commit by `rust/scripts/build-oracle.sh` and recorded in `rust/oracle.lock`
+//! mainline commit by `rust/scripts/build-oracle.sh` and recorded in `rust/oracle.lock.json`
 //! so a drifting checkout or toolchain fails loudly instead of skewing the diff counts.
 
 use crate::workspace;
@@ -61,7 +74,7 @@ pub(crate) fn preflight() {
         }
         Ok(output) => {
             let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            eprintln!("warning: oracle does not match rust/oracle.lock: {detail}");
+            eprintln!("warning: oracle does not match rust/oracle.lock.json: {detail}");
             eprintln!("warning: run `cargo xtask oracle --write-lock` after reviewing the diff");
         }
         Err(error) => eprintln!("warning: cannot run {}: {error}", script.display()),

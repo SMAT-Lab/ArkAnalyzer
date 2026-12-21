@@ -21,7 +21,7 @@ import { nativeCoreEnabled } from './protocol';
 
 export { decodeArkb, ArkbDecodeError } from './arkb';
 export { NativeSceneFacade } from './convert';
-export type { CallGraphSnapshot, ClassSnapshot, FileSnapshot, MethodSnapshot, PtaSnapshot, SceneSnapshot } from './convert';
+export type { CallGraphSnapshot, ClassSnapshot, FileSnapshot, MethodSnapshot, PtaSnapshot, SceneSnapshot, StreamingBuildOptions } from './convert';
 export { ArkNativeError } from './errors';
 export { HandleStore } from './handles';
 export type { Handle, HandleOwner } from './handles';
@@ -62,4 +62,17 @@ export function nativeAddonAvailable(): boolean {
 }
 
 export type { NativeScene };
-export type { NativeAddon, NativeClass, NativeField, NativeFile, NativeMethod, NativeNamespace, NativeStmt, NativeValue } from './binding';
+export type {
+    IrReleaseStatsDto,
+    MemoryUsageDto,
+    ModuleBuildReportDto,
+    NativeAddon,
+    NativeClass,
+    NativeField,
+    NativeFile,
+    NativeMethod,
+    NativeNamespace,
+    NativeStmt,
+    NativeValue,
+    SceneBuildReportDto,
+} from './binding';

@@ -108,7 +108,7 @@ export class WorkerPlugin implements IPagPlugin {
         let params = calleeMethod.getCfg()!.getStmts()
             .filter(stmt => stmt instanceof ArkAssignStmt && stmt.getRightOp() instanceof ArkParameterRef)
             .map(stmt => (stmt as ArkAssignStmt).getRightOp());
-        calleeMethod.getBody()?.getLocals().forEach((local) => {
+        calleeMethod.getBody()?.getLocalsStorage().forEach((local) => {
             if (local.getDeclaringStmt() instanceof ArkAssignStmt && (local.getDeclaringStmt() as ArkAssignStmt).getRightOp() === params[0]) {
                 // find the local corresponding to the first parameter
                 this.ProcessPostMessagePagCallEdge(cs, callerCid, calleeCid, local, srcNodes);

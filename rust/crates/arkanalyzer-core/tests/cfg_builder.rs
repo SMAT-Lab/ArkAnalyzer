@@ -1,12 +1,25 @@
-use arkanalyzer_core::base::ir::{IrArena, StmtKind};
-use arkanalyzer_core::common::registry::Registry;
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use arkanalyzer_core::base::ir::{IrArena, StmtId, StmtKind};
+use arkanalyzer_core::frontend::arkts::cfg_builder::CfgBuilder;
 use arkanalyzer_core::graph::cfg::Cfg;
-use arkanalyzer_core::graph::cfg_builder::CfgBuilder;
+use arkanalyzer_core::registry::Registry;
 
 fn build_cfg(src: &str, parameters: &[(String, u32)], this_type_id: u32) -> (Registry, IrArena, Cfg) {
     let mut reg = Registry::new();
     let mut arena = IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let body: Vec<arkanalyzer_parser::ast::NodeId> = ast.children(root);
     let mut cb = CfgBuilder::new();
@@ -61,8 +74,8 @@ fn prebuild_with_parameters() {
 
 #[test]
 fn starting_block_set() {
-    let (_reg, _arena, cfg) = build_cfg("const x = 5; return x;", &[], 0);
-    assert_eq!(cfg.get_starting_block(), Some(0));
+    let (_reg, arena, cfg) = build_cfg("const x = 5; return x;", &[], 0);
+    assert_eq!(cfg.get_starting_block(&arena), Some(0.into()));
 }
 
 #[test]
@@ -115,7 +128,7 @@ fn while_loop_back_edge() {
     assert_eq!(stmts2.len(), 1);
     assert!(matches!(arena.stmt(stmts2[0]).kind, StmtKind::Assign { .. }));
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 1);
+    assert_eq!(cfg.block(2).successor_blocks[0], 1.into());
     assert_eq!(cfg.block(1).predecessor_blocks.len(), 2);
     let stmts3 = &cfg.block(3).stmts;
     assert_eq!(stmts3.len(), 1);
@@ -129,7 +142,7 @@ fn while_relational_condition() {
     let stmts1 = &cfg.block(1).stmts;
     assert_eq!(stmts1.len(), 1);
     assert!(matches!(arena.stmt(stmts1[0]).kind, StmtKind::If { .. }));
-    assert_eq!(cfg.block(2).successor_blocks[0], 1);
+    assert_eq!(cfg.block(2).successor_blocks[0], 1.into());
     let stmts3 = &cfg.block(3).stmts;
     assert!(matches!(arena.stmt(*stmts3.last().unwrap()).kind, StmtKind::Return { .. }));
 }
@@ -146,7 +159,7 @@ fn break_exits_loop_no_back_edge() {
     assert_eq!(stmts2.len(), 1);
     assert!(matches!(arena.stmt(stmts2[0]).kind, StmtKind::Assign { .. }));
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 3);
+    assert_eq!(cfg.block(2).successor_blocks[0], 3.into());
     let stmts3 = &cfg.block(3).stmts;
     assert_eq!(stmts3.len(), 1);
     assert!(matches!(arena.stmt(stmts3[0]).kind, StmtKind::Return { .. }));
@@ -161,7 +174,7 @@ fn continue_keeps_back_edge() {
     assert!(matches!(arena.stmt(stmts1[0]).kind, StmtKind::If { .. }));
     assert_eq!(cfg.block(1).successor_blocks.len(), 2);
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 1);
+    assert_eq!(cfg.block(2).successor_blocks[0], 1.into());
     let stmts3 = &cfg.block(3).stmts;
     assert_eq!(stmts3.len(), 1);
     assert!(matches!(arena.stmt(stmts3[0]).kind, StmtKind::Return { .. }));
@@ -185,9 +198,9 @@ fn if_else_fallthrough_shared_return() {
     assert!(matches!(arena.stmt(stmts3[0]).kind, StmtKind::ReturnVoid));
     assert_eq!(cfg.block(3).predecessor_blocks.len(), 2);
     assert_eq!(cfg.block(1).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(1).successor_blocks[0], 3);
+    assert_eq!(cfg.block(1).successor_blocks[0], 3.into());
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 3);
+    assert_eq!(cfg.block(2).successor_blocks[0], 3.into());
 }
 
 #[test]
@@ -205,7 +218,7 @@ fn if_no_else_fallthrough_shared_return() {
     assert!(matches!(arena.stmt(stmts2[0]).kind, StmtKind::ReturnVoid));
     assert_eq!(cfg.block(2).predecessor_blocks.len(), 2);
     assert_eq!(cfg.block(1).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(1).successor_blocks[0], 2);
+    assert_eq!(cfg.block(1).successor_blocks[0], 2.into());
 }
 
 #[test]
@@ -227,9 +240,9 @@ fn for_loop_initializer_merged_incrementor_split() {
     assert_eq!(stmts3.len(), 1);
     assert!(matches!(arena.stmt(stmts3[0]).kind, StmtKind::Return { .. }));
     assert_eq!(cfg.block(0).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(0).successor_blocks[0], 1);
+    assert_eq!(cfg.block(0).successor_blocks[0], 1.into());
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 1);
+    assert_eq!(cfg.block(2).successor_blocks[0], 1.into());
     assert_eq!(cfg.get_stmts().len(), 6);
 }
 
@@ -245,7 +258,7 @@ fn for_loop_no_initializer() {
     assert!(matches!(arena.stmt(stmts2[0]).kind, StmtKind::Assign { .. }));
     assert!(matches!(arena.stmt(stmts2[1]).kind, StmtKind::Assign { .. }));
     assert_eq!(cfg.block(2).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(2).successor_blocks[0], 1);
+    assert_eq!(cfg.block(2).successor_blocks[0], 1.into());
     assert_eq!(cfg.get_stmts().len(), 5);
 }
 
@@ -257,7 +270,7 @@ fn if_and_condition_split() {
     assert_eq!(stmts0.len(), 2);
     assert!(matches!(arena.stmt(*stmts0.last().unwrap()).kind, StmtKind::If { .. }));
     assert_eq!(cfg.block(0).successor_blocks.len(), 2);
-    assert_eq!(cfg.block(0).successor_blocks[0], 4);
+    assert_eq!(cfg.block(0).successor_blocks[0], 4.into());
     let stmts4 = &cfg.block(4).stmts;
     assert_eq!(stmts4.len(), 1);
     assert!(matches!(arena.stmt(stmts4[0]).kind, StmtKind::If { .. }));
@@ -275,7 +288,7 @@ fn if_or_condition_split() {
     assert_eq!(stmts0.len(), 2);
     assert!(matches!(arena.stmt(*stmts0.last().unwrap()).kind, StmtKind::If { .. }));
     assert_eq!(cfg.block(0).successor_blocks.len(), 2);
-    assert_eq!(cfg.block(0).successor_blocks[0], 1);
+    assert_eq!(cfg.block(0).successor_blocks[0], 1.into());
     let stmts4 = &cfg.block(4).stmts;
     assert_eq!(stmts4.len(), 1);
     assert!(matches!(arena.stmt(stmts4[0]).kind, StmtKind::If { .. }));
@@ -291,13 +304,13 @@ fn do_while_body_executes_first() {
     assert_eq!(cfg.blocks.len(), 3);
     assert_eq!(cfg.block(0).stmts.len(), 1);
     assert_eq!(cfg.block(0).successor_blocks.len(), 1);
-    assert_eq!(cfg.block(0).successor_blocks[0], 1);
+    assert_eq!(cfg.block(0).successor_blocks[0], 1.into());
     let stmts1 = &cfg.block(1).stmts;
     assert_eq!(stmts1.len(), 2);
     assert!(matches!(arena.stmt(*stmts1.last().unwrap()).kind, StmtKind::If { .. }));
     assert_eq!(cfg.block(1).successor_blocks.len(), 2);
-    assert_eq!(cfg.block(1).successor_blocks[0], 1);
-    assert_eq!(cfg.block(1).successor_blocks[1], 2);
+    assert_eq!(cfg.block(1).successor_blocks[0], 1.into());
+    assert_eq!(cfg.block(1).successor_blocks[1], 2.into());
     let stmts2 = &cfg.block(2).stmts;
     assert_eq!(stmts2.len(), 1);
     assert!(matches!(arena.stmt(stmts2[0]).kind, StmtKind::Return { .. }));
@@ -340,10 +353,11 @@ fn try_catch_foundation_builds() {
     assert!(cfg.blocks.len() >= 3);
     let mut caught_exception_refs = 0usize;
     for stmt in cfg.get_stmts() {
-        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(stmt).kind {
-            if matches!(arena.value(right), arkanalyzer_core::base::ir::ValueData::CaughtExceptionRef { .. }) {
-                caught_exception_refs += 1;
-            }
+        let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(stmt).kind else {
+            continue;
+        };
+        if matches!(arena.value(right), arkanalyzer_core::base::ir::ValueData::CaughtExceptionRef { .. }) {
+            caught_exception_refs += 1;
         }
     }
     println!("caught_exception_refs = {}", caught_exception_refs);
@@ -356,10 +370,11 @@ fn try_catch_exceptional_edge() {
     let mut catch_block: Option<u32> = None;
     for (i, block) in cfg.blocks.iter().enumerate() {
         for stmt in &block.stmts {
-            if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*stmt).kind {
-                if matches!(arena.value(right), arkanalyzer_core::base::ir::ValueData::CaughtExceptionRef { .. }) {
-                    catch_block = Some(i as u32);
-                }
+            let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*stmt).kind else {
+                continue;
+            };
+            if matches!(arena.value(right), arkanalyzer_core::base::ir::ValueData::CaughtExceptionRef { .. }) {
+                catch_block = Some(i as u32);
             }
         }
     }
@@ -367,12 +382,12 @@ fn try_catch_exceptional_edge() {
     let cb = catch_block.unwrap();
     let mut has_exceptional_successor = false;
     for i in 0..cfg.blocks.len() as u32 {
-        if cfg.block(i).exceptional_successor_blocks.as_ref().map(|v| v.contains(&cb)).unwrap_or(false) {
+        if cfg.block(i).exceptional_successor_blocks().as_ref().map(|v| v.contains(&cb.into())).unwrap_or(false) {
             has_exceptional_successor = true;
         }
     }
     assert!(has_exceptional_successor);
-    assert!(cfg.block(cb).exceptional_predecessor_blocks.as_ref().map(|v| !v.is_empty()).unwrap_or(false));
+    assert!(cfg.block(cb).exceptional_predecessor_blocks().as_ref().map(|v| !v.is_empty()).unwrap_or(false));
 }
 
 #[test]
@@ -393,15 +408,9 @@ fn diag_cfg_structure() {
             }
             println!("{} block {} successor_blocks = {:?}", name, i, block.successor_blocks);
             println!("{} block {} predecessor_blocks = {:?}", name, i, block.predecessor_blocks);
-            println!("{} block {} exceptional_successor_blocks = {:?}", name, i, block.exceptional_successor_blocks);
+            println!("{} block {} exceptional_successor_blocks = {:?}", name, i, block.exceptional_successor_blocks());
             if name == "CASE2" {
-                for s in &block.stmts {
-                    if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-                        if let arkanalyzer_core::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-                            println!("{} block {} invoke = {:?}", name, i, invoke);
-                        }
-                    }
-                }
+                print_block_invokes(&arena, &block.stmts, name, i);
             }
         }
     }
@@ -412,12 +421,12 @@ use arkanalyzer_core::base::ir::{InvokeExprData, ValueData};
 fn invoke_name(reg: &Registry, invoke: &InvokeExprData) -> String {
     if invoke.method_sig_id >= 0 {
         if let Some(s) = reg.method_sig_canonicalizer.get(invoke.method_sig_id as usize) {
-            return s.method_sub_signature.method_name.clone();
+            return s.method_sub_signature.method_name.to_string();
         }
     }
     if let Some(t) = invoke.temp_method_sig_id {
         if let Some(s) = reg.temp_method_sig_canonicalizer.get(t as usize) {
-            return s.method_sub_signature.method_name.clone();
+            return s.method_sub_signature.method_name.to_string();
         }
     }
     String::new()
@@ -429,10 +438,11 @@ fn try_catch_no_finally_prune_fallthrough() {
     let mut catch_block: Option<u32> = None;
     for i in 0..cfg.blocks.len() as u32 {
         for s in &cfg.block(i).stmts {
-            if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-                if matches!(arena.value(right), ValueData::CaughtExceptionRef { .. }) {
-                    catch_block = Some(i);
-                }
+            let StmtKind::Assign { right, .. } = arena.stmt(*s).kind else {
+                continue;
+            };
+            if matches!(arena.value(right), ValueData::CaughtExceptionRef { .. }) {
+                catch_block = Some(i);
             }
         }
     }
@@ -440,19 +450,17 @@ fn try_catch_no_finally_prune_fallthrough() {
     let cb = catch_block.unwrap();
     let mut return_block: Option<u32> = None;
     for i in 0..cfg.blocks.len() as u32 {
-        for s in &cfg.block(i).stmts {
-            if matches!(arena.stmt(*s).kind, StmtKind::Return { .. }) {
-                return_block = Some(i);
-            }
+        if cfg.block(i).stmts.iter().any(|s| matches!(arena.stmt(*s).kind, StmtKind::Return { .. })) {
+            return_block = Some(i);
         }
     }
     assert!(return_block.is_some());
     let rb = return_block.unwrap();
-    assert!(cfg.get_blocks().iter().all(|&b| !cfg.block(b).stmts.is_empty()));
-    assert!(cfg.block(cb).successor_blocks.contains(&rb));
+    assert!(cfg.get_blocks().all(|b| !cfg.block(b).stmts.is_empty()));
+    assert!(cfg.block(cb).successor_blocks.contains(&rb.into()));
     let mut has_exceptional_successor = false;
     for i in 0..cfg.blocks.len() as u32 {
-        if cfg.block(i).exceptional_successor_blocks.as_ref().map(|v| v.contains(&cb)).unwrap_or(false) {
+        if cfg.block(i).exceptional_successor_blocks().as_ref().map(|v| v.contains(&cb.into())).unwrap_or(false) {
             has_exceptional_successor = true;
         }
     }
@@ -474,7 +482,7 @@ fn for_of_iterator_structure() {
     assert_eq!(cfg.block(cond).successor_blocks.len(), 2);
     let body = cfg.block(cond).successor_blocks[0];
     let exit = cfg.block(cond).successor_blocks[1];
-    assert!(cfg.block(body).successor_blocks.contains(&cond));
+    assert!(cfg.block(body).successor_blocks.contains(&cond.into()));
     assert!(cfg.block(exit).stmts.iter().any(|&s| matches!(arena.stmt(s).kind, StmtKind::ReturnVoid)));
     let mut body_has_cast = false;
     for s in &cfg.block(body).stmts {
@@ -492,27 +500,24 @@ fn for_of_iterator_structure() {
     assert!(assign_count >= 2);
     let mut cond_has_next = false;
     for s in &cfg.block(cond).stmts {
-        if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-            if let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-                if invoke_name(&reg, invoke) == "next" {
-                    cond_has_next = true;
-                }
-            }
+        let StmtKind::Assign { right, .. } = arena.stmt(*s).kind else {
+            continue;
+        };
+        let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) else {
+            continue;
+        };
+        if invoke_name(&reg, invoke) == "next" {
+            cond_has_next = true;
         }
     }
     assert!(cond_has_next);
     let mut pre_block: Option<u32> = None;
     for p in 0..cfg.blocks.len() as u32 {
-        if p != cond && p != body && cfg.block(p).successor_blocks == vec![cond] {
-            for s in &cfg.block(p).stmts {
-                if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-                    if let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-                        if invoke_name(&reg, invoke) == "Symbol.iterator" {
-                            pre_block = Some(p);
-                        }
-                    }
-                }
-            }
+        if p == cond || p == body.get() || cfg.block(p).successor_blocks.as_slice() != [cond.into()] {
+            continue;
+        }
+        if block_invokes(&reg, &arena, cfg.block(p), "Symbol.iterator") {
+            pre_block = Some(p);
         }
     }
     assert!(pre_block.is_some());
@@ -531,30 +536,27 @@ fn for_in_iterator_structure() {
     let cond = cond_block.unwrap();
     assert_eq!(cfg.block(cond).successor_blocks.len(), 2);
     let body = cfg.block(cond).successor_blocks[0];
-    assert!(cfg.block(body).successor_blocks.contains(&cond));
+    assert!(cfg.block(body).successor_blocks.contains(&cond.into()));
     let mut cond_has_next = false;
     for s in &cfg.block(cond).stmts {
-        if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-            if let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-                if invoke_name(&reg, invoke) == "next" {
-                    cond_has_next = true;
-                }
-            }
+        let StmtKind::Assign { right, .. } = arena.stmt(*s).kind else {
+            continue;
+        };
+        let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) else {
+            continue;
+        };
+        if invoke_name(&reg, invoke) == "next" {
+            cond_has_next = true;
         }
     }
     assert!(cond_has_next);
     let mut pre_block: Option<u32> = None;
     for p in 0..cfg.blocks.len() as u32 {
-        if p != cond && p != body && cfg.block(p).successor_blocks == vec![cond] {
-            for s in &cfg.block(p).stmts {
-                if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-                    if let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-                        if invoke_name(&reg, invoke) == "Symbol.iterator" {
-                            pre_block = Some(p);
-                        }
-                    }
-                }
-            }
+        if p == cond || p == body.get() || cfg.block(p).successor_blocks.as_slice() != [cond.into()] {
+            continue;
+        }
+        if block_invokes(&reg, &arena, cfg.block(p), "Symbol.iterator") {
+            pre_block = Some(p);
         }
     }
     assert!(pre_block.is_some());
@@ -579,18 +581,9 @@ fn diag_finally_structure() {
             }
             println!("{} block {} successor_blocks = {:?}", name, i, block.successor_blocks);
             println!("{} block {} predecessor_blocks = {:?}", name, i, block.predecessor_blocks);
-            println!("{} block {} exceptional_successor_blocks = {:?}", name, i, block.exceptional_successor_blocks);
-            println!("{} block {} exceptional_predecessor_blocks = {:?}", name, i, block.exceptional_predecessor_blocks);
-            for s in &block.stmts {
-                if let StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-                    if matches!(arena.value(right), ValueData::CaughtExceptionRef { .. }) {
-                        println!("  caughtexception assign in block {}", i);
-                    }
-                }
-                if let StmtKind::Throw { op } = arena.stmt(*s).kind {
-                    println!("  throw in block {} op={}", i, op);
-                }
-            }
+            println!("{} block {} exceptional_successor_blocks = {:?}", name, i, block.exceptional_successor_blocks());
+            println!("{} block {} exceptional_predecessor_blocks = {:?}", name, i, block.exceptional_predecessor_blocks());
+            print_finally_block_diagnostics(&arena, &block.stmts, i);
         }
     }
 }
@@ -622,18 +615,18 @@ fn try_catch_finally_structure() {
     assert!(exc_finally_block.is_some());
     let ef = exc_finally_block.unwrap();
     assert_ne!(cb, ef);
-    assert!(cfg.block(cb).exceptional_successor_blocks.as_ref().map(|v| v.contains(&ef)).unwrap_or(false));
-    assert!(cfg.block(cb).exceptional_predecessor_blocks.as_ref().map(|v| !v.is_empty()).unwrap_or(false));
+    assert!(cfg.block(cb).exceptional_successor_blocks().as_ref().map(|v| v.contains(&ef.into())).unwrap_or(false));
+    assert!(cfg.block(cb).exceptional_predecessor_blocks().as_ref().map(|v| !v.is_empty()).unwrap_or(false));
     assert!(!cfg.block(cb).successor_blocks.is_empty());
     let fb = cfg.block(cb).successor_blocks[0];
     let mut found_return = false;
     for r in 0..cfg.blocks.len() as u32 {
-        if cfg.block(r).stmts.iter().any(|&s| matches!(arena.stmt(s).kind, StmtKind::Return { .. })) && cfg.block(fb).successor_blocks.contains(&r) {
+        if cfg.block(r).stmts.iter().any(|&s| matches!(arena.stmt(s).kind, StmtKind::Return { .. })) && cfg.block(fb).successor_blocks.contains(&r.into()) {
             found_return = true;
         }
     }
     assert!(found_return);
-    assert!(cfg.block(fb).predecessor_blocks.contains(&cb));
+    assert!(cfg.block(fb).predecessor_blocks.contains(&cb.into()));
     assert!(has_throw(ef));
     assert!(cfg.removed_blocks.is_empty());
 }
@@ -656,13 +649,13 @@ fn try_finally_no_catch_structure() {
     }
     assert!(exc_finally_block.is_some());
     let ef = exc_finally_block.unwrap();
-    assert!(cfg.block(ef).exceptional_predecessor_blocks.as_ref().map(|v| !v.is_empty()).unwrap_or(false));
-    let tb = cfg.block(ef).exceptional_predecessor_blocks.as_ref().unwrap()[0];
+    assert!(cfg.block(ef).exceptional_predecessor_blocks().as_ref().map(|v| !v.is_empty()).unwrap_or(false));
+    let tb = cfg.block(ef).exceptional_predecessor_blocks().as_ref().unwrap()[0];
     assert!(!cfg.block(tb).successor_blocks.is_empty());
     let fb = cfg.block(tb).successor_blocks[0];
     let mut found_return = false;
     for r in 0..cfg.blocks.len() as u32 {
-        if cfg.block(r).stmts.iter().any(|&s| matches!(arena.stmt(s).kind, StmtKind::Return { .. })) && cfg.block(fb).successor_blocks.contains(&r) {
+        if cfg.block(r).stmts.iter().any(|&s| matches!(arena.stmt(s).kind, StmtKind::Return { .. })) && cfg.block(fb).successor_blocks.contains(&r.into()) {
             found_return = true;
         }
     }
@@ -687,16 +680,19 @@ fn conditional_diamond() {
     for &succ in &cfg.block(top).successor_blocks {
         assert_eq!(cfg.block(succ).stmts.len(), 1);
         if let StmtKind::Assign { left, right } = arena.stmt(cfg.block(succ).stmts[0]).kind {
-            if let ValueData::Local(l) = arena.value(left) {
-                assert_eq!(l.name, "x");
-            } else {
-                panic!("expected local x");
-            }
-            if let ValueData::Local(l) = arena.value(right) {
-                rights.push(l.name.clone());
-            } else {
+            let left_name = match arena.value(left) {
+                ValueData::Local(l) => Some(l.name_id),
+                _ => None,
+            };
+            assert_eq!(left_name.map(|id| arena.strings.get(id)), Some("x"));
+            let right_name = match arena.value(right) {
+                ValueData::Local(l) => Some(l.name_id),
+                _ => None,
+            };
+            let Some(right_name) = right_name else {
                 panic!("expected local right");
-            }
+            };
+            rights.push(arena.strings.get(right_name).to_string());
         } else {
             panic!("expected assign");
         }
@@ -704,10 +700,11 @@ fn conditional_diamond() {
     let mut has_conditional_dummy = false;
     for i in 0..cfg.blocks.len() as u32 {
         for s in &cfg.block(i).stmts {
-            if let StmtKind::Dummy { marker } = &arena.stmt(*s).kind {
-                if marker.starts_with("ConditionalOperator") {
-                    has_conditional_dummy = true;
-                }
+            let Some(marker) = arena.stmt_dummy_marker(*s) else {
+                continue;
+            };
+            if marker.starts_with("ConditionalOperator") {
+                has_conditional_dummy = true;
             }
         }
     }
@@ -722,7 +719,7 @@ fn arrow_in_body_without_declaring_class_falls_back() {
     let src = "const f = () => 1;";
     let mut reg = Registry::new();
     let mut arena = IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let body: Vec<arkanalyzer_parser::ast::NodeId> = ast.children(root);
     let mut cb = CfgBuilder::new();
@@ -730,4 +727,45 @@ fn arrow_in_body_without_declaring_class_falls_back() {
     let (_cfg, _, _) = cb.build_cfg(&mut arena, &mut reg, &ast, &utf16, &[], 0);
     assert_eq!(cb.nested_methods.len(), 1);
     assert!(!cb.nested_methods[0].1.blocks.is_empty());
+}
+
+fn print_block_invokes(arena: &IrArena, stmts: &[StmtId], name: &str, block_index: u32) {
+    for s in stmts {
+        let StmtKind::Assign { right, .. } = arena.stmt(*s).kind else {
+            continue;
+        };
+        let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) else {
+            continue;
+        };
+        println!("{} block {} invoke = {:?}", name, block_index, invoke);
+    }
+}
+
+fn print_finally_block_diagnostics(arena: &IrArena, stmts: &[StmtId], block_index: u32) {
+    for s in stmts {
+        match arena.stmt(*s).kind {
+            StmtKind::Assign { right, .. } => {
+                if matches!(arena.value(right), ValueData::CaughtExceptionRef { .. }) {
+                    println!("  caughtexception assign in block {}", block_index);
+                }
+            }
+            StmtKind::Throw { op } => println!("  throw in block {} op={}", block_index, op.get()),
+            _ => {}
+        }
+    }
+}
+
+fn block_invokes(reg: &Registry, arena: &IrArena, block: &arkanalyzer_core::graph::cfg::BasicBlock, name: &str) -> bool {
+    for s in &block.stmts {
+        let StmtKind::Assign { right, .. } = arena.stmt(*s).kind else {
+            continue;
+        };
+        let ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) else {
+            continue;
+        };
+        if invoke_name(reg, invoke) == name {
+            return true;
+        }
+    }
+    false
 }

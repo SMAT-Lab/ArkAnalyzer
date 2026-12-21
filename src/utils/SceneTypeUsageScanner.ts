@@ -84,11 +84,11 @@ function collectFromBody(
     addUse: (id: number) => void,
     collectHeld: (holder: { forEachHeldTypeID?: (fn: (id: number) => void) => void }) => void
 ): void {
-    body.getLocals().forEach(local => collectHeld(local));
-    body.getAliasTypeMapIDs()?.forEach(([aliasTypeID]) => {
+    body.getLocalsStorage().forEach(local => collectHeld(local));
+    body.getAliasTypeMapStorage()?.forEach(([aliasTypeID]) => {
         forEachHeldTypeID(aliasTypeID, addUse);
     });
-    body.getUsedGlobals()?.forEach(value => collectHeld(value));
+    body.getUsedGlobalsStorage()?.forEach(value => collectHeld(value));
     const cfg = body.getCfg();
     if (!cfg) {
         return;

@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer::Scene;
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::graph::call_graph::build_call_graph;
@@ -15,16 +28,15 @@ fn scene() -> Scene {
 }
 
 fn find_method(scene: &Scene, class_name: &str, method_name: &str) -> Option<String> {
-    for file in scene.get_files() {
-        for class in file.get_classes(&scene.registry) {
-            if class.get_name(&scene.registry) != class_name {
-                continue;
-            }
-            for method in class.get_methods(&scene.registry, true) {
-                if method.get_name(&scene.registry) == method_name {
-                    return Some(method.get_signature(&scene.registry).map(|signature| signature.to_string_repr(&scene.registry)).unwrap_or_default());
-                }
-            }
+    let classes = scene
+        .get_files()
+        .into_iter()
+        .flat_map(|file| file.get_classes(&scene.registry))
+        .filter(|class| class.get_name(&scene.registry) == class_name);
+    for class in classes {
+        let methods = class.get_methods(&scene.registry, true);
+        if let Some(method) = methods.iter().find(|method| method.get_name(&scene.registry) == method_name) {
+            return Some(method.get_signature(&scene.registry).map(|signature| signature.to_string_repr(&scene.registry)).unwrap_or_default());
         }
     }
     None

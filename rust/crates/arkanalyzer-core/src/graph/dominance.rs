@@ -1,148 +1,248 @@
-use crate::graph::cfg::Cfg;
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use crate::graph::cfg::{BlockId, Cfg};
 use std::collections::{HashMap, HashSet};
 
+fn ordered_block_ids(cfg: &Cfg) -> Vec<BlockId> {
+    let ordered: Vec<BlockId> = cfg.block_order.iter().filter(|block| !cfg.removed_blocks.contains(block)).collect();
+    if !ordered.is_empty() {
+        return ordered;
+    }
+    (0..cfg.blocks.len())
+        .filter_map(|index| BlockId::new(u32::try_from(index).ok()?))
+        .filter(|block| !cfg.removed_blocks.contains(block))
+        .collect()
+}
+
+/// Port of mainline `DominanceFinder`: immediate dominators are indexed by the CFG block
+/// iteration order (`block_order`) and dominance frontiers keep mainline's insertion order.
 #[derive(Clone, Debug, Default)]
 pub struct DominanceFinder {
-    dominators: HashMap<u32, HashSet<u32>>,
-    idom: HashMap<u32, u32>,
+    blocks: Vec<BlockId>,
+    block_to_index: HashMap<BlockId, usize>,
+    immediate_dominators: Vec<i32>,
+    dominance_frontiers: Vec<Vec<BlockId>>,
 }
 
 impl DominanceFinder {
     pub fn new(cfg: &Cfg) -> Self {
-        let mut dominators: HashMap<u32, HashSet<u32>> = HashMap::new();
-        let entry = cfg.entry_block.get();
-        for block in 0..cfg.blocks.len() as u32 {
-            let mut set: HashSet<u32> = HashSet::new();
-            if block == entry {
-                set.insert(block);
-            } else {
-                for other in 0..cfg.blocks.len() as u32 {
-                    set.insert(other);
-                }
-            }
-            dominators.insert(block, set);
+        let blocks = ordered_block_ids(cfg);
+        let block_to_index: HashMap<BlockId, usize> = blocks.iter().enumerate().map(|(index, &block)| (block, index)).collect();
+        let immediate_dominators = compute_immediate_dominators(cfg, &blocks, &block_to_index);
+        let dominance_frontiers = compute_dominance_frontiers(cfg, &blocks, &block_to_index, &immediate_dominators);
+        Self {
+            blocks,
+            block_to_index,
+            immediate_dominators,
+            dominance_frontiers,
         }
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for block in 0..cfg.blocks.len() as u32 {
-                if block == entry {
-                    continue;
-                }
-                let predecessors = &cfg.blocks[block as usize].predecessor_blocks;
-                let mut intersection: Option<HashSet<u32>> = None;
-                for &predecessor in predecessors {
-                    let Some(pred_set) = dominators.get(&predecessor) else {
-                        continue;
-                    };
-                    intersection = Some(match intersection {
-                        None => pred_set.clone(),
-                        Some(current) => current.intersection(pred_set).copied().collect(),
-                    });
-                }
-                let mut new_set = intersection.unwrap_or_default();
-                new_set.insert(block);
-                if dominators.get(&block) != Some(&new_set) {
-                    dominators.insert(block, new_set);
-                    changed = true;
-                }
+    }
+
+    #[doc(alias = "isDominated")]
+    pub fn is_dominated(&self, block: BlockId, by: BlockId) -> bool {
+        let mut current = Some(block);
+        while let Some(candidate) = current {
+            if candidate == by {
+                return true;
             }
+            let Some(index) = self.block_to_index.get(&candidate).copied() else {
+                return false;
+            };
+            let idom = self.immediate_dominators[index];
+            if idom < 0 {
+                return false;
+            }
+            let parent = self.blocks[idom as usize];
+            current = (parent != candidate).then_some(parent);
         }
-        let mut idom = HashMap::new();
-        for block in 0..cfg.blocks.len() as u32 {
-            if block == entry {
+        false
+    }
+
+    #[doc(alias = "getIdom")]
+    pub fn get_idom(&self, block: BlockId) -> Option<BlockId> {
+        let index = *self.block_to_index.get(&block)?;
+        let idom = *self.immediate_dominators.get(index)?;
+        if idom < 0 {
+            return None;
+        }
+        let parent = *self.blocks.get(usize::try_from(idom).ok()?)?;
+        (parent != block).then_some(parent)
+    }
+
+    #[doc(alias = "getDominators")]
+    pub fn get_dominators(&self, block: BlockId) -> HashSet<BlockId> {
+        let mut dominators = HashSet::new();
+        let mut current = Some(block);
+        while let Some(candidate) = current {
+            if !dominators.insert(candidate) {
+                break;
+            }
+            let Some(index) = self.block_to_index.get(&candidate).copied() else {
+                break;
+            };
+            let idom = self.immediate_dominators[index];
+            if idom < 0 {
+                break;
+            }
+            let parent = self.blocks[idom as usize];
+            current = (parent != candidate).then_some(parent);
+        }
+        dominators
+    }
+
+    #[doc(alias = "getDominanceFrontiers")]
+    pub fn get_dominance_frontiers(&self, block: BlockId, _cfg: &Cfg) -> Vec<BlockId> {
+        let Some(&index) = self.block_to_index.get(&block) else {
+            return Vec::new();
+        };
+        self.dominance_frontiers.get(index).cloned().unwrap_or_default()
+    }
+
+    #[doc(alias = "getBlocks")]
+    pub fn get_blocks(&self) -> &[BlockId] {
+        &self.blocks
+    }
+
+    #[doc(alias = "getRoot")]
+    pub fn get_root(&self) -> Option<BlockId> {
+        self.blocks.first().copied()
+    }
+}
+
+fn compute_immediate_dominators(cfg: &Cfg, blocks: &[BlockId], block_to_index: &HashMap<BlockId, usize>) -> Vec<i32> {
+    let count = blocks.len();
+    let mut idoms = vec![-1i32; count];
+    if count == 0 {
+        return idoms;
+    }
+    idoms[0] = 0;
+    let starting_index = block_to_index.get(&cfg.entry_block).copied().unwrap_or(0);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for (block_index, &block) in blocks.iter().enumerate() {
+            if block_index == starting_index {
                 continue;
             }
-            let Some(set) = dominators.get(&block) else {
+            let predecessors: Vec<usize> = cfg.blocks[block.get() as usize]
+                .predecessor_blocks
+                .iter()
+                .filter_map(|&predecessor| block_to_index.get(&predecessor).copied())
+                .collect();
+            let Some(&first_defined) = predecessors.iter().find(|&&index| idoms[index] != -1) else {
                 continue;
             };
-            let mut candidate: Option<u32> = None;
-            for &dominator in set {
-                if dominator == block {
-                    continue;
-                }
-                let dominates_other = set.contains(&dominator) && !dominators.get(&dominator).map(|other_set| other_set.contains(&block) && other_set.len() < set.len()).unwrap_or(false);
-                if dominates_other {
-                    candidate = match candidate {
-                        None => Some(dominator),
-                        Some(current) => {
-                            let current_size = dominators.get(&current).map(|s| s.len()).unwrap_or(usize::MAX);
-                            let new_size = dominators.get(&dominator).map(|s| s.len()).unwrap_or(usize::MAX);
-                            if new_size > current_size { Some(dominator) } else { Some(current) }
-                        }
-                    };
-                }
+            let mut new_idom = first_defined;
+            for predecessor_index in predecessors.iter().copied().filter(|&index| idoms[index] != -1) {
+                new_idom = intersect(new_idom, predecessor_index, &idoms);
             }
-            if let Some(idom_block) = candidate {
-                idom.insert(block, idom_block);
+            if idoms[block_index] != new_idom as i32 {
+                idoms[block_index] = new_idom as i32;
+                changed = true;
             }
         }
-        Self { dominators, idom }
     }
+    idoms
+}
 
-    pub fn is_dominated(&self, block: u32, by: u32) -> bool {
-        self.dominators.get(&block).map(|set| set.contains(&by)).unwrap_or(false)
-    }
-
-    pub fn get_idom(&self, block: u32) -> Option<u32> {
-        self.idom.get(&block).copied()
-    }
-
-    pub fn get_dominators(&self, block: u32) -> HashSet<u32> {
-        self.dominators.get(&block).cloned().unwrap_or_default()
-    }
-
-    pub fn get_dominance_frontiers(&self, block: u32, cfg: &Cfg) -> Vec<u32> {
-        let mut frontiers: Vec<u32> = Vec::new();
-        for candidate in 0..cfg.blocks.len() as u32 {
-            if cfg.blocks[candidate as usize].predecessor_blocks.len() < 2 {
-                continue;
-            }
-            for &predecessor in &cfg.blocks[candidate as usize].predecessor_blocks {
-                if self.is_dominated(predecessor, block) && predecessor != block {
-                    if !frontiers.contains(&candidate) {
-                        frontiers.push(candidate);
-                    }
-                    break;
-                }
-            }
+fn intersect(mut a: usize, mut b: usize, idoms: &[i32]) -> usize {
+    while a != b {
+        if a > b {
+            a = idoms[a] as usize;
+        } else {
+            b = idoms[b] as usize;
         }
-        frontiers
+    }
+    a
+}
+
+fn compute_dominance_frontiers(cfg: &Cfg, blocks: &[BlockId], block_to_index: &HashMap<BlockId, usize>, idoms: &[i32]) -> Vec<Vec<BlockId>> {
+    let mut frontiers: Vec<Vec<BlockId>> = vec![Vec::new(); blocks.len()];
+    for (block_index, &block) in blocks.iter().enumerate() {
+        let predecessors: Vec<usize> = cfg.blocks[block.get() as usize]
+            .predecessor_blocks
+            .iter()
+            .filter_map(|&predecessor| block_to_index.get(&predecessor).copied())
+            .collect();
+        if predecessors.len() <= 1 {
+            continue;
+        }
+        for &predecessor_index in &predecessors {
+            add_dominance_frontier(&mut frontiers, blocks, idoms, block_index, predecessor_index);
+        }
+    }
+    frontiers
+}
+
+fn add_dominance_frontier(frontiers: &mut [Vec<BlockId>], blocks: &[BlockId], idoms: &[i32], block_index: usize, mut index: usize) {
+    let candidate = blocks[block_index];
+    while index != idoms[block_index] as usize {
+        let next = idoms[index];
+        if next < 0 {
+            break;
+        }
+        if !frontiers[index].contains(&candidate) {
+            frontiers[index].push(candidate);
+        }
+        index = next as usize;
     }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct DominanceTree {
-    children: HashMap<u32, Vec<u32>>,
-    preorder: Vec<u32>,
+    children: HashMap<BlockId, Vec<BlockId>>,
+    preorder: Vec<BlockId>,
 }
 
 impl DominanceTree {
     pub fn new(finder: &DominanceFinder, cfg: &Cfg) -> Self {
-        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-        for block in 0..cfg.blocks.len() as u32 {
-            if let Some(parent) = finder.get_idom(block) {
-                children.entry(parent).or_default().push(block);
+        let mut children: HashMap<BlockId, Vec<BlockId>> = HashMap::new();
+        let root = finder.get_root();
+        for &block in finder.get_blocks() {
+            if Some(block) == root {
+                continue;
             }
+            let Some(parent) = finder.get_idom(block) else {
+                continue;
+            };
+            children.entry(parent).or_default().push(block);
         }
         let mut preorder = Vec::new();
-        let mut stack = vec![cfg.entry_block.get()];
+        let start = root.or(Some(cfg.entry_block));
+        let Some(root) = start else {
+            return Self { children, preorder };
+        };
+        if !finder.get_blocks().contains(&root) {
+            return Self { children, preorder };
+        }
+        let mut stack = vec![root];
         while let Some(block) = stack.pop() {
             preorder.push(block);
             if let Some(kids) = children.get(&block) {
-                for &kid in kids.iter().rev() {
-                    stack.push(kid);
-                }
+                stack.extend(kids.iter().rev().copied());
             }
         }
         Self { children, preorder }
     }
 
-    pub fn get_children(&self, block: u32) -> &[u32] {
+    #[doc(alias = "getChildren")]
+    pub fn get_children(&self, block: BlockId) -> &[BlockId] {
         self.children.get(&block).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    pub fn get_preorder(&self) -> &[u32] {
+    #[doc(alias = "getPreorder")]
+    pub fn get_preorder(&self) -> &[BlockId] {
         &self.preorder
     }
 }

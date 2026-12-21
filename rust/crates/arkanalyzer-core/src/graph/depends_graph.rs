@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use indexmap::IndexMap;
 use std::collections::{HashMap, HashSet};
 
@@ -31,6 +44,7 @@ impl<N, E: Clone> DependsGraph<N, E> {
         self.edges.push((src, dst, attr));
     }
 
+    #[doc(alias = "getNode")]
     pub fn get_node(&self, id: usize) -> Option<&(String, N)> {
         self.nodes.get(&id)
     }
@@ -43,18 +57,22 @@ impl<N, E: Clone> DependsGraph<N, E> {
         self.edges.len()
     }
 
+    #[doc(alias = "getSuccIDs")]
     pub fn get_succ_ids(&self, id: usize) -> Vec<usize> {
         self.succ.get(&id).cloned().unwrap_or_default()
     }
 
+    #[doc(alias = "getPredIDs")]
     pub fn get_pred_ids(&self, id: usize) -> Vec<usize> {
         self.pred.get(&id).cloned().unwrap_or_default()
     }
 
+    #[doc(alias = "hasEdge")]
     pub fn has_edge(&self, src: usize, dst: usize) -> bool {
         self.succ.get(&src).map(|ids| ids.contains(&dst)).unwrap_or(false)
     }
 
+    #[doc(alias = "getTopoOrder")]
     pub fn get_topo_order(&self) -> Option<Vec<usize>> {
         let mut in_degree: HashMap<usize, usize> = self.nodes.keys().map(|&id| (id, 0)).collect();
         for (_, dst, _) in &self.edges {
@@ -68,25 +86,17 @@ impl<N, E: Clone> DependsGraph<N, E> {
         while let Some(id) = ready.first().copied() {
             ready.remove(0);
             order.push(id);
-            let mut succ = self.get_succ_ids(id);
-            succ.sort_unstable();
-            for next in succ {
-                if let Some(degree) = in_degree.get_mut(&next) {
-                    *degree -= 1;
-                    if *degree == 0 {
-                        ready.push(next);
-                        ready.sort_unstable();
-                    }
-                }
-            }
+            relax_successors(self, id, &mut in_degree, &mut ready);
         }
         (order.len() == self.nodes.len()).then_some(order)
     }
 
+    #[doc(alias = "hasCycle")]
     pub fn has_cycle(&self) -> bool {
         self.get_topo_order().is_none()
     }
 
+    #[doc(alias = "getSccGroups")]
     pub fn get_scc_groups(&self) -> Vec<Vec<usize>> {
         let mut visited: HashSet<usize> = HashSet::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
@@ -110,6 +120,7 @@ impl<N, E: Clone> DependsGraph<N, E> {
         group
     }
 
+    #[doc(alias = "dumpDot")]
     pub fn dump_dot(&self) -> String {
         let mut out = String::from("digraph \"DependsGraph\" {\n\n\tlabel=\"DependsGraph\";\n\n");
         for (&id, (name, _)) in &self.nodes {
@@ -120,6 +131,21 @@ impl<N, E: Clone> DependsGraph<N, E> {
         }
         out.push('}');
         out
+    }
+}
+
+fn relax_successors<N, E: Clone>(graph: &DependsGraph<N, E>, id: usize, in_degree: &mut HashMap<usize, usize>, ready: &mut Vec<usize>) {
+    let mut succ = graph.get_succ_ids(id);
+    succ.sort_unstable();
+    for next in succ {
+        let Some(degree) = in_degree.get_mut(&next) else {
+            continue;
+        };
+        *degree -= 1;
+        if *degree == 0 {
+            ready.push(next);
+            ready.sort_unstable();
+        }
     }
 }
 

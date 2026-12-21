@@ -508,7 +508,7 @@ export class CxxModelUtils {
                 ns.getClassWithName(name) ??
                 ns.getNamespaceWithName(name) ??
                 ns.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getAliasTypeByName(name) ??
-                ns.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals()?.get(name);
+                ns.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocalsStorage()?.get(name);
             if (property) {
                 return property;
             }
@@ -618,7 +618,7 @@ export class CxxModelUtils {
         result =
             file.getClassWithName(symbolName) ??
             file.getDefaultClass().getDefaultArkMethod()?.getBody()?.getAliasTypeByName(symbolName) ??
-            file.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocals().get(symbolName);
+            file.getDefaultClass()?.getDefaultArkMethod()?.getBody()?.getLocalsStorage().get(symbolName);
         if (!result && !onlyType) {
             result = file.getNamespaceWithName(symbolName) ??
                 file.getDefaultClass().getMethodWithName(symbolName);

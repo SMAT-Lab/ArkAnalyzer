@@ -1,15 +1,28 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::base::r#type::type_to_string;
-use arkanalyzer_core::common::registry::Registry;
+use arkanalyzer_core::frontend::arkts::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
 use arkanalyzer_core::model::ark_base_model::modifier_type;
 use arkanalyzer_core::model::ark_class::{ArkClass, class_category};
 use arkanalyzer_core::model::ark_field::field_category;
 use arkanalyzer_core::model::ark_signature::ClassSignature;
-use arkanalyzer_core::model::builder::ark_field_builder::{build_index_signature_to_ark_field, build_property_to_ark_field};
+use arkanalyzer_core::registry::Registry;
 
 #[test]
 fn class_fields() {
     let src = "class C { x: number; static y: string; private z: boolean; w?: number; }";
-    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let class_node = arena.children(root)[0];
     let members = arena.get(class_node).nodes_field("members");
@@ -41,7 +54,7 @@ fn class_fields() {
 #[test]
 fn index_signature() {
     let src = "interface I { [key: string]: number; }";
-    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let class_node = arena.children(root)[0];
     let members = arena.get(class_node).nodes_field("members");

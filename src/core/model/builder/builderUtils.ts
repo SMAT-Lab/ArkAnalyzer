@@ -35,6 +35,7 @@ import Logger, { LOG_MODULE_TYPE } from '../../../utils/logger';
 import { ArkClass } from '../ArkClass';
 import { ArkMethod } from '../ArkMethod';
 import { Decorator } from '../../base/Decorator';
+import { CompactSet } from '../../../utils/HighPerfUtils/CompactSet';
 import { ArrayBindingPatternParameter, buildArkMethodFromArkClass, MethodParameter, ObjectBindingPatternParameter } from './ArkMethodBuilder';
 import { buildNormalArkClassFromArkMethod } from './ArkClassBuilder';
 import { Builtin } from '../../common/Builtin';
@@ -90,8 +91,8 @@ export function handlePropertyAccessExpression(node: ts.PropertyAccessExpression
     return propertyAccessExpressionName;
 }
 
-export function buildDecorators(node: ts.Node, sourceFile: ts.SourceFile): Set<Decorator> {
-    let decorators: Set<Decorator> = new Set();
+export function buildDecorators(node: ts.Node, sourceFile: ts.SourceFile): CompactSet<Decorator> {
+    const decorators = new CompactSet<Decorator>();
     for (const decoratorNode of ts.getAllDecorators(node)) {
         let decorator = parseDecorator(decoratorNode);
         if (decorator) {
@@ -637,7 +638,7 @@ function buildTypeFromTypeQuery(typeQueryNode: ts.TypeQueryNode, sourceFile: ts.
                 const declaringClass = arkInstance.getDeclaringArkClass();
                 fieldSignature = declaringClass.getFieldWithName(fieldName)?.getSignature() ?? ArkSignatureBuilder.buildFieldSignatureFromFieldName(fieldName);
                 baseLocal =
-                    arkInstance.getBody()?.getLocals().get(THIS_NAME) ??
+                    arkInstance.getBody()?.getLocalsStorage().get(THIS_NAME) ??
                     new Local(THIS_NAME, ClassType.getOrCreate(declaringClass.getSignature(), declaringClass.getGenericsTypeIDs()));
             } else if (arkInstance instanceof ArkClass) {
                 fieldSignature = arkInstance.getFieldWithName(fieldName)?.getSignature() ?? ArkSignatureBuilder.buildFieldSignatureFromFieldName(fieldName);

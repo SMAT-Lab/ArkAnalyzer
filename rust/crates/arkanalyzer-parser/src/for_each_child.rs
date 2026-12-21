@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 pub const FOR_EACH_CHILD: &[(u16, &[(&str, bool)])] = &[
     (165, &[("left", false), ("right", false)]),
     (167, &[("modifiers", true), ("name", false), ("constraint", false), ("default", false), ("expression", false)]),
@@ -360,3 +373,14 @@ pub const FOR_EACH_CHILD: &[(u16, &[(&str, bool)])] = &[
     (346, &[("tagName", false), ("comment", true)]),
     (359, &[("expression", false)]),
 ];
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+static CHILD_FIELDS: OnceLock<HashMap<u16, &'static [(&'static str, bool)]>> = OnceLock::new();
+
+/// Child field list for a node kind, indexed once instead of scanning the 174-entry table per node.
+pub fn child_fields(kind: u16) -> Option<&'static [(&'static str, bool)]> {
+    let index = CHILD_FIELDS.get_or_init(|| FOR_EACH_CHILD.iter().copied().collect());
+    index.get(&kind).copied()
+}

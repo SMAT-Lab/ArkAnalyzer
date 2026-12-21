@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer::{CallEdgeKind, Scene, SceneConfig, call_graph_dot, call_graph_json, cha_call_graph, pick_entries, rta_call_graph, rta_call_graph_from_entries};
 
 fn build_scene() -> Scene {
@@ -25,14 +38,16 @@ fn cha_graph_keeps_declared_targets_that_rta_drops() {
     let scene = build_scene();
     let cha = cha_call_graph(&scene);
     let rta = rta_call_graph(&scene);
-    let has_animal_sound = |graph: &arkanalyzer::CallGraph| {
+    let has_callee = |graph: &arkanalyzer::CallGraph, needle: &str| {
         graph
             .get_call_sites()
             .iter()
-            .any(|site| graph.signature_of(site.callee).map(|text| text.contains("Animal.sound")).unwrap_or(false))
+            .any(|site| graph.signature_of(site.callee).map(|text| text.contains(needle)).unwrap_or(false))
     };
-    assert!(has_animal_sound(&cha), "CHA keeps the declared target");
-    assert!(!has_animal_sound(&rta), "RTA only keeps instantiated targets");
+    assert!(has_callee(&cha, "Animal.sound"), "CHA keeps the declared target");
+    assert!(has_callee(&cha, "Pig.sound"), "CHA expands the hierarchy to the uninstantiated subclass");
+    assert!(!has_callee(&rta, "Animal.sound"), "RTA only keeps instantiated targets");
+    assert!(!has_callee(&rta, "Pig.sound"), "RTA drops the uninstantiated subclass");
 }
 
 #[test]

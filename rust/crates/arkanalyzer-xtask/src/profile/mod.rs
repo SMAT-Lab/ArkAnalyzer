@@ -1,7 +1,20 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! `cargo xtask profile` measures a Rust Scene build.
 //!
-//! `--debug` is the default. `--release` selects the optimized build. A registered
-//! repository name clones that fixture and compares duration and RSS with its baseline.
+//! Measurements always use the optimized `perf` profile. A registered repository name
+//! clones that fixture and compares duration and RSS with its baseline.
 
 mod cli;
 mod hot;
@@ -14,11 +27,7 @@ use std::process::ExitCode;
 
 pub(crate) fn run(flags: &[String]) -> ExitCode {
     let root = crate::workspace::canonical_root();
-    let (mode, flags) = match cli::split_mode(flags) {
-        Ok(split) => split,
-        Err(error) => return fail(error),
-    };
-    let invocation = match cli::parse_invocation(&flags) {
+    let invocation = match cli::parse_invocation(flags) {
         Ok(invocation) => invocation,
         Err(error) => return fail(error),
     };
@@ -29,7 +38,7 @@ pub(crate) fn run(flags: &[String]) -> ExitCode {
             Err(error) => return fail(error),
         }
     }
-    let measured = measure::run(&scene_args, mode);
+    let measured = measure::run(&scene_args);
     if let Some(repo) = invocation.repo {
         if measured.ok {
             let Some(scene_json) = measured.scene_json.as_deref() else {

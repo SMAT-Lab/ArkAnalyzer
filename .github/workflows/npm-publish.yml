@@ -2,6 +2,9 @@
 # Windows Server 2022, macOS 15 (macos-14 retired 2026-11-02), Node.js 24 LTS. LLVM 19 via apt.llvm.org jammy.
 name: npm pack & publish
 
+# Publishes the TypeScript main package and the C++ astJsonDumper platform
+# packages. The Rust arkanalyzer-native package is built and published
+# separately by native-ci.yml on native-v* tags.
 on:
   push:
     branches: [master, arkanalyzer-1.x]

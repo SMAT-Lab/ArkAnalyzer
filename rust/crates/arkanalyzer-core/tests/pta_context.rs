@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Replays the context trace recorded from the TypeScript context layer.
 //!
 //! The trace comes from `rust/scripts/gen-pts-trace.mjs` (section `context`), so
@@ -161,7 +174,7 @@ fn selectors_match_the_recorded_trace() {
                 "select" => {
                     let caller = parts[1].parse::<i32>().expect("caller");
                     let call_site_id = parts[2].parse::<u32>().expect("call site");
-                    let callee = if parts[3].is_empty() || parts[3] == "null" { None } else { parts[3].parse::<i32>().ok() };
+                    let callee = parts[3].parse::<i32>().ok();
                     let obj = parts.get(4).filter(|value| !value.is_empty()).map(|value| value.parse::<i32>().expect("obj")).unwrap_or(EMPTY_ID);
                     let call_site = CallSiteRef {
                         id: call_site_id,

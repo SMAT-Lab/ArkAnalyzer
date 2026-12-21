@@ -109,7 +109,7 @@ describe('native facade: batch, analysis and editing entries', () => {
             expect(nativeJson).toBe(new JsonPrinter(file!).dump());
         } finally {
             if (saved === undefined) {
-                delete process.env[LEGACY_TS_ENV];
+                Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
             } else {
                 process.env[LEGACY_TS_ENV] = saved;
             }
@@ -288,9 +288,9 @@ describe('native facade: batch, analysis and editing entries', () => {
         facade.build(commentsProject);
 
         const comments = facade.classComments('Calculator');
-        expect(comments.length).toBe(1);
-        expect(comments[0].content).toContain('Calculator accumulates values.');
-        expect(comments[0].position.firstLine).toBeGreaterThan(0);
+        const classComment = comments.find(comment => comment.content.includes('Calculator accumulates values.'));
+        expect(classComment).toBeDefined();
+        expect(classComment!.position.firstLine).toBeGreaterThan(0);
 
         const jsdoc = facade.methodJsDoc('add');
         expect(jsdoc.length).toBe(1);

@@ -1,8 +1,21 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use std::path::Path;
 use std::process::ExitCode;
 
 use arkanalyzer::graph::call_graph::build_call_graph;
-use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale};
+use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale, PtaFlags};
 use arkanalyzer::graph::pta::glue::{pointer_analysis_for_method, pointer_analysis_for_whole_project};
 use arkanalyzer::graph::pta::report::{pta_report_json, pta_report_text};
 use arkanalyzer::{Scene, build_scene_config_from_project};
@@ -19,6 +32,14 @@ fn context_type(name: &str) -> Option<ContextType> {
 }
 
 pub fn run(opts: PtaOpts) -> ExitCode {
+    if !matches!(opts.format.as_str(), "json" | "text") {
+        eprintln!("Invalid --format: {} (expected json | text)", opts.format);
+        return ExitCode::from(2);
+    }
+    if !Path::new(&opts.input).exists() {
+        eprintln!("project not found: {}", opts.input);
+        return ExitCode::from(2);
+    }
     let context = match context_type(&opts.context) {
         Some(context) => context,
         None => {
@@ -26,18 +47,22 @@ pub fn run(opts: PtaOpts) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let config = build_scene_config_from_project(&opts.input, opts.ohos_sdk_home.as_deref(), None);
+    let mut config = build_scene_config_from_project(&opts.input, opts.ohos_sdk_home.as_deref(), None);
+    if opts.stats {
+        config.options.enable_statistics = true;
+    }
     let mut scene = Scene::new();
     scene.build_scene_from_project_dir(&config);
     scene.infer_types(1);
+    if let Some(report) = scene.statistics_report() {
+        eprintln!("{report}");
+    }
     let cg = build_call_graph(&scene);
     let pta_config = match PointerAnalysisConfig::new(
         opts.k,
         context,
         &opts.output_directory,
-        false,
-        false,
-        false,
+        PtaFlags::default(),
         PtaAnalysisScale::WholeProgram,
         arkanalyzer::graph::pta::pts_ds::PtsCollectionType::Set,
     ) {

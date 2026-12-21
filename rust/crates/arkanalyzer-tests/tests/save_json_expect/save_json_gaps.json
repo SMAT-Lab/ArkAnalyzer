@@ -1,0 +1,87 @@
+{
+  "note": "Exact JSON-path gaps between the mainline TS JsonPrinter oracle and Rust dump_file_to_json for tests/resources/save. Regenerate with SAVE_JSON_UPDATE_GAPS=1 cargo test -p arkanalyzer-tests --test save_json_golden; remove entries as Rust matches the oracle at those paths.",
+  "generator": "rust/scripts/gen-save-json-expect.mjs",
+  "oracleCommit": "a26551964c65",
+  "fixture": "tests/resources/save",
+  "config": {
+    "enableLeadingComments": false,
+    "inferTypes": true
+  },
+  "totals": {
+    "files": 14,
+    "exactFiles": 14,
+    "leafDiffs": 0
+  },
+  "files": [
+    {
+      "name": "basic.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "cheat_sheet_classes.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "classes.ets",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "control_flow.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "enums.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "generics.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "iterators-and-generators.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "modules.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "namespaces.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "object.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "sample.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "taint.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "throw.ts",
+      "exact": true,
+      "gaps": []
+    },
+    {
+      "name": "type_alias.ts",
+      "exact": true,
+      "gaps": []
+    }
+  ]
+}

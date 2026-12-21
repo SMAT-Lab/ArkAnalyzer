@@ -19,7 +19,9 @@ import {
     DiagnosticDto,
     ExportDto,
     ImportDto,
+    IrReleaseStatsDto,
     JsDocDto,
+    MemoryUsageDto,
     ModuleBuildStatsDto,
     ModuleDto,
     NativeClass,
@@ -27,6 +29,7 @@ import {
     NativeMethod,
     NativeNamespace,
     NativeScene,
+    SceneBuildReportDto,
     SignatureDto,
 } from './binding';
 import { callNative } from './errors';
@@ -103,6 +106,16 @@ export interface PointerAnalysisOptions {
     context?: 'callsite' | 'obj' | 'func';
     format?: 'json' | 'text';
     outputDirectory?: string;
+}
+
+/** Options forwarded to `buildSceneStreaming` as JSON (same names as the native DTO fields). */
+export interface StreamingBuildOptions {
+    /** Dispose each module's files/IR after it has been reported (default false). */
+    disposeModules?: boolean;
+    /** RSS-increment budget in bytes; absent means no budget. */
+    memoryBudgetBytes?: number;
+    /** Fraction of the budget at which oldest modules are evicted (default 0.8). */
+    evictAt?: number;
 }
 
 export interface MethodSnapshot {
@@ -296,6 +309,33 @@ export class NativeSceneFacade {
 
     public disposeAllModules(): number {
         return callNative(() => this.scene.disposeAllModules());
+    }
+
+    public memoryUsage(): MemoryUsageDto {
+        return callNative(() => this.scene.getMemoryUsage());
+    }
+
+    public buildStreaming(project: string, ohosSdkHome?: string, options: StreamingBuildOptions = {}): SceneBuildReportDto {
+        const payload: Record<string, unknown> = {};
+        if (options.disposeModules !== undefined) {
+            payload.disposeModules = options.disposeModules;
+        }
+        if (options.memoryBudgetBytes !== undefined) {
+            payload.memoryBudgetBytes = options.memoryBudgetBytes;
+        }
+        if (options.evictAt !== undefined) {
+            payload.evictAt = options.evictAt;
+        }
+        const optionsJson = Object.keys(payload).length === 0 ? null : JSON.stringify(payload);
+        return callNative(() => this.scene.buildSceneStreaming(project, ohosSdkHome ?? null, optionsJson));
+    }
+
+    public releaseModuleIr(moduleId: number): IrReleaseStatsDto {
+        return callNative(() => this.scene.releaseModuleIr(moduleId));
+    }
+
+    public archivedClasses(): ClassSnapshot[] {
+        return callNative(() => this.scene.getArchivedClasses().map(cls => this.snapshotClass(cls)));
     }
 
     public callGraph(algorithm: 'cha' | 'rta' = 'rta', wholeProject: boolean = true, entries: number[] = []): string {

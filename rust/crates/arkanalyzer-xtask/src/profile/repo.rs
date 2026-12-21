@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Named external repositories that `profile` can clone and compare.
 //!
 //! Add a row to `REPOS` for another project. The first positional argument
@@ -16,12 +29,20 @@ pub(super) struct Repo {
     baseline: &'static str,
 }
 
-const REPOS: &[Repo] = &[Repo {
-    name: "photos",
-    url: "https://gitcode.com/openharmony/applications_photos.git",
-    fixture: "tests/samples/perf/fixtures/photos",
-    baseline: "tests/samples/perf/baseline/photos.json",
-}];
+const REPOS: &[Repo] = &[
+    Repo {
+        name: "photos",
+        url: "https://gitcode.com/openharmony/applications_photos.git",
+        fixture: "tests/samples/perf/fixtures/photos",
+        baseline: "tests/samples/perf/baseline/photos.json",
+    },
+    Repo {
+        name: "scene_board",
+        url: "https://gitcode.com/ProgramAnalysis/scene_board_ext.git",
+        fixture: "tests/samples/perf/fixtures/scene_board",
+        baseline: "tests/samples/perf/baseline/scene_board.json",
+    },
+];
 
 pub(super) fn find(name: &str) -> Option<&'static Repo> {
     REPOS.iter().find(|repo| repo.name.eq_ignore_ascii_case(name))
@@ -38,19 +59,64 @@ pub(super) fn ensure_fixture(root: &Path, repo: &Repo) -> Result<PathBuf, String
     }
     let parent = dest.parent().ok_or_else(|| format!("{} fixture has no parent", repo.name))?;
     std::fs::create_dir_all(parent).map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
-    println!("+ git clone --depth 1 {} {}", repo.url, dest.display());
-    let status = Command::new("git")
+    let (ssh_url, https_url) = clone_urls(repo.url);
+    if git_clone(&ssh_url, &dest, true).is_ok() {
+        return Ok(dest);
+    }
+    remove_partial_clone(&dest)?;
+    if ssh_url == https_url {
+        return Err(format!("git clone failed for {ssh_url}"));
+    }
+    println!("ssh clone failed, retrying with https");
+    if let Err(error) = git_clone(&https_url, &dest, false) {
+        let _ = std::fs::remove_dir_all(&dest);
+        return Err(error);
+    }
+    Ok(dest)
+}
+
+/// `https://host/path.git` becomes `git@host:path.git`. SSH is tried first.
+fn clone_urls(url: &str) -> (String, String) {
+    if let Some(rest) = url.strip_prefix("https://") {
+        if let Some((host, path)) = rest.split_once('/') {
+            if !host.is_empty() && !path.is_empty() {
+                return (format!("git@{host}:{path}"), url.to_string());
+            }
+        }
+    }
+    if let Some(rest) = url.strip_prefix("git@") {
+        if let Some((host, path)) = rest.split_once(':') {
+            if !host.is_empty() && !path.is_empty() {
+                return (url.to_string(), format!("https://{host}/{path}"));
+            }
+        }
+    }
+    (url.to_string(), url.to_string())
+}
+
+fn git_clone(url: &str, dest: &Path, ssh: bool) -> Result<(), String> {
+    println!("+ git clone --depth 1 {url} {}", dest.display());
+    let mut command = Command::new("git");
+    if ssh {
+        // Fail instead of prompting, so a missing key can fall through to https.
+        command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new");
+    }
+    let status = command
         .arg("clone")
         .arg("--depth")
         .arg("1")
-        .arg(repo.url)
-        .arg(&dest)
+        .arg(url)
+        .arg(dest)
         .status()
         .map_err(|error| format!("cannot run git: {error}"))?;
-    if !status.success() {
-        return Err(format!("git clone failed for {}", repo.url));
+    if status.success() { Ok(()) } else { Err(format!("git clone failed for {url}")) }
+}
+
+fn remove_partial_clone(dest: &Path) -> Result<(), String> {
+    if dest.exists() {
+        std::fs::remove_dir_all(dest).map_err(|error| format!("cannot remove {}: {error}", dest.display()))?;
     }
-    Ok(dest)
+    Ok(())
 }
 
 pub(super) fn compare(root: &Path, repo: &Repo, current_path: &Path) -> Result<(), String> {
@@ -213,6 +279,10 @@ mod tests {
     fn compares_registered_repo_baseline_with_rust_report() {
         let repo = find("photos").unwrap();
         assert!(find("opencv").is_none());
+        let scene_board = find("scene_board").unwrap();
+        let scene_board_baseline = load_ts_baseline(&workspace::root().join(scene_board.baseline)).unwrap();
+        assert_eq!(scene_board_baseline.files, Some(10152));
+        assert!(scene_board_baseline.total_ms > 80_000.0);
         let baseline = load_ts_baseline(&workspace::root().join(repo.baseline)).unwrap();
         assert!(baseline.total_ms > 8_000.0);
         assert_eq!(baseline.files, Some(1779));
@@ -234,6 +304,12 @@ mod tests {
         let rust_build = current.stages.get("builder").unwrap();
         assert!(build.duration_ms > rust_build.duration_ms);
         assert!((percent_change(100.0, 80.0) - -20.0).abs() < 0.01);
+        let (ssh, https) = clone_urls("https://gitcode.com/ProgramAnalysis/scene_board_ext.git");
+        assert_eq!(ssh, "git@gitcode.com:ProgramAnalysis/scene_board_ext.git");
+        assert_eq!(https, "https://gitcode.com/ProgramAnalysis/scene_board_ext.git");
+        let (ssh, https) = clone_urls("git@gitcode.com:openharmony/applications_photos.git");
+        assert_eq!(ssh, "git@gitcode.com:openharmony/applications_photos.git");
+        assert_eq!(https, "https://gitcode.com/openharmony/applications_photos.git");
     }
 
     fn load_rust_profile_from_str(text: &str) -> RustProfile {

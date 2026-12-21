@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use crate::scene::Scene;
 use std::collections::HashMap;
 
@@ -35,14 +48,17 @@ impl ValueFlowGraph {
         self.edges.len()
     }
 
+    #[doc(alias = "getNodes")]
     pub fn get_nodes(&self) -> &[String] {
         &self.nodes
     }
 
+    #[doc(alias = "getEdges")]
     pub fn get_edges(&self) -> &[(usize, usize)] {
         &self.edges
     }
 
+    #[doc(alias = "dumpDot")]
     pub fn dump_dot(&self) -> String {
         let mut out = String::from("digraph \"VFG\" {\n");
         for (index, label) in self.nodes.iter().enumerate() {
@@ -56,13 +72,14 @@ impl ValueFlowGraph {
     }
 }
 
+#[doc(alias = "buildVfg")]
 pub fn build_vfg(scene: &Scene) -> ValueFlowGraph {
     let mut graph = ValueFlowGraph::default();
     let mut string_type_id = 0;
     for cfg in &scene.cfgs {
         for chain in cfg.get_def_use_chains() {
-            let def_text = scene.ir_arena.value_to_string(&scene.registry, chain.value, string_type_id);
-            let use_text = scene.ir_arena.stmt_to_string(&scene.registry, chain.r#use, string_type_id);
+            let def_text = scene.ir_arena.value_to_string(&scene.registry, chain.value.into(), string_type_id);
+            let use_text = scene.ir_arena.stmt_to_string(&scene.registry, chain.r#use.into(), string_type_id);
             if def_text.is_empty() || use_text.is_empty() {
                 continue;
             }

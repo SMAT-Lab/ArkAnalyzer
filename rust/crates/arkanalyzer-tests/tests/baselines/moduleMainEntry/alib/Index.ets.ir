@@ -1,8 +1,0 @@
-class %dflt {
-  %dflt(): void {
-    label0:
-      this = this: @moduleMainEntry/alib/Index.ets: %dflt
-      return
-  }
-}
-export {Comp as Alias} from './Comp';

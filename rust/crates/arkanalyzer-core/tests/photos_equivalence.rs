@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::save::dump_file_to_ir;
 use arkanalyzer_core::scene::Scene;
@@ -636,7 +649,11 @@ fn await_promise_result_type_unwrapped_for_array_element() {
     let (mut scene, root) = build_project("await_unwrap", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("newarray (R|number)[2]"), "await of Promise<R> must unwrap to R for the array element union:\n{}", ir);
+    assert!(
+        ir.contains("newarray (number|@") && ir.contains("/main.ts: R)[2]"),
+        "await of Promise<R> must unwrap to R for the array element union (TS: number|R):\n{}",
+        ir
+    );
 }
 
 #[test]
@@ -798,12 +815,11 @@ fn logical_or_second_blocks_forward_order() {
     let mut cur = -1i32;
     for line in ir.lines() {
         let t = line.trim();
-        if let Some(rest) = t.strip_prefix("label") {
-            if let Some(num) = rest.strip_suffix(":") {
-                if let Ok(n) = num.parse::<i32>() {
-                    cur = n;
-                }
-            }
+        if let Some(rest) = t.strip_prefix("label")
+            && let Some(num) = rest.strip_suffix(":")
+            && let Ok(n) = num.parse::<i32>()
+        {
+            cur = n;
         }
         if t.contains(".length") && length_label < 0 {
             length_label = cur;
@@ -1374,7 +1390,11 @@ fn object_literal_field_type_from_materialized_array_element() {
     let (mut scene, root) = build_project("arrayref_field", &[("main.ts", src)]);
     let ir = dump_named(&mut scene, "main.ts");
     let _ = std::fs::remove_dir_all(&root);
-    assert!(ir.contains("data: MediaItem"), "object literal field from array element access must carry the element type:\n{}", ir);
+    assert!(
+        ir.contains("data: @") && ir.contains("/main.ts: MediaItem"),
+        "object literal field from array element access must carry the element type (resolved MediaItem, as TS):\n{}",
+        ir
+    );
 }
 
 #[test]

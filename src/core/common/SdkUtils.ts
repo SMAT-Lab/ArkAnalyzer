@@ -220,7 +220,7 @@ export class SdkUtils {
         file.getDefaultClass()
             .getDefaultArkMethod()
             ?.getBody()
-            ?.getAliasTypeMapIDs()
+            ?.getAliasTypeMapStorage()
             ?.forEach(a => this.loadAPI(resolveChild(a[0]) as AliasType, globalMap, true));
         file.getNamespaces().forEach(ns => this.loadAPI(ns, globalMap));
     }
@@ -262,7 +262,7 @@ export class SdkUtils {
         const defaultArkMethod = file.getDefaultClass().getDefaultArkMethod();
         defaultArkMethod
             ?.getBody()
-            ?.getLocals()
+            ?.getLocalsStorage()
             .forEach(local => {
                 const name = local.getName();
                 if (name !== THIS_NAME && !name.startsWith(TEMP_LOCAL_PREFIX)) {
@@ -422,11 +422,11 @@ export class SdkUtils {
             } else if (method.getName() === DEFAULT_ARK_METHOD_NAME && dist) {
                 method
                     .getBody()
-                    ?.getLocals()
-                    .forEach(local => dist.getBody()?.getLocals().set(local.getName(), local));
+                    ?.getLocalsStorage()
+                    .forEach(local => dist.getBody()?.getLocalsStorage().set(local.getName(), local));
                 method
                     .getBody()
-                    ?.getAliasTypeMapIDs()
+                    ?.getAliasTypeMapStorage()
                     ?.forEach(([aliasTypeID, stmt], name) => dist.getBody()?.setAliasType(name, aliasTypeID, stmt));
             } else {
                 to.addMethod(method);

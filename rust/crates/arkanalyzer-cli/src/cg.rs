@@ -1,8 +1,21 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::process::ExitCode;
 
-use arkanalyzer::{CallEdgeKind, CallGraph, RtaOptions, Scene, build_call_graph, build_rta_call_graph, build_scene_config_from_project, pick_entries};
+use arkanalyzer::{CallEdgeKind, CallGraph, ChaOptions, RtaOptions, Scene, build_cha_call_graph, build_rta_call_graph, build_scene_config_from_project, pick_entries};
 use serde_json::json;
 
 use crate::cli::CgOpts;
@@ -128,13 +141,20 @@ fn reachable_ids(rows: &[EdgeRow], starts: &[i32], direction: Direction, sig_to_
 }
 
 fn build_graph(scene: &Scene, algorithm: &str, entries: &[u32]) -> CallGraph {
+    let entries: Vec<i32> = entries.iter().map(|id| *id as i32).collect();
     match algorithm {
-        "cha" => build_call_graph(scene),
+        "cha" => {
+            if entries.is_empty() {
+                build_cha_call_graph(scene, &ChaOptions::whole_project())
+            } else {
+                build_cha_call_graph(scene, &ChaOptions::from_entries(entries))
+            }
+        }
         _ => {
             if entries.is_empty() {
                 build_rta_call_graph(scene, &RtaOptions::whole_project())
             } else {
-                build_rta_call_graph(scene, &RtaOptions::from_entries(entries.iter().map(|id| *id as i32).collect()))
+                build_rta_call_graph(scene, &RtaOptions::from_entries(entries))
             }
         }
     }
@@ -156,10 +176,16 @@ fn analyze(opts: &CgOpts) -> Result<CgResult, String> {
     if !Path::new(&opts.input).exists() {
         return Err(format!("project not found: {}", opts.input));
     }
-    let config = build_scene_config_from_project(&opts.input, opts.ohos_sdk_home.as_deref(), None);
+    let mut config = build_scene_config_from_project(&opts.input, opts.ohos_sdk_home.as_deref(), None);
+    if opts.stats {
+        config.options.enable_statistics = true;
+    }
     let mut scene = Scene::new();
     scene.build_scene_from_project_dir(&config);
     scene.infer_types(1);
+    if let Some(report) = scene.statistics_report() {
+        eprintln!("{report}");
+    }
 
     let mut entry_ids: Vec<u32> = Vec::new();
     for spec in &opts.entry {

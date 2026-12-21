@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::graph::module_dep_graph::{DEPENDENCY_TYPE_DEPENDENCIES, DEPENDENCY_TYPE_DEV_DEPENDENCIES, ModuleDepGraph};
 use arkanalyzer_core::model::ark_module::{ArkModule, LOAD_STATE_BODIES, LOAD_STATE_NOT_LOADED, MODULE_TYPE_OH_MODULES, MODULE_TYPE_PROJECT};
 use arkanalyzer_core::module_builder::{build_module_dep_graph, discover_project_modules};
@@ -200,7 +213,13 @@ fn module_build_can_dispose_modules_afterwards() {
     let mut config = arkanalyzer_core::config::SceneConfig::new(None);
     config.build_from_project_dir(&project_dir().to_string_lossy(), &[]);
     let mut scene = arkanalyzer_core::scene::Scene::new();
-    let stats = scene.build_scene_by_module(&config, &arkanalyzer_core::scene::ModuleBuildOptions { dispose_modules: true });
+    let stats = scene.build_scene_by_module(
+        &config,
+        &arkanalyzer_core::scene::ModuleBuildOptions {
+            dispose_modules: true,
+            ..Default::default()
+        },
+    );
     assert_eq!(stats.iter().map(|entry| entry.files_disposed).sum::<usize>(), 2);
     assert!(stats.iter().all(|entry| entry.files_built == entry.files_disposed));
     assert_eq!(scene.get_files().len(), 0);

@@ -4,7 +4,7 @@
 
 Node 适配器。参数、锁、调用、结果转换。不承载分析。`Native*` 类型只出现在 `src/native/binding.d.ts` 里，TS 公共类手写包装。仓库根上接到 `.node` 的两处是 [src/native](#src-native) 和 [packages/arkanalyzer-native](#native-package)。
 
-目标是只依赖 `arkanalyzer`。当前 `api/scene.rs`、`convert/source.rs` 仍直接引用 `arkanalyzer_core`，见 [architecture.md](../architecture.md)。
+目标是只依赖 `arkanalyzer`。当前 `api/scene.rs`、`convert/source.rs` 仍直接引用 `arkanalyzer_core`，见 [architecture/README.md](../architecture/README.md)。
 
 crate 根导出：
 
@@ -43,7 +43,7 @@ pub struct HandleDto { pub scene: u32, pub kind: u32, pub id: i32, pub message: 
 pub fn kind_name(kind: u32) -> &'static str;
 ```
 
-协议见 [napi-protocol.md](../napi-protocol.md)。
+协议见 [napi-protocol.md](../architecture/napi-protocol.md)。
 
 <a id="error"></a>
 
@@ -133,7 +133,7 @@ JS NativeScene
 BuildTask 只服务 buildSceneFromProjectDirAsync
 ```
 
-字段说明见 [napi-protocol.md](../napi-protocol.md)。
+字段说明见 [napi-protocol.md](../architecture/napi-protocol.md)。
 
 ### 4.3 关键接口
 
@@ -374,7 +374,7 @@ CI 的 `build-addon` 在每个 runner 上 `cargo build -p arkanalyzer-napi --rel
 
 ### 14.3 测评方案
 
-`tests/unit` 不用改测试代码。`Scene.buildSceneFromProjectDir` 读 `ARKANALYZER_NATIVE_MODE`：不是 `off` 就先加载 `.node` 走 napi，失败再退回 TypeScript。取值优先级、哪些 API 会跟着切、哪些仍走 TypeScript，见 [切换 TypeScript 与 native](#ts-native-switch)。`tests/unit/cppCore` 不参加这套测评。缺口分类见 [m3-native-gaps.md](../m3-native-gaps.md)，命令说明见 [local-checks.md](../local-checks.md)。
+`tests/unit` 不用改测试代码。`Scene.buildSceneFromProjectDir` 读 `ARKANALYZER_NATIVE_MODE`：不是 `off` 就先加载 `.node` 走 napi，失败再退回 TypeScript。取值优先级、哪些 API 会跟着切、哪些仍走 TypeScript，见 [切换 TypeScript 与 native](#ts-native-switch)。`tests/unit/cppCore` 不参加这套测评。命令说明见 [local-checks.md](../development/local-checks.md)。
 
 先编 debug addon，再强制整套单测走 native。darwin 拷 `libarkanalyzer_napi.dylib`，linux 拷 `libarkanalyzer_napi.so`，win32 拷 `arkanalyzer_napi.dll`。
 
@@ -423,7 +423,7 @@ ARKANALYZER_NATIVE_PATH=/tmp/ark-native-test.node npm run test:native
 npm publish packages/arkanalyzer-native --access public --provenance
 ```
 
-凭证是仓库 Secret `NPM_TOKEN`。主包 `package.json` 用 `optionalDependencies` 固定 `arkanalyzer-native@0.1.0-beta.3`。目录设计稿曾要求它成为主包的普通依赖；当前发布关系就是这条 optionalDependency。包内各文件的运行时职责见 [packages/arkanalyzer-native](#native-package)。Rust crate 的发布顺序见 [release.md](../release.md)，`.node` 排在三个 crate 之后、npm 主包之前。
+凭证是仓库 Secret `NPM_TOKEN`。主包 `package.json` 用 `optionalDependencies` 固定 `arkanalyzer-native@0.1.0-beta.3`。目录设计稿曾要求它成为主包的普通依赖；当前发布关系就是这条 optionalDependency。包内各文件的运行时职责见 [packages/arkanalyzer-native](#native-package)。Rust crate 的发布顺序见 [release.md](../development/release.md)，`.node` 排在三个 crate 之后、npm 主包之前。
 
 <a id="src-native"></a>
 
@@ -435,7 +435,7 @@ npm publish packages/arkanalyzer-native --access public --provenance
 
 有两条入口，共用同一个加载器。
 
-公共 `Scene` 走 `src/Scene.ts`。`buildSceneFromProjectDir` 先读 `protocol.nativeMode()`。`off` 直接走原来的 TypeScript 构建。`auto` 和 `on` 调用 `scene-proxy.buildSceneFromNative`。成功后 `Scene` 上留着这次的 `NativeScene`，后面的 `inferTypes` 也走它。失败时：`on` 且 `ARKANALYZER_NATIVE_STRICT=1` 把异常抛出去；其余情况清掉这次的 native 状态，`on` 再 `emitWarning`，然后回到 TypeScript 构建。失败原因留在 `Scene.getNativeFallbackReason()`。
+公共 `Scene` 仍是 `src/Scene.ts` 的主干实现，文件本身不改。`src/native/scene-hook.ts` 在加载后替换 `Scene.prototype` 上的 `buildSceneFromProjectDir`、`inferTypes` 和 `dispose`：native 构建成功则直接返回，失败或 `off` 再调用原来的 TypeScript 方法。模式判断、回退、告警和会话都在 `src/native/scene-session.ts`。失败原因用 `getNativeFallbackReason(scene)` 读取。vitest 的 `setupFiles` 在测试文件完成导入后再安装 hook，避免提前拉起 `Scene` 破坏 `index.ts` 的循环导出。现有 TS 单测不用改就能跑 native。CLI 入口也会加载这个 hook。
 
 直接门面走 `index.ts` 的 `createNativeScene()`。它加载 addon，`new NativeScene()`，再包成 `NativeSceneFacade`。`tests/unit/native` 和 `script/native/smoke.js` 用这条，不经过 `Scene` 的模式开关。addon 缺失时调用方看到 `NativeLoadError`。
 
@@ -451,6 +451,8 @@ npm publish packages/arkanalyzer-native --access public --provenance
 | `convert.ts` | `NativeSceneFacade`。JSON 快照在这里 `JSON.parse`；二进制快照原样返回 `Uint8Array` |
 | `arkb.ts` | 把 `*Binary` 返回的字节解成与 JSON 快照相同的对象 |
 | `scene-proxy.ts` | 调 `NativeScene.buildSceneFromProjectDir`，再建成现有的 `ArkFile` / `ArkClass` / `ArkMethod` |
+| `scene-session.ts` | 按 `Scene` 实例保存 native 会话、模式切换、失败回退和 `inferTypes` 接手 |
+| `scene-hook.ts` | 在不改 `Scene.ts` 的前提下，把公共 `Scene` 的构建和推导接到 native 会话 |
 | `index.ts` | 上面这些导出，以及 `createNativeScene` / `createNativeSceneIfEnabled` |
 
 `binding.d.ts` 比 npm 包的 `index.d.ts` 宽。快照、PTA、模块、编辑都在这份仓库内声明里。npm 包那份声明见 [第 16 节](#native-package)。
@@ -501,7 +503,7 @@ loadNativeAddon → new NativeScene
 
 `optionsJson` 带上 `sdkGlobalFolders`、`enableJSDoc`、`enableLeadingComments`、`enableTrailingComments`，以及 `blockOrder: true`。SDK 列表来自 `SceneConfig`。文件类是本文件私有的 `NativeArkFile`：源码来自 `getCode()`，`getAST()` 仍用 `ohos-typescript` 按源码懒解析，不用 Rust AST 冒充 `ts.SourceFile`。方法体走现有的 JSON 反序列化（`save/json/JsonDeserialization`）。`TypeDto.kind` 在这里映回 `AnyType`、`ClassType` 等现有类型和签名表。
 
-`Scene.inferTypes` 在持有 `nativeScene` 时调用 native 的 `inferTypes`，然后 `refreshMirrorSignatures` 按文件 JSON 更新方法签名，`refreshHydratedBodies` 按同一份 JSON 和语句位置重灌方法体。
+hook 后的 `Scene.inferTypes` 向 `scene-session` 询问当前实例是否仍持有 native 会话。有会话时调用 native 的 `inferTypes`，然后 `refreshMirrorSignatures` 按文件 JSON 更新方法签名，`refreshHydratedBodies` 按同一份 JSON 和语句位置重灌方法体，并把无法按签名命中的 SDK 调用点改写到同名同参方法上。
 
 `NativeSceneFacade` 是直接门面用的薄包装。构建、推导、查询、调用图、PTA、ViewTree、模块驱逐和删除都转发到 `NativeScene`，异常经过 `callNative`。字符串快照在门面里 `JSON.parse`。`*Binary` 方法把字节交回调用方，由 `decodeArkb` 解码。
 
@@ -537,7 +539,7 @@ function refreshMirrorSignatures(scene: Scene, nativeScene: NativeScene): number
 function refreshHydratedBodies(scene: Scene, nativeScene: NativeScene): number;
 ```
 
-`NativeSceneFacade` 上与测评、对拍直接相关的方法：`build`、`buildAsync`、`inferTypes`、`projectFiles`、`fileIr`、`sceneSnapshot`、`sceneSnapshotBinary`、`callGraphSnapshot`、`ptaSnapshot`、`viewTree`、`buildByModule`、`disposeModule`、`removeFile`。二进制快照还有 file / class / method / namespace / module / delta 和调用图的 `*Binary`。JSON 与二进制的字段约定在 [napi-protocol.md](../napi-protocol.md)。
+`NativeSceneFacade` 上与测评、对拍直接相关的方法：`build`、`buildAsync`、`inferTypes`、`projectFiles`、`fileIr`、`sceneSnapshot`、`sceneSnapshotBinary`、`callGraphSnapshot`、`ptaSnapshot`、`viewTree`、`buildByModule`、`disposeModule`、`removeFile`。二进制快照还有 file / class / method / namespace / module / delta 和调用图的 `*Binary`。JSON 与二进制的字段约定在 [napi-protocol.md](../architecture/napi-protocol.md)。
 
 <a id="ts-native-switch"></a>
 
@@ -549,7 +551,7 @@ function refreshHydratedBodies(scene: Scene, nativeScene: NativeScene): number;
 
 | 调用点 | 做什么 |
 |---|---|
-| `src/Scene.ts` 的 `buildSceneFromProjectDir` | 公共 API 的切换。`import { Scene } from 'arkanalyzer'` 走这里 |
+| `src/native/scene-hook.ts` 替换后的 `Scene.prototype.buildSceneFromProjectDir` | 公共 API 的切换。单测通过 vitest setup 安装 hook 后，`import { Scene } from 'arkanalyzer'` 或 `src/Scene` 都走这里 |
 | `src/native/index.ts` 的 `createNativeSceneIfEnabled` | `protocol.nativeCoreEnabled()` 为假时直接返回 `undefined`；为真时再按 `auto` / `on` 决定加载失败是吞掉还是抛出 |
 
 `cargo xtask native-on` 不解释这个变量。它给 vitest 子进程写入 `ARKANALYZER_NATIVE_MODE=on`，以及 `ARKANALYZER_NATIVE_PATH`（默认 `/tmp/ark-native-test.node`）。单测 `tests/unit/native/protocol.test.ts` 和 `scene-fallback.test.ts` 会改这个环境变量来覆盖上面的分支。
@@ -567,7 +569,7 @@ function refreshHydratedBodies(scene: Scene, nativeScene: NativeScene): number;
 
 | 模式 | native 构建成功 | 加载或构建抛错 |
 |---|---|---|
-| `off` | 不尝试加载。`getNativeFallbackReason()` 保持 `undefined` | 同左，直接走 TypeScript |
+| `off` | 不尝试加载。`getNativeFallbackReason(scene)` 保持 `undefined` | 同左，直接走 TypeScript |
 | `auto` | 留下 `nativeScene`，fallback reason 为 `undefined` | 静默退回 TypeScript。reason 写成错误消息，不 `emitWarning` |
 | `on` | 留下 `nativeScene` | `emitWarning` 后走 TypeScript，reason 写成错误消息 |
 | `on` 且 `ARKANALYZER_NATIVE_STRICT=1` | 留下 `nativeScene` | 抛出原错误，不建 TypeScript Scene |

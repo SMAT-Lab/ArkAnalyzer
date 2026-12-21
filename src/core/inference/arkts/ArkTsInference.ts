@@ -156,7 +156,7 @@ export class ArkTsStmtInference extends StmtInference {
     public static updateUnionType(target: Value, srcTypeID: number, method: ArkMethod): Stmt[] | undefined {
         if (target instanceof Local) {
             target.setTypeID(srcTypeID);
-            const globalRef = method.getBody()?.getUsedGlobals()?.get(target.getName());
+            const globalRef = method.getBody()?.getUsedGlobalsStorage()?.get(target.getName());
             let result;
             if (globalRef instanceof GlobalRef) {
                 result = this.updateGlobalRef(globalRef.getRef(), srcTypeID);

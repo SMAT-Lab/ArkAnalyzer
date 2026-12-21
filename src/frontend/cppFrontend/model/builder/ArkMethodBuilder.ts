@@ -371,7 +371,7 @@ export function buildInitMethod(
 }
 
 export function addInitInConstructor(constructor: ArkMethod): void {
-    const thisLocal = constructor.getBody()?.getLocals().get(THIS_NAME);
+    const thisLocal = constructor.getBody()?.getLocalsStorage().get(THIS_NAME);
     if (!thisLocal) {
         return;
     }

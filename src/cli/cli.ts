@@ -20,6 +20,7 @@ import { Command } from 'commander';
 import Logger, { LOG_LEVEL } from '../utils/logger';
 import { ArkAnalyzerError } from '../core/common/ArkError';
 import { registerCommands } from './commands';
+import '../native/scene-hook';
 
 Logger.configure('', LOG_LEVEL.ERROR, LOG_LEVEL.INFO, false);
 

@@ -1,5 +1,19 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use crate::base::decorator::Decorator;
 use crate::model::ark_metadata::{ArkMetadata, ArkMetadataKind, ArkMetadataType, CommentItem, JsDocBlock};
+use crate::utils::lazy_collections::LazyVec;
 
 pub mod modifier_type {
     pub const PRIVATE: u32 = 1;
@@ -121,16 +135,18 @@ const COMPONENT_MEMBER_DECORATORS: [&str; 15] = [
 pub struct BaseModel {
     pub modifiers: u32,
     pub tags: u32,
-    pub decorators: Vec<Decorator>,
-    pub metadata: Option<ArkMetadata>,
+    pub decorators: LazyVec<Decorator>,
+    pub metadata: Option<Box<ArkMetadata>>,
 }
 
 impl BaseModel {
+    #[doc(alias = "getMetadata")]
     pub fn get_metadata(&self, kind: ArkMetadataKind) -> Option<&ArkMetadataType> {
-        self.metadata.as_ref().and_then(|m| m.get(kind))
+        self.metadata.as_deref().and_then(|m| m.get(kind))
     }
 
     /// Returns the leading comments recorded for this model.
+    #[doc(alias = "getComments")]
     pub fn get_comments(&self) -> Vec<CommentItem> {
         match self.get_metadata(ArkMetadataKind::LeadingComments) {
             Some(ArkMetadataType::Comments(items)) => items.clone(),
@@ -139,6 +155,7 @@ impl BaseModel {
     }
 
     /// Returns the trailing comments recorded for this model.
+    #[doc(alias = "getTrailingComments")]
     pub fn get_trailing_comments(&self) -> Vec<CommentItem> {
         match self.get_metadata(ArkMetadataKind::TrailingComments) {
             Some(ArkMetadataType::Comments(items)) => items.clone(),
@@ -147,6 +164,7 @@ impl BaseModel {
     }
 
     /// Returns the parsed JSDoc blocks recorded for this model.
+    #[doc(alias = "getJsdoc")]
     pub fn get_jsdoc(&self) -> Vec<JsDocBlock> {
         match self.get_metadata(ArkMetadataKind::JsDoc) {
             Some(ArkMetadataType::JsDoc(blocks)) => blocks.clone(),
@@ -154,14 +172,17 @@ impl BaseModel {
         }
     }
 
+    #[doc(alias = "setMetadata")]
     pub fn set_metadata(&mut self, kind: ArkMetadataKind, value: ArkMetadataType) {
-        self.metadata.get_or_insert_with(ArkMetadata::new).set(kind, value);
+        self.metadata.get_or_insert_with(|| Box::new(ArkMetadata::new())).set(kind, value);
     }
 
+    #[doc(alias = "getModifiers")]
     pub fn get_modifiers(&self) -> u32 {
         self.modifiers
     }
 
+    #[doc(alias = "setModifiers")]
     pub fn set_modifiers(&mut self, modifiers: u32) {
         if modifiers != 0 {
             self.modifiers = modifiers;
@@ -180,37 +201,48 @@ impl BaseModel {
         (self.modifiers & modifier) == modifier
     }
 
+    #[doc(alias = "isStatic")]
     pub fn is_static(&self) -> bool {
         self.contains_modifier(modifier_type::STATIC)
     }
+    #[doc(alias = "isProtected")]
     pub fn is_protected(&self) -> bool {
         self.contains_modifier(modifier_type::PROTECTED)
     }
+    #[doc(alias = "isPrivate")]
     pub fn is_private(&self) -> bool {
         self.contains_modifier(modifier_type::PRIVATE)
     }
+    #[doc(alias = "isPublic")]
     pub fn is_public(&self) -> bool {
         self.contains_modifier(modifier_type::PUBLIC)
     }
+    #[doc(alias = "isReadonly")]
     pub fn is_readonly(&self) -> bool {
         self.contains_modifier(modifier_type::READONLY)
     }
+    #[doc(alias = "isAbstract")]
     pub fn is_abstract(&self) -> bool {
         self.contains_modifier(modifier_type::ABSTRACT)
     }
+    #[doc(alias = "isExport")]
     pub fn is_export(&self) -> bool {
         self.contains_modifier(modifier_type::EXPORT)
     }
+    #[doc(alias = "isDefault")]
     pub fn is_default(&self) -> bool {
         self.contains_modifier(modifier_type::DEFAULT)
     }
+    #[doc(alias = "isDeclare")]
     pub fn is_declare(&self) -> bool {
         self.contains_modifier(modifier_type::DECLARE)
     }
 
+    #[doc(alias = "getTags")]
     pub fn get_tags(&self) -> u32 {
         self.tags
     }
+    #[doc(alias = "setTags")]
     pub fn set_tags(&mut self, tags: u32) {
         self.tags = tags;
     }
@@ -223,43 +255,54 @@ impl BaseModel {
     pub fn contains_tag(&self, tag: u32) -> bool {
         (self.tags & tag) == tag
     }
+    #[doc(alias = "setTagValue")]
     pub fn set_tag_value(&mut self, mask: u32, shift: u32, value: u32) {
         self.tags = (self.tags & !mask) | (value << shift);
     }
+    #[doc(alias = "getTagValue")]
     pub fn get_tag_value(&self, mask: u32, shift: u32) -> u32 {
         (self.tags & mask) >> shift
     }
 
+    #[doc(alias = "getDecorators")]
     pub fn get_decorators(&self) -> &[Decorator] {
-        &self.decorators
+        self.decorators.as_slice()
     }
     pub fn add_decorator(&mut self, decorator: Decorator) {
         self.decorators.push(decorator);
     }
+    #[doc(alias = "setDecorators")]
     pub fn set_decorators(&mut self, decorators: Vec<Decorator>) {
-        self.decorators = decorators;
+        self.decorators = decorators.into();
     }
     pub fn remove_decorator(&mut self, kind: &str) {
         self.decorators.retain(|d| d.get_kind() != kind);
     }
+    #[doc(alias = "hasDecorator")]
     pub fn has_decorator(&self, kind: &str) -> bool {
         self.decorators.iter().any(|d| d.get_kind() == kind)
     }
+    #[doc(alias = "hasDecoratorIn")]
     pub fn has_decorator_in(&self, kinds: &[&str]) -> bool {
         self.decorators.iter().any(|d| kinds.contains(&d.get_kind()))
     }
+    #[doc(alias = "hasBuilderDecorator")]
     pub fn has_builder_decorator(&self) -> bool {
         self.has_decorator(BUILDER_DECORATOR)
     }
+    #[doc(alias = "hasBuilderParamDecorator")]
     pub fn has_builder_param_decorator(&self) -> bool {
         self.has_decorator(BUILDER_PARAM_DECORATOR)
     }
+    #[doc(alias = "hasEntryDecorator")]
     pub fn has_entry_decorator(&self) -> bool {
         self.has_decorator(ENTRY_DECORATOR)
     }
+    #[doc(alias = "hasComponentDecorator")]
     pub fn has_component_decorator(&self) -> bool {
         self.has_decorator_in(&COMPONENT_DECORATORS)
     }
+    #[doc(alias = "getStateDecorators")]
     pub fn get_state_decorators(&self) -> Vec<&Decorator> {
         self.decorators.iter().filter(|d| COMPONENT_MEMBER_DECORATORS.contains(&d.get_kind())).collect()
     }

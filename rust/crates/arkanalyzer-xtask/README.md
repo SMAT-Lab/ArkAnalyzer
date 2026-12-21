@@ -21,7 +21,7 @@ cargo xtask <command> [args]
 | `fix` | `cargo fmt` 与 `cargo clippy --fix` |
 | `doc` | 生成 `arkanalyzer` 的 API 文档，并核对首页链接 |
 | `native-smoke` | 构建 napi addon，再跑 `script/native/smoke.js` |
-| `profile` | 直接构建 Rust Scene。`--debug`（缺省）或 `--release` |
+| `profile` | 直接构建 Rust Scene。固定使用 `perf` profile（release 优化） |
 | `native-on` | 用 `ARKANALYZER_NATIVE_MODE=on` 跑 TypeScript 测试 |
 | `parity` | 对比 `tests/resources` 的 TypeScript / Rust IR |
 | `version` | 打印 workspace 版本 |
@@ -61,39 +61,35 @@ cargo xtask native-smoke
 
 ### `profile`
 
-直接在 Rust 进程里构建 Scene 并做类型推导，不经过 napi。缺省是 debug 构建，`--release` 走优化构建：
+直接在 Rust 进程里构建 Scene 并做类型推导，不经过 napi。始终使用 `perf` profile（release 优化并保留行号表），不再提供构建模式或推导轮次参数：
 
 ```bash
 cargo xtask profile
-cargo xtask profile --release tests/resources/viewtree 1
-cargo xtask profile photos --release
+cargo xtask profile tests/resources/viewtree
+cargo xtask profile photos
 ```
 
 | 参数 | 缺省 | 作用 |
 |---|---|---|
-| `--debug` | 是 | debug 构建 |
-| `--release` | | release 优化，并保留行号表（Cargo profile 名是 `perf`） |
 | `<project>` 或 `--project <path>` | `tests/resources/scene` | 要构建的工程目录。两种写法不要同时用。位置参数如果是已登记的仓库名，则克隆该仓库并对比基线 |
-| `<infer_times>` 或 `--infer <n>` | `1` | 类型推导轮数 |
 | `--retain-source` | 关 | 默认保存源码 |
-| `--hot-top <n>` | debug 不采样；release 为 `20` | 终端打印的场景热点条数。`0` 不采样。采样间隔 10ms |
+| `--hot` / `--hot-top <n>` | 不采样 | 终端打印的场景热点条数，`--hot` 等价于 `--hot-top 20`。采样间隔 20ms、窗口 10s |
 | `--out <dir>` | `output/rust-perf/<UTC 时间戳>/` | 产物目录 |
 | `--json <path>` | | 把 `summary.json` 再复制一份到这里 |
 
-`--debug` 和 `--release` 只能写一个。`--release` 第一次会编译优化后的依赖。
+需要 debug 版时直接 `cargo build --profile dev --example perf_scene` 后手动运行。第一次 `perf` 构建会编译优化后的依赖。
 
-已登记的仓库在 `src/profile/repo.rs` 的 `REPOS` 里。目前只有 `photos`，和 `tests/samples/perf/main.ts` 用同一套工程和基线。以后加 opencv、scene_board 时在这张表里加一行即可。
+已登记的仓库在 `src/profile/repo.rs` 的 `REPOS` 里。目前有 `photos` 和 `scene_board`，和 `tests/samples/perf/main.ts` 用同一套工程和基线。以后加 opencv 时在这张表里加一行即可。
 
 ```bash
 cargo xtask profile photos
-cargo xtask profile photos 1 --release
 ```
 
 本地没有 `tests/samples/perf/fixtures/<name>` 时，会 `git clone --depth 1` 表里的地址。跑完后用 `tests/samples/perf/baseline/<name>.json`（TypeScript 基线）对比总耗时、RSS 峰值、工程文件 / 类 / 方法数，以及 `buildScene`→`builder`、`inferTypes`。`buildConfig` 在 Rust 里没有对应阶段。对比只打印差值，不因变慢或变快而失败。
 
 终端先给出墙钟时间、Scene 计时、RSS 峰值、分配次数和请求字节数，再打印阶段报告和 RSS 增减最大的阶段。分配计数来自 example 里的计数分配器，范围是 Scene 构建加类型推导，口径是请求字节而不是退出时的存活堆。
 
-热点函数只在 macOS 的 release 构建上采集，工具是 `/usr/bin/sample`，间隔 10ms，最多采 20 秒，之后构建不再被采样器暂停。debug 不采样，除非显式传入 `--hot-top`。等待中的线程（`__semwait_signal`、`kevent` 等）和分配器叶子（`malloc` / `free` / `memmove`）会从函数列表里分开汇总。`sample` 默认不列出出现次数少于 5 的栈。其它平台仍输出时长和内存，热点一节说明没有采样器。工程特别小、进程在采样器挂上之前就退出时，热点一节会写明没有采到。
+热点函数只在 macOS 上采集，工具是 `/usr/bin/sample`，缺省每隔 20ms 采 10 秒，之后构建不再被采样器暂停。等待中的线程（`__semwait_signal`、`kevent` 等）和分配器叶子（`malloc` / `free` / `memmove`）会从函数列表里分开汇总。`sample` 默认不列出出现次数少于 5 的栈。其它平台仍输出时长和内存，热点一节说明没有采样器。工程特别小、进程在采样器挂上之前就退出时，热点一节会写明没有采到。
 
 一次运行的产物：
 

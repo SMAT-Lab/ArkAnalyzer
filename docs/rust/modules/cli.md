@@ -38,6 +38,7 @@ Dump → SceneConfig → Scene::build_scene_from_project_dir
 arkanalyzer --project <dir> | --config <json>
             [--format text|json|dot] [--output out/rust]
             [--infer 1] [--ohos-sdk-home <dir>]
+            [--threads <n>]
 ```
 
 | 参数 | 默认 | 作用 |
@@ -47,6 +48,7 @@ arkanalyzer --project <dir> | --config <json>
 | `--output` | `out/rust` | 输出目录 |
 | `--infer` | `1` | `Scene::infer_types` 的轮次；`0` 表示不推导 |
 | `--ohos-sdk-home` | 无 | SDK 根 |
+| `--threads` | `0` | 项目文件解析线程数；`0` 表示按主机并行度自动取值，`1` 关闭并行 |
 
 <a id="cg"></a>
 

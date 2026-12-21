@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::save::dump_file_to_ir;
 use arkanalyzer_core::scene::Scene;
@@ -72,8 +85,10 @@ fn export_equals_is_rendered_as_a_default_export() {
 fn export_star_expands_class_members() {
     let mut scene = build();
     let ir = dump(&mut scene, "reexport.ts");
-    assert!(ir.contains("export {ZipCodeValidator};"), "{ir}");
     assert!(ir.contains("export {ZipCodeValidator as mainValidator};"), "{ir}");
+    assert!(!ir.contains("export {ZipCodeValidator};"), "{ir}");
+    let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "reexport.ts").expect("reexport.ts");
+    assert!(file.get_export_infos().iter().any(|info| info.get_export_clause_name() == "ZipCodeValidator"));
 }
 
 #[test]
@@ -107,7 +122,7 @@ fn starting_block_is_always_available() {
                 continue;
             };
             let cfg = &scene.cfgs[cfg_id as usize];
-            assert!(cfg.get_starting_block().is_some(), "method {} has no starting block", method.get_name(&scene.registry));
+            assert!(cfg.get_starting_block(&scene.ir_arena).is_some(), "method {} has no starting block", method.get_name(&scene.registry));
             checked += 1;
         }
     }
@@ -126,7 +141,7 @@ fn source_printer_emits_declarations() {
     assert!(source.contains("class Snake extends Animal {"), "{source}");
     assert!(source.contains("class User extends Account {"), "{source}");
     assert!(source.contains("  id: string"), "{source}");
-    assert!(source.contains("move(distance: number) {"), "{source}");
+    assert!(source.contains("move(distance: number): void {"), "{source}");
     assert!(source.contains("constructor(id: string) {"), "{source}");
     assert!(source.contains("get accountID(): string {"), "{source}");
     assert!(source.trim_end().ends_with('}'), "{source}");
@@ -139,12 +154,12 @@ fn source_printer_emits_imports_and_exports() {
     scene.infer_types(1);
     let file = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "reexport.ts").expect("reexport.ts");
     let source = dump_file_to_source(&mut scene, &file);
-    assert!(source.contains("export { ZipCodeValidator }"), "{source}");
-    assert!(source.contains("export { ZipCodeValidator as mainValidator }"), "{source}");
+    assert!(!source.contains("export { ZipCodeValidator }"), "{source}");
+    assert!(source.contains("export {ZipCodeValidator as mainValidator}"), "{source}");
     let dynamic = scene.get_files().into_iter().find(|file| file.get_name(&scene.registry) == "dynamic.ts").expect("dynamic.ts");
     let dynamic_source = dump_file_to_source(&mut scene, &dynamic);
     assert!(dynamic_source.contains("export class Loader {"), "{dynamic_source}");
-    assert!(dynamic_source.contains("async load()"), "{dynamic_source}");
+    assert!(dynamic_source.contains("public async load(): Promise<void> {"), "{dynamic_source}");
 }
 
 #[test]
@@ -170,7 +185,7 @@ fn source_printer_folds_calls_and_field_access() {
     assert!(source.contains("read(): number {"), "{source}");
     assert!(source.contains("return this.value;"), "{source}");
     assert!(source.contains("box.read()"), "{source}");
-    assert!(source.contains("second = first + 1;"), "{source}");
+    assert!(source.contains("const second: number = first + 1;"), "{source}");
     assert!(source.contains("box.value = second;"), "{source}");
     assert!(!source.contains("%1"), "temporaries must be folded away: {source}");
 }
@@ -212,10 +227,13 @@ fn source_printer_reconstructs_loops() {
     let source = dump_file_to_source(&mut scene, &file);
     assert!(source.contains("sumTo(limit: number): number {"), "{source}");
     assert!(source.contains("while ("), "{source}");
+    assert!(source.contains("for (; i < limit; i = i + 1) {"), "{source}");
     assert!(source.contains("total = total + i;"), "{source}");
     assert!(source.contains("i = i + 1;"), "{source}");
     assert!(source.contains("return total;"), "{source}");
     assert!(source.contains("return count;"), "{source}");
     let while_count = source.matches("while (").count();
-    assert!(while_count >= 2, "each loop must render once: {source}");
+    let for_count = source.matches("for (").count();
+    assert!(while_count >= 1, "the while loop must render once: {source}");
+    assert!(for_count >= 1, "the for loop must render once: {source}");
 }

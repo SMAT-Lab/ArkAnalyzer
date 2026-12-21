@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Terminal report and `summary.json` for one Scene measurement.
 
 use super::cli::MeasureArgs;
@@ -12,6 +25,7 @@ pub(super) struct PrintedRun<'a> {
     pub(super) args: &'a MeasureArgs,
     pub(super) pid: u32,
     pub(super) wall: Duration,
+    pub(super) build: Duration,
     pub(super) exit_code: i32,
     pub(super) scene: Option<&'a Value>,
     pub(super) stages_text: &'a str,
@@ -41,12 +55,22 @@ pub(super) fn print_analysis(report: &PrintedRun<'_>) {
     println!("======== scene profile ========");
     println!("  build        : {}", report.args.build);
     println!("  project      : {}", report.args.project);
-    println!("  infer        : {}", report.args.infer);
+    if let Some(allocator) = report.scene.and_then(|value| value.get("allocator")).and_then(Value::as_str) {
+        println!("  allocator    : {allocator}");
+    }
+    if let Some(mapped) = report.scene.and_then(|value| u64_field(value, "allocatorMappedBytes")) {
+        println!("  alloc mapped : {:.1} MB", mapped as f64 / 1_048_576.0);
+    }
     println!("  exit         : {}", report.exit_code);
-    println!("  wall         : {:.1} s", report.wall.as_secs_f64());
+    println!("  build        : {:.1} s", report.build.as_secs_f64());
+    println!("  run          : {:.1} s", report.wall.as_secs_f64());
     println!("  scene        : {scene_ms:.1} ms");
     println!("  peak rss     : {peak_rss:.1} MB");
-    println!("  allocations  : {} calls, {:.1} MiB requested", grouped(alloc_calls), alloc_bytes as f64 / 1_048_576.0);
+    if report.args.alloc_count {
+        println!("  allocations  : {} calls, {:.1} MiB requested", grouped(alloc_calls), alloc_bytes as f64 / 1_048_576.0);
+    } else {
+        println!("  allocations  : off (pass --alloc-count)");
+    }
     if let Some(scene) = report.scene {
         println!(
             "  model        : {} files ({} project), {} classes, {} methods, {} fields",
@@ -59,6 +83,7 @@ pub(super) fn print_analysis(report: &PrintedRun<'_>) {
     }
     println!("  out          : {}", report.out.display());
     println!("============================");
+    print_streaming(report.scene);
     if report.stages_text.trim().is_empty() {
         println!("stages: no report");
     } else {
@@ -91,11 +116,19 @@ pub(super) fn write_summary(report: &PrintedRun<'_>) -> Result<(), String> {
     let summary = serde_json::json!({
         "build": report.args.build,
         "project": report.args.project,
-        "inferTimes": report.args.infer,
+        "allocator": report.scene.and_then(|value| value.get("allocator")).cloned().unwrap_or(Value::Null),
+        "allocatorMappedBytes": report.scene.and_then(|value| u64_field(value, "allocatorMappedBytes")),
         "retainSource": report.args.retain_source,
         "exitCode": report.exit_code,
         "pid": report.pid,
+        "buildMs": report.build.as_secs_f64() * 1000.0,
         "wallMs": report.wall.as_secs_f64() * 1000.0,
+        "hotTop": report.args.hot_top,
+        "sampleIntervalMs": report.args.sample_interval_ms,
+        "sampleSeconds": report.args.sample_seconds,
+        "allocCountEnabled": report.args.alloc_count,
+        "streamingEnabled": report.args.streaming,
+        "streaming": report.scene.and_then(|value| value.get("streaming")).cloned().unwrap_or(Value::Null),
         "sceneMs": stats.and_then(|value| f64_field(value, "totalMs")),
         "peakRssMb": stats.and_then(|value| f64_field(value, "peakRssMb")),
         "allocCalls": report.scene.and_then(|value| u64_field(value, "allocCalls")),
@@ -147,14 +180,94 @@ fn print_memory(stats: Option<&Value>) {
     println!();
 }
 
+fn print_streaming(scene: Option<&Value>) {
+    let Some(streaming) = scene.and_then(|value| value.get("streaming")).filter(|value| !value.is_null()) else {
+        return;
+    };
+    let budget = streaming.get("memoryBudgetBytes").and_then(Value::as_u64);
+    let evict_at = f64_field(streaming, "evictAt").unwrap_or(0.8);
+    let outcome = streaming.get("budgetOutcome").and_then(Value::as_str).unwrap_or("unknown");
+    let baseline = u64_field(streaming, "baselineRssBytes").unwrap_or(0);
+    let peak = u64_field(streaming, "peakRssBytes").unwrap_or(0);
+    let increment = u64_field(streaming, "incrementRssBytes").unwrap_or(0);
+    let final_rss = u64_field(streaming, "finalRssBytes").unwrap_or(0);
+    let live = streaming.get("live");
+    println!();
+    println!("======== streaming build ========");
+    println!("  project      : {}", scene.and_then(|value| value.get("project")).and_then(Value::as_str).unwrap_or("?"));
+    match budget {
+        Some(bytes) => println!("  budget       : {:.1} MB ({} bytes), evict_at {:.2}", bytes as f64 / 1_048_576.0, bytes, evict_at),
+        None => println!("  budget       : none, evict_at {evict_at:.2}"),
+    }
+    println!("  outcome      : {outcome}");
+    println!(
+        "  dispose      : {}",
+        if streaming.get("disposeModules").and_then(Value::as_bool).unwrap_or(false) {
+            "after each module"
+        } else {
+            "off (IR eviction only)"
+        }
+    );
+    println!(
+        "  modules      : {} (skipped {})",
+        u64_field(streaming, "modules").unwrap_or(0),
+        u64_field(streaming, "skippedModules").unwrap_or(0)
+    );
+    println!(
+        "  files        : {} built, {} disposed; ir released {}",
+        u64_field(streaming, "filesBuilt").unwrap_or(0),
+        u64_field(streaming, "filesDisposed").unwrap_or(0),
+        u64_field(streaming, "irReleased").unwrap_or(0)
+    );
+    println!("  elapsed      : {:.1} ms", f64_field(streaming, "elapsedMs").unwrap_or(0.0));
+    println!(
+        "  rss          : baseline {:.1} MB, peak {:.1} MB (+{:.1} MB), final {:.1} MB",
+        baseline as f64 / 1_048_576.0,
+        peak as f64 / 1_048_576.0,
+        increment as f64 / 1_048_576.0,
+        final_rss as f64 / 1_048_576.0
+    );
+    println!("  evicted      : {} modules", u64_field(streaming, "evictedModules").unwrap_or(0));
+    if let Some(live) = live {
+        println!(
+            "  live         : {} values, {} stmts, {} cfgs, {} models, {} strings",
+            u64_field(live, "values").unwrap_or(0),
+            u64_field(live, "stmts").unwrap_or(0),
+            u64_field(live, "cfgs").unwrap_or(0),
+            u64_field(live, "models").unwrap_or(0),
+            u64_field(live, "strings").unwrap_or(0)
+        );
+    }
+    if let Some(rows) = streaming.get("perModule").and_then(Value::as_array) {
+        if !rows.is_empty() {
+            println!("  per module:");
+            println!(
+                "    {:<28} {:>5} {:>10} {:>9} {:>8} {:>9} {:>9} {:>7}  outcome",
+                "module", "files", "elapsed ms", "peak MB", "models", "values", "stmts", "cfgs"
+            );
+            for row in rows {
+                println!(
+                    "    {:<28} {:>5} {:>10.1} {:>9.1} {:>8} {:>9} {:>9} {:>7}  {}",
+                    row.get("moduleName").and_then(Value::as_str).unwrap_or("?"),
+                    u64_field(row, "filesBuilt").unwrap_or(0),
+                    f64_field(row, "elapsedMs").unwrap_or(0.0),
+                    u64_field(row, "peakRssBytes").unwrap_or(0) as f64 / 1_048_576.0,
+                    u64_field(row, "models").unwrap_or(0),
+                    u64_field(row, "values").unwrap_or(0),
+                    u64_field(row, "stmts").unwrap_or(0),
+                    u64_field(row, "cfgs").unwrap_or(0),
+                    row.get("budgetOutcome").and_then(Value::as_str).unwrap_or("?")
+                );
+            }
+        }
+    }
+    println!("================================");
+}
+
 fn print_hot(report: &PrintedRun<'_>) {
     let hot_top = report.args.hot_top;
     if hot_top == 0 {
-        if report.args.build == "debug" {
-            println!("hot functions: skipped on the debug build; pass --hot-top N or use --release");
-        } else {
-            println!("hot functions: skipped (--hot-top 0)");
-        }
+        println!("hot functions: off (pass --hot or --hot-top N to enable sample(1))");
         return;
     }
     let scene: Vec<&HotFunction> = report.hot.iter().filter(|entry| !entry.idle && !entry.runtime).collect();

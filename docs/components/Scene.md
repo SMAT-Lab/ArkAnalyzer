@@ -113,7 +113,7 @@ export class Scene {
     // --- 签名/模型存储已迁 SignatureCanonicalizerRegistry 全局单例（不再落在 Scene 上）---
     // 5 个 SignatureModelCanonicalizer：file/class/namespace/field/method 签名 + 模型统一存储；
     // 3 个 TempSignatureCanonicalizer：unclear 签名的 temp 索引表；
-    // customComponentMap / sdkGlobalMap：与 ID 体系配套的名字索引。
+    // sdkGlobalMap：与 ID 体系配套的名字索引。
 
     private builtFileOrder: number[] = [];                             // project 文件构建完成序（FileSigID，严格拓扑序）
 
@@ -167,7 +167,7 @@ Scene 上"按签名查找"的公开接口（`getFile` / `getClass` / `getMethod`
 | `methodSigCanonicalizer` | `MethodSignature` ↔ `ArkMethod`（n:1 重载） | impl + declare 槽位注册 |
 | `tempClass/Method/FieldSigCanonicalizer` | unclear 签名的 temp 索引表 | 引用语义 + 迁移替换记录 |
 
-project / SDK 文件按 FileSigID 边界切分（`[1, firstProjectFileSigID)` 为 SDK，`[firstProjectFileSigID, size)` 为 project），`getFiles()` / `getSdkArkFiles()` 按区间取模型。`customComponentMap`（组件简单名 → `ClassSignature`）与 `sdkGlobalMap`（SDK 全局符号名 → 实体列表）也挂在 Registry 上，随 `Registry.dispose()` 清理。
+project / SDK 文件按 FileSigID 边界切分（`[1, firstProjectFileSigID)` 为 SDK，`[firstProjectFileSigID, size)` 为 project），`getFiles()` / `getSdkArkFiles()` 按区间取模型。`sdkGlobalMap`（SDK 全局符号名 → 实体列表）也挂在 Registry 上，随 `Registry.dispose()` 清理。
 
 详细签名定义见 [src/core/model/ArkSignature.ts](../../src/core/model/ArkSignature.ts) 的 `FileSignature` / `NamespaceSignature` / `ClassSignature` / `MethodSignature` / `FieldSignature`。
 

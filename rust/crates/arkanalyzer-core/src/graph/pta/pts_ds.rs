@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Points-to data structures used by the pointer analysis.
 //!
 //! Ported from `src/callgraph/pointerAnalysis/PtsDS.ts`. Behavior is kept as is,
@@ -260,6 +273,7 @@ impl PtsData {
         }
     }
 
+    #[doc(alias = "isEmpty")]
     pub fn is_empty(&self) -> bool {
         match self {
             PtsData::Set(collection) => collection.is_empty(),
@@ -424,26 +438,32 @@ impl<K: Eq + std::hash::Hash + Clone, DS: PtsCollection> DiffPtsData<K, DS> {
         removed_from_diff || removed_from_propa
     }
 
+    #[doc(alias = "getDiffPts")]
     pub fn get_diff_pts(&self, v: &K) -> Option<&DS> {
         self.diff_pts_map.get(v)
     }
 
+    #[doc(alias = "getAllDiffPts")]
     pub fn get_all_diff_pts(&self) -> &IndexMap<K, DS> {
         &self.diff_pts_map
     }
 
+    #[doc(alias = "getMutDiffPts")]
     pub fn get_mut_diff_pts(&mut self, v: K) -> &mut DS {
         self.diff_pts_map.entry(v).or_default()
     }
 
+    #[doc(alias = "getPropaPts")]
     pub fn get_propa_pts(&self, v: &K) -> Option<&DS> {
         self.propa_pts_map.get(v)
     }
 
+    #[doc(alias = "getAllPropaPts")]
     pub fn get_all_propa_pts(&self) -> &IndexMap<K, DS> {
         &self.propa_pts_map
     }
 
+    #[doc(alias = "getPropaPtsMut")]
     pub fn get_propa_pts_mut(&mut self, v: K) -> &mut DS {
         self.propa_pts_map.entry(v).or_default()
     }

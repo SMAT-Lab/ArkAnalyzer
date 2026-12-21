@@ -1,0 +1,636 @@
+{
+  "oracle": {
+    "commit": "a26551964c655d8240191a6dfecee93e763fcc2c",
+    "sample": "tests/samples/DVFGTest.ts",
+    "fixture": "tests/resources/reachingDef"
+  },
+  "methods": [
+    {
+      "name": "test1",
+      "nodeCount": 12,
+      "edgeCount": 10,
+      "nodes": [
+        "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+        "a = %0",
+        "x = a.<@reachingDef/test1.ts: A.y>",
+        "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+        "a.<@reachingDef/test1.ts: A.y> = 20",
+        "%1 = a.<@reachingDef/test1.ts: A.y>",
+        "if %1 > 15",
+        "%2 = a.<@reachingDef/test1.ts: A.y>",
+        "a.<@reachingDef/test1.ts: A.y> = 40",
+        "z = x + %2",
+        "x = 30",
+        "return z"
+      ],
+      "edges": [
+        [
+          "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+          "a = %0"
+        ],
+        [
+          "%1 = a.<@reachingDef/test1.ts: A.y>",
+          "if %1 > 15"
+        ],
+        [
+          "%2 = a.<@reachingDef/test1.ts: A.y>",
+          "z = x + %2"
+        ],
+        [
+          "a.<@reachingDef/test1.ts: A.y> = 20",
+          "%1 = a.<@reachingDef/test1.ts: A.y>"
+        ],
+        [
+          "a.<@reachingDef/test1.ts: A.y> = 20",
+          "%2 = a.<@reachingDef/test1.ts: A.y>"
+        ],
+        [
+          "a.<@reachingDef/test1.ts: A.y> = 40",
+          "%2 = a.<@reachingDef/test1.ts: A.y>"
+        ],
+        [
+          "x = 30",
+          "z = x + %2"
+        ],
+        [
+          "x = a.<@reachingDef/test1.ts: A.y>",
+          "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)"
+        ],
+        [
+          "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+          "z = x + %2"
+        ],
+        [
+          "z = x + %2",
+          "return z"
+        ]
+      ],
+      "reachingDefinitions": [
+        {
+          "stmt": "this = this: @reachingDef/test1.ts: %dflt",
+          "in": [],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt"
+          ]
+        },
+        {
+          "stmt": "%0 = new @reachingDef/test1.ts: A",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = new @reachingDef/test1.ts: A"
+          ]
+        },
+        {
+          "stmt": "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = new @reachingDef/test1.ts: A"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()"
+          ]
+        },
+        {
+          "stmt": "a = %0",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0"
+          ]
+        },
+        {
+          "stmt": "x = a.<@reachingDef/test1.ts: A.y>",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "x = a.<@reachingDef/test1.ts: A.y>"
+          ]
+        },
+        {
+          "stmt": "a.<@reachingDef/test1.ts: A.y> = 20",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "x = a.<@reachingDef/test1.ts: A.y>"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "x = a.<@reachingDef/test1.ts: A.y>",
+            "a.<@reachingDef/test1.ts: A.y> = 20"
+          ]
+        },
+        {
+          "stmt": "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "x = a.<@reachingDef/test1.ts: A.y>",
+            "a.<@reachingDef/test1.ts: A.y> = 20"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)"
+          ]
+        },
+        {
+          "stmt": "%1 = a.<@reachingDef/test1.ts: A.y>",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>"
+          ]
+        },
+        {
+          "stmt": "if %1 > 15",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>"
+          ]
+        },
+        {
+          "stmt": "x = 30",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30"
+          ]
+        },
+        {
+          "stmt": "%2 = a.<@reachingDef/test1.ts: A.y>",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "%2 = a.<@reachingDef/test1.ts: A.y>",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ]
+        },
+        {
+          "stmt": "z = x + %2",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "%2 = a.<@reachingDef/test1.ts: A.y>",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "%2 = a.<@reachingDef/test1.ts: A.y>",
+            "z = x + %2",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ]
+        },
+        {
+          "stmt": "return z",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "%2 = a.<@reachingDef/test1.ts: A.y>",
+            "z = x + %2",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "x = 30",
+            "%2 = a.<@reachingDef/test1.ts: A.y>",
+            "z = x + %2",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ]
+        },
+        {
+          "stmt": "a.<@reachingDef/test1.ts: A.y> = 40",
+          "in": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>"
+          ],
+          "out": [
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "%0 = instanceinvoke %0.<@reachingDef/test1.ts: A.constructor()>()",
+            "a = %0",
+            "a.<@reachingDef/test1.ts: A.y> = 20",
+            "x = instanceinvoke a.<@reachingDef/test1.ts: A.foo(number)>(x)",
+            "%1 = a.<@reachingDef/test1.ts: A.y>",
+            "a.<@reachingDef/test1.ts: A.y> = 40"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "test2",
+      "nodeCount": 11,
+      "edgeCount": 14,
+      "nodes": [
+        "x = 1",
+        "x = x + 1",
+        "input = parameter0: number",
+        "if input > 0",
+        "y = x",
+        "z = x + y",
+        "y = x + 1",
+        "if z < 10",
+        "z = x * y",
+        "z = 3",
+        "z = z * 2"
+      ],
+      "edges": [
+        [
+          "input = parameter0: number",
+          "if input > 0"
+        ],
+        [
+          "x = 1",
+          "x = x + 1"
+        ],
+        [
+          "x = x + 1",
+          "x = x + 1"
+        ],
+        [
+          "x = x + 1",
+          "y = x"
+        ],
+        [
+          "x = x + 1",
+          "y = x + 1"
+        ],
+        [
+          "x = x + 1",
+          "z = x * y"
+        ],
+        [
+          "x = x + 1",
+          "z = x + y"
+        ],
+        [
+          "y = x",
+          "z = x * y"
+        ],
+        [
+          "y = x",
+          "z = x + y"
+        ],
+        [
+          "y = x + 1",
+          "z = x * y"
+        ],
+        [
+          "y = x + 1",
+          "z = x + y"
+        ],
+        [
+          "z = 3",
+          "z = z * 2"
+        ],
+        [
+          "z = x + y",
+          "if z < 10"
+        ],
+        [
+          "z = x + y",
+          "z = z * 2"
+        ]
+      ],
+      "reachingDefinitions": [
+        {
+          "stmt": "input = parameter0: number",
+          "in": [],
+          "out": [
+            "input = parameter0: number"
+          ]
+        },
+        {
+          "stmt": "this = this: @reachingDef/test1.ts: %dflt",
+          "in": [
+            "input = parameter0: number"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt"
+          ]
+        },
+        {
+          "stmt": "x = 1",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1"
+          ]
+        },
+        {
+          "stmt": "y = 2",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1",
+            "y = 2"
+          ]
+        },
+        {
+          "stmt": "z = 3",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1",
+            "y = 2"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1",
+            "y = 2",
+            "z = 3"
+          ]
+        },
+        {
+          "stmt": "x = x + 1",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = 1",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "if input > 0",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "y = x",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y"
+          ]
+        },
+        {
+          "stmt": "z = x + y",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "z = z * 2",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "if z < 10",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "z = x * y",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x * y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "return",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x * y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "y = x",
+            "z = x * y",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "z = z * 2",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "z = 3",
+            "x = x + 1",
+            "y = x",
+            "z = x + y",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "x = x + 1",
+            "y = x",
+            "z = z * 2",
+            "y = x + 1"
+          ]
+        },
+        {
+          "stmt": "y = x + 1",
+          "in": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "y = 2",
+            "x = x + 1",
+            "y = x",
+            "z = z * 2",
+            "y = x + 1"
+          ],
+          "out": [
+            "input = parameter0: number",
+            "this = this: @reachingDef/test1.ts: %dflt",
+            "x = x + 1",
+            "z = z * 2",
+            "y = x + 1"
+          ]
+        }
+      ]
+    }
+  ]
+}

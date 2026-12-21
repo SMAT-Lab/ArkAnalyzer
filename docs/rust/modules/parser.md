@@ -66,11 +66,12 @@ parse / parse_with_options / parse_with_full_options
 ```rust
 pub struct ParseDiagnostic { pub start: u32, pub end: u32, pub code: &'static str, pub message: &'static str }
 pub struct ParseResult { pub arena: Arena, pub root: NodeId, pub diagnostics: Vec<ParseDiagnostic> }
+pub struct EtsOptions { pub components: Vec<String>, pub custom_component: String, pub styles_type: String, pub extend_components: Vec<(String, String)> }
 
 pub fn parse(file_name: &str, text: &str, language_version: u32, script_kind: u32) -> (Arena, NodeId);
 pub fn parse_with_options(..., components: Vec<String>, custom_component: String) -> (Arena, NodeId);
 pub fn parse_with_options_result(...) -> ParseResult;
-pub fn parse_with_full_options(..., styles_type: String, extend_components: Vec<(String, String)>) -> (Arena, NodeId);
+pub fn parse_with_full_options(..., ets_options: EtsOptions) -> (Arena, NodeId);
 pub fn parse_with_full_options_result(...) -> ParseResult;
 pub fn serialize_node_text(arena: &Arena, id: NodeId, text: &[u16]) -> String;
 ```

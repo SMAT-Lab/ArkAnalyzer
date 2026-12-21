@@ -16,14 +16,13 @@
 import { ArkStaticInvokeExpr, ArkNewExpr, ArkInstanceInvokeExpr } from '../../../core/base/Expr';
 import { ArkInstanceFieldRef, ArkStaticFieldRef } from '../../../core/base/Ref';
 import { Stmt } from '../../../core/base/Stmt';
-import { Type, AliasType, ClassType, AnnotationNamespaceType, FunctionType, internChild } from '../../../core/base/Type';
+import { Type, AliasType, ClassType, AnnotationNamespaceType, FunctionType, internChild, resolveChild } from '../../../core/base/Type';
 import { Value } from '../../../core/base/Value';
 import { ValueInference, FieldRefInference, InstanceInvokeExprInference } from '../../../core/inference/ValueInference';
 import { ArkMethod } from '../../../core/model/ArkMethod';
 import { IRInference } from '../../../core/common/IRInference';
 import { ModelUtils } from '../../../core/common/ModelUtils';
 import { TypeInference } from '../../../core/common/TypeInference';
-import { Local } from '../../../core/base/Local';
 import { FieldSignature } from '../../../core/model/ArkSignature';
 import { SignatureCanonicalizerRegistry } from '../../../core/common/SignatureCanonicalizerRegistry';
 import { TypeInference as CxxTypeInference } from '../common/TypeInference';
@@ -129,7 +128,8 @@ export class CxxArkNewExprInference extends ValueInference<ArkNewExpr> {
     public infer(value: ArkNewExpr, stmt: Stmt): Value | undefined {
         const className = value.getClassType().getClassSignature().getClassName();
         const arkMethod = stmt.getCfg().getDeclaringMethod();
-        let type: Type | undefined | null = ModelUtils.findDeclaredLocal(new Local(className), arkMethod, 1)?.getType();
+        const declaredTypeID = ModelUtils.findDeclaredLocalTypeID(className, arkMethod, 1);
+        let type: Type | undefined | null = declaredTypeID === undefined ? undefined : resolveChild(declaredTypeID);
         if (TypeInference.isUnclearType(type)) {
             type = CxxTypeInference.inferUnclearRefName(className, arkMethod.getDeclaringArkClass());
         }

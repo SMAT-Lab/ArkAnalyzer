@@ -38,6 +38,7 @@ import { ArkInstanceInvokeExpr } from '../../base/Expr';
 import { MethodSignature, MethodSubSignature } from '../ArkSignature';
 import { ArkAssignStmt, ArkInvokeStmt, ArkReturnStmt, ArkReturnVoidStmt } from '../../base/Stmt';
 import { BasicBlock } from '../../graph/BasicBlock';
+import { CompactMap } from '../../../utils/HighPerfUtils/CompactMap';
 import { Local } from '../../base/Local';
 import { Value } from '../../base/Value';
 import { CONSTRUCTOR_NAME, SUPER_NAME, THIS_NAME } from '../../common/TSConst';
@@ -457,7 +458,7 @@ export function createInitMethodEntryBlock(initMethod: ArkMethod, thisLocal: Loc
 export function finalizeInitMethod(
     initBlock: BasicBlock,
     thisLocal: Local,
-    globals?: Map<string, GlobalRef> | null
+    globals?: CompactMap<string, GlobalRef> | null
 ): void {
     const cfg = initBlock.getCfg();
     const initMethod = cfg.getDeclaringMethod();
@@ -472,13 +473,13 @@ export function finalizeInitMethod(
     cfg.buildDefUseStmt(locals);
     initMethod.setBody(new ArkBody(locals, cfg));
     if (globals && globals.size > 0) {
-        initMethod.getBody()?.setUsedGlobals(globals);
+        initMethod.getBody()?.adoptUsedGlobals(globals);
     }
     initMethod.compactOccupiedMemory();
 }
 
 export function addInitInConstructor(constructor: ArkMethod): void {
-    const thisLocal = constructor.getBody()?.getLocals().get(THIS_NAME);
+    const thisLocal = constructor.getBody()?.getLocalsStorage().get(THIS_NAME);
     if (!thisLocal) {
         return;
     }
@@ -619,7 +620,7 @@ export function replaceSuper2Constructor(constructor: ArkMethod): void {
         }
         return;
     }
-    let base = constructor.getBody()?.getLocals().get(THIS_NAME);
+    let base = constructor.getBody()?.getLocalsStorage().get(THIS_NAME);
     if (base === undefined) {
         logger.error(`Can not find local this in constructor method ${constructor.getSignature().toString()}`);
         return;

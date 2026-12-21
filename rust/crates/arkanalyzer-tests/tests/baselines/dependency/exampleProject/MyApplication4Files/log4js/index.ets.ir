@@ -1,8 +1,0 @@
-class %dflt {
-  %dflt(): void {
-    label0:
-      this = this: @dependency/exampleProject/MyApplication4Files/log4js/index.ets: %dflt
-      return
-  }
-}
-export {Log4js} from './src/main/ets/log4js/Log4js';

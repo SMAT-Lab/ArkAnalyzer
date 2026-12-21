@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Sparse bit vector used by the points-to data structures.
 //!
 //! Ported from `src/utils/SparseBitVector.ts`. Elements are kept in insertion order
@@ -160,6 +173,7 @@ impl SparseBitVector {
         element.set(bit % self.element_size);
     }
 
+    #[doc(alias = "setWord")]
     pub fn set_word(&mut self, index: usize, bits: Vec<u16>) {
         self.elements.insert(index, Element::with_bits(bits));
     }
@@ -208,6 +222,7 @@ impl SparseBitVector {
         self.elements.values().map(|element| element.count()).sum()
     }
 
+    #[doc(alias = "isEmpty")]
     pub fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
@@ -234,14 +249,11 @@ impl SparseBitVector {
         let mut changed = false;
         let mut added: Vec<(usize, Element)> = Vec::new();
         for (index, element) in &other.elements {
-            match self.elements.get_mut(index) {
-                Some(existing) => {
-                    if existing.union_with(element) {
-                        changed = true;
-                    }
-                }
-                None => added.push((*index, element.clone())),
-            }
+            let Some(existing) = self.elements.get_mut(index) else {
+                added.push((*index, element.clone()));
+                continue;
+            };
+            changed = existing.union_with(element) || changed;
         }
         if !added.is_empty() {
             for (index, element) in added {
@@ -262,16 +274,13 @@ impl SparseBitVector {
         let mut changed = false;
         let mut deleted: Vec<usize> = Vec::new();
         for (index, element) in self.elements.iter_mut() {
-            match other.elements.get(index) {
-                Some(other_element) => {
-                    if element.intersect_with(other_element) {
-                        changed = true;
-                    }
-                    if changed && element.is_zero() {
-                        deleted.push(*index);
-                    }
-                }
-                None => deleted.push(*index),
+            let Some(other_element) = other.elements.get(index) else {
+                deleted.push(*index);
+                continue;
+            };
+            changed = element.intersect_with(other_element) || changed;
+            if changed && element.is_zero() {
+                deleted.push(*index);
             }
         }
         if !deleted.is_empty() {
@@ -331,21 +340,23 @@ impl Iterator for SparseBitVectorIter<'_> {
 
     fn next(&mut self) -> Option<usize> {
         loop {
-            if let Some((index, element)) = self.current {
-                let bit = match self.bit {
-                    Some(previous) => element.find_next(previous),
-                    None => element.find_first(),
-                };
-                if let Some(bit) = bit {
-                    self.bit = Some(bit);
-                    return Some(index * self.element_size + bit);
-                }
+            let Some((index, element)) = self.current else {
+                let (index, element) = self.elements.next()?;
+                self.current = Some((*index, element));
+                self.bit = None;
+                continue;
+            };
+            let bit = match self.bit {
+                Some(previous) => element.find_next(previous),
+                None => element.find_first(),
+            };
+            let Some(bit) = bit else {
                 self.current = None;
                 self.bit = None;
-            }
-            let (index, element) = self.elements.next()?;
-            self.current = Some((*index, element));
-            self.bit = None;
+                continue;
+            };
+            self.bit = Some(bit);
+            return Some(index * self.element_size + bit);
         }
     }
 }

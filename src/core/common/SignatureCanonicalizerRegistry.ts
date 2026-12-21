@@ -39,7 +39,7 @@ import { Canonicalizable } from './SignatureCanonicalizer';
 import { SignatureModelCanonicalizer } from './SignatureModelCanonicalizer';
 import { TempSignatureCanonicalizer } from './TempSignatureCanonicalizer';
 import { TypeCanonicalizer } from './TypeCanonicalizer';
-import { Canonicalizer } from '../../utils/Canonicalizer';
+import { Canonicalizer, createObjectIdentitySlot } from '../../utils/Canonicalizer';
 
 /**
  * Global singleton registry that centralizes all signature canonicalizers and model storage.
@@ -87,9 +87,15 @@ export class SignatureCanonicalizerRegistry {
     // namespace into the temp space (namespace-declaring FieldSignatures go through the
     // SigID overloads; the unclear-ns value-constructor branch only marks SigID = -1).
 
-    public readonly tempClassSigCanonicalizer: TempSignatureCanonicalizer<ClassSignature> = new TempSignatureCanonicalizer<ClassSignature>();
-    public readonly tempMethodSigCanonicalizer: TempSignatureCanonicalizer<MethodSignature> = new TempSignatureCanonicalizer<MethodSignature>();
-    public readonly tempFieldSigCanonicalizer: TempSignatureCanonicalizer<FieldSignature> = new TempSignatureCanonicalizer<FieldSignature>();
+    public readonly tempClassSigCanonicalizer: TempSignatureCanonicalizer<ClassSignature> = new TempSignatureCanonicalizer<ClassSignature>(
+        createObjectIdentitySlot<ClassSignature>()
+    );
+    public readonly tempMethodSigCanonicalizer: TempSignatureCanonicalizer<MethodSignature> = new TempSignatureCanonicalizer<MethodSignature>(
+        createObjectIdentitySlot<MethodSignature>()
+    );
+    public readonly tempFieldSigCanonicalizer: TempSignatureCanonicalizer<FieldSignature> = new TempSignatureCanonicalizer<FieldSignature>(
+        createObjectIdentitySlot<FieldSignature>()
+    );
 
     // --- Type space (single-track formal/temp canonicalizer, see TypeCanonicalizer) ---
 
@@ -97,9 +103,6 @@ export class SignatureCanonicalizerRegistry {
     public readonly typeCanonicalizer: TypeCanonicalizer<Type & Canonicalizable> = new TypeCanonicalizer<Type & Canonicalizable>(new UnknownType());
 
     // --- Maps that cannot be replaced by canonicalizer ---
-
-    /** Custom @Component name → ClassSignature (survives module unload for ViewTree stubs). */
-    public customComponentMap: Map<string, ClassSignature> = new Map();
 
     /**
      * SDK 全局符号多值表（名字 → 实体列表，按登记序；列表 [0] 即单值视图首实体，
@@ -207,7 +210,6 @@ export class SignatureCanonicalizerRegistry {
             reg.tempMethodSigCanonicalizer.clear();
             reg.tempFieldSigCanonicalizer.clear();
             reg.typeCanonicalizer.clear();
-            reg.customComponentMap.clear();
             reg.sdkGlobalMap.clear();
             reg.stringCanonicalizer.clear();
             SignatureCanonicalizerRegistry.instance = undefined;
@@ -378,36 +380,6 @@ export class SignatureCanonicalizerRegistry {
         }
     }
 
-    /**
-     * @internal Register a custom @Component into customComponentMap.
-     * Entries intentionally survive module unload so ViewTree can still resolve signatures.
-     */
-    public registerCustomComponent(cls: ArkClass): void {
-        if (!cls.hasComponentDecorator()) {
-            return;
-        }
-        const name = cls.getName();
-        if (!name || name.startsWith('%')) {
-            return;
-        }
-        this.customComponentMap.set(name, cls.getSignature());
-    }
-
-    /**
-     * @internal Remove a custom component entry from customComponentMap.
-     * Not called on module unload — the map must outlive IR.
-     */
-    public unregisterCustomComponent(cls: ArkClass): void {
-        const name = cls.getName();
-        if (!name || !cls.hasComponentDecorator()) {
-            return;
-        }
-        const existing = this.customComponentMap.get(name);
-        if (existing && this.classSigCanonicalizer.getExistingId(existing) === cls.getClassSigID()) {
-            this.customComponentMap.delete(name);
-        }
-    }
-
     /** @internal Remove an ArkFile from the file canonicalizer. Returns true if it existed. */
     public removeFile(file: ArkFile): boolean {
         const id = file.getFileSigID();
@@ -416,19 +388,12 @@ export class SignatureCanonicalizerRegistry {
         return existed;
     }
 
-    /** @internal Remove an ArkClass from the class canonicalizer and customComponentMap. Returns true if it existed. */
+    /** @internal Remove an ArkClass from the class canonicalizer. Returns true if it existed. */
     public removeClass(arkClass: ArkClass): boolean {
-        this.unregisterCustomComponent(arkClass);
-        const id = arkClass.getClassSigID();
-        const existed = this.classSigCanonicalizer.getModel(id) !== undefined;
-        this.classSigCanonicalizer.removeModel(id);
-        return existed;
+        return this.removeClassModel(arkClass);
     }
 
-    /**
-     * @internal Remove an ArkClass from the class canonicalizer without touching customComponentMap.
-     * Used by disposeModule where customComponentMap entries must survive module unload.
-     */
+    /** @internal Remove an ArkClass model from the class canonicalizer, keeping its signature entry. Returns true if it existed. */
     public removeClassModel(arkClass: ArkClass): boolean {
         const id = arkClass.getClassSigID();
         const existed = this.classSigCanonicalizer.getModel(id) !== undefined;

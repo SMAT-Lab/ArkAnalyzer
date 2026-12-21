@@ -39,7 +39,7 @@ function buildScene(projectPath: string, legacy: boolean): Scene {
     if (legacy) {
         process.env[LEGACY_TS_ENV] = '1';
     } else {
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
     }
     try {
         const config = new SceneConfig();
@@ -49,7 +49,7 @@ function buildScene(projectPath: string, legacy: boolean): Scene {
         return scene;
     } finally {
         if (saved === undefined) {
-            delete process.env[LEGACY_TS_ENV];
+            Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         } else {
             process.env[LEGACY_TS_ENV] = saved;
         }
@@ -82,7 +82,7 @@ const projectDir = path.resolve(__dirname, '..', '..', 'resources', 'defUseChain
 
 describe('Scene native proxy', () => {
     afterEach(() => {
-        delete process.env[NATIVE_ENABLE_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         SignatureCanonicalizerRegistry.dispose();
     });
 

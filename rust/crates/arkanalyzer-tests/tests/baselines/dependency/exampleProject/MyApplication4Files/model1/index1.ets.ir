@@ -1,8 +1,0 @@
-class %dflt {
-  %dflt(): void {
-    label0:
-      this = this: @dependency/exampleProject/MyApplication4Files/model1/index1.ets: %dflt
-      return
-  }
-}
-export {model1} from './src/main/ets/model1/model1';

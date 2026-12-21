@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Statement and value bindings.
 
 use arkanalyzer::{Scene, TypeData};
@@ -10,7 +23,7 @@ use crate::shared::{SharedScene, stmt_kind_name, stmt_text, value_kind_name, val
 
 fn value_type_id(scene: &Scene, value_id: u32) -> u32 {
     use arkanalyzer::ValueData;
-    match scene.ir_arena.value(value_id) {
+    match scene.ir_arena.value(value_id.into()) {
         ValueData::Local(local) => local.type_id,
         ValueData::Constant(constant) => constant.get_type_id(),
         ValueData::ParameterRef { param_type_id, .. } => *param_type_id,
@@ -21,7 +34,7 @@ fn value_type_id(scene: &Scene, value_id: u32) -> u32 {
         ValueData::UnopExpr { type_id, .. } => *type_id,
         ValueData::NewExpr { class_type_id } => *class_type_id,
         ValueData::ConditionExpr { binop } => binop.type_id,
-        ValueData::InstanceFieldRef { field, .. } | ValueData::StaticFieldRef { field } => field.instantiated_type_id.unwrap_or(0),
+        ValueData::InstanceFieldRef { field, .. } | ValueData::StaticFieldRef { field } => field.instantiated_type().map(|id| id.get()).unwrap_or(0),
         _ => 0,
     }
 }
@@ -59,7 +72,9 @@ impl NativeStmt {
         let id = self.id;
         guard("stmt.getPosition", move || {
             with_scene_ref(&scene, |scene| {
-                Ok(crate::convert::position::full_position_to_dto(scene.ir_arena.stmt(id).common.origin_full_position.as_ref()))
+                Ok(crate::convert::position::full_position_to_dto(
+                    scene.ir_arena.stmt(id.into()).common.get_origin_full_position().as_ref(),
+                ))
             })
         })
     }
@@ -71,12 +86,12 @@ impl NativeStmt {
         guard("stmt.getValues", move || {
             with_scene_ref(&scene_handle, |scene| {
                 let mut uses = Vec::new();
-                scene.ir_arena.stmt_uses(id, &mut uses);
+                scene.ir_arena.stmt_uses(id.into(), &mut uses);
                 Ok(uses
                     .into_iter()
                     .map(|value_id| NativeValue {
                         scene: scene_handle.clone(),
-                        id: value_id,
+                        id: value_id.into(),
                     })
                     .collect())
             })
@@ -117,10 +132,10 @@ impl NativeValue {
         let id = self.id;
         guard("value.getName", move || {
             with_scene_ref(&scene, |scene| {
-                Ok(match scene.ir_arena.value(id) {
-                    arkanalyzer::ValueData::Local(local) => local.name.clone(),
-                    arkanalyzer::ValueData::Constant(constant) => constant.get_value().to_string(),
-                    arkanalyzer::ValueData::GlobalRef { name, .. } => name.clone(),
+                Ok(match scene.ir_arena.value(id.into()) {
+                    arkanalyzer::ValueData::Local(local) => scene.ir_arena.strings.get(local.name_id).to_string(),
+                    arkanalyzer::ValueData::Constant(constant) => constant.get_value(&scene.ir_arena.strings).to_string(),
+                    arkanalyzer::ValueData::GlobalRef { name_id, .. } => scene.ir_arena.strings.get(*name_id).to_string(),
                     _ => String::new(),
                 })
             })
@@ -171,7 +186,7 @@ impl NativeValue {
         let scene = self.scene.clone();
         let id = self.id;
         guard("value.isLocal", move || {
-            with_scene_ref(&scene, |scene| Ok(matches!(scene.ir_arena.value(id), arkanalyzer::ValueData::Local(_))))
+            with_scene_ref(&scene, |scene| Ok(matches!(scene.ir_arena.value(id.into()), arkanalyzer::ValueData::Local(_))))
         })
     }
 
@@ -180,7 +195,7 @@ impl NativeValue {
         let scene = self.scene.clone();
         let id = self.id;
         guard("value.isConstant", move || {
-            with_scene_ref(&scene, |scene| Ok(matches!(scene.ir_arena.value(id), arkanalyzer::ValueData::Constant(_))))
+            with_scene_ref(&scene, |scene| Ok(matches!(scene.ir_arena.value(id.into()), arkanalyzer::ValueData::Constant(_))))
         })
     }
 
@@ -190,8 +205,8 @@ impl NativeValue {
         let id = self.id;
         guard("value.getConstFlag", move || {
             with_scene_ref(&scene, |scene| {
-                Ok(match scene.ir_arena.value(id) {
-                    arkanalyzer::ValueData::Local(local) => local.const_flag,
+                Ok(match scene.ir_arena.value(id.into()) {
+                    arkanalyzer::ValueData::Local(local) => local.get_const_flag(),
                     _ => false,
                 })
             })
@@ -204,10 +219,10 @@ impl NativeValue {
         let id = self.id;
         guard("value.getDeclaringStmt", move || {
             with_scene_ref(&scene_handle, |scene| {
-                Ok(match scene.ir_arena.value(id) {
-                    arkanalyzer::ValueData::Local(local) => local.declaring_stmt.map(|stmt_id| NativeStmt {
+                Ok(match scene.ir_arena.value(id.into()) {
+                    arkanalyzer::ValueData::Local(local) => local.get_declaring_stmt().map(|stmt| NativeStmt {
                         scene: scene_handle.clone(),
-                        id: stmt_id,
+                        id: stmt.get(),
                     }),
                     _ => None,
                 })
@@ -221,15 +236,15 @@ impl NativeValue {
         let id = self.id;
         guard("value.getUsedStmts", move || {
             with_scene_ref(&scene_handle, |scene| {
-                let used = match scene.ir_arena.value(id) {
-                    arkanalyzer::ValueData::Local(local) => local.used_stmts.clone(),
+                let used = match scene.ir_arena.value(id.into()) {
+                    arkanalyzer::ValueData::Local(_) | arkanalyzer::ValueData::GlobalRef { .. } => scene.ir_arena.used_stmts.get(&id.into()).map(|stmts| (**stmts).clone()).unwrap_or_default(),
                     _ => Vec::new(),
                 };
                 Ok(used
                     .into_iter()
                     .map(|stmt_id| NativeStmt {
                         scene: scene_handle.clone(),
-                        id: stmt_id,
+                        id: stmt_id.into(),
                     })
                     .collect())
             })

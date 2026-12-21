@@ -1,53 +1,68 @@
-use arkanalyzer_core::base::r#type::TypeData;
-use arkanalyzer_core::common::registry::Registry;
-use arkanalyzer_core::common::value_transformer::literal_node_to_value;
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
-fn lit_const(src: &str) -> (Registry, arkanalyzer_core::base::constant::Constant) {
+use arkanalyzer_core::base::ir::StringIntern;
+use arkanalyzer_core::base::r#type::TypeData;
+use arkanalyzer_core::frontend::arkts::lowering::value_transformer::literal_node_to_value;
+use arkanalyzer_core::registry::Registry;
+
+fn lit_const(src: &str) -> (Registry, StringIntern, arkanalyzer_core::base::constant::Constant) {
     let mut reg = Registry::new();
-    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let mut strings = StringIntern::default();
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = arena.children(root)[0];
     let decl_list = arena.get(stmt).node_field("declarationList").unwrap();
     let decl = arena.get(decl_list).nodes_field("declarations")[0];
     let expr = arena.get(decl).node_field("initializer").unwrap();
-    let c = literal_node_to_value(&mut reg, &arena, expr, &utf16).unwrap();
-    (reg, c)
+    let c = literal_node_to_value(&mut strings, &mut reg, &arena, expr, &utf16).unwrap();
+    (reg, strings, c)
 }
 
 #[test]
 fn number_literal_keeps_source_text() {
-    let (mut reg, c) = lit_const("const x = 42;");
-    assert_eq!(c.get_value(), "42");
+    let (mut reg, strings, c) = lit_const("const x = 42;");
+    assert_eq!(c.get_value(&strings), "42");
     assert_eq!(c.get_type_id(), reg.number_type_id());
-    let (mut reg2, c2) = lit_const("const x = 0x10;");
-    assert_eq!(c2.get_value(), "0x10");
+    let (mut reg2, strings2, c2) = lit_const("const x = 0x10;");
+    assert_eq!(c2.get_value(&strings2), "0x10");
     assert_eq!(c2.get_type_id(), reg2.number_type_id());
 }
 
 #[test]
 fn string_literal_decoded() {
-    let (mut reg, c) = lit_const("const x = 'foo';");
-    assert_eq!(c.get_value(), "foo");
+    let (mut reg, strings, c) = lit_const("const x = 'foo';");
+    assert_eq!(c.get_value(&strings), "foo");
     assert_eq!(c.get_type_id(), reg.string_type_id());
 }
 
 #[test]
 fn boolean_null() {
-    let (mut reg, c) = lit_const("const x = true;");
-    assert_eq!(c.get_value(), "true");
+    let (mut reg, strings, c) = lit_const("const x = true;");
+    assert_eq!(c.get_value(&strings), "true");
     assert_eq!(c.get_type_id(), reg.boolean_type_id());
-    let (mut reg, c) = lit_const("const x = false;");
-    assert_eq!(c.get_value(), "false");
+    let (mut reg, strings, c) = lit_const("const x = false;");
+    assert_eq!(c.get_value(&strings), "false");
     assert_eq!(c.get_type_id(), reg.boolean_type_id());
-    let (mut reg, c) = lit_const("const x = null;");
-    assert_eq!(c.get_value(), "null");
+    let (mut reg, strings, c) = lit_const("const x = null;");
+    assert_eq!(c.get_value(&strings), "null");
     assert_eq!(c.get_type_id(), reg.type_canonicalizer.get_or_create_id(&TypeData::Null, false));
 }
 
 #[test]
 fn bigint_literal() {
-    let (mut reg, c) = lit_const("const x = 123n;");
-    assert_eq!(c.get_value(), "123n");
+    let (mut reg, strings, c) = lit_const("const x = 123n;");
+    assert_eq!(c.get_value(&strings), "123n");
     assert_eq!(c.get_type_id(), reg.type_canonicalizer.get_or_create_id(&TypeData::BigInt, false));
 }
 
@@ -55,25 +70,26 @@ fn bigint_literal() {
 fn non_literal_returns_none() {
     let mut reg = Registry::new();
     let src = "const x = y;";
-    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (arena, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = arena.children(root)[0];
     let decl_list = arena.get(stmt).node_field("declarationList").unwrap();
     let decl = arena.get(decl_list).nodes_field("declarations")[0];
     let expr = arena.get(decl).node_field("initializer").unwrap();
-    assert!(literal_node_to_value(&mut reg, &arena, expr, &utf16).is_none());
+    let mut strings = arkanalyzer_core::base::ir::StringIntern::default();
+    assert!(literal_node_to_value(&mut strings, &mut reg, &arena, expr, &utf16).is_none());
 }
 
 fn transform_expr(src: &str) -> (Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::base::ir::ValueId) {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result.value)
 }
@@ -117,25 +133,31 @@ fn prebuild_stmts_parameters_and_this() {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let num = reg.number_type_id();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, num);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, num);
     let params = vec![("a".to_string(), num), ("b".to_string(), num)];
-    let stmts = vt.prebuild_stmts(&mut arena, &params);
+    let stmts = vt.prebuild_stmts(&mut arena, &params, &indexmap::IndexMap::new());
     assert_eq!(stmts.len(), 3);
     assert_eq!(arena.stmt_to_string(&reg, stmts[0], 0), "a = parameter0: number");
     assert_eq!(arena.stmt_to_string(&reg, stmts[1], 0), "b = parameter1: number");
     assert_eq!(arena.stmt_to_string(&reg, stmts[2], 0), "this = this: number");
 }
 
-fn transform_full(src: &str) -> (Registry, arkanalyzer_core::base::ir::IrArena, arkanalyzer_core::common::value_transformer::ValueAndStmts) {
+fn transform_full(
+    src: &str,
+) -> (
+    Registry,
+    arkanalyzer_core::base::ir::IrArena,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
+) {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result)
 }
@@ -157,7 +179,7 @@ fn property_access_complex_base_generates_temp() {
     assert!(!result.stmts.is_empty());
     if let arkanalyzer_core::base::ir::ValueData::InstanceFieldRef { base, .. } = arena.value(result.value) {
         if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(*base) {
-            assert_eq!(l.name, "%0");
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("base should be temp local");
         }
@@ -167,23 +189,17 @@ fn property_access_complex_base_generates_temp() {
 #[test]
 fn more_than_one_address_classification() {
     use arkanalyzer_core::base::ir::{LocalData, ValueData};
-    use arkanalyzer_core::common::value_transformer::more_than_one_address;
-    let local = ValueData::Local(LocalData {
-        name: "x".into(),
-        type_id: 0,
-        original_value: None,
-        declaring_stmt: None,
-        used_stmts: vec![],
-        const_flag: false,
-    });
+    use arkanalyzer_core::frontend::arkts::lowering::value_transformer::more_than_one_address;
+    let mut strings = arkanalyzer_core::base::ir::StringIntern::default();
+    let local = ValueData::Local(LocalData::new(strings.intern("x"), 0));
     assert!(!more_than_one_address(&local));
     assert!(more_than_one_address(&ValueData::NormalBinopExpr {
-        binop: arkanalyzer_core::base::ir::BinopExprData {
-            op1: 0,
-            op2: 0,
-            operator: "+".into(),
-            type_id: 0
-        }
+        binop: Box::new(arkanalyzer_core::base::ir::BinopExprData::new(
+            arkanalyzer_core::base::ir::ValueId::from(0),
+            arkanalyzer_core::base::ir::ValueId::from(0),
+            0,
+            arkanalyzer_core::base::operators::BinaryOperator::Addition
+        ))
     }));
 }
 
@@ -204,7 +220,7 @@ fn call_instance_invoke() {
 fn call_with_args_and_spread() {
     let (_reg, arena, result) = transform_full("const x = foo(a, ...arr);");
     if let arkanalyzer_core::base::ir::ValueData::StaticInvokeExpr { invoke } = arena.value(result.value) {
-        assert_eq!(invoke.args.len(), 2);
+        assert_eq!(arena.invoke_args_of(invoke).len(), 2);
         assert_eq!(invoke.spread_flags, Some(Box::new(vec![false, true])));
     } else {
         panic!("expected static invoke");
@@ -216,9 +232,9 @@ fn call_complex_arg_generates_temp() {
     let (_reg, arena, result) = transform_full("const x = foo(a + b);");
     assert!(!result.stmts.is_empty());
     if let arkanalyzer_core::base::ir::ValueData::StaticInvokeExpr { invoke } = arena.value(result.value) {
-        assert_eq!(invoke.args.len(), 1);
-        if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(invoke.args[0]) {
-            assert_eq!(l.name, "%0");
+        assert_eq!(arena.invoke_args_of(invoke).len(), 1);
+        if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(arena.invoke_args_of(invoke)[0]) {
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("arg should be temp local");
         }
@@ -243,7 +259,7 @@ fn prefix_unary_complex_operand_generates_temp() {
     assert!(!r.stmts.is_empty());
     if let arkanalyzer_core::base::ir::ValueData::UnopExpr { op, .. } = arena.value(r.value) {
         if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(*op) {
-            assert_eq!(l.name, "%0");
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("operand should be temp local");
         }
@@ -290,7 +306,7 @@ fn new_expression_basic() {
     assert_eq!(r.stmts.len(), 2);
     assert!(matches!(arena.value(r.value), arkanalyzer_core::base::ir::ValueData::Local(_)));
     if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(r.value) {
-        assert_eq!(l.name, "%0");
+        assert_eq!(arena.strings.get(l.name_id), "%0");
     }
 }
 
@@ -300,7 +316,7 @@ fn new_expression_with_args() {
     assert_eq!(r.stmts.len(), 2);
     if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(r.stmts[1]).kind {
         if let arkanalyzer_core::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } = arena.value(right) {
-            assert_eq!(invoke.args.len(), 2);
+            assert_eq!(arena.invoke_args_of(invoke).len(), 2);
         } else {
             panic!("expected instance invoke for constructor");
         }
@@ -323,8 +339,8 @@ fn new_expression_object_builtin() {
 #[test]
 fn element_access_dynamic_field() {
     let (_reg, arena, r) = transform_full("const x = obj[key];");
-    if let arkanalyzer_core::base::ir::ValueData::InstanceFieldRef { dynamic, .. } = arena.value(r.value) {
-        assert!(*dynamic);
+    if let arkanalyzer_core::base::ir::ValueData::InstanceFieldRef { field, .. } = arena.value(r.value) {
+        assert!(field.is_dynamic());
     } else {
         panic!("expected dynamic instance field ref");
     }
@@ -337,7 +353,7 @@ fn element_access_complex_base_generates_temp() {
     assert!(!r.stmts.is_empty());
     if let arkanalyzer_core::base::ir::ValueData::InstanceFieldRef { base, .. } = arena.value(r.value) {
         if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(*base) {
-            assert_eq!(l.name, "%0");
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("base should be temp local");
         }
@@ -373,7 +389,7 @@ fn assignment_both_multi_address_materializes_right() {
     if let arkanalyzer_core::base::ir::StmtKind::Assign { left, right } = arena.stmt(last).kind {
         assert!(matches!(arena.value(left), arkanalyzer_core::base::ir::ValueData::InstanceFieldRef { .. }));
         if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(right) {
-            assert_eq!(l.name, "%0");
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("right should be temp local");
         }
@@ -396,7 +412,7 @@ fn compound_assignment_field_ref_reads_to_temp() {
     assert_eq!(r.stmts.len(), 2);
     if let arkanalyzer_core::base::ir::StmtKind::Assign { left, right } = arena.stmt(r.stmts[0]).kind {
         if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(left) {
-            assert_eq!(l.name, "%0");
+            assert_eq!(arena.strings.get(l.name_id), "%0");
         } else {
             panic!("read target should be temp");
         }
@@ -459,17 +475,17 @@ fn array_literal_complex_element_temp() {
 fn transform_stmt_expr(
     src: &str,
 ) -> (
-    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::common::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
 ) {
-    let mut reg = arkanalyzer_core::common::registry::Registry::new();
+    let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let expr = ast.get(stmt).node_field("expression").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     (reg, arena, result)
 }
@@ -482,16 +498,15 @@ fn postfix_increment_expression_context() {
     let mut found_binop = false;
     let mut op2_is_one = false;
     for s in &r.stmts {
-        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-            if let arkanalyzer_core::base::ir::ValueData::NormalBinopExpr { binop } = arena.value(right) {
-                if binop.operator == "+" {
-                    found_binop = true;
-                    if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(binop.op2) {
-                        if c.get_value() == "1" {
-                            op2_is_one = true;
-                        }
-                    }
-                }
+        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind
+            && let arkanalyzer_core::base::ir::ValueData::NormalBinopExpr { binop } = arena.value(right)
+            && binop.operator == "+"
+        {
+            found_binop = true;
+            if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(binop.op2)
+                && c.get_value(&arena.strings) == "1"
+            {
+                op2_is_one = true;
             }
         }
     }
@@ -506,16 +521,15 @@ fn postfix_decrement_expression_context() {
     let mut found_binop = false;
     let mut op2_is_one = false;
     for s in &r.stmts {
-        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-            if let arkanalyzer_core::base::ir::ValueData::NormalBinopExpr { binop } = arena.value(right) {
-                if binop.operator == "-" {
-                    found_binop = true;
-                    if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(binop.op2) {
-                        if c.get_value() == "1" {
-                            op2_is_one = true;
-                        }
-                    }
-                }
+        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind
+            && let arkanalyzer_core::base::ir::ValueData::NormalBinopExpr { binop } = arena.value(right)
+            && binop.operator == "-"
+        {
+            found_binop = true;
+            if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(binop.op2)
+                && c.get_value(&arena.strings) == "1"
+            {
+                op2_is_one = true;
             }
         }
     }
@@ -529,7 +543,7 @@ fn postfix_increment_statement_context() {
     assert_eq!(r.stmts.len(), 1);
     assert!(matches!(arena.value(r.value), arkanalyzer_core::base::ir::ValueData::Local(_)));
     if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(r.value) {
-        assert_eq!(l.name, "a");
+        assert_eq!(arena.strings.get(l.name_id), "a");
     } else {
         panic!("expected local");
     }
@@ -555,7 +569,8 @@ fn conditional_linear_ir() {
     let mut result_assigns = 0;
     for s in &r.stmts {
         match &arena.stmt(*s).kind {
-            arkanalyzer_core::base::ir::StmtKind::Dummy { marker } => {
+            arkanalyzer_core::base::ir::StmtKind::Dummy { .. } => {
+                let marker = arena.stmt_dummy_marker(*s).unwrap_or_default();
                 if marker.starts_with("ConditionalOperatorIfTrue") {
                     if_true += 1;
                 }
@@ -581,20 +596,20 @@ fn conditional_linear_ir() {
 fn transform_with_class(
     src: &str,
 ) -> (
-    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::common::value_transformer::ValueAndStmts,
-    arkanalyzer_core::common::value_transformer::ValueTransformer,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer,
 ) {
-    let mut reg = arkanalyzer_core::common::registry::Registry::new();
+    let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let mut cls = arkanalyzer_core::model::ark_class::ArkClass::new(1, None);
     cls.set_signature(&mut reg, &arkanalyzer_core::model::ark_signature::ClassSignature::new("C", 1, None));
     cls.set_category(arkanalyzer_core::model::ark_class::class_category::CLASS);
@@ -711,7 +726,7 @@ fn template_with_substitution() {
     if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(r.stmts[1]).kind {
         if let arkanalyzer_core::base::ir::ValueData::NormalBinopExpr { binop } = arena.value(right) {
             if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(binop.op1) {
-                assert_eq!(c.get_value(), "hello ");
+                assert_eq!(c.get_value(&arena.strings), "hello ");
             } else {
                 panic!("expected constant hello");
             }
@@ -724,7 +739,7 @@ fn template_no_substitution() {
     let (_reg, arena, r) = transform_full("const x = `hello`;");
     assert!(matches!(arena.value(r.value), arkanalyzer_core::base::ir::ValueData::Constant(_)));
     if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(r.value) {
-        assert_eq!(c.get_value(), "hello");
+        assert_eq!(c.get_value(&arena.strings), "hello");
     } else {
         panic!("expected constant");
     }
@@ -734,17 +749,17 @@ fn template_no_substitution() {
 fn transform_decl_list(
     src: &str,
 ) -> (
-    arkanalyzer_core::common::registry::Registry,
+    arkanalyzer_core::registry::Registry,
     arkanalyzer_core::base::ir::IrArena,
-    arkanalyzer_core::common::value_transformer::ValueAndStmts,
+    arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueAndStmts,
 ) {
-    let mut reg = arkanalyzer_core::common::registry::Registry::new();
+    let mut reg = arkanalyzer_core::registry::Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, decl_list, &utf16);
     (reg, arena, result)
 }
@@ -753,7 +768,7 @@ fn transform_decl_list(
 fn array_binding_basic() {
     let (_reg, arena, r) = transform_decl_list("const [a, b] = arr;");
     if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(r.value) {
-        assert_eq!(c.get_value(), "undefined");
+        assert_eq!(c.get_value(&arena.strings), "undefined");
     } else {
         panic!("expected undefined const for declaration list value");
     }
@@ -766,15 +781,14 @@ fn array_binding_basic() {
     let mut array_ref_count = 0;
     let mut indices: Vec<String> = Vec::new();
     for s in &r.stmts {
-        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind {
-            if let arkanalyzer_core::base::ir::ValueData::ArrayRef { index, .. } = arena.value(right) {
-                array_ref_count += 1;
-                if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(*index) {
-                    indices.push(c.get_value().to_string());
-                } else {
-                    panic!("expected constant index");
-                }
-            }
+        if let arkanalyzer_core::base::ir::StmtKind::Assign { right, .. } = arena.stmt(*s).kind
+            && let arkanalyzer_core::base::ir::ValueData::ArrayRef { index, .. } = arena.value(right)
+        {
+            array_ref_count += 1;
+            let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(*index) else {
+                panic!("expected constant index");
+            };
+            indices.push(c.get_value(&arena.strings).to_string());
         }
     }
     assert_eq!(array_ref_count, 2);
@@ -795,7 +809,8 @@ fn array_rest() {
                 arkanalyzer_core::base::ir::ValueData::ArrayRef { .. } => array_ref_count += 1,
                 arkanalyzer_core::base::ir::ValueData::InstanceInvokeExpr { invoke, .. } => {
                     slice_count += 1;
-                    slice_args_ok = invoke.args.len() == 1 && matches!(arena.value(invoke.args[0]), arkanalyzer_core::base::ir::ValueData::Constant(c) if c.get_value() == "1");
+                    let args = arena.invoke_args_of(invoke);
+                    slice_args_ok = args.len() == 1 && matches!(arena.value(args[0]), arkanalyzer_core::base::ir::ValueData::Constant(c) if c.get_value(&arena.strings) == "1");
                 }
                 _ => {}
             }
@@ -814,19 +829,19 @@ fn array_elision() {
     let mut index_ok = false;
     let mut left_name_ok = false;
     for s in &r.stmts {
-        if let arkanalyzer_core::base::ir::StmtKind::Assign { left, right } = arena.stmt(*s).kind {
-            if let arkanalyzer_core::base::ir::ValueData::ArrayRef { index, .. } = arena.value(right) {
-                array_ref_count += 1;
-                if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(*index) {
-                    if c.get_value() == "1" {
-                        index_ok = true;
-                    }
-                }
-                if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(left) {
-                    if l.name == "second" {
-                        left_name_ok = true;
-                    }
-                }
+        if let arkanalyzer_core::base::ir::StmtKind::Assign { left, right } = arena.stmt(*s).kind
+            && let arkanalyzer_core::base::ir::ValueData::ArrayRef { index, .. } = arena.value(right)
+        {
+            array_ref_count += 1;
+            if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(*index)
+                && c.get_value(&arena.strings) == "1"
+            {
+                index_ok = true;
+            }
+            if let arkanalyzer_core::base::ir::ValueData::Local(l) = arena.value(left)
+                && arena.strings.get(l.name_id) == "second"
+            {
+                left_name_ok = true;
             }
         }
     }
@@ -839,7 +854,7 @@ fn array_elision() {
 fn object_binding() {
     let (_reg, arena, r) = transform_decl_list("const {x, y: z} = obj;");
     if let arkanalyzer_core::base::ir::ValueData::Constant(c) = arena.value(r.value) {
-        assert_eq!(c.get_value(), "undefined");
+        assert_eq!(c.get_value(&arena.strings), "undefined");
     } else {
         panic!("expected undefined const for declaration list value");
     }
@@ -865,13 +880,13 @@ fn arrow_function_without_model_context_falls_back() {
     let mut reg = Registry::new();
     let mut arena = arkanalyzer_core::base::ir::IrArena::new();
     let src = "const f = () => { return 1; };";
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let decl_list = ast.get(stmt).node_field("declarationList").unwrap();
     let decl = ast.get(decl_list).nodes_field("declarations")[0];
     let expr = ast.get(decl).node_field("initializer").unwrap();
-    let mut vt = arkanalyzer_core::common::value_transformer::ValueTransformer::new(&mut arena, 0);
+    let mut vt = arkanalyzer_core::frontend::arkts::lowering::value_transformer::ValueTransformer::new(&mut arena, 0);
     let result = vt.ts_node_to_value_and_stmts(&mut arena, &mut reg, &ast, expr, &utf16);
     assert!(matches!(arena.value(result.value), arkanalyzer_core::base::ir::ValueData::Local(_)));
     assert_eq!(vt.pending_nested.len(), 1);

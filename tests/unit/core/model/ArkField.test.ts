@@ -20,6 +20,7 @@ import { ModifierType } from '../../../../src/core/model/ArkBaseModel';
 import { FullPosition, LineColPosition } from '../../../../src/core/base/Position';
 import { buildScene } from '../../common';
 import path from 'path';
+import { CompactSet } from '../../../../src/utils/HighPerfUtils/CompactSet';
 
 describe('ArkField Test', () => {
     it('test getDecorators', async () => {
@@ -32,6 +33,27 @@ describe('ArkField Test', () => {
         field.removeDecorator('Link');
         expect(field.getModifiers()).eq(ModifierType.STATIC);
         expect(field.getDecorators().length).eq(1);
+        expect((field as unknown as Record<string, unknown>).decorators).toBeInstanceOf(CompactSet);
+        expect(field.getDecorators()[0]?.getKind()).eq('State');
+    });
+
+    it('adopts a CompactSet without copying', () => {
+        const field = new ArkField();
+        const compact = new CompactSet<Decorator>();
+        compact.add(new Decorator('State'));
+
+        field.setDecorators(compact);
+        expect((field as unknown as Record<string, unknown>).decorators).toBe(compact);
+        expect(field.getDecorators()[0]?.getKind()).eq('State');
+    });
+
+    it('keeps native Set input as a copying compatibility path', () => {
+        const field = new ArkField();
+        const source = new Set<Decorator>([new Decorator('State')]);
+
+        field.setDecorators(source);
+        expect((field as unknown as Record<string, unknown>).decorators).not.toBe(source);
+        expect(field.getDecorators()[0]?.getKind()).eq('State');
     });
 });
 

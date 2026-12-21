@@ -1,4 +1,17 @@
-use arkanalyzer_core::graph::view_tree::{ViewTree, ViewTreeNode};
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use arkanalyzer_core::graph::viewtree::{ViewTree, ViewTreeNode};
 use arkanalyzer_core::model::ark_class::ArkClass;
 use arkanalyzer_core::model::ark_file::ArkFile;
 use arkanalyzer_core::scene::Scene;
@@ -130,7 +143,10 @@ fn build_scene(scene_spec: &Value) -> Scene {
     }
     let mut scene = Scene::new();
     if kind == "projectJson" {
-        let options = arkanalyzer_core::scene::ModuleBuildOptions { dispose_modules: false };
+        let options = arkanalyzer_core::scene::ModuleBuildOptions {
+            dispose_modules: false,
+            ..Default::default()
+        };
         scene.build_scene_by_module(&config, &options);
     } else {
         scene.build_scene_from_project_dir(&config);
@@ -155,7 +171,7 @@ fn find_class(scene: &Scene, file: &ArkFile, namespace: Option<&str>, name: &str
 }
 
 fn tree_for_class(scene: &Scene, class: &ArkClass) -> ViewTree {
-    arkanalyzer_core::graph::view_tree_builder::build_view_tree(scene, class)
+    arkanalyzer_core::graph::viewtree::build_view_tree(scene, class)
 }
 
 #[test]

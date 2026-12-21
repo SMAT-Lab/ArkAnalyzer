@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! ArkClass bindings.
 
 use napi_derive::napi;
@@ -6,6 +19,7 @@ use crate::convert::PositionDto;
 use crate::convert::position::full_position_to_dto;
 use crate::error::{guard, not_found};
 use crate::shared::{SharedScene, with_scene, with_scene_ref};
+use arkanalyzer_core::scene::Scene;
 
 #[napi]
 pub struct NativeClass {
@@ -218,25 +232,7 @@ impl NativeClass {
     pub fn get_methods(&self) -> napi::Result<Vec<crate::api::method::NativeMethod>> {
         let scene_handle = self.scene.clone();
         let id = self.id;
-        guard("class.getMethods", move || {
-            with_scene_ref(&scene_handle, |scene| {
-                let class = scene
-                    .registry
-                    .class_sig_canonicalizer
-                    .get_model(id.max(0) as usize)
-                    .ok_or_else(|| not_found(format!("class not found: {id}")))?;
-                Ok(class
-                    .get_methods(&scene.registry, true)
-                    .iter()
-                    .filter_map(|method| {
-                        method.get_method_sig_id().map(|method_id| crate::api::method::NativeMethod {
-                            scene: scene_handle.clone(),
-                            id: method_id,
-                        })
-                    })
-                    .collect())
-            })
-        })
+        guard("class.getMethods", move || with_scene_ref(&scene_handle, |scene| class_methods(scene, id, &scene_handle)))
     }
 
     #[napi(js_name = "getFieldWithName")]
@@ -264,20 +260,40 @@ impl NativeClass {
         let scene_handle = self.scene.clone();
         let id = self.id;
         guard("class.getMethodWithName", move || {
-            with_scene_ref(&scene_handle, |scene| {
-                let class = scene
-                    .registry
-                    .class_sig_canonicalizer
-                    .get_model(id.max(0) as usize)
-                    .ok_or_else(|| not_found(format!("class not found: {id}")))?;
-                let method = class.get_method_with_name(&scene.registry, &name).or_else(|| class.get_static_method_with_name(&scene.registry, &name));
-                Ok(method.and_then(|method| {
-                    method.get_method_sig_id().map(|method_id| crate::api::method::NativeMethod {
-                        scene: scene_handle.clone(),
-                        id: method_id,
-                    })
-                }))
-            })
+            with_scene_ref(&scene_handle, |scene| class_method_with_name(scene, id, &name, &scene_handle))
         })
     }
+}
+
+fn class_methods(scene: &Scene, id: i32, scene_handle: &SharedScene) -> napi::Result<Vec<crate::api::method::NativeMethod>> {
+    let class = scene
+        .registry
+        .class_sig_canonicalizer
+        .get_model(id.max(0) as usize)
+        .ok_or_else(|| not_found(format!("class not found: {id}")))?;
+    Ok(class
+        .get_methods(&scene.registry, true)
+        .iter()
+        .filter_map(|method| {
+            method.get_method_sig_id().map(|method_id| crate::api::method::NativeMethod {
+                scene: scene_handle.clone(),
+                id: method_id,
+            })
+        })
+        .collect())
+}
+
+fn class_method_with_name(scene: &Scene, id: i32, name: &str, scene_handle: &SharedScene) -> napi::Result<Option<crate::api::method::NativeMethod>> {
+    let class = scene
+        .registry
+        .class_sig_canonicalizer
+        .get_model(id.max(0) as usize)
+        .ok_or_else(|| not_found(format!("class not found: {id}")))?;
+    let method = class.get_method_with_name(&scene.registry, name).or_else(|| class.get_static_method_with_name(&scene.registry, name));
+    Ok(method.and_then(|method| {
+        method.get_method_sig_id().map(|method_id| crate::api::method::NativeMethod {
+            scene: scene_handle.clone(),
+            id: method_id,
+        })
+    }))
 }

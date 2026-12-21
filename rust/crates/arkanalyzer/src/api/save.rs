@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Output format selection and project dumps.
 
 use arkanalyzer_core::model::ark_file::ArkFile;
@@ -16,6 +29,7 @@ pub use arkanalyzer_core::save::view_tree_printer::{dump_view_tree_to_dot, dump_
 
 /// IR dump format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DumpFormat {
     /// Human-readable ArkIR text.
     Text,
@@ -26,6 +40,7 @@ pub enum DumpFormat {
 }
 
 /// Dumps one file in the requested format.
+#[doc(alias = "dumpFile")]
 pub fn dump_file(scene: &mut Scene, file: &ArkFile, format: DumpFormat) -> Result<String> {
     match format {
         DumpFormat::Text => Ok(arkanalyzer_core::save::dump_file_to_ir(scene, file)),
@@ -34,7 +49,18 @@ pub fn dump_file(scene: &mut Scene, file: &ArkFile, format: DumpFormat) -> Resul
     }
 }
 
+/// Dumps one file from a read-only scene (the string type id is precomputed for parallel callers).
+#[doc(alias = "dumpFileWith")]
+pub fn dump_file_with(scene: &Scene, file: &ArkFile, format: DumpFormat, string_type_id: u32) -> Result<String> {
+    match format {
+        DumpFormat::Text => Ok(arkanalyzer_core::save::dump_file_to_ir_with(scene, file, string_type_id)),
+        DumpFormat::Dot => Ok(arkanalyzer_core::save::dump_file_to_dot_with(scene, file, string_type_id)),
+        DumpFormat::Json => Ok(arkanalyzer_core::save::json::dump_file_to_json_with(scene, file, string_type_id)),
+    }
+}
+
 /// Dumps every project file in the requested format.
+#[doc(alias = "dumpProject")]
 pub fn dump_project(scene: &mut Scene, format: DumpFormat) -> Result<String> {
     match format {
         DumpFormat::Text => Ok(crate::api::scene::dump_project_text(scene)),

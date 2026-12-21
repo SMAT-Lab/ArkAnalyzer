@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ArkBody, ArkClass, Cfg } from '../../../src';
+import { CompactMap } from '../../../src/utils/HighPerfUtils/CompactMap';
 
 function rawField(target: object, key: string): unknown {
     return (target as unknown as Record<string, unknown>)[key];
@@ -27,7 +28,7 @@ describe('P9 empty map lazy initialization', () => {
         expect(body.getAliasTypeMapIDs()).toBeUndefined();
 
         body.setAliasType('T', 1, undefined as never);
-        expect(rawField(body, 'aliasTypeMap') instanceof Map).toBe(true);
+        expect(rawField(body, 'aliasTypeMap') instanceof CompactMap).toBe(true);
         expect(body.getAliasTypeMapIDs()?.size).toBe(1);
     });
 
@@ -39,7 +40,7 @@ describe('P9 empty map lazy initialization', () => {
         expect(cls.getImplementedInterfaceNames()).toEqual([]);
 
         cls.addHeritageClassName('Base');
-        expect(rawField(cls, 'heritageClasses') instanceof Map).toBe(true);
+        expect(rawField(cls, 'heritageClasses') instanceof CompactMap).toBe(true);
         expect(cls.getSuperClassName()).toBe('Base');
     });
 });

@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Contexts and context selection for the context-sensitive pointer analysis.
 //!
 //! Ported from `src/callgraph/pointerAnalysis/context/`. The TypeScript version
@@ -78,6 +91,7 @@ impl Context {
         &self.elems
     }
 
+    #[doc(alias = "isEmpty")]
     pub fn is_empty(&self) -> bool {
         self.elems.is_empty()
     }
@@ -145,21 +159,25 @@ impl ContextItemManager {
         id
     }
 
+    #[doc(alias = "getOrCreateCallSiteItem")]
     pub fn get_or_create_call_site_item(&mut self, call_site_id: u32, callee_func_id: i32) -> ContextElemId {
         let signature = format!("CS:{call_site_id}-{callee_func_id}");
         self.get_or_create(signature, |id| ContextItem::CallSite { id, call_site_id, callee_func_id })
     }
 
+    #[doc(alias = "getOrCreateObjectItem")]
     pub fn get_or_create_object_item(&mut self, node_id: i32) -> ContextElemId {
         let signature = format!("OBJ:{node_id}");
         self.get_or_create(signature, |id| ContextItem::Object { id, node_id })
     }
 
+    #[doc(alias = "getOrCreateFuncItem")]
     pub fn get_or_create_func_item(&mut self, func_id: i32) -> ContextElemId {
         let signature = format!("FUNC:{func_id}");
         self.get_or_create(signature, |id| ContextItem::Func { id, func_id })
     }
 
+    #[doc(alias = "getItem")]
     pub fn get_item(&self, id: ContextElemId) -> Option<&ContextItem> {
         self.id_to_item.get(&id)
     }
@@ -172,6 +190,7 @@ impl ContextItemManager {
         self.id_to_item.len()
     }
 
+    #[doc(alias = "isEmpty")]
     pub fn is_empty(&self) -> bool {
         self.id_to_item.is_empty()
     }
@@ -188,6 +207,7 @@ impl ContextCache {
         Self::default()
     }
 
+    #[doc(alias = "getOrNewContextID")]
     pub fn get_or_new_context_id(&mut self, context: &Context) -> ContextId {
         let key = context.to_string();
         if let Some(id) = self.context_to_id.get(&key) {
@@ -217,10 +237,12 @@ impl ContextCache {
         true
     }
 
+    #[doc(alias = "getContextID")]
     pub fn get_context_id(&self, context: &Context) -> Option<ContextId> {
         self.context_to_id.get(&context.to_string()).copied()
     }
 
+    #[doc(alias = "getContext")]
     pub fn get_context(&self, id: ContextId) -> Option<&Context> {
         if id < 0 {
             return None;
@@ -228,6 +250,7 @@ impl ContextCache {
         self.context_list.get(id as usize)
     }
 
+    #[doc(alias = "getContextList")]
     pub fn get_context_list(&self) -> &[Context] {
         &self.context_list
     }

@@ -295,7 +295,7 @@ export class TypeInference {
             signatures.forEach(s => this.inferSignatureReturnType(s, arkMethod));
             return;
         }
-        body.getUsedGlobals()?.forEach((value, key) => {
+        body.getUsedGlobalsStorage()?.forEach((value, key) => {
             if (value instanceof GlobalRef && !value.getRef()) {
                 const arkExport = ModelUtils.findGlobalRef(key, arkMethod);
                 if (arkExport instanceof Local) {
@@ -460,11 +460,11 @@ export class TypeInference {
     }
 
     public static getLocalFromMethodBody(name: string, arkMethod: ArkMethod): Local | null {
-        const local = arkMethod?.getBody()?.getLocals().get(name);
+        const local = arkMethod?.getBody()?.getLocalsStorage().get(name);
         if (local) {
             return local;
         }
-        const globalRef = arkMethod?.getBody()?.getUsedGlobals()?.get(name);
+        const globalRef = arkMethod?.getBody()?.getUsedGlobalsStorage()?.get(name);
         if (globalRef === undefined || !(globalRef instanceof GlobalRef)) {
             return null;
         }

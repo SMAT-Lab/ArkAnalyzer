@@ -1,0 +1,82 @@
+{
+  "generator": "rust/scripts/gen-save-json-expect.mjs",
+  "oracleCommit": "a26551964c65",
+  "fixture": "tests/resources/save",
+  "config": {
+    "enableLeadingComments": false,
+    "inferTypes": true,
+    "printer": "JsonPrinter.dump()"
+  },
+  "files": [
+    {
+      "name": "basic.ts",
+      "bytes": 558499,
+      "sha256": "9a5033dc5115e454bc5813ba6791229fbb0e224d2c8cda5de547f3e46aac14ed"
+    },
+    {
+      "name": "cheat_sheet_classes.ts",
+      "bytes": 181498,
+      "sha256": "8da6febb2f7ff4c449a1fce3fefc2b13c263ebae764ed15eca950cb25d79a218"
+    },
+    {
+      "name": "classes.ets",
+      "bytes": 211637,
+      "sha256": "b66d4eafe30b41e2f852f93d531b7aaaa512556cda82f79027745fe88db3437f"
+    },
+    {
+      "name": "control_flow.ts",
+      "bytes": 246907,
+      "sha256": "147bb0795b45ee330e6ac631a9b3963b88daa89b8fa5e60de03c5352dd85d76d"
+    },
+    {
+      "name": "enums.ts",
+      "bytes": 124548,
+      "sha256": "a087306a1c9de6ed2f7f9852723e458d001485dc6795ab2d61aede335683fa50"
+    },
+    {
+      "name": "generics.ts",
+      "bytes": 84163,
+      "sha256": "f448f86d0acc726371bc0d0c845ddb4b91f8da1ac0a75f8bcb32fd872b86f3d3"
+    },
+    {
+      "name": "iterators-and-generators.ts",
+      "bytes": 222187,
+      "sha256": "4526832beaa7451cf4a973494ab7f1818301be5775586603c74dbf8a595c398d"
+    },
+    {
+      "name": "modules.ts",
+      "bytes": 25906,
+      "sha256": "bd4d329f2433fc576e8dcd91268598cdb57c6785a775c266c7fa9d9a74fe3484"
+    },
+    {
+      "name": "namespaces.ts",
+      "bytes": 161123,
+      "sha256": "afe15cff429ac35bc24c5c9a2b853ea8d016e99d1865bc339954b9d9f85e679e"
+    },
+    {
+      "name": "object.ts",
+      "bytes": 65514,
+      "sha256": "92b73a7e8121cc1a654a69064d6bdc6f9084ea156b817c7d1931360120b5f083"
+    },
+    {
+      "name": "sample.ts",
+      "bytes": 159447,
+      "sha256": "bb0e7063441fb0b706fc459cbb6517d089314d4a3af901c7766085e63fd38e9d"
+    },
+    {
+      "name": "taint.ts",
+      "bytes": 46876,
+      "sha256": "8e4d043bd71beeb274e6438b61cda1fdde528a8b4f0350c7d2383e6e68a1db9e"
+    },
+    {
+      "name": "throw.ts",
+      "bytes": 22546,
+      "sha256": "852a9d8c5e82187f92e8758a91d20d5cab7317f48180bd104f2839f0581be16d"
+    },
+    {
+      "name": "type_alias.ts",
+      "bytes": 5062,
+      "sha256": "c2e995acec9f6173fd38bae70d6bd1344fac35e7959e35f6ed60bd89c875abbe"
+    }
+  ]
+}

@@ -29,6 +29,8 @@ import { ts } from '../../index';
 import { SdkUtils } from '../common/SdkUtils';
 import { SignatureCanonicalizerRegistry } from '../common/SignatureCanonicalizerRegistry';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
+import { CompactSet } from '../../utils/HighPerfUtils/CompactSet';
 
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkFile');
 
@@ -83,13 +85,13 @@ export class ArkFile {
     private projectFile: boolean = false;
 
     /** @internal SigIDs of direct (top-level) child classes. undefined = no classes allocated yet. */
-    private topClassSigIDSet?: Set<number>;
+    private topClassSigIDSet?: CompactSet<number>;
 
     /** @internal SigIDs of direct (top-level) child namespaces. undefined = no namespaces allocated yet. */
     private topNamespaceSigIDs?: number[];
 
-    private importInfoMap: Map<string, ImportInfo> = new Map<string, ImportInfo>();
-    private exportInfoMap: Map<string, ExportInfo> = new Map<string, ExportInfo>();
+    private importInfoMap: CompactMap<string, ImportInfo> = new CompactMap<string, ImportInfo>();
+    private exportInfoMap: CompactMap<string, ExportInfo> = new CompactMap<string, ExportInfo>();
 
     private scene!: Scene;
     private moduleScene?: ModuleScene;
@@ -278,10 +280,7 @@ export class ArkFile {
                 SdkUtils.copyMembers(arkClass, existing);
             }
         } else {
-            if (!this.topClassSigIDSet) {
-                this.topClassSigIDSet = new Set<number>();
-            }
-            this.topClassSigIDSet.add(arkClass.getClassSigID());
+            (this.topClassSigIDSet ??= new CompactSet<number>()).add(arkClass.getClassSigID());
         }
     }
 
@@ -406,7 +405,7 @@ export class ArkFile {
     }
 
     /** @internal Returns the SigIDs of direct child classes, or null if no classes exist. */
-    public getTopClassSigIDs(): Set<number> | null {
+    public getTopClassSigIDs(): CompactSet<number> | null {
         return this.topClassSigIDSet ?? null;
     }
 

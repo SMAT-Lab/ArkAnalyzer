@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 const MIN_TABLE_CAPACITY: usize = 16;
 const DEFAULT_LOAD_FACTOR: f64 = 0.7;
 const MAX_TABLE_CAPACITY: usize = 0x40000000;
@@ -5,6 +18,10 @@ const MAX_TABLE_CAPACITY: usize = 0x40000000;
 pub trait CanonKey {
     fn get_hash_code(&self) -> u32;
     fn equals(&self, other: &Self) -> bool;
+}
+
+fn vec_buffer_bytes<T>(values: &Vec<T>) -> u64 {
+    values.capacity() as u64 * std::mem::size_of::<T>() as u64
 }
 
 fn next_power_of_two_at_least(value: usize) -> usize {
@@ -39,6 +56,22 @@ pub struct CanonicalizerStats {
     pub max_chain_length: usize,
 }
 
+/// Bytes of the id list and the open-addressing side tables.
+///
+/// `list_bytes` is `Vec<Option<T>>` capacity times the element size. The heap inside `T`
+/// (strings, nested vectors) is not included. `table_bytes` is the key, head, occupied
+/// and next-id arrays.
+pub struct CanonBufferBytes {
+    pub list_bytes: u64,
+    pub table_bytes: u64,
+}
+
+impl CanonBufferBytes {
+    pub fn total(&self) -> u64 {
+        self.list_bytes + self.table_bytes
+    }
+}
+
 pub struct Canonicalizer<T: CanonKey + Clone> {
     list: Vec<Option<T>>,
     strategy: Strategy,
@@ -70,12 +103,14 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         }
     }
 
+    #[doc(alias = "getID")]
     pub fn get_id(&mut self, item: &T) -> usize {
         self.ensure_strategy();
         let key = item.get_hash_code() as i32;
         self.get_number_key_id(key, item)
     }
 
+    #[doc(alias = "getExistingID")]
     pub fn get_existing_id(&mut self, item: &T) -> i64 {
         self.ensure_strategy();
         let key = item.get_hash_code() as i32;
@@ -94,10 +129,12 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         self.list.get(id).cloned().flatten()
     }
 
+    #[doc(alias = "getRef")]
     pub fn get_ref(&self, id: usize) -> Option<&T> {
         self.list.get(id).and_then(|o| o.as_ref())
     }
 
+    #[doc(alias = "getMut")]
     pub fn get_mut(&mut self, id: usize) -> Option<&mut T> {
         self.list.get_mut(id).and_then(|o| o.as_mut())
     }
@@ -112,10 +149,29 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         self.list.len()
     }
 
+    /// `(len, capacity)` of the id list. The tail `capacity - len` is unused doubling space.
+    pub fn list_span(&self) -> (usize, usize) {
+        (self.list.len(), self.list.capacity())
+    }
+
+    pub fn buffer_bytes(&self) -> CanonBufferBytes {
+        CanonBufferBytes {
+            list_bytes: vec_buffer_bytes(&self.list),
+            table_bytes: vec_buffer_bytes(&self.number_keys) + vec_buffer_bytes(&self.number_heads) + vec_buffer_bytes(&self.number_occupied) + vec_buffer_bytes(&self.next_by_id),
+        }
+    }
+
+    pub fn for_each(&self, mut visit: impl FnMut(&T)) {
+        for item in self.list.iter().flatten() {
+            visit(item);
+        }
+    }
+
     pub fn shrink_to_fit(&mut self) {
         self.list.shrink_to_fit();
     }
 
+    #[doc(alias = "getStats")]
     pub fn get_stats(&self) -> CanonicalizerStats {
         CanonicalizerStats {
             size: self.list.len(),
@@ -149,30 +205,33 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
 
     fn get_number_key_id(&mut self, key: i32, item: &T) -> usize {
         let slot = self.find_number_slot(key);
-        if self.number_occupied[slot] != 0 {
-            let mut chain_length = 0;
-            let mut id = self.number_heads[slot];
-            while id != -1 {
-                let idx = id as usize;
-                let stored = match &self.list[idx] {
-                    None => {
-                        id = self.next_by_id[idx];
-                        continue;
-                    }
-                    Some(s) => s,
-                };
-                chain_length += 1;
-                if item.equals(stored) {
-                    self.update_max_chain_length(chain_length);
-                    return idx;
-                }
-                id = self.next_by_id[idx];
-            }
-            self.collision_count += 1;
-            self.update_max_chain_length(chain_length + 1);
-            return self.append_number_id(slot, item.clone());
+        if self.number_occupied[slot] == 0 {
+            return self.append_number_bucket(slot, key, item.clone());
         }
-        self.append_number_bucket(slot, key, item.clone())
+        let mut chain_length = 0;
+        let mut id = self.number_heads[slot];
+        while id != -1 {
+            let idx = id as usize;
+            if let Some(found) = self.try_match_number_entry(idx, item, &mut chain_length) {
+                return found;
+            }
+            id = self.next_by_id[idx];
+        }
+        self.collision_count += 1;
+        self.update_max_chain_length(chain_length + 1);
+        self.append_number_id(slot, item.clone())
+    }
+
+    fn try_match_number_entry(&mut self, idx: usize, item: &T, chain_length: &mut usize) -> Option<usize> {
+        let Some(stored) = &self.list[idx] else {
+            return None;
+        };
+        *chain_length += 1;
+        if item.equals(stored) {
+            self.update_max_chain_length(*chain_length);
+            return Some(idx);
+        }
+        None
     }
 
     fn get_existing_number_key_id(&self, key: i32, item: &T) -> i64 {
@@ -183,10 +242,10 @@ impl<T: CanonKey + Clone> Canonicalizer<T> {
         let mut id = self.number_heads[slot as usize];
         while id != -1 {
             let idx = id as usize;
-            if let Some(stored) = &self.list[idx] {
-                if item.equals(stored) {
-                    return idx as i64;
-                }
+            if let Some(stored) = &self.list[idx]
+                && item.equals(stored)
+            {
+                return idx as i64;
             }
             id = self.next_by_id[idx];
         }

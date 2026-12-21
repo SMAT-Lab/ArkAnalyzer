@@ -1,0 +1,185 @@
+{
+  "generator": "rust/scripts/gen-save-source-expect.mjs",
+  "oracleCommit": "a26551964c65",
+  "fixture": "tests/resources/save",
+  "config": {
+    "enableLeadingComments": false,
+    "inferTypes": true
+  },
+  "files": [
+    {
+      "name": "basic.ts",
+      "lines": 209,
+      "sha256": "b1ee6e85ce08129c5c01b9f5d546f7833d81d3202b46d05d683037683318ed13",
+      "source": "import {configure, getLogger} from 'log4js';\n%unk.configure({appenders: {console: {type: 'console', layout: {type: 'pattern', pattern: '[%d] [%p] [%z] [ArkAnalyzer] - %m'}}}, categories: {default: {appenders: ['console'], level: 'info', enableCallStack: false}}});\nconst logger = %unk.getLogger();\nfunction forLoopTest(): void {\n  let myPerson: Person = new Person(10);\n  let i: number = 0;\n  while (i < 10) {\n    let newAge: number = myPerson.age + i;\n    logger.info(newAge);\n    i = i + 1;\n  }\n}\nfunction controlTest(): void {\n  const sampleData: number[] = [1, 2, 3, 4, 5];\n  let i: number = 0;\n  for (; i < sampleData.length; i = i + 1) {\n    if (sampleData[i] % 2 === 0) {\n      logger.info(sampleData[i].toString() + ' 是偶数');\n    } else {\n      logger.info(sampleData[i].toString() + ' 是奇数');\n    }\n    let count: number = 0;\n    while (count < sampleData[i]) {\n      logger.info('当前计数: ' + count.toString());\n      count = count + 1;\n    }\n    let j: number = 0;\n    for (; j < 5; j = j + 1) {\n      if (j === 2) {\n        continue;\n      }\n      logger.info('当前内层循环计数: ' + j.toString());\n    }\n    let k: number = 0;\n    for (; k < 3; k = k + 1) {\n      logger.info('外层循环计数: ' + k.toString());\n      logger.info('Department name: ' + k);\n      if (k === 1) {\n        break;\n      }\n    }\n  }\n}\nclass Person {\n  x: number = 0;\n  public age: number;\n  constructor(age: number) {\n    this.age = age;\n    return this;\n  }\n  growOld: () => void  = (): void => {\n    this.age = this.age + 1;\n  };\n  public getAge(): number {\n    return this.age;\n  }\n  static wooooof(): void {\n    logger.info('not a person sound');\n  }\n}\nexport function classMethodTest(): void {\n  let notPerson: Person = new Person(10);\n  let x = new Map();\n  let z: Error = new Error();\n  let y: void = controlTest();\n  let a: number = notPerson.age;\n  Person.wooooof();\n}\ninterface Alarm {\n  alert(): void;\n}\ninterface Alarm2 {\n  alert2(): void;\n}\nclass Door {\n}\nexport function foo(x: number): number {\n  let y: number = 0;\n  let k: number = 0;\n  while (k < x) {\n    y = y + k;\n    k = k + 1;\n  }\n  return y;\n}\nclass Adder {\n  public a: number;\n  constructor(a: number) {\n    this.a = a;\n    return this;\n  }\n  add: (b: string) => string  = (b: string): string => {\n    return this.a + b;\n  };\n}\nclass ExtendedAdder extends Adder {\n  private superAdd: (b: string) => string  = this.add;\n  add: (b: string) => string  = (b: string): string => {\n    return ptrinvoke this.superAdd<@save/basic.ts: ExtendedAdder.%AM0$%instInit(string)>(b);\n  };\n}\nexport function listParameters(u: number, v: number, w: string): {x: number, y: number, z: string} {\n  return {x: u, y: v, z: w};\n}\nexport class SecurityDoor extends Door implements Alarm, Alarm2 {\n  x: number = 0;\n  y: string = '';\n  z: Person = new Person(10);\n  alert(): void {\n    logger.info('SecurityDoor alert');\n  }\n  alert2(): void {\n    logger.info('SecurityDoor alert2');\n  }\n  public Members: Object = class  {\n  };\n  public fooo(): void {\n    logger.info('This is fooo!');\n  }\n  constructor(x: number, y: string) {\n    super();\n    this.x = x;\n    this.y = y;\n    logger.info('This is a constrctor!');\n    return this;\n  }\n}\nconst someClass = class <Type> {\n  content: Type;\n  constructor(value: Type) {\n    this.content = value;\n    return this;\n  }\n};\nconst m = new Object('Hello, world');\nabstract class Animal {\n  public name: string;\n  public constructor(name: string) {\n    this.name = name;\n    return this;\n  }\n  public abstract sayHi(): void;\n}\nfunction deleteTest(): void {\n  let x = {a: 42, b: [5, 100]};\n  let bbb: number[] = x.b;\n  delete x.a;\n  delete bbb[0];\n  logger.info(x);\n  delete x;\n}\nasync function * yieldTest() {\n  yield 1;\n  yield 2;\n  yield 3;\n}\nconst iterator = await yieldTest();\nexport {default};\nexport let x = 1;\nexport const soo = 123;\nexport interface StringValidator {\n  isAcceptable(s?: string): boolean;\n  color?: string;\n  width?: number;\n}\nexport {ExtendedAdder as ExtAdder};\nexport {ExtendedAdder};\nforLoopTest();\ncontrolTest();\ndeleteTest();\nfunction dealColor(rRGB: number, gRGB: number, bRGB: number): void {\n  let max: number = Math.max(Math.max(rRGB, gRGB), bRGB);\n  let min: number = Math.min(Math.min(rRGB, gRGB), bRGB);\n  let bHSB: number = max / 255;\n  let hHSB: number = 0;\n  if (max === rRGB) {\n    if (gRGB >= bRGB) {\n      hHSB = (60 * (gRGB - bRGB)) / (max - min) + 0;\n    }\n  }\n  if (max === rRGB) {\n    if (gRGB < bRGB) {\n      hHSB = (60 * (gRGB - bRGB)) / (max - min) + 360;\n    }\n  }\n  if (max === gRGB) {\n    hHSB = (60 * (bRGB - rRGB)) / (max - min) + 120;\n  }\n  if (max === bRGB) {\n    hHSB = (60 * (rRGB - gRGB)) / (max - min) + 240;\n  }\n  if (bHSB >= 0.4) {\n    bHSB = 0.3;\n  } else {\n    if (bHSB >= 0.2) {\n      bHSB = bHSB - 0.1;\n    } else {\n      bHSB = bHSB + 0.2;\n    }\n  }\n}\nfunction specialString(text: string): void {\n  const lrcLineRegex: RegExp = new RegExp('\\\\[\\\\d{2,}:\\\\d{2}((\\\\.|:)\\\\d{2,})\\\\]', 'g');\n  const lrcTimeRegex1: RegExp = new RegExp('\\\\[\\\\d{2,}', 'i');\n  const lrcTimeRegex2: RegExp = new RegExp('\\\\d{2}\\\\.\\\\d{2,}', 'i');\n  let lyric: string[] = text.split('\\n');\n}\nfunction dotDotDotTokenTest(...args: string[]): void {\n}\n"
+    },
+    {
+      "name": "cheat_sheet_classes.ts",
+      "lines": 77,
+      "sha256": "ae105a0d3e097e0d71e3545dce2d50fb1e0c646515662d5b3fdb4dc3cb231503",
+      "source": "interface Updatable {\n  [key: string]: number;\n}\ninterface Serializable {\n  toString(): string;\n}\nclass Account {\n  id: string;\n  constructor(id: string) {\n    this.id = id;\n    return this;\n  }\n}\nclass User extends Account implements Updatable, Serializable {\n  displayName?: boolean;\n  name!: string;\n  private attributes: Map<any, any>;\n  roles: string[] = ['user'];\n  selectIndex: number = 0;\n  role: string = this.roles[this.selectIndex];\n  readonly createdAt: Date = new Date();\n  constructor(id: string, name: string) {\n    super(id);\n    this.name = name;\n    return this;\n  }\n  setName(name: string): void {\n    this.name = name;\n  }\n  verifyName: (name: string) => void  = (name: string): void => {\n  };\n  sync(cb: (result: string) => void ): void {\n  }\n  get accountID(): string {\n    return this.id;\n  }\n  set accountID(value: string): void {\n    this.id = value;\n  }\n  private makeRequest(): void {\n  }\n  protected handleRequest(): void {\n  }\n  private static userCount: number = 0;\n  static registerUser(user: User): void {\n  }\n}\nclass GenericsTestCase2<Type> {\n  content: Type;\n  constructor(value: Type) {\n    this.content = value;\n    return this;\n  }\n}\nconst testcase2: GenericsTestCase2 = new GenericsTestCase2('test');\nclass ParameterPropertiesTestCase3 {\n  public x: number;\n  public y: number;\n  constructor(x: number, y: number) {\n    this.x = x;\n    this.y = y;\n    return this;\n  }\n}\nconst testcase3: ParameterPropertiesTestCase3 = new ParameterPropertiesTestCase3(20, 40);\nconsole.log(testcase3.x, testcase3.y);\nabstract class Animal {\n  abstract getName(): string;\n  printName(): void {\n    console.log('hello,' + this.getName());\n  }\n}\nclass Dog extends Animal {\n  getName(): string {\n    return 'Dog';\n  }\n}\n"
+    },
+    {
+      "name": "classes.ets",
+      "lines": 72,
+      "sha256": "a11760a92f6a7d8803aab55c685a50e151d5ce4b460fb1dc2398ed0c8c3676b9",
+      "source": "const TAG: string = 'ClassTest';\nclass Animal {\n  protected _name: string | undefined;\n  public constructor(theName: string) {\n    this._name = theName;\n    return this;\n  }\n  public move(distanceInMeters?: number): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 0;\n    }\n    logger.info(this._name.toString() + ' moved ' + distanceInMeters.toString() + 'm.');\n  }\n  get name(): string | undefined {\n    return this._name;\n  }\n  set name(newName: string | undefined): void {\n    this._name = newName;\n  }\n  public print(a: Animal[]): number | null {\n    return 0;\n  }\n  public testArrayReturn(): string[] {\n    return [];\n  }\n}\nclass Snake extends Animal {\n  constructor(name: string) {\n    super(name);\n    return this;\n  }\n  move(distanceInMeters?: any): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 5;\n    }\n    logger.info('Slithering...');\n    super.move(distanceInMeters);\n  }\n}\nclass Horse extends Animal {\n  constructor(name: string) {\n    super(name);\n    return this;\n  }\n  move(distanceInMeters?: any): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 45;\n    }\n    logger.info('Galloping...');\n    super.move(distanceInMeters);\n  }\n}\nexport interface StringValidator {\n  isAcceptable(s?: string): boolean;\n}\nexport const numberRegexp = /^[0-9]+$/;\nexport default class ZipCodeValidator implements StringValidator {\n  isAcceptable(s?: string): boolean {\n    return s.length === 5 && numberRegexp.test(s);\n  }\n}\nexport {ZipCodeValidator};\nexport {ZipCodeValidator as mainValidator};\nexport class ParseIntBasedZipCodeValidator {\n  isAcceptable(s: string): boolean {\n    return s.length === 5 && parseInt(s).toString() === s;\n  }\n}\nclass ObjectLiteralTest {\n  public test: Object = {x: 'n', child: [{x: 'c', child: []}]};\n}\nlet formData = {isPlay: false, '1': 1};\n"
+    },
+    {
+      "name": "control_flow.ts",
+      "lines": 68,
+      "sha256": "82c15d27c304efbeed265b6c9219dd7a799817f7964e30ea841a40000d959f86",
+      "source": "namespace Case1 {\n  export interface Word {\n    text: string;\n    wordStartTime: number;\n    duration: number;\n  }\n  export interface LrcEntry {\n    lineStartTime: number;\n    lineDuration: number;\n    lineWords: string;\n    words: Case1.Word[];\n  }\n  const lrcLineRegex: RegExp = new RegExp('\\\\[\\\\d{2,}:\\\\d{2}((\\\\.|:)\\\\d{2,})\\\\]', 'g');\n  const lrcTimeRegex1: RegExp = new RegExp('\\\\[\\\\d{2,}', 'i');\n  const lrcTimeRegex2: RegExp = new RegExp('\\\\d{2}\\\\.\\\\d{2,}', 'i');\n  export function parseLrcLyric(text: string): Case1.LrcEntry[] {\n    if (!text != '') {\n      return [];\n    }\n    let lyric: string[] = text.split('\\n');\n    let lrc: Case1.LrcEntry[] = [];\n    let i: number = 0;\n    for (; i < lyric.length; i = i + 1) {\n      let lineTime: null | RegExpMatchArray = lyric[i].match(lrcLineRegex);\n      let lineText: string = lyric[i].replace(lrcLineRegex, '');\n      if (lineTime != undefined) {\n        if (lineText != '') {\n          let j: number = 0;\n          while (j < lineTime.length) {\n            let min = %unk.Number(%unk.String(lineTime.j.match(lrcTimeRegex1)).slice(1));\n            let sec: number = Number.parseFloat(%unk.String(lineTime.j.match(lrcTimeRegex2)));\n            let timeInSeconds: number = (min * 60 + sec) * 1000;\n            lrc.push<Case1.LrcEntry>({lineStartTime: timeInSeconds, lineDuration: 0, lineWords: lineText, words: []});\n            j = j + 1;\n          }\n        }\n      }\n    }\n    lrc.length;\n    lrc.sort<Case1.LrcEntry>((a: Case1.LrcEntry, b: Case1.LrcEntry): number => {\n      return a.lineStartTime - b.lineStartTime;\n    });\n    let i: number = 0;\n    for (; i < lrc.length; i = i + 1) {\n      if (i === lrc.length - 1) {\n        lrc[i].lineDuration = Number.MAX_VALUE;\n      } else {\n        lrc[i].lineDuration = lrc[i + 1].lineStartTime - lrc[i].lineStartTime;\n      }\n    }\n    return lrc;\n    console.error('Failed to parse the lyrics.');\n  }\n}\nnamespace Case2 {\n  function dowhileTest(): void {\n    let i: number = 0;\n    for (; i < 10; i = i + 1) {\n      let x: number = 10;\n      while (x > 10) {\n        let y: number = 20;\n        do {\n          console.log('x');\n        } while (y < 10)\n      }\n    }\n  }\n}\n"
+    },
+    {
+      "name": "enums.ts",
+      "lines": 35,
+      "sha256": "e5e18f58ce37da134899c37361bfa108ea6219e35e765fb09fc148a5187da81c",
+      "source": "enum SceneBuildStage {\n  BUILD_INIT = 1 << 1,\n  CLASS_DONE = 1 << 2,\n  METHOD_DONE = BUILD_INIT | CLASS_DONE,\n  ALL = 'all'.length,\n}\nconst ALL_BUILD_STAGE: any[] = [SceneBuildStage.BUILD_INIT, SceneBuildStage.CLASS_DONE, SceneBuildStage.METHOD_DONE];\nexport enum ValueTag {\n  TAINT = 0,\n}\nexport enum ExportType {\n  NAME_SPACE = 0,\n  CLASS = 1,\n  METHOD = 2,\n  LOCAL = 3,\n  UNKNOWN = 4,\n}\ndeclare enum ViewTreeNodeType {\n  SystemComponent = 0,\n  CustomComponent = 1,\n  Builder = 2,\n  BuilderParam = 3,\n}\nlet systemComponent: @save/enums.ts: ViewTreeNodeType.[static]SystemComponent = ViewTreeNodeType.SystemComponent;\nlet nameOfsystemComponent: @save/enums.ts: ViewTreeNodeType.[static]SystemComponent = ViewTreeNodeType.systemComponent;\nlet obj: Object = {x: 1};\nwhile (ObjectConstructor.entries(ViewTreeNodeType).Symbol.iterator().next<T>().done != true) {\n  const key = ObjectConstructor.entries(ViewTreeNodeType).Symbol.iterator().next<T>().value as any[0];\n  const value = ObjectConstructor.entries(ViewTreeNodeType).Symbol.iterator().next<T>().value as any[1];\n  obj.key = value;\n}\nif (!obj.hasOwnProperty('SystemComponent') != false) {\n  console.log('error');\n}\ndelete obj.x;\n"
+    },
+    {
+      "name": "generics.ts",
+      "lines": 39,
+      "sha256": "6f7c539d3d042014806e6288e5a21fd1bfd42b8d1ca33281d081f926eba09d92",
+      "source": "function identity<T>(arg: T): T {\n  return arg;\n}\nlet myIdentity: @save/generics.ts: %dflt.identity(T) = identity;\nlet output: string = identity<string>('myString');\nclass GenericNumber<T> {\n  zeroValue: T;\n  add: (x: T, y: T) => T ;\n  private methods: Set<string>;\n  private calls: Map<string, string[]>;\n}\ninterface Lengthwise {\n  length: number;\n}\nfunction loggingIdentity<T>(arg: T): T {\n  logger.info(arg.length);\n  return arg;\n}\ndeclare interface BreakPointTypeOption<T> {\n  sm?: T;\n  md?: T;\n  lg?: T;\n}\nexport class BreakpointType<T> {\n  options: BreakPointTypeOption<T>;\n  constructor(option: BreakPointTypeOption<T>) {\n    this.options = option;\n    return this;\n  }\n  getValue(currentPoint: string): T {\n    if (currentPoint === 'sm') {\n      return this.options.sm as T;\n    }\n    if (currentPoint === 'md') {\n      return this.options.md as T;\n    }\n    return this.options.lg as T;\n  }\n}\n"
+    },
+    {
+      "name": "iterators-and-generators.ts",
+      "lines": 68,
+      "sha256": "32e36348e78e9ea718b17a5dca1844ddea25bb0c9c2f65b06d8f5edad517bae6",
+      "source": "let someArray: (boolean | number | string)[] = [1, 'string', false];\nwhile (someArray.Symbol.iterator<boolean | number | string>().next<boolean | number | string>().done != true) {\n  let entry: boolean | number | string = someArray.Symbol.iterator<boolean | number | string>().next<boolean | number | string>().value as boolean | number | string;\n  console.info(entry);\n}\nlet list: number[] = [4, 5, 6];\nwhile (list.Symbol.iterator<number>().next<number>().done != true) {\n  let i: number = list.Symbol.iterator<number>().next<number>().value as number;\n  console.info(i);\n}\nwhile (list.Symbol.iterator<number>().next<number>().done != true) {\n  let i: number = list.Symbol.iterator<number>().next<number>().value as number;\n  console.info(i);\n}\nlist.forEach<number>((i: number): void => {\n  console.info(i);\n});\nlet i: number = 0;\nfor (; i < list.length; i = i + 1) {\n  if (i == 0) {\n    console.log('continue');\n  } else {\n    if (i == 2) {\n      console.log('break');\n      break;\n    }\n    console.info(list[i]);\n  }\n}\nlet pets = new Set().construct-signature<string[]>(['Cat', 'Dog', 'Hamster']);\nwhile (pets.Symbol.iterator().next<T>().done != true) {\n  let pet = pets.Symbol.iterator().next<T>().value as any;\n  console.info(pet);\n}\nwhile (pets.Symbol.iterator().next<T>().done != true) {\n  let pet = pets.Symbol.iterator().next<T>().value as any;\n  console.info(pet);\n}\nlet i: number = 0;\ndo {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n} while (i++ < list.length)\ni = list.length;\nwhile (i-- < list.length) {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n}\ni = list.length;\nwhile (--i < list.length) {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n}\n"
+    },
+    {
+      "name": "modules.ts",
+      "lines": 9,
+      "sha256": "b7918a5c55bdcb0593e67766f107ed1de733ef208077f8e0cca62b7f3a8010d4",
+      "source": "import * as validator3 from './classes';\nimport validator4, {ZipCodeValidator, ZipCodeValidator as ZCV} from './classes';\nlet myValidator1: ZipCodeValidator = new ZipCodeValidator();\nlet myValidator2: ZipCodeValidator = new ZipCodeValidator();\nlet myValidator3: ZipCodeValidator = new ZipCodeValidator();\nlet myValidator4: ZipCodeValidator = new ZipCodeValidator();\nexport {ZipCodeValidator as RegExpBasedZipCodeValidator} from './classes';\nexport {ZipCodeValidator};\nexport {ZipCodeValidator as mainValidator};\n"
+    },
+    {
+      "name": "namespaces.ts",
+      "lines": 34,
+      "sha256": "91f6e01617d7f96a77cf661f26d610a7b296feb69a02c357a46ff9a36c49b097",
+      "source": "namespace Validation {\n  enum FileAccess {\n    None = 0,\n    Read = 1 << 1,\n    Write = 1 << 2,\n    ReadWrite = Read | Write,\n    G = '123'.length,\n  }\n  export interface StringValidator {\n    isAcceptable(s: string): boolean;\n  }\n  export class LettersValidator implements StringValidator {\n    isAcceptable(s: string): boolean {\n      return lettersRegexp.test(s);\n    }\n  }\n  export class ZipcodeValidator implements StringValidator {\n    isAcceptable(s: string): boolean {\n      return s.length === 5 && numberRegexp.test(s);\n    }\n  }\n  function test(): void {\n  }\n  const lettersRegexp: RegExp = /^[A-Za-z]+$/;\n  const numberRegexp: RegExp = /^[0-9]+$/;\n}\nnamespace Shapes {\n  export namespace Polygons {\n    export class Circle {\n    }\n    export class Elliptical {\n    }\n  }\n}\n"
+    },
+    {
+      "name": "object.ts",
+      "lines": 11,
+      "sha256": "197b62210090639b7179dd3c5d4e086f7cffe275786f704d11abe95b0c5abe6a",
+      "source": "function main(): void {\n  const b: number = 2;\n  const c = {c1: 3, c2: 4};\n  const obj = {a: 1, b: b, '...c': ...c, _value: 0};\n  console.log(obj);\n  obj.method();\n  console.log(obj.Get-accessor());\n  obj.Set-accessor('new value');\n  console.log(obj.Get-accessor());\n}\nmain();\n"
+    },
+    {
+      "name": "sample.ts",
+      "lines": 100,
+      "sha256": "e2babb12ed8214d3891d4350c1a0e4b69ec445b455fc65e795e8bc27154d454b",
+      "source": "import {readFileSync} from 'fs';\ninterface Person {\n  name: string;\n  age: number;\n  greet(): string;\n}\nclass Student implements Person {\n  name: string;\n  age: number;\n  grade: number;\n  constructor(name: string, age: number, grade?: number) {\n    if (grade == undefined) {\n      grade = 1;\n    }\n    this.name = name;\n    this.age = age;\n    this.grade = grade;\n    return this;\n  }\n  greet(): string {\n    return 'Hello, my name is ' + this.name.toString() + ' and I am ' + this.age.toString() + ' years old.';\n  }\n  calculateGraduationYear(currentYear: number): number {\n    const yearsLeft: number = 12 - this.grade;\n    return currentYear + yearsLeft;\n  }\n}\nabstract class Shape {\n  abstract area(): number;\n  abstract perimeter(): number;\n  description(): string {\n    return 'Area: ' + this.area().toString() + ', Perimeter: ' + this.perimeter().toString();\n  }\n}\nclass Circle extends Shape {\n  radius: number;\n  constructor(radius: number) {\n    super();\n    this.radius = radius;\n    return this;\n  }\n  area(): number {\n    return (Math.PI * this.radius) * this.radius;\n  }\n  perimeter(): number {\n    return (2 * Math.PI) * this.radius;\n  }\n}\nfunction simpleFunction(x: number, y: number): number {\n  let sum: number = x + y;\n  let difference: number = x - y;\n  let product: number = x * y;\n  let quotient: number = x / y;\n  if (sum > 100) {\n    sum = 100;\n  }\n  if (difference < 0) {\n    difference = 0;\n  }\n  let result: number = sum + difference + product - quotient;\n  return result;\n}\nfunction complexFunction(a: number, b: number, flag: boolean): number {\n  if (flag != false) {\n    let result: number = a * b + a - b;\n  } else {\n    result = a / b - a + b;\n  }\n  if (result > 100) {\n    result = 100;\n  } else {\n    if (result < 0) {\n      result = 0;\n    }\n  }\n  return result;\n}\nexport let sum = 0;\nlet i: number = 1;\nwhile (i <= 10) {\n  sum = sum + i;\n  i = i + 1;\n}\nexport const fileContent = %unk.readFileSync('dummy.txt', 'utf8');\nfunction processInput(input: number | string): string {\n  if (typeof(input) === 'string') {\n    return 'String input: ' + input.toString();\n  }\n  if (typeof(input) === 'number') {\n    return 'Number input: ' + input.toString();\n  }\n  return 'Unknown input';\n}\nexport {Person};\nexport {Student};\nexport {Shape};\nexport {Circle};\nexport {simpleFunction};\nexport {complexFunction};\nexport {processInput};\n"
+    },
+    {
+      "name": "taint.ts",
+      "lines": 27,
+      "sha256": "0362be226e05ddf563a757a4288c2ecdc930a2c4b6b3e62fba7465e2337add74",
+      "source": "function source(): number | null {\n  return null;\n}\nfunction pass(data: number | null): number | null {\n  return data;\n}\nfunction validate(data: number | null): number {\n  if (data == null) {\n    return 0;\n  }\n  return data;\n}\nfunction sink(data: number | null): void {\n  if (data == null) {\n    throw new Error('Error!');\n  }\n}\nfunction bad(): void {\n  let data: number | null = source();\n  data = pass(data);\n  sink(data);\n}\nfunction good(): void {\n  let data: number | null = source();\n  data = validate(data);\n  sink(data);\n}\n"
+    },
+    {
+      "name": "throw.ts",
+      "lines": 6,
+      "sha256": "49f4cdf14e5e8f4b7228b477b1ead744a57433fc88e3c0e8ebc6b39fa37699ff",
+      "source": "class ThrowTest {\n  static readonly ERR: string = 'throw err';\n  test(): void {\n    throw new Error().construct-signature(ThrowTest.ERR);\n  }\n}\n"
+    },
+    {
+      "name": "type_alias.ts",
+      "lines": 3,
+      "sha256": "09da0d12584e74308cc72bf37aab9a4a3108efe2edd0922364ecb043aff404c5",
+      "source": "export type Location = {x: number, y: number};\ntype FileNotFound = 404;\nexport type TextInput = string;\n"
+    }
+  ],
+  "mainlineExpectations": [
+    {
+      "test": "tests/unit/save/SourceClasses.test.ts",
+      "case": "case1: whole file",
+      "constant": "SourceClassesTest_CASE1_EXPECT",
+      "file": "classes.ets",
+      "leadingComments": true,
+      "inferTypes": true,
+      "lines": 86,
+      "sha256": "6aeb5af6a99c81a5956e397b2b66c8bc5fa5af32c6fc7115b45d98dcd771b3f6",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nconst TAG: string = 'ClassTest';\nclass Animal {\n  protected _name: string | undefined;\n  public constructor(theName: string) {\n    this._name = theName;\n    return this;\n  }\n  public move(distanceInMeters?: number): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 0;\n    }\n    logger.info(this._name.toString() + ' moved ' + distanceInMeters.toString() + 'm.');\n  }\n  get name(): string | undefined {\n    return this._name;\n  }\n  set name(newName: string | undefined): void {\n    this._name = newName;\n  }\n  public print(a: Animal[]): number | null {\n    return 0;\n  }\n  public testArrayReturn(): string[] {\n    return [];\n  }\n}\nclass Snake extends Animal {\n  constructor(name: string) {\n    super(name);\n    return this;\n  }\n  move(distanceInMeters?: any): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 5;\n    }\n    logger.info('Slithering...');\n    super.move(distanceInMeters);\n  }\n}\nclass Horse extends Animal {\n  constructor(name: string) {\n    super(name);\n    return this;\n  }\n  move(distanceInMeters?: any): void {\n    if (distanceInMeters == undefined) {\n      distanceInMeters = 45;\n    }\n    logger.info('Galloping...');\n    super.move(distanceInMeters);\n  }\n}\nexport interface StringValidator {\n  isAcceptable(s?: string): boolean;\n}\nexport const numberRegexp = /^[0-9]+$/;\nexport default class ZipCodeValidator implements StringValidator {\n  isAcceptable(s?: string): boolean {\n    return s.length === 5 && numberRegexp.test(s);\n  }\n}\nexport {ZipCodeValidator};\nexport {ZipCodeValidator as mainValidator};\nexport class ParseIntBasedZipCodeValidator {\n  isAcceptable(s: string): boolean {\n    return s.length === 5 && parseInt(s).toString() === s;\n  }\n}\nclass ObjectLiteralTest {\n  public test: Object = {x: 'n', child: [{x: 'c', child: []}]};\n}\nlet formData = {isPlay: false, '1': 1};\n"
+    },
+    {
+      "test": "tests/unit/save/SourceEnums.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "enums.ts",
+      "leadingComments": true,
+      "inferTypes": false,
+      "lines": 47,
+      "sha256": "4608a36191d4f6cbd23c35089809c2239ebecabf03500cbf88f2ddd2541e9da3",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nenum SceneBuildStage {\n  BUILD_INIT = 1 << 1,\n  CLASS_DONE = 1 << 2,\n  METHOD_DONE = BUILD_INIT | CLASS_DONE,\n  ALL = 'all'.length,\n}\nconst ALL_BUILD_STAGE: any[] = [SceneBuildStage.BUILD_INIT, SceneBuildStage.CLASS_DONE, SceneBuildStage.METHOD_DONE];\nexport enum ValueTag {\n  TAINT = 0,\n}\nexport enum ExportType {\n  NAME_SPACE = 0,\n  CLASS = 1,\n  METHOD = 2,\n  LOCAL = 3,\n  UNKNOWN = 4,\n}\ndeclare enum ViewTreeNodeType {\n  SystemComponent = 0,\n  CustomComponent = 1,\n  Builder = 2,\n  BuilderParam = 3,\n}\nlet systemComponent = ViewTreeNodeType.SystemComponent;\nlet nameOfsystemComponent = ViewTreeNodeType.systemComponent;\nlet obj: Object = {x: 1};\nfor (let [key, value] of Object.entries(ViewTreeNodeType)) {\n  obj.key = value;\n}\nif (!obj.hasOwnProperty('SystemComponent') != 0) {\n  console.log('error');\n}\ndelete obj.'x';\n"
+    },
+    {
+      "test": "tests/unit/save/SourceFor.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "iterators-and-generators.ts",
+      "leadingComments": true,
+      "inferTypes": false,
+      "lines": 77,
+      "sha256": "9797b722ae06551dd686c6c471c0542b14210fce4c258f037d39f34062b0e43c",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nlet someArray: (boolean | number | string)[] = [1, 'string', false];\nfor (let entry of someArray) {\n  console.info(entry);\n}\nlet list: number[] = [4, 5, 6];\nfor (let i of list) {\n  console.info(i);\n}\nfor (let i of list) {\n  console.info(i);\n}\nlist.forEach((i: any): void => {\n  console.info(i);\n});\nlet i: number = 0;\nfor (; i < list.length; i = i + 1) {\n  if (i == 0) {\n    console.log('continue');\n  } else {\n    if (i == 2) {\n      console.log('break');\n      break;\n    }\n    console.info(list[i]);\n  }\n}\nlet pets = new Set(['Cat', 'Dog', 'Hamster']);\nfor (let pet of pets) {\n  console.info(pet);\n}\nfor (let pet of pets) {\n  console.info(pet);\n}\nlet i: number = 0;\ndo {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n} while (i++ < list.length)\ni = list.length;\nwhile (i-- < list.length) {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n}\ni = list.length;\nwhile (--i < list.length) {\n  if (i == 0) {\n    continue;\n  }\n  if (i == 2) {\n    break;\n  }\n  console.info(list[i]);\n}\n"
+    },
+    {
+      "test": "tests/unit/save/SourceGenerics.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "generics.ts",
+      "leadingComments": true,
+      "inferTypes": true,
+      "lines": 54,
+      "sha256": "3abf2425d94997709f55b1635bd9fd1a727ad0bdd63f5fe733f7b709e6dbef4f",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nfunction identity<T>(arg: T): T {\n  return arg;\n}\nlet myIdentity: @save/generics.ts: %dflt.identity(T) = identity;\n// TODO: <string> lost\nlet output: string = identity<string>('myString');\nclass GenericNumber<T> {\n  zeroValue: T;\n  add: (x: T, y: T) => T ;\n  private methods: Set<string>;\n  private calls: Map<string, string[]>;\n}\ninterface Lengthwise {\n  length: number;\n}\nfunction loggingIdentity<T>(arg: T): T {\n  logger.info(arg.length);\n  return arg;\n}\ndeclare interface BreakPointTypeOption<T> {\n  sm?: T;\n  md?: T;\n  lg?: T;\n}\nexport class BreakpointType<T> {\n  options: BreakPointTypeOption<T>;\n  constructor(option: BreakPointTypeOption<T>) {\n    this.options = option;\n    return this;\n  }\n  getValue(currentPoint: string): T {\n    if (currentPoint === 'sm') {\n      return this.options.sm as T;\n    }\n    if (currentPoint === 'md') {\n      return this.options.md as T;\n    }\n    return this.options.lg as T;\n  }\n}\n"
+    },
+    {
+      "test": "tests/unit/save/SourceModules.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "modules.ts",
+      "leadingComments": true,
+      "inferTypes": false,
+      "lines": 23,
+      "sha256": "6bd9cd95cf07c31e90fd28250a6a3b75362a18c311507dc5eb8be959fbae6827",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nimport * as validator3 from './classes';\nimport validator4, {ZipCodeValidator, ZipCodeValidator as ZCV} from './classes';\nlet myValidator1: ZipCodeValidator = new ZipCodeValidator();\nlet myValidator2: ZCV = new ZCV();\nlet myValidator3: validator3.ZipCodeValidator = new validator3.ZipCodeValidator();\nlet myValidator4: validator4 = new validator4();\n// 导出原先的验证器但做了重命名\nexport {ZipCodeValidator as RegExpBasedZipCodeValidator} from './classes';\nexport * from './classes';\n"
+    },
+    {
+      "test": "tests/unit/save/SourceNamespace.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "namespaces.ts",
+      "leadingComments": true,
+      "inferTypes": false,
+      "lines": 48,
+      "sha256": "ad9c01d9e7141042f4665d9d275f0d25a6c2a7864d527e267370349cd8b56634",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nnamespace Validation {\n  enum FileAccess {\n    None = 0,\n    Read = 1 << 1,\n    Write = 1 << 2,\n    ReadWrite = Read | Write,\n    G = '123'.length,\n  }\n  export interface StringValidator {\n    isAcceptable(s: string): boolean;\n  }\n  export class LettersValidator implements StringValidator {\n    isAcceptable(s: string) {\n      return lettersRegexp.test(s);\n    }\n  }\n  export class ZipcodeValidator implements StringValidator {\n    isAcceptable(s: string): boolean {\n      return s.length === 5 && numberRegexp.test(s);\n    }\n  }\n  function test(): void {\n  }\n  const lettersRegexp: RegExp = /^[A-Za-z]+$/;\n  const numberRegexp: RegExp = /^[0-9]+$/;\n}\nnamespace Shapes {\n  export namespace Polygons {\n    export class Circle {\n    }\n    export class Elliptical {\n    }\n  }\n}\n"
+    },
+    {
+      "test": "tests/unit/save/SourceThrow.test.ts",
+      "case": "case1: whole file",
+      "constant": "CASE1_EXPECT",
+      "file": "throw.ts",
+      "leadingComments": true,
+      "inferTypes": false,
+      "lines": 20,
+      "sha256": "fdf1609a3d4a8b3ef7012df3dffa4fe234ce9f8d7facb29292c066aa8c8d70dd",
+      "source": "/*\n * Copyright (c) 2024 Huawei Device Co., Ltd.\n * Licensed under the Apache License, Version 2.0 (the \"License\");\n * you may not use this file except in compliance with the License.\n * You may obtain a copy of the License at\n *\n *     http://www.apache.org/licenses/LICENSE-2.0\n *\n * Unless required by applicable law or agreed to in writing, software\n * distributed under the License is distributed on an \"AS IS\" BASIS,\n * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n * See the License for the specific language governing permissions and\n * limitations under the License.\n */\nclass ThrowTest {\n  static readonly ERR: string = 'throw err';\n  test(): void {\n    throw new Error(ThrowTest.ERR);\n  }\n}\n"
+    },
+    {
+      "test": "tests/unit/save/SourceTypeAlias.test.ts",
+      "case": "case1: whole file",
+      "constant": "SourceTypeAliasTest_CASE1_EXPECT",
+      "file": "type_alias.ts",
+      "leadingComments": false,
+      "inferTypes": true,
+      "lines": 3,
+      "sha256": "09da0d12584e74308cc72bf37aab9a4a3108efe2edd0922364ecb043aff404c5",
+      "source": "export type Location = {x: number, y: number};\ntype FileNotFound = 404;\nexport type TextInput = string;\n"
+    }
+  ]
+}

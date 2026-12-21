@@ -1,10 +1,26 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Scene lifecycle and query bindings.
 
-use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale};
+use arkanalyzer::graph::pta::config::{ContextType, PointerAnalysisConfig, PtaAnalysisScale, PtaFlags};
 use arkanalyzer::graph::pta::glue::{pointer_analysis_for_method, pointer_analysis_for_whole_project};
 use arkanalyzer::graph::pta::pts_ds::PtsCollectionType;
 use arkanalyzer::graph::pta::report::{pta_report_json, pta_report_text};
-use arkanalyzer::{Scene, SceneConfig, Sdk, build_scene_config_from_project, dump_file_to_ir};
+use arkanalyzer::{
+    BudgetOutcome, ChaOptions, IrReleaseStats, MemoryUsage, ModuleBuildOptions, ModuleBuildReport, Scene, SceneBuildReport, SceneConfig, Sdk, build_cha_call_graph, build_scene_config_from_project,
+    dump_file_to_ir,
+};
 use napi::bindgen_prelude::AsyncTask;
 use napi_derive::napi;
 
@@ -29,6 +45,33 @@ impl BuildFlags {
         config.options.enable_leading_comments = self.leading_comments;
         config.options.enable_trailing_comments = self.trailing_comments;
         config.options.enable_jsdoc = self.jsdoc;
+    }
+}
+
+fn apply_options_json(config: &mut SceneConfig, options_json: Option<&str>) {
+    let Some(options) = options_json.and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()) else {
+        return;
+    };
+    if let Some(folders) = options.get("sdkGlobalFolders").and_then(|folders| folders.as_array()) {
+        config.options.sdk_global_folders = folders.iter().filter_map(|folder| folder.as_str().map(str::to_string)).collect();
+    }
+    if let Some(enable) = options.get("enableJSDoc").and_then(|value| value.as_bool()) {
+        config.options.enable_jsdoc = enable;
+    }
+    if let Some(enable) = options.get("enableLeadingComments").and_then(|value| value.as_bool()) {
+        config.options.enable_leading_comments = enable;
+    }
+    if let Some(enable) = options.get("enableTrailingComments").and_then(|value| value.as_bool()) {
+        config.options.enable_trailing_comments = enable;
+    }
+    if let Some(emit) = options.get("blockOrder").and_then(|value| value.as_bool()) {
+        config.options.emit_block_order = emit;
+    }
+    if let Some(threads) = options.get("parseThreads").and_then(|value| value.as_u64()) {
+        config.options.parse_threads = threads as usize;
+    }
+    if config.options.enable_jsdoc || config.options.enable_leading_comments || config.options.enable_trailing_comments {
+        config.options.save_source_code_by_default = true;
     }
 }
 
@@ -101,6 +144,74 @@ pub struct ModuleBuildStatsDto {
     pub files_disposed: u32,
 }
 
+/// Live size of the scene: process RSS plus arena and model counts.
+///
+/// Byte sizes are JavaScript numbers (not BigInt); `rssMb` is `rssBytes / 1048576`.
+/// Counts cover live models only (project and SDK/global); bindings archived by
+/// `disposeModule`/`disposeAllModules` are excluded (use `getArchivedClasses` for those).
+/// `strings` is a coarse estimate of class and method name lengths.
+#[napi(object)]
+pub struct MemoryUsageDto {
+    pub rss_bytes: f64,
+    pub rss_mb: f64,
+    pub values: f64,
+    pub stmts: f64,
+    pub cfgs: f64,
+    pub models: f64,
+    pub strings: f64,
+}
+
+/// What `releaseModuleIr` removed from the scene.
+#[napi(object)]
+pub struct IrReleaseStatsDto {
+    pub methods: u32,
+    pub cfgs: u32,
+    pub values: u32,
+    pub stmts: u32,
+}
+
+/// One module row of a streaming build report.
+#[napi(object)]
+pub struct ModuleBuildReportDto {
+    pub module_id: i32,
+    pub module_name: String,
+    pub files_built: u32,
+    pub files_disposed: u32,
+    pub ir_released: u32,
+    pub values: f64,
+    pub stmts: f64,
+    pub cfgs: f64,
+    pub models: f64,
+    pub rss_bytes: f64,
+    pub peak_rss_bytes: f64,
+    /// `Within`, `Evicted(n)` (n is the cumulative number of budget evictions) or `Exceeded`.
+    pub budget_outcome: String,
+    /// Whether this module's IR was released (budget eviction) or its files were disposed.
+    pub evicted: bool,
+    pub elapsed_ms: f64,
+}
+
+/// Result of `buildSceneStreaming`: the same data as the Rust `SceneBuildReport`.
+#[napi(object)]
+pub struct SceneBuildReportDto {
+    pub modules: u32,
+    pub skipped_modules: u32,
+    pub files_built: u32,
+    pub files_disposed: u32,
+    pub ir_released: u32,
+    pub baseline_rss_bytes: f64,
+    pub peak_rss_bytes: f64,
+    pub budget_bytes: Option<f64>,
+    /// `Within`, `Evicted(n)` (n is the number of budget evictions) or `Exceeded`.
+    pub budget_outcome: String,
+    /// Number of modules whose IR was released or whose files were disposed.
+    pub evicted: u32,
+    pub elapsed_ms: f64,
+    /// Final live memory usage of the scene after the build.
+    pub live: MemoryUsageDto,
+    pub per_module: Vec<ModuleBuildReportDto>,
+}
+
 impl Default for NativeScene {
     fn default() -> Self {
         Self::new()
@@ -133,26 +244,7 @@ impl NativeScene {
             }
             flags.apply(&mut config);
             config.options.save_source_code_by_default = true;
-            if let Some(options) = options_json.as_deref().and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok()) {
-                if let Some(folders) = options.get("sdkGlobalFolders").and_then(|folders| folders.as_array()) {
-                    config.options.sdk_global_folders = folders.iter().filter_map(|folder| folder.as_str().map(str::to_string)).collect();
-                }
-                if let Some(enable) = options.get("enableJSDoc").and_then(|value| value.as_bool()) {
-                    config.options.enable_jsdoc = enable;
-                }
-                if let Some(enable) = options.get("enableLeadingComments").and_then(|value| value.as_bool()) {
-                    config.options.enable_leading_comments = enable;
-                }
-                if let Some(enable) = options.get("enableTrailingComments").and_then(|value| value.as_bool()) {
-                    config.options.enable_trailing_comments = enable;
-                }
-                if let Some(emit) = options.get("blockOrder").and_then(|value| value.as_bool()) {
-                    config.options.emit_block_order = emit;
-                }
-                if config.options.enable_jsdoc || config.options.enable_leading_comments || config.options.enable_trailing_comments {
-                    config.options.save_source_code_by_default = true;
-                }
-            }
+            apply_options_json(&mut config, options_json.as_deref());
 
             with_scene(&scene, |scene| {
                 scene.build_scene_from_project_dir(&config);
@@ -208,13 +300,11 @@ impl NativeScene {
     #[napi(js_name = "sdkFileNames")]
     pub fn sdk_file_names(&self) -> napi::Result<Vec<String>> {
         with_scene_ref(&self.inner, |scene| {
-            let mut names = Vec::new();
             let boundary = scene.registry.first_project_file_sig_id().max(0);
-            for id in 0..boundary {
-                if let Some(file) = scene.registry.file_sig_canonicalizer.get_model(id as usize) {
-                    names.push(file.get_name(&scene.registry));
-                }
-            }
+            let names: Vec<String> = (0..boundary)
+                .filter_map(|id| scene.registry.file_sig_canonicalizer.get_model(id as usize))
+                .map(|file| file.get_name(&scene.registry))
+                .collect();
             Ok(names)
         })
     }
@@ -246,13 +336,11 @@ impl NativeScene {
     #[napi(js_name = "getSdkFiles")]
     pub fn get_sdk_files(&self) -> napi::Result<Vec<crate::api::file::NativeFile>> {
         with_scene_ref(&self.inner, |scene| {
-            let mut files = Vec::new();
             let boundary = scene.registry.first_project_file_sig_id().max(0);
-            for id in 0..boundary {
-                if scene.registry.file_sig_canonicalizer.get_model(id as usize).is_some() {
-                    files.push(crate::api::file::NativeFile { scene: self.inner.clone(), id });
-                }
-            }
+            let files: Vec<crate::api::file::NativeFile> = (0..boundary)
+                .filter(|&id| scene.registry.file_sig_canonicalizer.get_model(id as usize).is_some())
+                .map(|id| crate::api::file::NativeFile { scene: self.inner.clone(), id })
+                .collect();
             Ok(files)
         })
     }
@@ -292,15 +380,13 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| {
             let mut classes = Vec::new();
             for file in scene.get_files() {
-                for class in file.get_classes(&scene.registry) {
-                    classes.push(crate::api::class::NativeClass {
-                        scene: self.inner.clone(),
-                        id: class.get_class_sig_id(),
-                    });
-                }
-                for namespace in file.get_namespaces(&scene.registry) {
-                    collect_namespace_classes(&self.inner, scene, &namespace, &mut classes);
-                }
+                classes.extend(file.get_classes(&scene.registry).into_iter().map(|class| crate::api::class::NativeClass {
+                    scene: self.inner.clone(),
+                    id: class.get_class_sig_id(),
+                }));
+                file.get_namespaces(&scene.registry)
+                    .iter()
+                    .for_each(|namespace| collect_namespace_classes(&self.inner, scene, namespace, &mut classes));
             }
             Ok(classes)
         })
@@ -311,9 +397,9 @@ impl NativeScene {
         with_scene_ref(&self.inner, |scene| {
             let mut namespaces = Vec::new();
             for file in scene.get_files() {
-                for namespace in file.get_namespaces(&scene.registry) {
-                    collect_namespaces(&self.inner, scene, &namespace, &mut namespaces);
-                }
+                file.get_namespaces(&scene.registry)
+                    .iter()
+                    .for_each(|namespace| collect_namespaces(&self.inner, scene, namespace, &mut namespaces));
             }
             Ok(namespaces)
         })
@@ -665,9 +751,7 @@ impl NativeScene {
             k.unwrap_or(2) as usize,
             context,
             &output_directory,
-            false,
-            false,
-            false,
+            PtaFlags::default(),
             PtaAnalysisScale::WholeProgram,
             PtsCollectionType::Set,
         )
@@ -711,7 +795,7 @@ impl NativeScene {
     pub fn build_view_tree(&self, class_id: i32) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| {
             let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
-            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            let tree = arkanalyzer::graph::viewtree::build_view_tree_for_class(scene, &class);
             Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_json(&tree))
         })
     }
@@ -720,7 +804,7 @@ impl NativeScene {
     pub fn dump_view_tree_dot(&self, class_id: i32) -> napi::Result<String> {
         with_scene_ref(&self.inner, |scene| {
             let class = scene.get_class(class_id).ok_or_else(|| not_found(format!("class not found: {class_id}")))?;
-            let tree = arkanalyzer::graph::view_tree_builder::build_view_tree_for_class(scene, &class);
+            let tree = arkanalyzer::graph::viewtree::build_view_tree_for_class(scene, &class);
             Ok(arkanalyzer::save::view_tree_printer::dump_view_tree_to_dot(&tree))
         })
     }
@@ -728,21 +812,20 @@ impl NativeScene {
     #[napi(js_name = "getModules")]
     pub fn get_modules(&self) -> napi::Result<Vec<ModuleDto>> {
         with_scene_ref(&self.inner, |scene| {
-            let mut modules = Vec::new();
-            for id in 0..scene.get_module_count() as i32 {
-                let Some(module) = scene.get_module(id) else {
-                    continue;
-                };
-                modules.push(ModuleDto {
-                    id,
-                    module_path: module.get_module_path().to_string(),
-                    module_name: module.get_module_name().to_string(),
-                    package_name: module.get_package_name().to_string(),
-                    load_state: module.get_load_state(),
-                    module_type: module.get_module_type(),
-                    file_count: module.get_file_sig_ids().len() as u32,
-                });
-            }
+            let modules = (0..scene.get_module_count() as i32)
+                .filter_map(|id| {
+                    let module = scene.get_module(id)?;
+                    Some(ModuleDto {
+                        id,
+                        module_path: module.get_module_path().to_string(),
+                        module_name: module.get_module_name().to_string(),
+                        package_name: module.get_package_name().to_string(),
+                        load_state: module.get_load_state(),
+                        module_type: module.get_module_type(),
+                        file_count: module.get_file_sig_ids().len() as u32,
+                    })
+                })
+                .collect();
             Ok(modules)
         })
     }
@@ -775,8 +858,9 @@ impl NativeScene {
     pub fn build_scene_by_module(&self, project: String, ohos_sdk_home: Option<String>, dispose_modules: Option<bool>) -> napi::Result<Vec<ModuleBuildStatsDto>> {
         let config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
         with_scene(&self.inner, move |scene| {
-            let options = arkanalyzer_core::scene::ModuleBuildOptions {
+            let options = ModuleBuildOptions {
                 dispose_modules: dispose_modules.unwrap_or(false),
+                ..Default::default()
             };
             Ok(scene
                 .build_scene_by_module(&config, &options)
@@ -790,6 +874,146 @@ impl NativeScene {
                 .collect())
         })
     }
+
+    /// Returns the live size of the scene: RSS in bytes/MB plus arena and model counts.
+    #[napi(js_name = "getMemoryUsage")]
+    pub fn get_memory_usage(&self) -> napi::Result<MemoryUsageDto> {
+        with_scene_ref(&self.inner, |scene| Ok(memory_usage_dto(scene.memory_usage())))
+    }
+
+    /// Releases the IR owned by a module while keeping its file, class and method models.
+    ///
+    /// Method bodies, CFG slabs and unreferenced arena entries are dropped; surviving value and
+    /// statement ids are renumbered, so `ValueId`/`StmtId` handles taken before the call are
+    /// stale afterwards. Unknown or already released modules return all-zero stats.
+    #[napi(js_name = "releaseModuleIr")]
+    pub fn release_module_ir(&self, module_id: i32) -> napi::Result<IrReleaseStatsDto> {
+        with_scene(&self.inner, |scene| {
+            let stats = scene.release_module_ir(module_id);
+            if stats.methods > 0 || stats.cfgs > 0 || stats.values > 0 || stats.stmts > 0 {
+                scene.compact_occupied_memory();
+            }
+            Ok(ir_release_stats_dto(stats))
+        })
+    }
+
+    /// Returns the lightweight class bindings archived by `disposeModule`/`disposeAllModules`.
+    ///
+    /// Archived classes keep signatures, heritage, exports/imports and method indexes, but no
+    /// IR, source text, positions or comment metadata. They are excluded from `getClasses` and
+    /// from `getMemoryUsage`.
+    #[napi(js_name = "getArchivedClasses")]
+    pub fn get_archived_classes(&self) -> napi::Result<Vec<crate::api::class::NativeClass>> {
+        with_scene_ref(&self.inner, |scene| {
+            Ok(scene
+                .get_archived_classes()
+                .iter()
+                .map(|class| crate::api::class::NativeClass {
+                    scene: self.inner.clone(),
+                    id: class.get_class_sig_id(),
+                })
+                .collect())
+        })
+    }
+
+    /// Builds the scene module by module and returns the streaming budget report.
+    ///
+    /// `optionsJson` is optional JSON with `disposeModules` (bool), `memoryBudgetBytes`
+    /// (non-negative integer) and `evictAt` (number in (0, 1]; invalid values fall back to the
+    /// Rust defaults: no budget, `evictAt = 0.8`). The per-module observer callback of the Rust
+    /// API is not exposed; `perModule` carries the same rows after the build.
+    #[napi(js_name = "buildSceneStreaming")]
+    pub fn build_scene_streaming(&self, project: String, ohos_sdk_home: Option<String>, options_json: Option<String>) -> napi::Result<SceneBuildReportDto> {
+        let config = build_scene_config_from_project(&project, ohos_sdk_home.as_deref(), None);
+        let options = streaming_options(options_json.as_deref());
+        with_scene(&self.inner, move |scene| {
+            let report = scene.build_scene_streaming(&config, &options, |_, _| {});
+            Ok(scene_build_report_dto(&report))
+        })
+    }
+}
+
+fn memory_usage_dto(usage: MemoryUsage) -> MemoryUsageDto {
+    MemoryUsageDto {
+        rss_bytes: usage.rss_bytes as f64,
+        rss_mb: usage.rss_mb(),
+        values: usage.values as f64,
+        stmts: usage.stmts as f64,
+        cfgs: usage.cfgs as f64,
+        models: usage.models as f64,
+        strings: usage.strings as f64,
+    }
+}
+
+fn ir_release_stats_dto(stats: IrReleaseStats) -> IrReleaseStatsDto {
+    IrReleaseStatsDto {
+        methods: stats.methods as u32,
+        cfgs: stats.cfgs as u32,
+        values: stats.values as u32,
+        stmts: stats.stmts as u32,
+    }
+}
+
+fn budget_outcome_label(outcome: BudgetOutcome) -> String {
+    match outcome {
+        BudgetOutcome::Within => "Within".to_string(),
+        BudgetOutcome::Evicted(count) => format!("Evicted({count})"),
+        BudgetOutcome::Exceeded => "Exceeded".to_string(),
+    }
+}
+
+fn module_build_report_dto(report: &ModuleBuildReport) -> ModuleBuildReportDto {
+    ModuleBuildReportDto {
+        module_id: report.module_id,
+        module_name: report.module_name.clone(),
+        files_built: report.files_built as u32,
+        files_disposed: report.files_disposed as u32,
+        ir_released: report.ir_released as u32,
+        values: report.values as f64,
+        stmts: report.stmts as f64,
+        cfgs: report.cfgs as f64,
+        models: report.models as f64,
+        rss_bytes: report.rss_bytes as f64,
+        peak_rss_bytes: report.peak_rss_bytes as f64,
+        budget_outcome: budget_outcome_label(report.budget_outcome),
+        evicted: report.ir_released > 0 || report.files_disposed > 0,
+        elapsed_ms: report.elapsed_ms,
+    }
+}
+
+fn scene_build_report_dto(report: &SceneBuildReport) -> SceneBuildReportDto {
+    SceneBuildReportDto {
+        modules: report.modules as u32,
+        skipped_modules: report.skipped_modules as u32,
+        files_built: report.files_built as u32,
+        files_disposed: report.files_disposed as u32,
+        ir_released: report.ir_released as u32,
+        baseline_rss_bytes: report.baseline_rss_bytes as f64,
+        peak_rss_bytes: report.peak_rss_bytes as f64,
+        budget_bytes: report.budget_bytes.map(|bytes| bytes as f64),
+        budget_outcome: budget_outcome_label(report.budget_outcome),
+        evicted: report.per_module.iter().filter(|module| module.ir_released > 0 || module.files_disposed > 0).count() as u32,
+        elapsed_ms: report.elapsed_ms,
+        live: memory_usage_dto(report.live),
+        per_module: report.per_module.iter().map(module_build_report_dto).collect(),
+    }
+}
+
+fn streaming_options(raw: Option<&str>) -> ModuleBuildOptions {
+    let mut options = ModuleBuildOptions::default();
+    let Some(value) = raw.and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok()) else {
+        return options;
+    };
+    if let Some(dispose_modules) = value.get("disposeModules").and_then(|item| item.as_bool()) {
+        options.dispose_modules = dispose_modules;
+    }
+    if let Some(memory_budget_bytes) = value.get("memoryBudgetBytes").and_then(|item| item.as_u64()) {
+        options.memory_budget_bytes = Some(memory_budget_bytes);
+    }
+    if let Some(evict_at) = value.get("evictAt").and_then(|item| item.as_f64()) {
+        options.evict_at = evict_at as f32;
+    }
+    options
 }
 
 pub(crate) fn collect_namespace_classes(scene_handle: &SharedScene, scene: &Scene, namespace: &arkanalyzer::ArkNamespace, out: &mut Vec<crate::api::class::NativeClass>) {
@@ -826,9 +1050,7 @@ fn build_pta_config(k: Option<u32>, context: Option<String>) -> napi::Result<Poi
         k.unwrap_or(2) as usize,
         context,
         &output_directory,
-        false,
-        false,
-        false,
+        PtaFlags::default(),
         PtaAnalysisScale::WholeProgram,
         PtsCollectionType::Set,
     )
@@ -837,10 +1059,16 @@ fn build_pta_config(k: Option<u32>, context: Option<String>) -> napi::Result<Poi
 
 fn build_graph(scene: &Scene, algorithm: Option<String>, whole_project: Option<bool>, entries: Option<Vec<u32>>) -> napi::Result<arkanalyzer::CallGraph> {
     let algorithm = algorithm.unwrap_or_else(|| "rta".to_string());
+    let entries: Vec<i32> = entries.unwrap_or_default().into_iter().map(|id| id as i32).collect();
     match algorithm.as_str() {
-        "cha" => Ok(arkanalyzer::build_call_graph(scene)),
+        "cha" => {
+            if whole_project.unwrap_or(true) || entries.is_empty() {
+                Ok(build_cha_call_graph(scene, &ChaOptions::whole_project()))
+            } else {
+                Ok(build_cha_call_graph(scene, &ChaOptions::from_entries(entries)))
+            }
+        }
         "rta" => {
-            let entries: Vec<i32> = entries.unwrap_or_default().into_iter().map(|id| id as i32).collect();
             if whole_project.unwrap_or(true) || entries.is_empty() {
                 Ok(arkanalyzer::build_rta_call_graph(scene, &arkanalyzer::RtaOptions::whole_project()))
             } else {
@@ -848,5 +1076,135 @@ fn build_graph(scene: &Scene, algorithm: Option<String>, whole_project: Option<b
             }
         }
         other => Err(crate::error::coded_error(crate::error::CODE_CONFIG, format!("unsupported call graph algorithm: {other}"))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn streaming_options_read_camel_case_json() {
+        let options = streaming_options(Some(r#"{"disposeModules":true,"memoryBudgetBytes":1073741824,"evictAt":0.5}"#));
+        assert!(options.dispose_modules);
+        assert_eq!(options.memory_budget_bytes, Some(1_073_741_824));
+        assert!((options.evict_at - 0.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn streaming_options_fall_back_to_defaults() {
+        for raw in [None, Some("not json"), Some("{}")] {
+            let options = streaming_options(raw);
+            assert!(!options.dispose_modules);
+            assert_eq!(options.memory_budget_bytes, None);
+            assert!((options.evict_at - 0.8).abs() < f32::EPSILON);
+        }
+        let invalid = streaming_options(Some(r#"{"memoryBudgetBytes":-1,"evictAt":"tight"}"#));
+        assert_eq!(invalid.memory_budget_bytes, None);
+        assert!((invalid.evict_at - 0.8).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn budget_outcome_labels_match_the_report_wording() {
+        assert_eq!(budget_outcome_label(BudgetOutcome::Within), "Within");
+        assert_eq!(budget_outcome_label(BudgetOutcome::Evicted(3)), "Evicted(3)");
+        assert_eq!(budget_outcome_label(BudgetOutcome::Exceeded), "Exceeded");
+    }
+
+    #[test]
+    fn memory_usage_dto_keeps_bytes_and_counts() {
+        let usage = MemoryUsage {
+            rss_bytes: 2 * 1024 * 1024,
+            values: 11,
+            stmts: 22,
+            cfgs: 33,
+            models: 44,
+            strings: 55,
+        };
+        let dto = memory_usage_dto(usage);
+        assert_eq!(dto.rss_bytes, 2_097_152.0);
+        assert_eq!(dto.rss_mb, 2.0);
+        assert_eq!((dto.values, dto.stmts, dto.cfgs, dto.models, dto.strings), (11.0, 22.0, 33.0, 44.0, 55.0));
+    }
+
+    #[test]
+    fn scene_report_dto_counts_evicted_modules_and_live_usage() {
+        let report = SceneBuildReport {
+            modules: 2,
+            skipped_modules: 1,
+            files_built: 3,
+            files_disposed: 1,
+            ir_released: 2,
+            baseline_rss_bytes: 1000,
+            peak_rss_bytes: 5000,
+            budget_bytes: Some(4096),
+            budget_outcome: BudgetOutcome::Exceeded,
+            per_module: vec![
+                ModuleBuildReport {
+                    module_id: 1,
+                    module_name: "library".to_string(),
+                    files_built: 1,
+                    ir_released: 1,
+                    budget_outcome: BudgetOutcome::Evicted(1),
+                    elapsed_ms: 1.5,
+                    peak_rss_bytes: 4000,
+                    rss_bytes: 3000,
+                    ..Default::default()
+                },
+                ModuleBuildReport {
+                    module_id: 0,
+                    module_name: "entry".to_string(),
+                    files_built: 1,
+                    files_disposed: 1,
+                    budget_outcome: BudgetOutcome::Exceeded,
+                    elapsed_ms: 2.5,
+                    peak_rss_bytes: 5000,
+                    rss_bytes: 4500,
+                    ..Default::default()
+                },
+            ],
+            elapsed_ms: 10.0,
+            live: MemoryUsage {
+                rss_bytes: 2000,
+                values: 5,
+                stmts: 6,
+                cfgs: 7,
+                models: 8,
+                strings: 9,
+            },
+        };
+        let dto = scene_build_report_dto(&report);
+        assert_eq!((dto.modules, dto.skipped_modules, dto.files_built, dto.files_disposed, dto.ir_released), (2, 1, 3, 1, 2));
+        assert_eq!(dto.budget_bytes, Some(4096.0));
+        assert_eq!(dto.budget_outcome, "Exceeded");
+        assert_eq!(dto.evicted, 2);
+        assert_eq!(dto.live.rss_bytes, 2000.0);
+        assert_eq!(dto.per_module.len(), 2);
+        assert_eq!(dto.per_module[0].budget_outcome, "Evicted(1)");
+        assert!(dto.per_module[0].evicted);
+        assert_eq!(dto.per_module[1].files_disposed, 1);
+        assert_eq!(dto.per_module[1].module_name, "entry");
+        assert_eq!(dto.per_module[1].elapsed_ms, 2.5);
+        assert_eq!(dto.per_module[1].rss_bytes, 4500.0);
+    }
+
+    #[test]
+    fn report_without_budget_has_no_budget_bytes() {
+        let dto = scene_build_report_dto(&SceneBuildReport::default());
+        assert_eq!(dto.budget_bytes, None);
+        assert_eq!(dto.budget_outcome, "Within");
+        assert_eq!(dto.evicted, 0);
+        assert!(dto.per_module.is_empty());
+    }
+
+    #[test]
+    fn ir_release_stats_dto_keeps_every_counter() {
+        let dto = ir_release_stats_dto(IrReleaseStats {
+            methods: 4,
+            cfgs: 5,
+            values: 6,
+            stmts: 7,
+        });
+        assert_eq!((dto.methods, dto.cfgs, dto.values, dto.stmts), (4, 5, 6, 7));
     }
 }

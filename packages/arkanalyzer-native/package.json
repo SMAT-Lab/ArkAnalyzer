@@ -1,6 +1,6 @@
 {
   "name": "arkanalyzer-native",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.5",
   "description": "Native Node-API bindings for the ArkAnalyzer Rust core",
   "license": "Apache-2.0",
   "main": "index.js",

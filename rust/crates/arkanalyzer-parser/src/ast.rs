@@ -1,4 +1,17 @@
-use crate::for_each_child::FOR_EACH_CHILD;
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use crate::for_each_child::child_fields;
 
 pub type NodeId = usize;
 
@@ -107,35 +120,39 @@ impl Arena {
     }
 
     pub fn children(&self, id: NodeId) -> Vec<NodeId> {
-        let node = &self.nodes[id];
         let mut result = Vec::new();
-        if node.kind <= 164 {
-            return result;
-        }
-        if let Some((_, fields)) = FOR_EACH_CHILD.iter().find(|(k, _)| *k == node.kind) {
-            for (name, is_array) in *fields {
-                match node.field(name) {
-                    Some(FieldValue::Node(Some(child))) => result.push(*child),
-                    Some(FieldValue::Nodes(ids)) if *is_array => result.extend(ids.iter().copied()),
-                    Some(FieldValue::Node(None)) => {}
-                    _ => {}
-                }
-            }
-        }
+        self.for_each_child(id, |child| result.push(child));
         result
     }
 
     pub fn for_each_child<F: FnMut(NodeId)>(&self, id: NodeId, mut f: F) {
-        for child in self.children(id) {
-            f(child);
+        let node = &self.nodes[id];
+        if node.kind <= 164 {
+            return;
+        }
+        let Some(fields) = child_fields(node.kind) else {
+            return;
+        };
+        for (name, is_array) in fields {
+            match node.field(name) {
+                Some(FieldValue::Node(Some(child))) => f(*child),
+                Some(FieldValue::Nodes(ids)) if *is_array => ids.iter().for_each(|child| f(*child)),
+                Some(FieldValue::Node(None)) => {}
+                _ => {}
+            }
         }
     }
 
     pub fn fixup_parent_references(&mut self, root: NodeId) {
-        let children = self.children(root);
-        for child in children {
-            self.set_parent(child, root);
-            self.fixup_parent_references(child);
+        let mut stack = vec![root];
+        let mut children = Vec::new();
+        while let Some(parent) = stack.pop() {
+            children.clear();
+            self.for_each_child(parent, |child| children.push(child));
+            for &child in &children {
+                self.nodes[child].parent = Some(parent);
+                stack.push(child);
+            }
         }
     }
 }

@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! ArkMethod bindings.
 
 use napi_derive::napi;
@@ -194,19 +207,7 @@ impl NativeMethod {
                     .method_sig_canonicalizer
                     .get_model(id as usize)
                     .ok_or_else(|| not_found(format!("method not found: {id}")))?;
-                let mut signatures = Vec::new();
-                if let Some(ids) = method.get_declare_sig_ids() {
-                    for &declare_id in ids {
-                        if let Some(signature) = scene.registry.method_sig_canonicalizer.get(declare_id as usize) {
-                            signatures.push(method_signature_dto(scene, &signature));
-                        }
-                    }
-                }
-                if signatures.is_empty() {
-                    signatures.extend(method.get_signature(&scene.registry).map(|signature| method_signature_dto(scene, signature)));
-                }
-
-                Ok(signatures)
+                Ok(declare_signatures(scene, method))
             })
         })
     }
@@ -295,19 +296,35 @@ impl NativeMethod {
                     .method_sig_canonicalizer
                     .get_model(id as usize)
                     .ok_or_else(|| not_found(format!("method not found: {id}")))?;
-                Ok(method
-                    .get_body()
-                    .map(|body| {
-                        body.get_locals()
-                            .values()
-                            .map(|&value_id| crate::api::ir::NativeValue {
-                                scene: scene_handle.clone(),
-                                id: value_id,
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default())
+                Ok(local_dtos(&scene_handle, method))
             })
         })
     }
+}
+
+fn declare_signatures(scene: &arkanalyzer::Scene, method: &arkanalyzer_core::model::ark_method::ArkMethod) -> Vec<SignatureDto> {
+    let mut signatures: Vec<SignatureDto> = method
+        .get_declare_sig_ids()
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|&declare_id| scene.registry.method_sig_canonicalizer.get(declare_id as usize))
+        .map(|signature| method_signature_dto(scene, &signature))
+        .collect();
+    if signatures.is_empty() {
+        signatures.extend(method.get_signature(&scene.registry).map(|signature| method_signature_dto(scene, signature)));
+    }
+    signatures
+}
+
+fn local_dtos(scene_handle: &SharedScene, method: &arkanalyzer_core::model::ark_method::ArkMethod) -> Vec<crate::api::ir::NativeValue> {
+    let Some(body) = method.get_body() else {
+        return Vec::new();
+    };
+    body.get_locals()
+        .values()
+        .map(|&value_id| crate::api::ir::NativeValue {
+            scene: scene_handle.clone(),
+            id: value_id,
+        })
+        .collect()
 }

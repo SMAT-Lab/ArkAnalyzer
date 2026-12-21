@@ -10,7 +10,7 @@ Consequences: 排除 bindings 模式（TS 宿主永久 napi 调用）；npm 包�
 
 ## ADR-002: 范围
 Status: accepted (2026-11-30)
-Context: 调用链取证（rust/research/callchain.md）确认默认 ArkTS 路径涉及模块。C++ 前端不在默认路径（languages.cpp.enabled=false，supportFileExts 不含 .cpp/.h，SDK 阶段跳过 C++）。语言检测 .ets→ARKTS1_1、.ts→TYPESCRIPT、.js→JAVASCRIPT；ABC/ArkTS1.2/CXX 不由扩展名触发。
+Context: 调用链取证确认默认 ArkTS 路径涉及模块。C++ 前端不在默认路径（languages.cpp.enabled=false，supportFileExts 不含 .cpp/.h，SDK 阶段跳过 C++）。语言检测 .ets→ARKTS1_1、.ts→TYPESCRIPT、.js→JAVASCRIPT；ABC/ArkTS1.2/CXX 不由扩展名触发。
 Decision: 入范围 = Scene/Config、frontend（根+arktsFrontend+common）、core/base、core/model(+builder)、core/common、core/graph(+builder)、core/inference(+arkts)、utils、save（打印机，验证输出面）。出范围 = cppFrontend、packages/cxx-ast-parser、flatbuffers、script/cpp、callgraph/pointerAnalysis、VFG、dataflow、pass、transformer、statistics、原 cli/scripts。abc/ArkTs2/Cxx 推导分发表保留 arm 但不移植实现。utils 中 callgraph/cpp 专用文件移植时逐一核实排除。
 Consequences: statistics 排除（opt-in 默认关）→ Rust Scene 的 enableStatistics 钩子置空，录制负载默认关故无行为差异；若未来用例启用统计属出范围差异需用户决策。Scene.ts 静态 import 的 C++ 清理函数在 Rust 侧去除。JS 推导（JsInferenceBuilder）在范围内。
 
@@ -34,7 +34,7 @@ Consequences: 无生产 cutover，不需要 cutover.sh。每检查点更新 MAP.
 
 ## ADR-006: 解析器策略 = 移植 fork parser 子集
 Status: accepted (2026-11-30)
-Context: 调研（rust/research/ohos-typescript.md）证实无与 ohos-typescript AST 等价的 Rust 解析器。swc/oxc 上游 TS partial、ArkTS none、自有 AST；ohos-rs/oxc fork ArkTS 语法 full 但 AST 形状异构、git rev 固定、语义一致性未验证；tree-sitter-arkts CST 级。fork 差异有界（+6 SyntaxKind/-1、EtsFlags/EtsOptions、getAllDecorators、createSourceFile 额外参数、合成 heritage），无 checker。14 条语义陷阱。
+Context: 调研（docs/rust/architecture/ohos-typescript.md）证实无与 ohos-typescript AST 等价的 Rust 解析器。swc/oxc 上游 TS partial、ArkTS none、自有 AST；ohos-rs/oxc fork ArkTS 语法 full 但 AST 形状异构、git rev 固定、语义一致性未验证；tree-sitter-arkts CST 级。fork 差异有界（+6 SyntaxKind/-1、EtsFlags/EtsOptions、getAllDecorators、createSourceFile 额外参数、合成 heritage），无 checker。14 条语义陷阱。
 Decision: 移植 ohos-typescript 4.9.5-r4 的 parser 子集为 Rust crate arkts-parser（scanner+parser+AST+SyntaxKind+守卫+位置/getText/forEachChild+EtsOptions/EtsFlags+合成 heritage+getAllDecorators+blankJsDocOpeners/parent fixup）。以安装副本行为为 record 基准；从 gitcode OpenHarmony-6.0-Release TS 源码移植前先验证 parser 源码与安装副本一致（d.ts 15 行差异在 linter/MemoryUtils，非 parser）。排除 swc/oxc 路线与 Node 边界混合路线。
 Consequences: parser 单元 diff 需自写 AST visitor 序列化（fork 无 AST→JSON API）。必须复现 options 依赖解析、合成 heritage、可写 text/lineMap+内部 jsDoc、pos/getStart trivia 语义、UTF-16 span、错误忽略。SyntaxKind 用 fork 数值。版本异常：安装副本不匹配任何 npm tarball，确切来源不可判定，以行为为准。
 
@@ -63,7 +63,7 @@ Consequences: 每次发布需按 parser → core → 门面顺序并轮询 index
 
 ## ADR-011: C++ / ABC 不进入 2.1.0
 Status: accepted (2026-12-16)
-Context: Rust 侧 C++ 前端 0 实现，仅有 cpp-frontend-integration.md 方案稿（复用 Clang dumper，边界在 `.ast.flat` 与批量 runner）；LLVM 四平台构建矩阵会主导发布节奏。TS 侧 cppFrontend 继续可用。
+Context: Rust 侧 C++ 前端 0 实现，仅有 docs/rust/architecture/cpp-frontend.md 方案稿（复用 Clang dumper，边界在 `.ast.flat` 与批量 runner）；LLVM 四平台构建矩阵会主导发布节奏。TS 侧 cppFrontend 继续可用。
 Decision: M4.9 移出 2.1.0，记入 2.2 或独立产品线候选；ABC/ArkTS1.2 同样不作承诺。2.1.0 只承诺 ArkTS/TS 内核稳定与 native 默认。
 Consequences: 扩展名仍识别 CXX，但 Scene 构建继续交给 ArkTS parser（与原行为一致）。启动时先做「解码 + 最小模型」独立立项，不直接对标 TS cppFrontend 全量等价。
 
@@ -84,3 +84,9 @@ Status: accepted (2026-12-16)
 Context: 门面 `lib.rs` 除 `api::*` 外还通配 `pub use arkanalyzer_core::{base, common, graph, model, save, utils}` 并 re-export parser；这等于把 44k 行内部实现写进公共契约（architecture.md §6 已记录该偏差），且会让 M1.7 布局不变量与 M6 改造全部成为 breaking。
 Decision: 2.1.0 冻结范围 = `api::*` + `prelude` 白名单，冻结清单以实际导出项为基线写入 api-reference.md，并在 CI 加 `cargo public-api` 对比。2.1.0 前完成：移除 core 通配 re-export；`arkanalyzer_parser as parser` 收进 `api::parser` 并标注 unstable；`arkanalyzer-napi` 去掉对 `arkanalyzer-core` 的直接依赖。
 Consequences: 内部重排不再构成 breaking；代价是 napi 需要一次性改走门面，且部分 core 类型要新增门面再导出。`SignatureCanonicalizerRegistry::getInstance()` 2.1.0 保留、2.2 弃用并给静态替代。
+
+## ADR-015: C++ 前端交接 = 子进程 + 共享内存
+Status: accepted (2026-12-20)
+Context: Rust 引擎不再经过 napi。当前 TS 路径虽在 Node 进程内调用 addon，但每个 TU 仍把 `Finish()` 字节写成 `.ast.flat` 再读回，并铺成 JS 对象树。进程内链接 LLVM 能省掉映射，但会把 Clang 崩溃和 LLVM 构建依赖带进分析进程。用户选定子进程 + 共享内存。
+Decision: Rust 侧 C++ 前端通过独立进程 `arkanalyzer-cxx-dumper` 批量解析。数据面把 wire v13 FlatBuffers 写入按 TU 创建的共享内存；控制面用 JSONL 通知、用 ack 释放。TS / N-API 继续使用 `.ast.flat` 文件。运行期仍依赖 dumper 与 LLVM 运行时；Rust 构建期不链接 LLVM。C++ 是否进入 2.1.0 仍以 ADR-011 为准。
+Consequences: 需要跨平台 shm 封装与背压（未 ack 映射数 ≤ `maxPendingAstResults`）。CI 无 LLVM 时用预生成 `.ast.flat` 字节做解码语料。方案细节见 `docs/rust/architecture/cpp-frontend.md` §4.2。

@@ -2,7 +2,7 @@ node_modules
 .vscode/*
 .trae/
 package-lock.json
-t.ts
+/t.ts
 main.dot
 q.md
 codeLab

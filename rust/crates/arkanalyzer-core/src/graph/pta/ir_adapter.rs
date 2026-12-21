@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! Adapter from the Rust IR arena to the PAG builder inputs.
 //!
 //! Converts `IrArena` values/statements into `PagValue`, `AssignStmtShape`, `AssignStmtInfo`
@@ -20,63 +33,99 @@ pub struct IrAdapter<'a> {
 
 impl<'a> IrAdapter<'a> {
     pub fn value(&self, id: ValueId) -> Option<&ValueData> {
-        self.arena.values.get(id as usize)
+        self.arena.values.get(id.get() as usize)
     }
 
     pub fn pag_value(&self, id: ValueId) -> Option<PagValue> {
-        match self.value(id)? {
-            ValueData::Local(local) => {
-                let aliased = self.local_aliases.and_then(|aliases| aliases.get(&id)).copied();
-                let value_id = aliased.unwrap_or(id);
-                let name = match aliased {
-                    Some(target) => match self.value(target) {
-                        Some(ValueData::Local(target_local)) => target_local.name.clone(),
-                        _ => local.name.clone(),
-                    },
-                    None => local.name.clone(),
+        let kind = match self.value(id)? {
+            ValueData::Local(local) => Some(("local", local.name_id, 0u32, 0u32)),
+            ValueData::Constant(constant) => Some(("const", constant.value_id(), 0, 0)),
+            ValueData::ClosureFieldRef { field_name_id, .. } => Some(("closure", *field_name_id, 0, 0)),
+            ValueData::GlobalRef { name_id, .. } => Some(("global", *name_id, 0, 0)),
+            ValueData::InstanceFieldRef { base, field, .. } => Some(("ifield", 0, base.get(), field.get_field_sig_id() as u32)),
+            ValueData::StaticFieldRef { field } => Some(("sfield", 0, 0, field.get_field_sig_id() as u32)),
+            ValueData::ArrayRef { base, .. } => Some(("array", 0, base.get(), 0)),
+            ValueData::NewExpr { .. } => Some(("new", 0, 0, 0)),
+            ValueData::NewArrayExpr { .. } => Some(("newarray", 0, 0, 0)),
+            ValueData::ParameterRef { index, .. } => Some(("param", *index, 0, 0)),
+            ValueData::ThisRef { .. } => Some(("this", 0, 0, 0)),
+            _ => None,
+        }?;
+        match kind.0 {
+            "local" => {
+                let aliased = self.local_aliases.and_then(|aliases| aliases.get(&id.get())).copied();
+                let value_id = aliased.unwrap_or(id.into());
+                let name_id = match aliased.and_then(|target| self.value(target.into())) {
+                    Some(ValueData::Local(target_local)) => target_local.name_id,
+                    _ => kind.1,
                 };
-                Some(PagValue::Local { value_id, name })
+                Some(PagValue::Local {
+                    value_id,
+                    name: self.arena.strings.get(name_id).to_string(),
+                })
             }
-            ValueData::Constant(constant) => Some(PagValue::Constant {
-                value_id: id,
-                text: constant.get_value().to_string(),
+            "const" => Some(PagValue::Constant {
+                value_id: id.into(),
+                text: self.arena.strings.get(kind.1).to_string(),
             }),
-            ValueData::InstanceFieldRef { base, field, .. } => Some(PagValue::InstanceField {
-                value_id: id,
-                base_value_id: *base,
-                field_key: (self.field_name)(field),
+            "closure" => Some(PagValue::ClosureField {
+                value_id: id.into(),
+                field_name: self.arena.strings.get(kind.1).to_string(),
             }),
-            ValueData::StaticFieldRef { field } => Some(PagValue::StaticField {
-                value_id: id,
-                field_key: (self.field_name)(field),
+            "global" => (self.arena.strings.get(kind.1) == "globalThis").then_some(PagValue::GlobalThis { value_id: id.into() }),
+            "ifield" => {
+                let field = match self.value(id) {
+                    Some(ValueData::InstanceFieldRef { field, .. }) => field,
+                    _ => return None,
+                };
+                Some(PagValue::InstanceField {
+                    value_id: id.into(),
+                    base_value_id: kind.2,
+                    field_key: (self.field_name)(field),
+                })
+            }
+            "sfield" => {
+                let field = match self.value(id) {
+                    Some(ValueData::StaticFieldRef { field }) => field,
+                    _ => return None,
+                };
+                Some(PagValue::StaticField {
+                    value_id: id.into(),
+                    field_key: (self.field_name)(field),
+                })
+            }
+            "array" => Some(PagValue::ArrayRef {
+                value_id: id.into(),
+                base_value_id: kind.2,
             }),
-            ValueData::ArrayRef { base, .. } => Some(PagValue::ArrayRef { value_id: id, base_value_id: *base }),
-            ValueData::NewExpr { .. } => Some(PagValue::NewExpr { value_id: id }),
-            ValueData::NewArrayExpr { .. } => Some(PagValue::NewArrayExpr { value_id: id }),
-            ValueData::ParameterRef { index, .. } => Some(PagValue::Parameter { value_id: id, index: *index }),
-            ValueData::ThisRef { .. } => Some(PagValue::ThisRef { value_id: id }),
-            ValueData::ClosureFieldRef { field_name, .. } => Some(PagValue::ClosureField {
-                value_id: id,
-                field_name: field_name.clone(),
-            }),
-            ValueData::GlobalRef { name, .. } => (name == "globalThis").then_some(PagValue::GlobalThis { value_id: id }),
+            "new" => Some(PagValue::NewExpr { value_id: id.into() }),
+            "newarray" => Some(PagValue::NewArrayExpr { value_id: id.into() }),
+            "param" => Some(PagValue::Parameter { value_id: id.into(), index: kind.1 }),
+            "this" => Some(PagValue::ThisRef { value_id: id.into() }),
             _ => None,
         }
     }
 
     fn is_global_this(&self, id: ValueId) -> bool {
-        matches!(self.value(id), Some(ValueData::Local(local)) if local.name == "globalThis" && local.declaring_stmt.is_none())
+        let bits = match self.value(id) {
+            Some(ValueData::Local(local)) => Some((local.name_id, local.get_declaring_stmt())),
+            _ => None,
+        };
+        let Some((name_id, declaring_stmt)) = bits else {
+            return false;
+        };
+        self.arena.strings.get(name_id) == "globalThis" && declaring_stmt.is_none()
     }
 
     fn local_is_function_type(&self, id: ValueId) -> bool {
         match self.value(id) {
-            Some(ValueData::Local(local)) => (self.is_function_type)(local.type_id),
+            Some(ValueData::Local(local)) => local.get_declaring_stmt().is_none() && (self.is_function_type)(local.type_id),
             _ => false,
         }
     }
 
     fn field_is_function_type(&self, field: &FieldRefData) -> bool {
-        field.instantiated_type_id.map(|type_id| (self.is_function_type)(type_id)).unwrap_or(false)
+        field.instantiated_type().map(|type_id| (self.is_function_type)(type_id.get())).unwrap_or(false)
     }
 
     pub fn node_kind(&self, id: ValueId) -> Option<PagNodeKind> {
@@ -101,12 +150,18 @@ impl<'a> IrAdapter<'a> {
     }
 
     pub fn operand(&self, id: ValueId) -> StmtOperand {
+        let local_bits = match self.value(id) {
+            Some(ValueData::Local(local)) => Some((local.name_id, local.type_id, local.get_declaring_stmt().is_some())),
+            _ => None,
+        };
+        if let Some((name_id, type_id, has_declaring_stmt)) = local_bits {
+            return StmtOperand::Local {
+                name: self.arena.strings.get(name_id).to_string(),
+                is_function_type: (self.is_function_type)(type_id),
+                has_declaring_stmt,
+            };
+        }
         match self.value(id) {
-            Some(ValueData::Local(local)) => StmtOperand::Local {
-                name: local.name.clone(),
-                is_function_type: (self.is_function_type)(local.type_id),
-                has_declaring_stmt: local.declaring_stmt.is_some(),
-            },
             Some(ValueData::InstanceFieldRef { field, .. }) => StmtOperand::InstanceField {
                 is_function_type: self.field_is_function_type(field),
             },
@@ -116,10 +171,7 @@ impl<'a> IrAdapter<'a> {
             Some(ValueData::ArrayRef { .. }) => StmtOperand::ArrayRef,
             Some(ValueData::ParameterRef { .. }) => StmtOperand::Parameter,
             Some(ValueData::ThisRef { .. }) => StmtOperand::ThisRef,
-            Some(ValueData::ClosureFieldRef { field_name, .. }) => {
-                let _ = field_name;
-                StmtOperand::ClosureField { is_function_type: false }
-            }
+            Some(ValueData::ClosureFieldRef { .. }) => StmtOperand::ClosureField { is_function_type: false },
             Some(ValueData::NewExpr { .. }) => StmtOperand::NewExpr,
             Some(ValueData::NewArrayExpr { .. }) => StmtOperand::NewArrayExpr,
             Some(ValueData::Constant(_)) => StmtOperand::Constant,
@@ -128,7 +180,7 @@ impl<'a> IrAdapter<'a> {
     }
 
     pub fn assign_stmt_info(&self, stmt: StmtId) -> Option<AssignStmtInfo> {
-        let kind = &self.arena.stmts.get(stmt as usize)?.kind;
+        let kind = &self.arena.stmts.get(stmt.get() as usize)?.kind;
         let StmtKind::Assign { left, right } = kind else {
             return None;
         };
@@ -137,11 +189,11 @@ impl<'a> IrAdapter<'a> {
         let left_kind = self.node_kind(*left)?;
         let right_kind = self.node_kind(*right)?;
         let shape = AssignStmtShape::new(self.operand(*left), self.operand(*right));
-        Some(AssignStmtInfo::new(stmt, left_value, right_value, left_kind, right_kind, shape))
+        Some(AssignStmtInfo::new(stmt.into(), left_value, right_value, left_kind, right_kind, shape))
     }
 
     pub fn assign_left(&self, stmt: StmtId) -> Option<(PagValue, PagNodeKind)> {
-        let StmtKind::Assign { left, .. } = &self.arena.stmts.get(stmt as usize)?.kind else {
+        let StmtKind::Assign { left, .. } = &self.arena.stmts.get(stmt.get() as usize)?.kind else {
             return None;
         };
         Some((self.pag_value(*left)?, self.node_kind(*left)?))
@@ -172,16 +224,20 @@ impl<'a> IrAdapter<'a> {
     }
 
     pub fn invoke_args(&self, stmt: StmtId) -> Vec<ValueId> {
-        let Some(stmt) = self.arena.stmts.get(stmt as usize) else {
+        let Some(stmt) = self.arena.stmts.get(stmt.get() as usize) else {
             return Vec::new();
         };
         match &stmt.kind {
             StmtKind::Invoke { invoke_expr } => match self.value(*invoke_expr) {
-                Some(ValueData::InstanceInvokeExpr { invoke, .. }) | Some(ValueData::StaticInvokeExpr { invoke }) | Some(ValueData::PtrInvokeExpr { invoke, .. }) => invoke.args.clone(),
+                Some(ValueData::InstanceInvokeExpr { invoke, .. }) | Some(ValueData::StaticInvokeExpr { invoke }) | Some(ValueData::PtrInvokeExpr { invoke, .. }) => {
+                    self.arena.invoke_args_of(invoke).to_vec()
+                }
                 _ => Vec::new(),
             },
             StmtKind::Assign { right, .. } => match self.value(*right) {
-                Some(ValueData::InstanceInvokeExpr { invoke, .. }) | Some(ValueData::StaticInvokeExpr { invoke }) | Some(ValueData::PtrInvokeExpr { invoke, .. }) => invoke.args.clone(),
+                Some(ValueData::InstanceInvokeExpr { invoke, .. }) | Some(ValueData::StaticInvokeExpr { invoke }) | Some(ValueData::PtrInvokeExpr { invoke, .. }) => {
+                    self.arena.invoke_args_of(invoke).to_vec()
+                }
                 _ => Vec::new(),
             },
             _ => Vec::new(),
@@ -192,34 +248,21 @@ impl<'a> IrAdapter<'a> {
 #[cfg(test)]
 mod tests {
     use super::IrAdapter;
-    use crate::base::constant::Constant;
-    use crate::base::ir::{FieldRefData, IrArena, LocalData, StmtKind, ValueData};
+    use crate::base::ir::{FieldRefData, IrArena, StmtKind, ValueData, ValueId};
 
-    fn local(name: &str, type_id: u32) -> ValueData {
-        ValueData::Local(LocalData {
-            name: name.to_string(),
-            type_id,
-            original_value: None,
-            declaring_stmt: None,
-            used_stmts: Vec::new(),
-            const_flag: false,
-        })
+    fn add_local(arena: &mut IrArena, name: &str, type_id: u32) -> ValueId {
+        arena.add_named_local(name, type_id)
     }
 
     fn field(field_sig_id: i32) -> FieldRefData {
-        FieldRefData {
-            field_sig_id,
-            temp_field_sig_id: None,
-            real_generic_type_ids: None,
-            instantiated_type_id: Some(9),
-        }
+        FieldRefData::new(field_sig_id, None, Some(crate::base::ids::TypeId::from(9)))
     }
 
     fn adapter<'a>(arena: &'a IrArena, is_function_type: &'a dyn Fn(u32) -> bool) -> IrAdapter<'a> {
         IrAdapter {
             arena,
             is_function_type,
-            field_name: &|field| format!("Obj.f{}", field.field_sig_id),
+            field_name: &|field| format!("Obj.f{}", field.get_field_sig_id()),
             is_collection_class: &|name| name.ends_with("Set") || name.ends_with("Array"),
             class_name_of_type: &|type_id| Some(format!("Cls{type_id}")),
             local_aliases: None,
@@ -229,22 +272,19 @@ mod tests {
     #[test]
     fn converts_ir_values_to_pag_values_and_kinds() {
         let mut arena = IrArena::new();
-        let local_value = arena.add_value(local("a", 1));
-        let function_local = arena.add_value(local("cb", 2));
-        let constant = arena.add_value(ValueData::Constant(Constant::new("1", 3)));
+        let local_value = add_local(&mut arena, "a", 1);
+        let function_local = add_local(&mut arena, "cb", 2);
+        let constant = arena.add_constant("1", 3);
         let param = arena.add_value(ValueData::ParameterRef { index: 0, param_type_id: 4 });
         let this_ref = arena.add_value(ValueData::ThisRef { type_id: 5 });
         let array_ref = arena.add_value(ValueData::ArrayRef { base: local_value, index: constant });
-        let instance_field = arena.add_value(ValueData::InstanceFieldRef {
-            base: local_value,
-            field: field(7),
-            dynamic: false,
-        });
+        let instance_field = arena.add_value(ValueData::InstanceFieldRef { base: local_value, field: field(7) });
         let static_field = arena.add_value(ValueData::StaticFieldRef { field: field(8) });
         let new_expr = arena.add_value(ValueData::NewExpr { class_type_id: 10 });
+        let field_name_id = arena.strings.intern("captured");
         let closure_field = arena.add_value(ValueData::ClosureFieldRef {
             base: local_value,
-            field_name: "captured".to_string(),
+            field_name_id,
             type_id: 11,
         });
         let is_function = |type_id: u32| type_id == 2 || type_id == 9;
@@ -253,7 +293,7 @@ mod tests {
         assert_eq!(
             adapter.pag_value(local_value),
             Some(super::PagValue::Local {
-                value_id: local_value,
+                value_id: local_value.into(),
                 name: "a".to_string()
             })
         );
@@ -276,7 +316,7 @@ mod tests {
         let plain_new = arena.add_value(ValueData::NewExpr { class_type_id: 21 });
         let array_literal = arena.add_value(ValueData::NewArrayExpr {
             base_type_id: 3,
-            size: 0,
+            size: ValueId::from(0),
             from_literal: true,
         });
         let adapter = IrAdapter {
@@ -295,14 +335,10 @@ mod tests {
     #[test]
     fn converts_assign_statements_and_operands() {
         let mut arena = IrArena::new();
-        let a = arena.add_value(local("a", 1));
-        let b = arena.add_value(local("b", 1));
+        let a = add_local(&mut arena, "a", 1);
+        let b = add_local(&mut arena, "b", 1);
         let new_expr = arena.add_value(ValueData::NewExpr { class_type_id: 30 });
-        let field_ref = arena.add_value(ValueData::InstanceFieldRef {
-            base: a,
-            field: field(9),
-            dynamic: false,
-        });
+        let field_ref = arena.add_value(ValueData::InstanceFieldRef { base: a, field: field(9) });
         let copy_stmt = arena.add_stmt(StmtKind::Assign { left: b, right: a });
         let new_stmt = arena.add_stmt(StmtKind::Assign { left: a, right: new_expr });
         let load_stmt = arena.add_stmt(StmtKind::Assign { left: b, right: field_ref });
@@ -321,20 +357,21 @@ mod tests {
     #[test]
     fn converts_invoke_arguments_and_call_args() {
         let mut arena = IrArena::new();
-        let this_arg = arena.add_value(local("thisArg", 1));
-        let constant = arena.add_value(ValueData::Constant(Constant::new("x", 2)));
+        let this_arg = add_local(&mut arena, "thisArg", 1);
+        let constant = arena.add_constant("x", 2);
+        let args = arena.intern_invoke_args(&[this_arg, constant]);
         let invoke = arena.add_value(ValueData::InstanceInvokeExpr {
             base: this_arg,
-            invoke: crate::base::ir::InvokeExprData {
+            invoke: Box::new(crate::base::ir::InvokeExprData {
                 signature: None,
                 method_sig_id: 5,
                 temp_method_sig_id: None,
-                method_name: Some("call".to_string()),
-                args: vec![this_arg, constant],
+                method_name: Some(crate::base::ir::SharedStr::from("call")),
+                args,
                 real_generic_type_ids: None,
                 instantiated_type_id: None,
                 spread_flags: None,
-            },
+            }),
         });
         let invoke_stmt = arena.add_stmt(StmtKind::Invoke { invoke_expr: invoke });
         let adapter = adapter(&arena, &|_| false);

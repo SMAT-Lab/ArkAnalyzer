@@ -15,7 +15,7 @@
 
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { loadNativeAddon, NativeAddon, NativeLoadError } from '../../../src/native';
+import { loadNativeAddon, NativeAddon, NativeLoadError, NativeMethod, NativeScene } from '../../../src/native';
 
 const resourcesDir = path.resolve(__dirname, '..', '..', 'resources');
 const projectDir = path.join(resourcesDir, 'defUseChain');
@@ -33,7 +33,7 @@ function nativeAddon(): NativeAddon | undefined {
     }
 }
 
-function buildScene(addon: NativeAddon, project: string): any {
+function buildScene(addon: NativeAddon, project: string): NativeScene {
     const scene = new addon.NativeScene();
     scene.buildSceneFromProjectDir(project, null);
     scene.inferTypes(1);
@@ -107,15 +107,18 @@ describe('native facade: model navigation', () => {
         expect(defaultClass!.isDefaultArkClass()).toBe(true);
         expect(file.getClassWithName(defaultClass!.name)).not.toBeNull();
 
-        let method: any = null;
+        let method: NativeMethod | null = null;
         for (const cls of classes) {
-            const candidate = cls.getMethods().find((item: any) => item.hasBody());
+            const candidate = cls.getMethods().find(item => item.hasBody());
             if (candidate !== undefined) {
                 method = candidate;
                 break;
             }
         }
         expect(method).not.toBeNull();
+        if (method === null) {
+            throw new Error('expected at least one method with a body');
+        }
         const signature = method.getSignature();
         expect(signature.name).toBe(method.name);
         expect(typeof method.getSignatureText()).toBe('string');
@@ -125,11 +128,17 @@ describe('native facade: model navigation', () => {
 
         const body = method.getBody();
         expect(body).not.toBeNull();
+        if (body === null) {
+            throw new Error('expected a method body');
+        }
         expect(body.getLocalNames().length).toBe(body.getLocals().length);
         expect(Array.isArray(body.getUsedGlobals())).toBe(true);
 
         const cfg = method.getCfg();
         expect(cfg).not.toBeNull();
+        if (cfg === null) {
+            throw new Error('expected a method cfg');
+        }
         const blocks = cfg.getBlocks();
         expect(blocks.length).toBeGreaterThan(0);
         expect(cfg.getBlockSummaries().length).toBe(blocks.length);
@@ -144,12 +153,12 @@ describe('native facade: model navigation', () => {
 
     it.skipIf(addon === undefined)('describes statements and values', () => {
         const scene = buildScene(addon!, projectDir);
-        const stmt: any = scene
+        const stmt = scene
             .getFiles()
-            .flatMap((file: any) => file.getClasses())
-            .flatMap((cls: any) => cls.getMethods())
-            .filter((method: any) => method.hasBody())
-            .flatMap((method: any) => method.getCfg()!.getStmts())[0];
+            .flatMap(file => file.getClasses())
+            .flatMap(cls => cls.getMethods())
+            .filter(method => method.hasBody())
+            .flatMap(method => method.getCfg()!.getStmts())[0];
         expect(stmt).toBeDefined();
         expect(typeof stmt.kind).toBe('string');
         expect(typeof stmt.getText()).toBe('string');
@@ -167,7 +176,7 @@ describe('native facade: model navigation', () => {
         const scene = buildScene(addon!, arkUiProjectDir);
         const allClasses = scene.getClasses();
         expect(allClasses.length).toBeGreaterThan(0);
-        const klass: any = allClasses.find((item: any) => item.getFields().length > 0) ?? allClasses[0];
+        const klass = allClasses.find(item => item.getFields().length > 0) ?? allClasses[0];
         expect(typeof klass.getSignatureText()).toBe('string');
         expect(klass.getSignatureText().length).toBeGreaterThan(0);
         expect(typeof klass.getCategory()).toBe('number');
@@ -180,8 +189,8 @@ describe('native facade: model navigation', () => {
             expect(field.getSignatureText().length).toBeGreaterThan(0);
         }
         const withDeclare = allClasses
-            .flatMap((item: any) => item.getMethods())
-            .find((method: any) => (method.getDeclareSignatures() as unknown[]).length > 0);
+            .flatMap(item => item.getMethods())
+            .find(method => method.getDeclareSignatures().length > 0);
         if (withDeclare !== undefined) {
             for (const declared of withDeclare.getDeclareSignatures()) {
                 expect(typeof declared.text).toBe('string');
@@ -202,7 +211,7 @@ describe('native facade: model navigation', () => {
         }
         const [first] = namespaces;
         expect(scene.getNamespaceWithName(first.name)).not.toBeNull();
-        const fileWithNamespace = scene.getFiles().find((file: any) => file.getNamespaces().length > 0);
+        const fileWithNamespace = scene.getFiles().find(file => file.getNamespaces().length > 0);
         if (fileWithNamespace !== undefined) {
             expect(fileWithNamespace.getNamespaceWithName(first.name)).not.toBeNull();
         }
@@ -214,11 +223,11 @@ describe('native facade: model navigation', () => {
         const dto = scene.getType(0);
         expect(dto.kind.length).toBeGreaterThan(0);
         expect(typeof dto.text).toBe('string');
-        const values: any[] = file
+        const values = file
             .getClasses()
-            .flatMap((cls: any) => cls.getMethods())
-            .filter((method: any) => method.hasBody())
-            .flatMap((method: any) => method.getLocals());
+            .flatMap(cls => cls.getMethods())
+            .filter(method => method.hasBody())
+            .flatMap(method => method.getLocals());
         expect(values.length).toBeGreaterThan(0);
         for (const value of values.slice(0, 20)) {
             const typeDto = value.getType();

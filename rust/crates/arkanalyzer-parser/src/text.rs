@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use crate::language_variant::LanguageVariant;
 use crate::scanner_tables::{
     UNICODE_ES3_IDENTIFIER_PART, UNICODE_ES3_IDENTIFIER_START, UNICODE_ES5_IDENTIFIER_PART, UNICODE_ES5_IDENTIFIER_START, UNICODE_ESNEXT_IDENTIFIER_PART, UNICODE_ESNEXT_IDENTIFIER_START,
@@ -33,12 +46,15 @@ pub fn substring(text: &[u16], start: usize, end: usize) -> String {
     let end = end.min(text.len());
     let start = start.min(end);
     let slice = &text[start..end];
-    if slice.iter().all(|&c| c < 0x80) {
-        let bytes: Vec<u8> = slice.iter().map(|&c| c as u8).collect();
-        unsafe { String::from_utf8_unchecked(bytes) }
-    } else {
-        String::from_utf16_lossy(slice)
+    let mut out = String::with_capacity(slice.len());
+    for &c in slice {
+        if c < 0x80 {
+            out.push(c as u8 as char);
+        } else {
+            return String::from_utf16_lossy(slice);
+        }
     }
+    out
 }
 
 pub fn is_line_break(ch: i32) -> bool {
@@ -212,25 +228,12 @@ pub fn skip_trivia(text: &[u16], mut pos: usize, stop_after_line_break: bool, st
                     return pos;
                 }
                 if char_code_at(text, pos + 1) == 47 {
-                    pos += 2;
-                    while pos < text.len() {
-                        if is_line_break(char_code_at(text, pos)) {
-                            break;
-                        }
-                        pos += 1;
-                    }
+                    pos = scan_line_comment(text, pos + 2);
                     can_consume_star = false;
                     continue;
                 }
                 if char_code_at(text, pos + 1) == 42 {
-                    pos += 2;
-                    while pos < text.len() {
-                        if char_code_at(text, pos) == 42 && char_code_at(text, pos + 1) == 47 {
-                            pos += 2;
-                            break;
-                        }
-                        pos += 1;
-                    }
+                    pos = scan_block_comment(text, pos + 2);
                     can_consume_star = false;
                     continue;
                 }
@@ -271,16 +274,31 @@ pub fn skip_trivia(text: &[u16], mut pos: usize, stop_after_line_break: bool, st
     }
 }
 
+fn scan_line_comment(text: &[u16], mut pos: usize) -> usize {
+    while pos < text.len() && !is_line_break(char_code_at(text, pos)) {
+        pos += 1;
+    }
+    pos
+}
+
+fn scan_block_comment(text: &[u16], mut pos: usize) -> usize {
+    while pos < text.len() {
+        if char_code_at(text, pos) == 42 && char_code_at(text, pos + 1) == 47 {
+            return pos + 2;
+        }
+        pos += 1;
+    }
+    pos
+}
+
 const MERGE_CONFLICT_MARKER_LENGTH: usize = 7;
 
 pub fn is_conflict_marker_trivia(text: &[u16], pos: usize) -> bool {
     if pos == 0 || is_line_break(char_code_at(text, pos.wrapping_sub(1))) {
         let ch = char_code_at(text, pos);
         if pos + MERGE_CONFLICT_MARKER_LENGTH < text.len() {
-            for i in 0..MERGE_CONFLICT_MARKER_LENGTH {
-                if char_code_at(text, pos + i) != ch {
-                    return false;
-                }
+            if !(0..MERGE_CONFLICT_MARKER_LENGTH).all(|i| char_code_at(text, pos + i) == ch) {
+                return false;
             }
             return ch == 61 || char_code_at(text, pos + MERGE_CONFLICT_MARKER_LENGTH) == 32;
         }
@@ -382,50 +400,27 @@ fn iterate_comment_ranges(text: &[u16], mut pos: usize, trailing: bool) -> Vec<C
             }
             47 => {
                 let next = char_code_at(text, pos + 1);
-                if next == 47 || next == 42 {
-                    let kind = if next == 47 { 2u16 } else { 3u16 };
-                    let start_pos = pos;
-                    pos += 2;
-                    let mut has_trailing_new_line = false;
-                    if next == 47 {
-                        while pos < text.len() {
-                            if is_line_break(char_code_at(text, pos)) {
-                                has_trailing_new_line = true;
-                                break;
-                            }
-                            pos += 1;
-                        }
-                    } else {
-                        while pos < text.len() {
-                            if char_code_at(text, pos) == 42 && char_code_at(text, pos + 1) == 47 {
-                                pos += 2;
-                                break;
-                            }
-                            pos += 1;
-                        }
-                    }
-                    if collecting {
-                        if let Some(p) = pending.take() {
-                            comments.push(p);
-                        }
-                        pending = Some(CommentRange {
-                            pos: start_pos,
-                            end: pos,
-                            kind,
-                            has_trailing_new_line,
-                        });
-                    }
-                    continue;
+                if next != 47 && next != 42 {
+                    break;
                 }
-                break;
+                let kind = comment_kind(next);
+                let start_pos = pos;
+                let (end, has_trailing_new_line) = scan_comment(text, next, pos + 2);
+                pos = end;
+                if collecting {
+                    comments.extend(pending.take());
+                    pending = Some(CommentRange {
+                        pos: start_pos,
+                        end: pos,
+                        kind,
+                        has_trailing_new_line,
+                    });
+                }
+                continue;
             }
             _ => {
                 if ch > 127 && is_white_space_like(ch) {
-                    if pending.is_some() && is_line_break(ch) {
-                        if let Some(p) = pending.as_mut() {
-                            p.has_trailing_new_line = true;
-                        }
-                    }
+                    mark_pending_trailing_new_line(&mut pending, ch);
                     pos += 1;
                     continue;
                 }
@@ -437,6 +432,40 @@ fn iterate_comment_ranges(text: &[u16], mut pos: usize, trailing: bool) -> Vec<C
         comments.push(p);
     }
     comments
+}
+
+fn comment_kind(next: i32) -> u16 {
+    if next == 47 { 2 } else { 3 }
+}
+
+fn mark_pending_trailing_new_line(pending: &mut Option<CommentRange>, ch: i32) {
+    if is_line_break(ch)
+        && let Some(p) = pending.as_mut()
+    {
+        p.has_trailing_new_line = true;
+    }
+}
+
+fn scan_comment(text: &[u16], next: i32, mut pos: usize) -> (usize, bool) {
+    let mut has_trailing_new_line = false;
+    if next == 47 {
+        while pos < text.len() {
+            if is_line_break(char_code_at(text, pos)) {
+                has_trailing_new_line = true;
+                break;
+            }
+            pos += 1;
+        }
+    } else {
+        while pos < text.len() {
+            if char_code_at(text, pos) == 42 && char_code_at(text, pos + 1) == 47 {
+                pos += 2;
+                break;
+            }
+            pos += 1;
+        }
+    }
+    (pos, has_trailing_new_line)
 }
 
 pub fn token_is_identifier_or_keyword(token: u16) -> bool {

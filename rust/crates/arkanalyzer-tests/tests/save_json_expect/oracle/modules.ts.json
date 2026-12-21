@@ -1,0 +1,740 @@
+{
+  "signature": {
+    "projectName": "save",
+    "fileName": "modules.ts"
+  },
+  "namespaces": [],
+  "classes": [
+    {
+      "signature": {
+        "name": "%dflt",
+        "declaringFile": {
+          "projectName": "save",
+          "fileName": "modules.ts"
+        }
+      },
+      "modifiers": 0,
+      "decorators": [],
+      "category": 0,
+      "superClassName": "",
+      "implementedInterfaceNames": [],
+      "fields": [],
+      "methods": [
+        {
+          "signature": {
+            "declaringClass": {
+              "name": "%dflt",
+              "declaringFile": {
+                "projectName": "save",
+                "fileName": "modules.ts"
+              }
+            },
+            "name": "%dflt",
+            "parameters": [],
+            "returnType": {
+              "_": "VoidType"
+            }
+          },
+          "modifiers": 0,
+          "decorators": [],
+          "body": {
+            "locals": [
+              {
+                "name": "this",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "%dflt",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "modules.ts"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "myValidator1",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%0",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "myValidator2",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%1",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "myValidator3",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%2",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "myValidator4",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "%3",
+                "type": {
+                  "_": "ClassType",
+                  "signature": {
+                    "name": "ZipCodeValidator",
+                    "declaringFile": {
+                      "projectName": "save",
+                      "fileName": "classes.ets"
+                    }
+                  }
+                }
+              }
+            ],
+            "cfg": {
+              "blocks": [
+                {
+                  "id": 0,
+                  "successors": [],
+                  "predecessors": [],
+                  "stmts": [
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "this",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "modules.ts"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "ThisRef",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "%dflt",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "modules.ts"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%0",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "myValidator1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%0",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%1",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "myValidator2",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%1",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%2",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "myValidator3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%2",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "NewExpr",
+                        "classType": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "InstanceCallExpr",
+                        "instance": {
+                          "_": "Local",
+                          "name": "%3",
+                          "type": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "method": {
+                          "declaringClass": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          },
+                          "name": "constructor",
+                          "parameters": [],
+                          "returnType": {
+                            "_": "ClassType",
+                            "signature": {
+                              "name": "ZipCodeValidator",
+                              "declaringFile": {
+                                "projectName": "save",
+                                "fileName": "classes.ets"
+                              }
+                            }
+                          }
+                        },
+                        "args": []
+                      }
+                    },
+                    {
+                      "_": "AssignStmt",
+                      "left": {
+                        "_": "Local",
+                        "name": "myValidator4",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      },
+                      "right": {
+                        "_": "Local",
+                        "name": "%3",
+                        "type": {
+                          "_": "ClassType",
+                          "signature": {
+                            "name": "ZipCodeValidator",
+                            "declaringFile": {
+                              "projectName": "save",
+                              "fileName": "classes.ets"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "_": "ReturnVoidStmt"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "importInfos": [
+    {
+      "importName": "validator3",
+      "importType": "NamespaceImport",
+      "importFrom": "./classes",
+      "nameBeforeAs": "*",
+      "modifiers": 0
+    },
+    {
+      "importName": "validator4",
+      "importType": "Identifier",
+      "importFrom": "./classes",
+      "modifiers": 0
+    },
+    {
+      "importName": "ZipCodeValidator",
+      "importType": "NamedImports",
+      "importFrom": "./classes",
+      "modifiers": 0
+    },
+    {
+      "importName": "ZCV",
+      "importType": "NamedImports",
+      "importFrom": "./classes",
+      "nameBeforeAs": "ZipCodeValidator",
+      "modifiers": 0
+    }
+  ],
+  "exportInfos": [
+    {
+      "exportName": "RegExpBasedZipCodeValidator",
+      "exportType": 1,
+      "exportFrom": "./classes",
+      "nameBeforeAs": "ZipCodeValidator",
+      "modifiers": 0
+    },
+    {
+      "exportName": "StringValidator",
+      "exportType": 1,
+      "modifiers": 8
+    },
+    {
+      "exportName": "numberRegexp",
+      "exportType": 3,
+      "modifiers": 8
+    },
+    {
+      "exportName": "ZipCodeValidator",
+      "exportType": 1,
+      "modifiers": 0
+    },
+    {
+      "exportName": "mainValidator",
+      "exportType": 1,
+      "nameBeforeAs": "ZipCodeValidator",
+      "modifiers": 0
+    },
+    {
+      "exportName": "ParseIntBasedZipCodeValidator",
+      "exportType": 1,
+      "modifiers": 8
+    }
+  ]
+}

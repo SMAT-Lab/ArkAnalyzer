@@ -19,6 +19,7 @@ import { COMPONENT_DECORATOR, ENTRY_DECORATOR, BUILDER_PARAM_DECORATOR, BUILDER_
 import { ArkError, ArkErrorCode } from '../common/ArkError';
 import Logger, { LOG_MODULE_TYPE } from '../../utils/logger';
 import { ArkMetadata, ArkMetadataKind, ArkMetadataType } from './ArkMetadata';
+import { CompactSet } from '../../utils/HighPerfUtils/CompactSet';
 const logger = Logger.getLogger(LOG_MODULE_TYPE.ARKANALYZER, 'ArkBaseModel');
 
 const COMPONENT_MEMBER_DECORATORS: Set<string> = new Set([
@@ -220,7 +221,7 @@ export function modifiers2stringArray(modifiers: number): string[] {
 export abstract class ArkBaseModel {
     protected modifiers?: number;
     protected tags?: number;
-    protected decorators?: Set<Decorator>;
+    protected decorators?: CompactSet<Decorator>;
     protected metadata?: ArkMetadata;
 
     /** @internal 该模型直接持有的 TypeID 及其整树的零分配遍历（无持有则空遍历）。 */
@@ -356,25 +357,34 @@ export abstract class ArkBaseModel {
         return [];
     }
 
-    public setDecorators(decorators: Set<Decorator>): void {
-        if (decorators.size > 0) {
-            this.decorators = decorators;
+    public setDecorators(decorators: CompactSet<Decorator>): void;
+    /** @deprecated Pass a CompactSet instead of a native Set. */
+    public setDecorators(decorators: Set<Decorator>): void;
+    public setDecorators(decorators: Set<Decorator> | CompactSet<Decorator>): void {
+        if (decorators.size === 0) {
+            return;
         }
+        this.decorators = decorators instanceof CompactSet ? decorators : CompactSet.fromSet(decorators);
     }
 
     public addDecorator(decorator: Decorator): void {
-        if (!this.decorators) {
-            this.decorators = new Set();
-        }
-        this.decorators.add(decorator);
+        (this.decorators ??= new CompactSet<Decorator>()).add(decorator);
     }
 
     public removeDecorator(kind: string): void {
-        this.decorators?.forEach(value => {
+        const decorators = this.decorators;
+        if (decorators === undefined) {
+            return;
+        }
+        const toRemove: Decorator[] = [];
+        decorators.forEach(value => {
             if (value.getKind() === kind) {
-                this.decorators?.delete(value);
+                toRemove.push(value);
             }
         });
+        for (const decorator of toRemove) {
+            decorators.delete(decorator);
+        }
     }
 
     public hasBuilderDecorator(): boolean {

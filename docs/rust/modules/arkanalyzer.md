@@ -2,19 +2,19 @@
 
 路径：`rust/crates/arkanalyzer/src/`。
 
-对外唯一承诺稳定的 Rust crate。`api/` 按领域再导出 [core](core.md)，不写分析。`lib.rs` 把这些符号再提到 crate 根，并额外 `pub use` 了 core 的 `base`、`common`、`graph`、`model`、`save` 以及 `arkanalyzer_parser`（对外名 `parser`）。后一条还没封上，见 [architecture.md](../architecture.md) 的偏差。设计约束见 [第 1 节](#api-constraints)。
+对外唯一承诺稳定的 Rust crate。`api/` 按领域再导出 [core](core.md)，不写分析。`lib.rs` 把这些符号再提到 crate 根，并额外 `pub use` 了 core 的 `base`、`graph`、`model`、`save` 以及 `arkanalyzer_parser`（对外名 `parser`）。后一条还没封上，见 [architecture/README.md](../architecture/README.md) 的偏差。设计约束见 [第 1 节](#api-constraints)。
 
 <a id="api-constraints"></a>
 
 ## 1. Rust API 设计约束
 
-当前版本 `0.1.0-beta.3`，还在 beta。2.1.0（M5）冻结之前，已有签名仍可能调整。规则来自 [architecture.md](../architecture.md)、[ts-migration-guide.md](../ts-migration-guide.md) 和 [layout-decisions.md](../layout-decisions.md)。逐项签名见 [api-reference.md](../api-reference.md)。
+当前版本 `0.1.0-beta.3`，还在 beta。2.1.0（M5）冻结之前，已有签名仍可能调整。规则来自 [architecture/README.md](../architecture/README.md)、[ts-migration-guide.md](../api/ts-migration-guide.md) 和 [layout-and-ids.md](../memory/layout-and-ids.md)。逐项签名见 [api-reference.md](../api/api-reference.md)。
 
 ### 1.1 谁可以依赖
 
 Rust 用户只依赖 `arkanalyzer`。`arkanalyzer-core`、`arkanalyzer-parser` 是引擎，可以发布，文档标明 internal，不承诺稳定公共 API。napi 与 CLI 都从本 crate 进入，不绕过门面调用 core 的分析。
 
-新的稳定符号从 `api/` 再导出到 crate 根。`lib.rs` 里现有的 `base`、`common`、`graph`、`model`、`save`、`parser` 再导出是未封上的偏差，不再扩大。构建器（`build_ark_file` 等）、`IntMap` 一类工具不进入门面。`prelude` 只收高频入口，不含调用图、PTA、快照二进制和 `parser`。
+新的稳定符号从 `api/` 再导出到 crate 根。`lib.rs` 里现有的 `base`、`graph`、`model`、`save`、`parser` 再导出是未封上的偏差，不再扩大。构建器（`build_ark_file` 等）、`IntMap` 一类工具不进入门面。`prelude` 只收高频入口，不含调用图、PTA、快照二进制和 `parser`。
 
 `#![warn(missing_docs)]` 盖在 crate 根上。`cargo xtask doc` 只构建本 crate。
 
@@ -30,7 +30,7 @@ Rust 用户只依赖 `arkanalyzer`。`arkanalyzer-core`、`arkanalyzer-parser` �
 
 类型名与 TS 相同：`Scene`、`ArkFile`、`Cfg`。方法名由 TS 名机械变成 snake_case，`ID` 写成 `_id`：`getFileSigID` → `get_file_sig_id`，`buildSceneFromProjectDir` → `build_scene_from_project_dir`。动词和词序保持不变。布尔方法保留 `is_` / `has_`。
 
-TS 的重载拆成两个名字，例如 `get_file(id)` 与 `get_file_by_sig`。新增方法加上 `#[doc(alias = "<TS 名>")]`，让 rustdoc 能用旧名字搜到。改掉已有签名时保留旧名并标 `#[deprecated]`，同时改 [api-reference.md](../api-reference.md) 和 [ts-vs-rust-api.md](../ts-vs-rust-api.md)。
+TS 的重载拆成两个名字，例如 `get_file(id)` 与 `get_file_by_sig`。新增方法加上 `#[doc(alias = "<TS 名>")]`，让 rustdoc 能用旧名字搜到。改掉已有签名时保留旧名并标 `#[deprecated]`，同时改 [api-reference.md](../api/api-reference.md) 和 [ts-vs-rust-api.md](../api/ts-vs-rust-api.md)。
 
 ### 1.4 参数与返回值
 
@@ -61,7 +61,7 @@ TS 的重载拆成两个名字，例如 `get_file(id)` 与 `get_file_by_sig`。�
 
 `Scene` 是 `Send + Sync`。修改入口都要求 `&mut`，常规用法是单线程构建，构建之后只读共享。没有全局 `Registry` 单例，多份 `Scene` 各持一份。
 
-布局的触发条件和明确不做的项见 [core 的内存布局](core.md#内存布局) 与 [layout-decisions.md](../layout-decisions.md)。
+布局的触发条件和明确不做的项见 [core 的内存布局](core.md#内存布局) 与 [layout-and-ids.md](../memory/layout-and-ids.md)。
 
 下面每节是一个二层模块：特性、自身架构、关键暴露接口。语义以 core 为准。
 
@@ -131,6 +131,8 @@ pub use arkanalyzer_core::config::{
 
 `build_scene_config_from_project(project, ohos_sdk_home, options)` 扫描工程并挂上 SDK。
 
+`SceneOptions.parse_threads`（JSON `parseThreads`、CLI `--threads`）控制解析线程数（0 = 自动）；`SceneOptions` 是 `#[non_exhaustive]`，不能结构体字面量构造，用 `let mut o = SceneOptions::default(); o.parse_threads = N;`。
+
 <a id="model"></a>
 
 ## 4. model
@@ -178,7 +180,7 @@ pub use ArkBody;
 
 ### 5.2 架构
 
-`pub use arkanalyzer_core::base::ir::*`。对外稳定名是 `IrArena`、`Stmt`、`StmtKind`、`ValueData`；同模块的 `LocalData`、`InvokeExprData` 等也会被 `*` 带出来。
+`pub use arkanalyzer_core::base::ir::*`。对外稳定名是 `IrArena`、`Stmt`、`StmtKind`、`ValueData`；同模块的 `LocalData`、`InvokeExprData` 等也会被 `*` 带出来。本轮新增 `InvokeArgsSpan`、`PhiData`；`ValueData` 16 B、`Stmt` 24 B，打包字段走访问器（`get_origin_full_position()`、`get_declaring_stmt()`、`get_args(&arena)` 等），都带 `#[doc(alias)]` 指向 TS 原名。
 
 ### 5.3 关键接口
 
@@ -206,7 +208,7 @@ impl IrArena {
 
 ### 6.2 架构
 
-`pub use arkanalyzer_core::graph::cfg::*`。控制流的构建在 core 的 `cfg_builder`，不在门面。
+`pub use arkanalyzer_core::graph::cfg::*`。控制流的构建在 core 的 `frontend/arkts/cfg_builder`，不在门面。
 
 ### 6.3 关键接口
 
@@ -328,7 +330,7 @@ pub fn dump_call_graph_snapshot(...) / dump_call_graph_snapshot_binary(...);
 pub fn dump_pta_snapshot(...) / dump_pta_snapshot_binary(...);
 ```
 
-`ARKB` 布局见 [napi-protocol.md](../napi-protocol.md)。
+`ARKB` 布局见 [napi-protocol.md](../architecture/napi-protocol.md)。
 
 <a id="callgraph"></a>
 

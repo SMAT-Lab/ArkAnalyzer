@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! `cargo xtask parity`: compare TypeScript and Rust IR for `tests/resources`.
 
 use crate::workspace;
@@ -85,11 +98,11 @@ fn compare_resources(options: &Options) -> Result<Vec<ResourceDiff>, String> {
     let mut records = Vec::new();
     for directory in directories {
         let name = directory.file_name().map(|name| name.to_string_lossy().to_string()).unwrap_or_default();
-        if let Some(corpus) = &corpus
-            && !corpus.iter().any(|entry| entry == &name)
-        {
-            outside.push(name);
-            continue;
+        if let Some(corpus) = &corpus {
+            if !corpus.iter().any(|entry| entry == &name) {
+                outside.push(name);
+                continue;
+            }
         }
         if options.filter.as_ref().is_some_and(|filter| !name.contains(filter.as_str())) {
             continue;
@@ -137,8 +150,10 @@ fn compare_one(root: &std::path::Path, directory: &std::path::Path, name: String
 fn print_summary(records: &[ResourceDiff]) {
     let passed = records.iter().filter(|record| record.passed).count();
     let failed: Vec<&str> = records.iter().filter(|record| !record.passed).map(|record| record.name.as_str()).collect();
+    let added: usize = records.iter().map(|record| record.added).sum();
+    let deleted: usize = records.iter().map(|record| record.deleted).sum();
     println!();
-    println!("IR parity: {passed}/{} exact, {} with diff", records.len(), failed.len());
+    println!("IR parity: {passed}/{} exact, {} with diff, +{added}/-{deleted} changed lines", records.len(), failed.len());
     if !failed.is_empty() {
         println!("diff: {}", failed.join(", "));
     }

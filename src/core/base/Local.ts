@@ -40,7 +40,7 @@ export class Local implements Value, ArkExport {
     private name: string;
     private typeID: number = UnknownType.getInstanceID();
 
-    private originalValue: Value | null;
+    private originalValue?: Value;
 
     private declaringStmt: Stmt | null;
     private _usedStmts?: Stmt[] | Stmt;
@@ -51,7 +51,6 @@ export class Local implements Value, ArkExport {
     constructor(name: string, typeID?: number);
     constructor(name: string, typeOrID?: Type | number) {
         this.name = Registry.internString(name);
-        this.originalValue = null;
         this.declaringStmt = null;
         if (typeOrID === undefined) {
             return;
@@ -121,7 +120,7 @@ export class Local implements Value, ArkExport {
     }
 
     public getOriginalValue(): Value | null {
-        return this.originalValue;
+        return this.originalValue ?? null;
     }
 
     public setOriginalValue(originalValue: Value): void {

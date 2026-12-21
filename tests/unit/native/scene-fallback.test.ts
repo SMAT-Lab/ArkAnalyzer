@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSceneConfigFromProject, Scene } from '../../../src';
 import { loadNativeAddon, NativeLoadError, resetNativeAddonCache } from '../../../src/native';
 import { LEGACY_TS_ENV, NATIVE_ENABLE_ENV, NATIVE_MODE_ENV, NATIVE_PATH_ENV, NATIVE_STRICT_ENV } from '../../../src/native/protocol';
+import { getNativeFallbackReason } from '../../../src/native/scene-session';
 
 const projectDir = path.resolve(__dirname, '..', '..', 'resources', 'defUseChain');
 
@@ -48,7 +49,7 @@ describe('native scene fallback', () => {
     afterEach(() => {
         for (const [key, value] of saved) {
             if (value === undefined) {
-                delete process.env[key];
+                Reflect.deleteProperty(process.env, key);
             } else {
                 process.env[key] = value;
             }
@@ -59,49 +60,49 @@ describe('native scene fallback', () => {
     it('falls back to the TypeScript core with an explicit warning when the addon cannot load', () => {
         process.env[NATIVE_ENABLE_ENV] = '1';
         process.env[NATIVE_PATH_ENV] = path.join(projectDir, 'missing-addon.node');
-        delete process.env[NATIVE_STRICT_ENV];
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_STRICT_ENV);
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         resetNativeAddonCache();
         const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
         const scene = new Scene();
         scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
 
-        expect(scene.getNativeFallbackReason()).toBeDefined();
+        expect(getNativeFallbackReason(scene)).toBeDefined();
         expect(scene.getFiles().length).toBeGreaterThan(0);
         expect(warning).toHaveBeenCalled();
         warning.mockRestore();
     });
 
     it('falls back silently in auto mode', () => {
-        delete process.env[NATIVE_ENABLE_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         process.env[NATIVE_MODE_ENV] = 'auto';
         process.env[NATIVE_PATH_ENV] = path.join(projectDir, 'missing-addon.node');
-        delete process.env[NATIVE_STRICT_ENV];
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_STRICT_ENV);
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         resetNativeAddonCache();
         const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
 
         const scene = new Scene();
         scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
 
-        expect(scene.getNativeFallbackReason()).toBeDefined();
+        expect(getNativeFallbackReason(scene)).toBeDefined();
         expect(scene.getFiles().length).toBeGreaterThan(0);
         expect(warning).not.toHaveBeenCalled();
         warning.mockRestore();
     });
 
     it.skipIf(!addonAvailable())('uses the native core in auto mode when the addon loads', () => {
-        delete process.env[NATIVE_ENABLE_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_ENABLE_ENV);
         process.env[NATIVE_MODE_ENV] = 'auto';
-        delete process.env[NATIVE_STRICT_ENV];
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_STRICT_ENV);
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         resetNativeAddonCache();
 
         const scene = new Scene();
         scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
 
-        expect(scene.getNativeFallbackReason()).toBeUndefined();
+        expect(getNativeFallbackReason(scene)).toBeUndefined();
         expect(scene.getFiles().length).toBeGreaterThan(0);
     });
 
@@ -109,7 +110,7 @@ describe('native scene fallback', () => {
         process.env[NATIVE_ENABLE_ENV] = '1';
         process.env[NATIVE_PATH_ENV] = path.join(projectDir, 'missing-addon.node');
         process.env[NATIVE_STRICT_ENV] = '1';
-        delete process.env[LEGACY_TS_ENV];
+        Reflect.deleteProperty(process.env, LEGACY_TS_ENV);
         resetNativeAddonCache();
 
         const scene = new Scene();
@@ -120,13 +121,13 @@ describe('native scene fallback', () => {
         process.env[NATIVE_ENABLE_ENV] = '1';
         process.env[NATIVE_PATH_ENV] = path.join(projectDir, 'missing-addon.node');
         process.env[LEGACY_TS_ENV] = '1';
-        delete process.env[NATIVE_STRICT_ENV];
+        Reflect.deleteProperty(process.env, NATIVE_STRICT_ENV);
         resetNativeAddonCache();
 
         const scene = new Scene();
         scene.buildSceneFromProjectDir(buildSceneConfigFromProject(projectDir, undefined));
 
-        expect(scene.getNativeFallbackReason()).toBeUndefined();
+        expect(getNativeFallbackReason(scene)).toBeUndefined();
         expect(scene.getFiles().length).toBeGreaterThan(0);
     });
 });

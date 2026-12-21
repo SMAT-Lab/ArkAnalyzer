@@ -17,9 +17,6 @@ import fs from 'fs';
 import path from 'path';
 
 import { SceneConfig, SceneOptions, Sdk } from './Config';
-import { buildSceneFromNative, refreshHydratedBodies, refreshMirrorSignatures } from './native/scene-proxy';
-import { NativeScene } from './native/binding';
-import { nativeMode, nativeStrictEnabled } from './native/protocol';
 import { ModelUtils } from './core/common/ModelUtils';
 import { TypeInference } from './core/common/TypeInference';
 import { VisibleValue } from './core/common/VisibleValue';
@@ -128,7 +125,6 @@ export class Scene {
     private statsReportWritten: boolean = false;
 
     private unhandledFilePaths: Set<string> = new Set<string>();
-    private nativeUnhandledFilePaths: Set<string> = new Set<string>();
     private unhandledSdkFilePaths: string[] = [];
 
     /**
@@ -138,8 +134,6 @@ export class Scene {
      * 这是推断期零排序遍历的事实源（见 {@link inferTypes}）。注意 FileSigID 本身的前序 intern 序不具拓扑性质（多入口/菱形场景依赖方可能晚于被依赖方 intern），不可用于排序。
      */
     private builtFileOrder: number[] = [];
-    private nativeScene?: NativeScene;
-    private nativeFallbackReason?: string;
 
     // --- Canonicalizers moved to SignatureCanonicalizerRegistry (global singleton) ---
 
@@ -291,26 +285,6 @@ export class Scene {
      ```
      */
     public buildSceneFromProjectDir(sceneConfig: SceneConfig): void {
-        this.nativeFallbackReason = undefined;
-        const mode = nativeMode();
-        if (mode !== 'off') {
-            try {
-                this.buildSceneFromNativeCore(sceneConfig);
-                return;
-            } catch (error) {
-                if (mode === 'on' && nativeStrictEnabled()) {
-                    throw error;
-                }
-                this.nativeScene = undefined;
-                this.clearNativeUnhandledFilePaths();
-                this.nativeFallbackReason = error instanceof Error ? error.message : String(error);
-                SignatureCanonicalizerRegistry.dispose();
-                this.builtFileOrder = [];
-                if (mode === 'on') {
-                    process.emitWarning(`[arkanalyzer] native scene unavailable, falling back to the TypeScript core: ${this.nativeFallbackReason}`);
-                }
-            }
-        }
         this.config(sceneConfig);
         this.stageStatistics?.start();
         this.stageStatistics?.startStage(StageName.Builder);
@@ -321,25 +295,6 @@ export class Scene {
         this.stageStatistics?.endStage(StageName.Builder);
         // 签名空间快照（时点 1）：构建完成后的 formal/temp 数据进报告。
         this.stageStatistics?.recordSignatureStats('post-build');
-    }
-
-    private buildSceneFromNativeCore(sceneConfig: SceneConfig): void {
-        this.sceneConfig = sceneConfig;
-        this.options = sceneConfig.getOptions();
-        this.projectName = sceneConfig.getTargetProjectName();
-        this.realProjectDir = fs.realpathSync(sceneConfig.getTargetProjectDirectory());
-        this.includeDirs = sceneConfig.getIncludeDirs();
-        this.ccjsonPath = sceneConfig.getCcjsonPath();
-        this.cppAstPath = sceneConfig.getCppAstPath();
-        const sdks = sceneConfig.getSdksObj().map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName }));
-        const sdkGlobalFolders = [...(sceneConfig.getOptions().sdkGlobalFolders ?? []), SdkUtils.getBuiltInSdk().path];
-        this.nativeScene = buildSceneFromNative(this, this.projectName, this.realProjectDir, undefined, sdks, {
-            sdkGlobalFolders,
-        });
-    }
-
-    public getNativeFallbackReason(): string | undefined {
-        return this.nativeFallbackReason;
     }
 
     public buildSceneFromFiles(sceneConfig: SceneConfig): void {
@@ -636,23 +591,10 @@ export class Scene {
      * Returns the absolute file paths that cannot be handled currently.
      */
     public getUnhandledFilePaths(): string[] {
-        const nativePaths = Array.from(this.nativeUnhandledFilePaths);
-        return Array.from(new Set([...this.unhandledFilePaths, ...nativePaths]));
-    }
-
-    /** @internal */
-    public addNativeUnhandledFilePaths(paths: string[]): void {
-        for (const filePath of paths) {
-            this.nativeUnhandledFilePaths.add(filePath);
-        }
+        return Array.from(this.unhandledFilePaths);
     }
 
     /** @internal 原始引用（Set）：构建期上下文作防环工作集复用（成功 delete、失败残留）。 */
-    /** @internal */
-    public clearNativeUnhandledFilePaths(): void {
-        this.nativeUnhandledFilePaths.clear();
-    }
-
     public getUnhandledFileSet(): Set<string> {
         return this.unhandledFilePaths;
     }
@@ -675,11 +617,6 @@ export class Scene {
     /** @internal project 文件的构建完成序（拓扑序：被依赖者在前）。推断期遍历事实源。 */
     public getBuiltFileOrder(): readonly number[] {
         return this.builtFileOrder;
-    }
-
-    /** @internal Replaces the recorded built-file order with a topological one. */
-    public setBuiltFileOrderForNative(order: number[]): void {
-        this.builtFileOrder = order.slice();
     }
 
     /** @internal 非用户 API。*/
@@ -802,14 +739,6 @@ export class Scene {
         return this.registry.classSigCanonicalizer.getModel(id) ?? null;
     }
 
-    public getCustomComponent(name: string): ClassSignature | undefined {
-        return name ? this.registry.customComponentMap.get(name) : undefined;
-    }
-
-    public getCustomComponentMap(): Map<string, ClassSignature> {
-        return this.registry.customComponentMap;
-    }
-
     /** 获取全部 project 文件的 ArkClass（不含 SDK 类）。*/
     public getClasses(): ArkClass[] {
         const reg = this.registry;
@@ -851,17 +780,7 @@ export class Scene {
         // Fallback: closure-rebuilt signatures may not be registered as models yet —
         // resolve via the declaring class's local traversal (isMatch-based). Read-only:
         // no interning and no model back-fill (query paths must not write).
-        const arkClass = this.getClass(methodSignature.getDeclaringClassSignature());
-        const resolved = arkClass?.getMethod(methodSignature) ?? null;
-        if (resolved !== null || arkClass === null || arkClass === undefined) {
-            return resolved;
-        }
-        if (arkClass.getDeclaringArkFile()?.isProjectFile() !== false) {
-            return null;
-        }
-        const subSignature = methodSignature.getMethodSubSignature();
-        const parameterCount = subSignature.getParameters().length;
-        return arkClass.getMethods().find(candidate => candidate.getName() === subSignature.getMethodName() && candidate.getParameters().length === parameterCount) ?? null;
+        return this.getClass(methodSignature.getDeclaringClassSignature())?.getMethod(methodSignature) ?? null;
     }
 
     /**
@@ -1006,12 +925,6 @@ export class Scene {
             return;
         } else if (times > 5) {
             times = 5;
-        }
-        if (this.nativeScene !== undefined) {
-            this.nativeScene.inferTypes(times);
-            refreshMirrorSignatures(this, this.nativeScene);
-            refreshHydratedBodies(this, this.nativeScene);
-            return;
         }
         while (times > 0) {
             this.stageStatistics?.startStage(StageName.InferTypes);
@@ -1239,7 +1152,7 @@ export class Scene {
             ns.getDefaultClass()
                 .getDefaultArkMethod()!
                 .getBody()
-                ?.getLocals()
+                ?.getLocalsStorage()
                 .forEach(local => {
                     if (local.getDeclaringStmt() && local.getName() !== 'this' && local.getName()[0] !== '$') {
                         nsGlobalLocals.push(local);
@@ -1354,7 +1267,7 @@ export class Scene {
             file.getDefaultClass()
                 ?.getDefaultArkMethod()!
                 .getBody()
-                ?.getLocals()
+                ?.getLocalsStorage()
                 .forEach(local => {
                     if (local.getDeclaringStmt() && local.getName() !== 'this' && local.getName()[0] !== '$') {
                         globalLocals.push(local);

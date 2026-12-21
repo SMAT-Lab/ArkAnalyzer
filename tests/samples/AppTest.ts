@@ -26,7 +26,6 @@ let config: SceneConfig = new SceneConfig();
 config.buildFromJson('./tests/resources/AppTestConfig.local.json');
 function runScene4Json(config: SceneConfig) {
     let projectScene: Scene = new Scene();
-    // projectScene.buildBasicInfo(config);
     projectScene.buildSceneFromProjectDir(config);
     projectScene.inferTypes(2);
     logger.info('runScene4Json exit.');

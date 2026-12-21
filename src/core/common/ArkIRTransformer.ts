@@ -43,6 +43,7 @@ import { FullPosition, LineCol } from '../base/Position';
 import { ModelUtils } from './ModelUtils';
 import { SignatureCanonicalizerRegistry } from './SignatureCanonicalizerRegistry';
 import { Builtin } from './Builtin';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 import { CONSTRUCTOR_NAME, DEFAULT, PROMISE } from './TSConst';
 import { buildModifiers, buildTypeParameters } from '../model/builder/builderUtils';
 import { cloneText } from './StringUtils';
@@ -143,7 +144,7 @@ export class ArkIRTransformer {
         return this.arkValueTransformer.getLocals();
     }
 
-    public getGlobals(): Map<string, GlobalRef> | null {
+    public getGlobals(): CompactMap<string, GlobalRef> | null {
         return this.arkValueTransformer.getGlobals();
     }
 

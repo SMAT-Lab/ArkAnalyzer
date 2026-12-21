@@ -21,14 +21,15 @@ import { Trap } from '../base/Trap';
 import { Value } from '../base/Value';
 import { ArkAliasTypeDefineStmt } from '../base/Stmt';
 import { LocalSignature } from './ArkSignature';
+import { CompactMap } from '../../utils/HighPerfUtils/CompactMap';
 
 const OPERAND_POSITIONS_POOL_MIN_SLOTS = 16;
 
 export class ArkBody {
-    private locals: Map<string, Local>;
-    private usedGlobals?: Map<string, Value>;
+    private locals: CompactMap<string, Local>;
+    private usedGlobals?: CompactMap<string, Value>;
     private cfg: Cfg;
-    private aliasTypeMap?: Map<string, [number, ArkAliasTypeDefineStmt]>;
+    private aliasTypeMap?: CompactMap<string, [number, ArkAliasTypeDefineStmt]>;
     private traps?: Trap | Trap[];
     /** @internal Body-level arena for packed operand positions; undefined until compacted. */
     private operandPositionsPool?: Int32Array;
@@ -36,13 +37,13 @@ export class ArkBody {
     constructor(locals: Set<Local>, cfg: Cfg, aliasTypeMap?: Map<string, [AliasType, ArkAliasTypeDefineStmt]>, traps?: Trap | Trap[]) {
         this.cfg = cfg;
         if (aliasTypeMap !== undefined && aliasTypeMap.size > 0) {
-            this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
+            const compact = new CompactMap<string, [number, ArkAliasTypeDefineStmt]>();
             aliasTypeMap.forEach((entry, name) => {
-                this.aliasTypeMap!.set(name, [internChild(entry[0]), entry[1]]);
+                compact.set(name, [internChild(entry[0]), entry[1]]);
             });
+            this.aliasTypeMap = compact;
         }
-        this.locals = new Map<string, Local>();
-        locals.forEach(local => this.locals.set(local.getName(), local));
+        this.locals = CompactMap.fromSet(locals, local => local.getName());
         if (traps === undefined) {
             this.traps = undefined;
         } else if (!Array.isArray(traps)) {
@@ -56,7 +57,16 @@ export class ArkBody {
         }
     }
 
+    /**
+     * Returns a snapshot copy of the locals keyed by name. Mutating the returned map does not affect this body;
+     * ArkAnalyzer internal hot paths use {@link getLocalsStorage}.
+     */
     public getLocals(): Map<string, Local> {
+        return new Map<string, Local>(this.locals);
+    }
+
+    /** @internal */
+    public getLocalsStorage(): CompactMap<string, Local> {
         return this.locals;
     }
 
@@ -69,12 +79,41 @@ export class ArkBody {
         this.locals.set(name, local);
     }
 
+    /**
+     * Returns a snapshot copy of the used globals keyed by name. Mutating it does not affect this body;
+     * ArkAnalyzer internal hot paths use {@link getUsedGlobalsStorage}.
+     */
     public getUsedGlobals(): Map<string, Value> | undefined {
+        return this.usedGlobals === undefined ? undefined : new Map<string, Value>(this.usedGlobals);
+    }
+
+    /** @internal */
+    public getUsedGlobalsStorage(): CompactMap<string, Value> | undefined {
         return this.usedGlobals;
     }
 
+    /**
+     * @deprecated Copy-based compatibility setter (native Map → CompactMap via `CompactMap.fromMap`).
+     * Build producers should use {@link adoptUsedGlobals} (zero-copy) or {@link ensureUsedGlobals}
+     * for incremental writes. Kept for backward compatibility.
+     */
     public setUsedGlobals(globals: Map<string, Value>): void {
-        this.usedGlobals = globals;
+        this.usedGlobals = CompactMap.fromMap(globals);
+    }
+
+    /** @internal */
+    public adoptUsedGlobals<V extends Value>(globals: CompactMap<string, V>): void {
+        this.usedGlobals = globals as CompactMap<string, Value>;
+    }
+
+    /** @internal */
+    public ensureUsedGlobals(): CompactMap<string, Value> {
+        let usedGlobals = this.usedGlobals;
+        if (usedGlobals === undefined) {
+            usedGlobals = new CompactMap<string, Value>();
+            this.usedGlobals = usedGlobals;
+        }
+        return usedGlobals;
     }
 
     public getCfg(): Cfg {
@@ -147,8 +186,8 @@ export class ArkBody {
     }
 
     /**
-     * @deprecated 内部已迁移至 {@link getAliasTypeMapIDs} 与 {@link setAliasType}；本方法返回实例视图副本，
-     * 对返回值的写入不会同步到 ArkBody。
+     * Returns an instance-view copy of the alias type map (name → [AliasType, stmt]). Mutating the
+     * returned map does not affect this body.
      */
     public getAliasTypeMap(): Map<string, [AliasType, ArkAliasTypeDefineStmt]> | undefined {
         if (this.aliasTypeMap === undefined) {
@@ -161,15 +200,21 @@ export class ArkBody {
         return view;
     }
 
+    /**
+     * Returns a snapshot copy of the alias type map (name → [TypeID, stmt]). Mutating it does not affect this body;
+     * ArkAnalyzer internal hot paths use {@link getAliasTypeMapStorage}.
+     */
     public getAliasTypeMapIDs(): Map<string, [number, ArkAliasTypeDefineStmt]> | undefined {
+        return this.aliasTypeMap === undefined ? undefined : new Map(this.aliasTypeMap);
+    }
+
+    /** @internal */
+    public getAliasTypeMapStorage(): CompactMap<string, [number, ArkAliasTypeDefineStmt]> | undefined {
         return this.aliasTypeMap;
     }
 
     public setAliasType(name: string, aliasTypeID: number, stmt: ArkAliasTypeDefineStmt): void {
-        if (this.aliasTypeMap === undefined) {
-            this.aliasTypeMap = new Map<string, [number, ArkAliasTypeDefineStmt]>();
-        }
-        this.aliasTypeMap.set(name, [aliasTypeID, stmt]);
+        (this.aliasTypeMap ??= new CompactMap<string, [number, ArkAliasTypeDefineStmt]>()).set(name, [aliasTypeID, stmt]);
     }
 
     public getAliasTypeByName(name: string): AliasType | null {

@@ -1,0 +1,5 @@
+{
+  "note": "Files not listed here must match save_sources.json byte for byte. `files` pins the default-config dump (`enableLeadingComments:false`, inferTypes). `mainline` pins the comments-enabled EXPECT configs from `mainlineExpectations` (`leadingComments`/`inferTypes` per test). Regenerate both maps with SAVE_SOURCE_UPDATE_GAPS=1 after a reviewed output change, and delete entries that become exact.",
+  "files": {},
+  "mainline": {}
+}

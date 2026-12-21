@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::base::ir::StmtKind;
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::scene::Scene;
@@ -23,8 +36,8 @@ fn def_use_chains_link_uses_to_definitions() {
         .map(|chain| {
             format!(
                 "{}|{}",
-                scene.ir_arena.value_to_string(&scene.registry, chain.value, string_type_id),
-                scene.ir_arena.stmt_to_string(&scene.registry, chain.def, string_type_id)
+                scene.ir_arena.value_to_string(&scene.registry, chain.value.into(), string_type_id),
+                scene.ir_arena.stmt_to_string(&scene.registry, chain.def.into(), string_type_id)
             )
         })
         .collect();
@@ -40,11 +53,11 @@ fn def_use_chains_are_consistent_with_the_ir() {
     let mut checked = 0;
     for chains in method_chains.values() {
         for chain in chains {
-            let StmtKind::Assign { left, .. } = scene.ir_arena.stmt(chain.def).kind else {
+            let StmtKind::Assign { left, .. } = scene.ir_arena.stmt(chain.def.into()).kind else {
                 panic!("a def statement must be an assignment");
             };
-            assert_eq!(left, chain.value);
-            assert_ne!(scene.ir_arena.stmt_def(chain.r#use), Some(chain.value));
+            assert_eq!(left, chain.value.into());
+            assert_ne!(scene.ir_arena.stmt_def(chain.r#use.into()), Some(chain.value.into()));
             checked += 1;
         }
     }
@@ -58,7 +71,7 @@ fn def_use_chains_walk_predecessor_blocks() {
     let cross = method_chains.get("cross").cloned().unwrap_or_default();
     assert!(!cross.is_empty(), "cross should expose at least one chain");
     let string_type_id = scene.registry.string_type_id();
-    let def_texts: Vec<String> = cross.iter().map(|chain| scene.ir_arena.stmt_to_string(&scene.registry, chain.def, string_type_id)).collect();
+    let def_texts: Vec<String> = cross.iter().map(|chain| scene.ir_arena.stmt_to_string(&scene.registry, chain.def.into(), string_type_id)).collect();
     assert!(def_texts.iter().any(|text| text.starts_with("box = parameter0")), "{def_texts:?}");
 }
 

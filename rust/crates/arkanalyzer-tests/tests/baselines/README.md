@@ -1,14 +1,15 @@
 # TypeScript IR baselines
 
-Generated from the TypeScript core with `--infer 1 --format text`, one directory
-per fixture. `tests/save_baseline.rs` rebuilds the scene with the Rust core and
-compares `dump_file_to_ir` byte for byte.
+`tests/save_baseline.rs` rebuilds each fixture with the Rust core and compares
+`dump_file_to_ir` against text IR dumped live from the pinned TypeScript oracle
+(`--infer 1 --format text`). The `.ir` snapshots are not stored in git.
 
-Regenerate with the TS harness (`scripts` live outside the repo in this
-environment): dump the fixture to text and copy the `.ir` files here.
+The oracle comes from `rust/scripts/build-oracle.sh` and `rust/oracle.lock.json`.
+Set `ARKANALYZER_ORACLE` to reuse an already built tree. Without Node or a
+buildable oracle the test skips, unless `ARKANALYZER_REQUIRE_TS_ORACLE=1`.
 
-Only fixtures whose IR already matches are pinned here; add a directory once the
-corresponding `docs/rust/m1-parity-gaps.md` entry is gone.
+Full-corpus comparison, including fixtures outside this list, is
+`cargo xtask parity`.
 
 ## Exceptions
 
@@ -22,12 +23,4 @@ Type.ts containerSortCompare and base/type.rs container_sort_key) — so the
 difference comes from the temp type ids themselves: string literal types are
 interned in a different order, and the normalized order follows the ids.
 Closing this needs type-interning order parity with the TypeScript core, not a
-changes to the comparator (see docs/rust/m1-parity-gaps.md, union member order).
-
-## Nested fixtures
-
-Baselines whose fixture keeps files in subdirectories (for example `concurrent`
-and `pta`) are skipped for now: the comparison only walks the flat `.ir` files of
-a fixture directory and asserts that every one of them is exercised. Supporting
-nested layouts needs the baseline path to be derived from the source path, which
-is a follow-up.
+changes to the comparator (see docs/rust/roadmap/roadmap-drift.md).

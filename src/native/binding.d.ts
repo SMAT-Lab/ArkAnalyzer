@@ -285,6 +285,73 @@ export interface ModuleBuildStatsDto {
     filesDisposed: number;
 }
 
+/**
+ * Live size of the native scene: process RSS plus arena and model counts.
+ * Byte fields are plain numbers; `rssMb` is `rssBytes / 1048576`.
+ * Counts cover live models only, including SDK/global declarations; bindings archived by
+ * dispose are excluded. `strings` is a coarse estimate of class and method name lengths.
+ */
+export interface MemoryUsageDto {
+    rssBytes: number;
+    rssMb: number;
+    values: number;
+    stmts: number;
+    cfgs: number;
+    models: number;
+    strings: number;
+}
+
+/** What `releaseModuleIr` removed: method bodies, CFG slots and arena entries. */
+export interface IrReleaseStatsDto {
+    methods: number;
+    cfgs: number;
+    values: number;
+    stmts: number;
+}
+
+/** One module row of a streaming build report. */
+export interface ModuleBuildReportDto {
+    moduleId: number;
+    moduleName: string;
+    filesBuilt: number;
+    filesDisposed: number;
+    irReleased: number;
+    values: number;
+    stmts: number;
+    cfgs: number;
+    models: number;
+    rssBytes: number;
+    peakRssBytes: number;
+    /** `Within`, `Evicted(n)` (n = cumulative budget evictions) or `Exceeded`. */
+    budgetOutcome: string;
+    /** Whether this module's IR was released (budget eviction) or its files were disposed. */
+    evicted: boolean;
+    elapsedMs: number;
+}
+
+/**
+ * Streaming (module-by-module) build report: the native `SceneBuildReport` as a DTO.
+ * `budgetBytes` is absent when no memory budget was requested.
+ */
+export interface SceneBuildReportDto {
+    modules: number;
+    skippedModules: number;
+    filesBuilt: number;
+    filesDisposed: number;
+    irReleased: number;
+    baselineRssBytes: number;
+    peakRssBytes: number;
+    budgetBytes?: number;
+    /** `Within`, `Evicted(n)` (n = number of budget evictions) or `Exceeded`. */
+    budgetOutcome: string;
+    /** Number of modules whose IR was released or whose files were disposed. */
+    evicted: number;
+    elapsedMs: number;
+    /** Final live memory usage of the scene after the build. */
+    live: MemoryUsageDto;
+    perModule: ModuleBuildReportDto[];
+}
+
 export interface NativeScene {
     buildSceneFromProjectDir(
         project: string,
@@ -341,6 +408,24 @@ export interface NativeScene {
     disposeModule(moduleId: number): number;
     disposeAllModules(): number;
     buildSceneByModule(project: string, ohosSdkHome?: string | null, disposeModules?: boolean | null): ModuleBuildStatsDto[];
+    /** Live RSS/arena/model counts of the scene (see `MemoryUsageDto`). */
+    getMemoryUsage(): MemoryUsageDto;
+    /**
+     * Builds module by module and returns the streaming budget report.
+     * `optionsJson` is optional JSON: `{ disposeModules?: boolean; memoryBudgetBytes?: number; evictAt?: number }`.
+     * The Rust per-module callback is not exposed; the same rows arrive in `perModule`.
+     */
+    buildSceneStreaming(project: string, ohosSdkHome?: string | null, optionsJson?: string | null): SceneBuildReportDto;
+    /**
+     * Releases a module's IR (method bodies, CFG slabs, unreferenced arena entries) while keeping
+     * its file/class/method models. Value/statement ids taken before the call become stale.
+     */
+    releaseModuleIr(moduleId: number): IrReleaseStatsDto;
+    /**
+     * Lightweight class bindings archived by `disposeModule`/`disposeAllModules`: signatures,
+     * heritage and method indexes survive; IR, source, positions and comments do not.
+     */
+    getArchivedClasses(): NativeClass[];
     buildCallGraph(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
     buildCallGraphDot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null): string;
     getCallGraphSnapshot(algorithm?: string | null, wholeProject?: boolean | null, entries?: number[] | null, includeSdk?: boolean | null): string;

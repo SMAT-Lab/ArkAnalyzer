@@ -410,7 +410,7 @@ export class MethodInference extends ArkModelInference {
      * used-statement list and becomes the global's target.
      */
     private resolveUsedGlobals(body: ArkBody, method: ArkMethod): void {
-        const usedGlobals = body.getUsedGlobals();
+        const usedGlobals = body.getUsedGlobalsStorage();
         if (usedGlobals === undefined) {
             return;
         }
@@ -523,7 +523,7 @@ export class StmtInference extends ArkModelInference {
         if (
             defType !== finalDef?.getType() &&
             finalDef instanceof Local &&
-            (method.getBody()?.getUsedGlobals()?.get(finalDef.getName()) || !finalDef.getName().startsWith(NAME_PREFIX))
+            (method.getBody()?.getUsedGlobalsStorage()?.get(finalDef.getName()) || !finalDef.getName().startsWith(NAME_PREFIX))
         ) {
             impactedStmts = this.mergeImpactedStmts(impactedStmts, finalDef.getUsedStmts());
         }

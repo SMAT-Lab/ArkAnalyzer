@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer::Scene;
 use arkanalyzer_core::base::ir::StmtKind;
 use arkanalyzer_core::config::SceneConfig;
@@ -17,18 +30,20 @@ fn scene() -> Scene {
 fn field_initializers_have_no_dummy_statements() {
     let scene = scene();
     let mut checked = 0;
-    for file in scene.get_files() {
-        for class in file.get_classes(&scene.registry) {
-            for field in class.get_fields(&scene.registry) {
-                for &stmt in field.get_initializer() {
-                    assert!(
-                        !matches!(scene.ir_arena.stmt(stmt).kind, StmtKind::Dummy { .. }),
-                        "Dummy leaked into {}",
-                        field.get_name(&scene.registry)
-                    );
-                    checked += 1;
-                }
-            }
+    let fields: Vec<_> = scene
+        .get_files()
+        .into_iter()
+        .flat_map(|file| file.get_classes(&scene.registry))
+        .flat_map(|class| class.get_fields(&scene.registry))
+        .collect();
+    for field in fields {
+        for &stmt in field.get_initializer() {
+            assert!(
+                !matches!(scene.ir_arena.stmt(stmt.into()).kind, StmtKind::Dummy { .. }),
+                "Dummy leaked into {}",
+                field.get_name(&scene.registry)
+            );
+            checked += 1;
         }
     }
     assert!(checked > 0);

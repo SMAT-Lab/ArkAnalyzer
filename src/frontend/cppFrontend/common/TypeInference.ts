@@ -255,7 +255,7 @@ export class TypeInference {
             signatures.forEach(s => this.inferSignatureReturnType(s, arkMethod));
             return;
         }
-        const usedGlobals = body.getUsedGlobals();
+        const usedGlobals = body.getUsedGlobalsStorage();
         if (usedGlobals !== undefined) {
             for (const key of usedGlobals.keys()) {
                 const value = usedGlobals.get(key);
@@ -333,7 +333,7 @@ export class TypeInference {
             }
             // After infer the invoke method, it should replace the super.foo() to this.foo() while the foo is with super class as declaring class.
             if (newExpr instanceof ArkInstanceInvokeExpr && newExpr.getBase().getName() === SUPER_NAME) {
-                const thisLocal = arkMethod.getBody()?.getLocals().get(THIS_NAME);
+                const thisLocal = arkMethod.getBody()?.getLocalsStorage().get(THIS_NAME);
                 if (thisLocal) {
                     newExpr.setBase(thisLocal);
                     thisLocal.addUsedStmt(stmt);
@@ -436,11 +436,11 @@ export class TypeInference {
     }
 
     private static getLocalFromMethodBody(name: string, arkMethod: ArkMethod): Local | null {
-        const local = arkMethod?.getBody()?.getLocals().get(name);
+        const local = arkMethod?.getBody()?.getLocalsStorage().get(name);
         if (local) {
             return local;
         }
-        const globalRef = arkMethod?.getBody()?.getUsedGlobals()?.get(name);
+        const globalRef = arkMethod?.getBody()?.getUsedGlobalsStorage()?.get(name);
         if (globalRef === undefined || !(globalRef instanceof GlobalRef)) {
             return null;
         }

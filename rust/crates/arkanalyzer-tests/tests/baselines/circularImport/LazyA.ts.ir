@@ -1,8 +1,0 @@
-class %dflt {
-  %dflt(): void {
-    label0:
-      this = this: @circularImport/LazyA.ts: %dflt
-      return
-  }
-}
-export {Sym} from './LazyB';

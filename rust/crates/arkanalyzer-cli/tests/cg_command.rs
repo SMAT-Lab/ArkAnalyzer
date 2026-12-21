@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -100,6 +113,24 @@ fn cg_stats_reports_node_and_edge_counts() {
     let virt = stats["virtualEdges"].as_u64().expect("virtualEdges");
     let iface = stats["interfaceEdges"].as_u64().expect("interfaceEdges");
     assert_eq!(direct + virt + iface, stats["edges"].as_u64().expect("edges"));
+}
+
+#[test]
+fn cg_stats_prints_the_stage_statistics_report() {
+    let project = fixture("cha_rta_test");
+    let path = project.to_str().expect("path");
+    let output = run_cg(&["cg", path, "-f", "json", "--stats"]);
+    let value = parse_json(&output);
+    assert!(value["stats"]["nodes"].as_u64().is_some(), "--stats keeps the graph stats payload");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("ArkAnalyzer Stage Statistics Report"), "missing stats report:\n{stderr}");
+    assert!(stderr.contains("builderSdk"), "missing builderSdk stage:\n{stderr}");
+
+    let plain_output = run_cg(&["cg", path, "-f", "json"]);
+    let plain = parse_json(&plain_output);
+    assert!(plain.get("stats").is_none(), "the graph stats payload must be opt-in");
+    let plain_stderr = String::from_utf8_lossy(&plain_output.stderr);
+    assert!(!plain_stderr.contains("ArkAnalyzer Stage Statistics Report"), "the stats report must be opt-in:\n{plain_stderr}");
 }
 
 #[test]

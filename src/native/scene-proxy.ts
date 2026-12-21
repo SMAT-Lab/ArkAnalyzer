@@ -21,6 +21,8 @@ import { ArkNamespace } from '../core/model/ArkNamespace';
 import { ArkMetadataKind, JSDocMetadata } from '../core/model/ArkMetadata';
 import { IRUtils } from '../core/common/IRUtils';
 import { ArkAssignStmt, Stmt } from '../core/base/Stmt';
+import { AbstractInvokeExpr } from '../core/base/Expr';
+import { BasicBlock } from '../core/graph/BasicBlock';
 import * as ohosTs from 'ohos-typescript';
 import { NamespaceSignature } from '../core/model/ArkSignature';
 import ts from 'ohos-typescript';
@@ -52,7 +54,7 @@ import { SignatureCanonicalizerRegistry } from '../core/common/SignatureCanonica
 import { SdkUtils } from '../core/common/SdkUtils';
 import { Local } from '../core/base/Local';
 import { Scene } from '../Scene';
-import { NativeClass, NativeField, NativeFile, NativeMethod, NativeScene, StmtPositionDto, TypeDto } from './binding';
+import { ExportDto, ImportDto, NativeClass, NativeField, NativeFile, NativeMethod, NativeNamespace, NativeScene, StmtPositionDto, TypeDto } from './binding';
 import { deserializeMethodSignature, deserializeStmtList, hydrateMethodBody, hydrateMethodBodyIfParsable } from '../save/json/JsonDeserialization';
 import { FullPosition } from '../core/base/Position';
 import { ModifierType } from '../core/model/ArkBaseModel';
@@ -60,7 +62,8 @@ import { Decorator } from '../core/base/Decorator';
 import { buildViewTree } from '../core/graph/builder/ViewTreeBuilder';
 import { ExportInfo } from '../core/model/ArkExport';
 import { ImportInfo, ImportType } from '../core/model/ArkImport';
-import { ArkFileDto, ClassDto, MethodBodyDto, NamespaceDto } from '../save/json/JsonDto';
+import { ArkFileDto, ClassDto, MethodBodyDto, MethodDto, NamespaceDto } from '../save/json/JsonDto';
+import { SceneOptions } from '../Config';
 import { callNative } from './errors';
 import { NATIVE_ENABLE_ENV, legacyTsForced } from './protocol';
 import { loadNativeAddon } from './loader';
@@ -88,81 +91,104 @@ function classCategoryOf(value: number): ClassCategory {
     return value as ClassCategory;
 }
 
+const PRIMITIVE_TYPE_IDS: Record<string, () => number> = {
+    AnyType: () => AnyType.getInstanceID(),
+    BooleanType: () => BooleanType.getInstanceID(),
+    NumberType: () => NumberType.getInstanceID(),
+    BigIntType: () => BigIntType.getInstanceID(),
+    StringType: () => StringType.getInstanceID(),
+    NullType: () => NullType.getInstanceID(),
+    UndefinedType: () => UndefinedType.getInstanceID(),
+    VoidType: () => VoidType.getInstanceID(),
+    NeverType: () => NeverType.getInstanceID(),
+};
+
+function internNamespacePath(registry: SignatureCanonicalizerRegistry, fileSig: FileSignature, namespacePath: string): NamespaceSignature {
+    let parent: NamespaceSignature | undefined;
+    for (const segment of namespacePath.split('.')) {
+        const proposed = parent === undefined ? new NamespaceSignature(segment, fileSig) : new NamespaceSignature(segment, fileSig, parent);
+        const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
+        parent = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
+    }
+    return parent!;
+}
+
+function classTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    if (dto.declaringFile === undefined || dto.declaringFile === '') {
+        return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
+    }
+    const registry = SignatureCanonicalizerRegistry.getInstance();
+    const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
+    const fileId = registry.fileSigCanonicalizer.getOrCreateId(fileSig);
+    const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId));
+    const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
+    if (dto.declaringNamespace !== undefined && dto.declaringNamespace !== '') {
+        const parent = internNamespacePath(registry, fileSig, dto.declaringNamespace);
+        const nsClassId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId, parent.getNamespaceSigID()));
+        return ClassType.getOrCreate(registry.classSigCanonicalizer.get(nsClassId)!, genericIds);
+    }
+    const classSig = registry.classSigCanonicalizer.get(classId)!;
+    return ClassType.getOrCreate(classSig, genericIds);
+}
+
+function functionTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    if (dto.functionSignature === undefined || dto.functionSignature === null) {
+        return UnknownType.getInstanceID();
+    }
+    const signature = deserializeMethodSignature(JSON.parse(dto.functionSignature) as never);
+    const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
+    return FunctionType.getOrCreate(signature, genericIds);
+}
+
+function arrayTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    const element = dto.elementTypes?.[0];
+    const baseId = element === undefined ? UnknownType.getInstanceID() : typeIdFromDto(projectName, element);
+    return ArrayType.getOrCreate(baseId, dto.dimensions ?? 1, dto.readonly ?? undefined);
+}
+
+function unionOrIntersectionTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
+    if (ids.length === 0) {
+        return UnknownType.getInstanceID();
+    }
+    return dto.kind === 'UnionType' ? UnionType.getOrCreate(ids) : IntersectionType.getOrCreate(ids);
+}
+
+function tupleTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
+    return TupleType.getOrCreate(ids, dto.readonly ?? undefined);
+}
+
+function unclearReferenceTypeIdFromDto(projectName: string, dto: TypeDto): number {
+    const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
+    return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name, genericIds);
+}
+
+function genericTypeIdFromDto(dto: TypeDto): number {
+    return dto.name === '' ? UnknownType.getInstanceID() : GenericType.getOrCreate(dto.name);
+}
+
 function typeIdFromDto(projectName: string, dto: TypeDto): number {
+    const primitive = PRIMITIVE_TYPE_IDS[dto.kind];
+    if (primitive !== undefined) {
+        return primitive();
+    }
     switch (dto.kind) {
-        case 'AnyType':
-            return AnyType.getInstanceID();
-        case 'BooleanType':
-            return BooleanType.getInstanceID();
-        case 'NumberType':
-            return NumberType.getInstanceID();
-        case 'BigIntType':
-            return BigIntType.getInstanceID();
-        case 'StringType':
-            return StringType.getInstanceID();
-        case 'NullType':
-            return NullType.getInstanceID();
-        case 'UndefinedType':
-            return UndefinedType.getInstanceID();
-        case 'VoidType':
-            return VoidType.getInstanceID();
-        case 'NeverType':
-            return NeverType.getInstanceID();
-        case 'ClassType': {
-            if (dto.declaringFile === undefined || dto.declaringFile === '') {
-                return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
-            }
-            const registry = SignatureCanonicalizerRegistry.getInstance();
-            const fileSig = new FileSignature(dto.declaringProject ?? projectName, dto.declaringFile);
-            const fileId = registry.fileSigCanonicalizer.getOrCreateId(fileSig);
-            const classId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId));
-            const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
-            if (dto.declaringNamespace !== undefined && dto.declaringNamespace !== '') {
-                let parent: NamespaceSignature | undefined;
-                for (const segment of dto.declaringNamespace.split('.')) {
-                    const proposed = parent === undefined
-                        ? new NamespaceSignature(segment, fileSig)
-                        : new NamespaceSignature(segment, fileSig, parent);
-                    const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
-                    parent = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
-                }
-                if (parent !== undefined) {
-                    const nsClassId = registry.classSigCanonicalizer.getOrCreateId(new ClassSignature(dto.name, fileId, parent.getNamespaceSigID()));
-                    return ClassType.getOrCreate(registry.classSigCanonicalizer.get(nsClassId)!, genericIds);
-                }
-            }
-            const classSig = registry.classSigCanonicalizer.get(classId)!;
-            return ClassType.getOrCreate(classSig, genericIds);
-        }
-        case 'FunctionType': {
-            if (dto.functionSignature === undefined || dto.functionSignature === null) {
-                return UnknownType.getInstanceID();
-            }
-            const signature = deserializeMethodSignature(JSON.parse(dto.functionSignature) as never);
-            const genericIds = dto.typeParameters?.map(member => typeIdFromDto(projectName, member));
-            return FunctionType.getOrCreate(signature, genericIds);
-        }
-        case 'ArrayType': {
-            const element = dto.elementTypes?.[0];
-            const baseId = element === undefined ? UnknownType.getInstanceID() : typeIdFromDto(projectName, element);
-            return ArrayType.getOrCreate(baseId, dto.dimensions ?? 1, dto.readonly ?? undefined);
-        }
+        case 'ClassType':
+            return classTypeIdFromDto(projectName, dto);
+        case 'FunctionType':
+            return functionTypeIdFromDto(projectName, dto);
+        case 'ArrayType':
+            return arrayTypeIdFromDto(projectName, dto);
         case 'UnionType':
-        case 'IntersectionType': {
-            const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
-            if (ids.length === 0) {
-                return UnknownType.getInstanceID();
-            }
-            return dto.kind === 'UnionType' ? UnionType.getOrCreate(ids) : IntersectionType.getOrCreate(ids);
-        }
-        case 'TupleType': {
-            const ids = (dto.elementTypes ?? []).map(element => typeIdFromDto(projectName, element));
-            return TupleType.getOrCreate(ids, dto.readonly ?? undefined);
-        }
+        case 'IntersectionType':
+            return unionOrIntersectionTypeIdFromDto(projectName, dto);
+        case 'TupleType':
+            return tupleTypeIdFromDto(projectName, dto);
         case 'UnclearReferenceType':
-            return dto.name === '' ? UnknownType.getInstanceID() : UnclearReferenceType.getOrCreate(dto.name);
+            return unclearReferenceTypeIdFromDto(projectName, dto);
         case 'GenericType':
-            return dto.name === '' ? UnknownType.getInstanceID() : GenericType.getOrCreate(dto.name);
+            return genericTypeIdFromDto(dto);
         default:
             return UnknownType.getInstanceID();
     }
@@ -202,7 +228,9 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
     const arkMethod = new ArkMethod(classSigId, signature, declareSignatures);
     const declarePositions = callNative(() => method.getDeclareOriginFullPositions());
     if (declarePositions.length > 0) {
-        arkMethod.setDeclareOriginFullPositions(declarePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol)));
+        arkMethod.setDeclareOriginFullPositions(
+            declarePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol))
+        );
     }
     arkMethod.setModifiers(modifiers);
     const position = callNative(() => method.getPosition());
@@ -215,7 +243,12 @@ function buildMethod(projectName: string, classSigId: number, method: NativeMeth
 
 function buildField(projectName: string, classSigId: number, field: NativeField): ArkField {
     const dto = callNative(() => field.getType());
-    const fieldSig = new FieldSignature(field.name, classSigId, typeIdFromDto(projectName, dto), callNative(() => field.isStatic()));
+    const fieldSig = new FieldSignature(
+        field.name,
+        classSigId,
+        typeIdFromDto(projectName, dto),
+        callNative(() => field.isStatic())
+    );
     const arkField = new ArkField(classSigId, fieldSig);
     const initializerJson = callNative(() => field.getInitializerJson());
     if (initializerJson !== null) {
@@ -228,9 +261,10 @@ function buildField(projectName: string, classSigId: number, field: NativeField)
 }
 
 function buildClass(projectName: string, arkFile: ArkFile, cls: NativeClass, namespaceSignature?: NamespaceSignature): ArkClass {
-    const classSig = namespaceSignature === undefined
-        ? new ClassSignature(cls.name, arkFile.getFileSignature())
-        : new ClassSignature(cls.name, arkFile.getFileSignature(), namespaceSignature);
+    const classSig =
+        namespaceSignature === undefined
+            ? new ClassSignature(cls.name, arkFile.getFileSignature())
+            : new ClassSignature(cls.name, arkFile.getFileSignature(), namespaceSignature);
     const namespaceId = callNative(() => arkFile.isProjectFile()) ? namespaceSignature?.getNamespaceSigID() : undefined;
     const arkClass = new ArkClass(arkFile.getFileSigID(), namespaceId, classSig);
     arkClass.setCategory(classCategoryOf(callNative(() => cls.getCategory())));
@@ -287,10 +321,7 @@ class NativeArkFile extends ArkFile {
     }
 }
 
-function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): void {
-    if (positions.length === 0) {
-        return;
-    }
+function groupPositionsByMethod(positions: StmtPositionDto[]): Map<string, StmtPositionDto[]> {
     const byMethod = new Map<string, StmtPositionDto[]>();
     for (const position of positions) {
         const key = methodKey(position.className, position.methodName, position.parameterCount);
@@ -301,61 +332,91 @@ function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): voi
             group.push(position);
         }
     }
+    return byMethod;
+}
+
+function indexStmtPositions(entries: StmtPositionDto[]): Map<string, StmtPositionDto> {
+    const byIndex = new Map<string, StmtPositionDto>();
+    for (const entry of entries) {
+        byIndex.set(`${entry.blockIndex}:${entry.stmtIndex}`, entry);
+    }
+    return byIndex;
+}
+
+function applyMethodPositions(arkFile: ArkFile, method: ArkMethod, entries: StmtPositionDto[]): void {
+    const cfg = method.getCfg();
+    if (cfg === undefined) {
+        return;
+    }
+    const byIndex = indexStmtPositions(entries);
+    for (const block of cfg.getBlocks()) {
+        const stmts = block.getStmts();
+        for (let stmtIndex = 0; stmtIndex < stmts.length; stmtIndex++) {
+            const entry = byIndex.get(`${block.getId()}:${stmtIndex}`);
+            if (entry !== undefined) {
+                stmts[stmtIndex].setOriginFullPosition(new FullPosition(entry.firstLine, entry.firstCol, entry.lastLine, entry.lastCol));
+            }
+            applyOperandPositions(arkFile, stmts[stmtIndex]);
+        }
+    }
+}
+
+function applyStmtPositions(arkFile: ArkFile, positions: StmtPositionDto[]): void {
+    if (positions.length === 0) {
+        return;
+    }
+    const byMethod = groupPositionsByMethod(positions);
     for (const arkClass of arkFile.getClasses()) {
         for (const method of arkClass.getMethods()) {
             const entries = byMethod.get(methodKey(arkClass.getName(), method.getName(), method.getParameters().length));
-            const cfg = method.getCfg();
-            if (entries === undefined || cfg === undefined) {
+            if (entries === undefined) {
                 continue;
             }
-            const byIndex = new Map<string, StmtPositionDto>();
-            for (const entry of entries) {
-                byIndex.set(`${entry.blockIndex}:${entry.stmtIndex}`, entry);
-            }
-            for (const block of cfg.getBlocks()) {
-                const stmts = block.getStmts();
-                for (let stmtIndex = 0; stmtIndex < stmts.length; stmtIndex++) {
-                    const entry = byIndex.get(`${block.getId()}:${stmtIndex}`);
-                    if (entry !== undefined) {
-                        stmts[stmtIndex].setOriginFullPosition(new FullPosition(entry.firstLine, entry.firstCol, entry.lastLine, entry.lastCol));
-                    }
-                    applyOperandPositions(arkFile, stmts[stmtIndex]);
-                }
-            }
+            applyMethodPositions(arkFile, method, entries);
         }
     }
 }
 
 const pendingExportLocalsByFile = new WeakMap<ArkFile, Array<{ info: ExportInfo; name: string }>>();
 
-function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false, positions: StmtPositionDto[] = []): number {
-    if (rawJson === null) {
-        return 0;
+function collectClassMethodBodies(classDto: ClassDto, methodsByKey: Map<string, MethodBodyDto>): void {
+    for (const methodDto of classDto.methods) {
+        if (methodDto.body === undefined) {
+            continue;
+        }
+        methodsByKey.set(methodKey(classDto.signature.name, methodDto.signature.name, methodDto.signature.parameters.length), methodDto.body);
     }
-    const dto = JSON.parse(rawJson) as ArkFileDto;
+}
+
+function collectNamespaceMethodBodies(namespaceDto: NamespaceDto, methodsByKey: Map<string, MethodBodyDto>): void {
+    for (const classDto of namespaceDto.classes) {
+        collectClassMethodBodies(classDto, methodsByKey);
+    }
+    for (const child of namespaceDto.namespaces ?? []) {
+        collectNamespaceMethodBodies(child, methodsByKey);
+    }
+}
+
+function collectMethodBodies(dto: ArkFileDto): Map<string, MethodBodyDto> {
     const methodsByKey = new Map<string, MethodBodyDto>();
-    const collect = (classDto: ClassDto): void => {
-        for (const methodDto of classDto.methods) {
-            if (methodDto.body === undefined) {
-                continue;
-            }
-            methodsByKey.set(methodKey(classDto.signature.name, methodDto.signature.name, methodDto.signature.parameters.length), methodDto.body);
-        }
-    };
     for (const classDto of dto.classes) {
-        collect(classDto);
+        collectClassMethodBodies(classDto, methodsByKey);
     }
-    const collectNamespace = (namespaceDto: NamespaceDto): void => {
-        for (const classDto of namespaceDto.classes) {
-            collect(classDto);
-        }
-        for (const child of namespaceDto.namespaces ?? []) {
-            collectNamespace(child);
-        }
-    };
     for (const namespaceDto of dto.namespaces) {
-        collectNamespace(namespaceDto);
+        collectNamespaceMethodBodies(namespaceDto, methodsByKey);
     }
+    return methodsByKey;
+}
+
+function hydrateMethod(method: ArkMethod, bodyDto: MethodBodyDto, overwriteBodies: boolean): boolean {
+    if (overwriteBodies) {
+        return hydrateMethodBodyIfParsable(method, bodyDto);
+    }
+    hydrateMethodBody(method, bodyDto);
+    return true;
+}
+
+function hydrateClassBodies(arkFile: ArkFile, methodsByKey: Map<string, MethodBodyDto>, overwriteBodies: boolean): number {
     let hydrated = 0;
     for (const arkClass of arkFile.getClasses()) {
         for (const method of arkClass.getMethods()) {
@@ -366,24 +427,78 @@ function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBo
             if (bodyDto === undefined) {
                 continue;
             }
-            if (overwriteBodies) {
-                if (!hydrateMethodBodyIfParsable(method, bodyDto)) {
-                    continue;
-                }
-            } else {
-                hydrateMethodBody(method, bodyDto);
+            if (hydrateMethod(method, bodyDto, overwriteBodies)) {
+                hydrated += 1;
             }
-            hydrated += 1;
         }
     }
+    return hydrated;
+}
+
+function resolvePendingExportLocals(arkFile: ArkFile): void {
     for (const pending of pendingExportLocalsByFile.get(arkFile) ?? []) {
         const local = arkFile.getDefaultClass().getMethodWithName('%dflt')?.getBody()?.getLocals().get(pending.name);
         if (local !== undefined) {
             pending.info.setArkExport(local);
         }
     }
+}
+
+function hydrateFileBodies(arkFile: ArkFile, rawJson: string | null, overwriteBodies: boolean = false, positions: StmtPositionDto[] = []): number {
+    if (rawJson === null) {
+        return 0;
+    }
+    const dto = JSON.parse(rawJson) as ArkFileDto;
+    const methodsByKey = collectMethodBodies(dto);
+    const hydrated = hydrateClassBodies(arkFile, methodsByKey, overwriteBodies);
+    resolvePendingExportLocals(arkFile);
     applyStmtPositions(arkFile, positions);
+    alignSdkInvokeSignatures(arkFile);
     return hydrated;
+}
+
+function alignInvokeSignature(invoke: AbstractInvokeExpr, scene: Scene): void {
+    const signature = invoke.getMethodSignature();
+    const declaringClass = scene.getClass(signature.getDeclaringClassSignature());
+    if (declaringClass === null || declaringClass.getDeclaringArkFile()?.isProjectFile() !== false) {
+        return;
+    }
+    if (declaringClass.getMethod(signature) !== null) {
+        return;
+    }
+    const subSignature = signature.getMethodSubSignature();
+    const parameterCount = subSignature.getParameters().length;
+    const candidate = declaringClass
+        .getMethods()
+        .find(item => item.getName() === subSignature.getMethodName() && item.getParameters().length === parameterCount);
+    if (candidate !== undefined) {
+        invoke.setMethodSignature(candidate.getSignature());
+    }
+}
+
+function alignMethodInvokeSignatures(method: ArkMethod, scene: Scene): void {
+    const cfg = method.getCfg();
+    if (cfg === undefined) {
+        return;
+    }
+    for (const stmt of cfg.getStmts()) {
+        const invoke = stmt.getInvokeExpr?.();
+        if (invoke !== undefined) {
+            alignInvokeSignature(invoke, scene);
+        }
+    }
+}
+
+function alignSdkInvokeSignatures(arkFile: ArkFile): void {
+    const scene = arkFile.getScene();
+    if (scene === undefined) {
+        return;
+    }
+    for (const arkClass of arkFile.getClasses()) {
+        for (const method of arkClass.getMethods()) {
+            alignMethodInvokeSignatures(method, scene);
+        }
+    }
 }
 
 interface JsDocEntry {
@@ -433,9 +548,51 @@ function applyJsDoc(arkFile: ArkFile, raw: string): void {
             findClassInFile(arkFile, entry.namespace, entry.name)?.setMetadata(ArkMetadataKind.JSDOC, metadata);
         } else {
             const arkClass = findClassInFile(arkFile, entry.namespace, entry.className ?? '');
-            const method = arkClass?.getMethods().find(candidate => candidate.getName() === entry.name && candidate.getParameters().length === (entry.parameterCount ?? 0));
+            const method = arkClass
+                ?.getMethods()
+                .find(candidate => candidate.getName() === entry.name && candidate.getParameters().length === (entry.parameterCount ?? 0));
             method?.setMetadata(ArkMetadataKind.JSDOC, metadata);
         }
+    }
+}
+
+function lineStartOffsets(text: string): number[] {
+    const offsets = [0];
+    for (let index = 0; index < text.length; index++) {
+        if (text.charCodeAt(index) === 10) {
+            offsets.push(index + 1);
+        }
+    }
+    return offsets;
+}
+
+function applyStmtComment(stmt: Stmt, previousEnd: number, sourceFile: ts.SourceFile, options: SceneOptions, text: string, offsets: number[]): number {
+    const position = stmt.getOriginFullPosition();
+    if (position === undefined || position.getFirstLine() <= 0) {
+        return previousEnd;
+    }
+    const lineStart = offsets[position.getFirstLine() - 1] ?? 0;
+    const lineEnd = offsets[position.getFirstLine()] ?? text.length;
+    const semicolon = text.slice(lineStart, lineEnd).indexOf(';');
+    const node = { pos: previousEnd, end: semicolon >= 0 ? lineStart + semicolon + 1 : lineEnd } as ohosTs.Node;
+    IRUtils.setComments(stmt, node, sourceFile, options);
+    return lineEnd;
+}
+
+function applyBlockComments(block: BasicBlock, sourceFile: ts.SourceFile, options: SceneOptions, text: string, offsets: number[]): void {
+    let previousEnd = 0;
+    for (const stmt of block.getStmts()) {
+        previousEnd = applyStmtComment(stmt, previousEnd, sourceFile, options, text, offsets);
+    }
+}
+
+function applyMethodComments(method: ArkMethod, sourceFile: ts.SourceFile, options: SceneOptions, text: string, offsets: number[]): void {
+    const cfg = method.getCfg();
+    if (cfg === undefined) {
+        return;
+    }
+    for (const block of cfg.getBlocks()) {
+        applyBlockComments(block, sourceFile, options, text, offsets);
     }
 }
 
@@ -449,33 +606,10 @@ function applyStmtComments(arkFile: ArkFile): void {
         return;
     }
     const sourceFile = ohosTs.createSourceFile(arkFile.getName(), text, ohosTs.ScriptTarget.Latest, true);
-    const offsets = [0];
-    for (let index = 0; index < text.length; index++) {
-        if (text.charCodeAt(index) === 10) {
-            offsets.push(index + 1);
-        }
-    }
+    const offsets = lineStartOffsets(text);
     for (const arkClass of arkFile.getClasses()) {
         for (const method of arkClass.getMethods()) {
-            const cfg = method.getCfg();
-            if (cfg === undefined) {
-                continue;
-            }
-            for (const block of cfg.getBlocks()) {
-                let previousEnd = 0;
-                for (const stmt of block.getStmts()) {
-                    const position = stmt.getOriginFullPosition();
-                    if (position === undefined || position.getFirstLine() <= 0) {
-                        continue;
-                    }
-                    const lineStart = offsets[position.getFirstLine() - 1] ?? 0;
-                    const lineEnd = offsets[position.getFirstLine()] ?? text.length;
-                    const semicolon = text.slice(lineStart, lineEnd).indexOf(';');
-                    const node = { pos: previousEnd, end: semicolon >= 0 ? lineStart + semicolon + 1 : lineEnd } as ohosTs.Node;
-                    IRUtils.setComments(stmt, node, sourceFile, options);
-                    previousEnd = lineEnd;
-                }
-            }
+            applyMethodComments(method, sourceFile, options, text, offsets);
         }
     }
 }
@@ -520,7 +654,7 @@ function methodKey(className: string, methodName: string, parameterCount: number
     return `${className}#${methodName}#${parameterCount}`;
 }
 
-function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile {
+function createNativeArkFile(projectName: string, scene: Scene, file: NativeFile): NativeArkFile {
     const arkFile = new NativeArkFile(languageOf(file.language));
     arkFile.primeSourceText(callNative(() => file.getCode()));
     arkFile.setScene(scene);
@@ -532,92 +666,157 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     const nativeProject = callNative(() => file.getProjectName());
     const fileProject = nativeProject !== '' ? nativeProject : filePath.includes(builtInPath) ? SdkUtils.BUILT_IN_NAME : projectName;
     arkFile.setFileSignature(new FileSignature(fileProject, file.name));
+    return arkFile;
+}
+
+function buildExportInfo(arkFile: ArkFile, dto: ExportDto): ExportInfo {
+    const builder = new ExportInfo.Builder()
+        .exportClauseName(dto.name)
+        .exportClauseType(dto.exportType as never)
+        .modifiers(dto.modifiers)
+        .originFullPosition(new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol))
+        .declaringArkFile(arkFile);
+    if (dto.originName !== dto.name) {
+        builder.nameBeforeAs(dto.originName);
+    }
+    if (dto.from !== undefined) {
+        builder.exportFrom(dto.from);
+    }
+    return builder.build();
+}
+
+function applyFileExports(arkFile: ArkFile, file: NativeFile): void {
     const pendingExportLocals: Array<{ info: ExportInfo; name: string }> = [];
     pendingExportLocalsByFile.set(arkFile, pendingExportLocals);
     for (const dto of callNative(() => file.getExports())) {
-        const builder = new ExportInfo.Builder()
-            .exportClauseName(dto.name)
-            .exportClauseType(dto.exportType as never)
-            .modifiers(dto.modifiers)
-            .originFullPosition(new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol))
-            .declaringArkFile(arkFile);
-        if (dto.originName !== dto.name) {
-            builder.nameBeforeAs(dto.originName);
-        }
-        if (dto.from !== undefined) {
-            builder.exportFrom(dto.from);
-        }
-        const info = builder.build();
+        const info = buildExportInfo(arkFile, dto);
         arkFile.addExportInfo(info);
         if (dto.arkExportKind === 'local' && dto.arkExportName !== '') {
             pendingExportLocals.push({ info, name: dto.arkExportName });
         }
     }
+}
+
+function importTypeOf(dto: ImportDto): ImportType {
+    if (dto.isNamespace) {
+        return ImportType.NAMESPACE_IMPORT;
+    }
+    return dto.isDefault ? ImportType.IDENTIFIER_IMPORT : ImportType.NAMED_IMPORTS_IMPORT;
+}
+
+function applyFileImports(arkFile: ArkFile, file: NativeFile): void {
     for (const dto of callNative(() => file.getImports())) {
-        const importType = dto.isNamespace ? ImportType.NAMESPACE_IMPORT : dto.isDefault ? ImportType.IDENTIFIER_IMPORT : ImportType.NAMED_IMPORTS_IMPORT;
         const info = new ImportInfo();
-        info.build(dto.name, importType, dto.from ?? '', new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol), 0, dto.isDefault ? 'default' : dto.originName);
+        info.build(
+            dto.name,
+            importTypeOf(dto),
+            dto.from ?? '',
+            new FullPosition(dto.position.firstLine, dto.position.firstCol, dto.position.lastLine, dto.position.lastCol),
+            0,
+            dto.isDefault ? 'default' : dto.originName
+        );
         info.setDeclaringArkFile(arkFile);
         arkFile.addImportInfo(info);
     }
+}
+
+function buildDirectClasses(projectName: string, arkFile: ArkFile, file: NativeFile): Map<number, ArkClass> {
     const builtClasses = new Map<number, ArkClass>();
     for (const cls of callNative(() => file.getClassesDirectly())) {
         builtClasses.set(cls.id, buildClass(projectName, arkFile, cls));
     }
-    const namespaceByPath = new Map<string, import('./binding').NativeNamespace>();
-    const collectNamespaces = (namespace: import('./binding').NativeNamespace): void => {
-        const signature = callNative(() => namespace.getSignatureText());
-        const path = signature.includes(': ') ? signature.slice(signature.indexOf(': ') + 2) : namespace.name;
-        if (!namespaceByPath.has(path)) {
-            namespaceByPath.set(path, namespace);
-        }
-        for (const child of callNative(() => namespace.getNamespaces())) {
-            collectNamespaces(child);
-        }
-    };
-    for (const namespace of callNative(() => file.getNamespaces())) {
-        collectNamespaces(namespace);
+    return builtClasses;
+}
+
+function collectNamespaceByPath(namespace: NativeNamespace, namespaceByPath: Map<string, NativeNamespace>): void {
+    const signature = callNative(() => namespace.getSignatureText());
+    const path = signature.includes(': ') ? signature.slice(signature.indexOf(': ') + 2) : namespace.name;
+    if (!namespaceByPath.has(path)) {
+        namespaceByPath.set(path, namespace);
     }
+    for (const child of callNative(() => namespace.getNamespaces())) {
+        collectNamespaceByPath(child, namespaceByPath);
+    }
+}
+
+function collectNamespaces(file: NativeFile): Map<string, NativeNamespace> {
+    const namespaceByPath = new Map<string, NativeNamespace>();
+    for (const namespace of callNative(() => file.getNamespaces())) {
+        collectNamespaceByPath(namespace, namespaceByPath);
+    }
+    return namespaceByPath;
+}
+
+function createArkNamespace(arkFile: ArkFile, path: string, parent: ArkNamespace | undefined): ArkNamespace {
+    const segments = path.split('.');
+    const name = segments[segments.length - 1];
+    const proposed =
+        parent === undefined
+            ? new NamespaceSignature(name, arkFile.getFileSignature())
+            : new NamespaceSignature(name, arkFile.getFileSignature(), parent.getSignature());
+    const registry = SignatureCanonicalizerRegistry.getInstance();
+    const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
+    const signature = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
+    return new ArkNamespace(arkFile.getFileSigID(), parent?.getNamespaceSigID(), signature);
+}
+
+function applyNamespacePositions(arkNamespace: ArkNamespace, namespace: NativeNamespace): void {
+    const namespacePositions = callNative(() => namespace.getOriginFullPositions());
+    if (namespacePositions.length > 0) {
+        arkNamespace.setOriginFullPositions(
+            namespacePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol))
+        );
+    }
+}
+
+function addNamespaceClasses(
+    projectName: string,
+    arkFile: ArkFile,
+    arkNamespace: ArkNamespace,
+    namespace: NativeNamespace,
+    signature: NamespaceSignature,
+    builtClasses: Map<number, ArkClass>
+): void {
+    for (const cls of callNative(() => namespace.getClasses())) {
+        const arkClass = buildClass(projectName, arkFile, cls, signature);
+        builtClasses.set(cls.id, arkClass);
+        arkNamespace.addArkClass(arkClass);
+    }
+    const namespaceDefault = callNative(() => namespace.getDefaultClass());
+    if (namespaceDefault !== null && !builtClasses.has(namespaceDefault.id)) {
+        const arkClass = buildClass(projectName, arkFile, namespaceDefault, signature);
+        builtClasses.set(namespaceDefault.id, arkClass);
+        arkNamespace.addArkClass(arkClass);
+        arkNamespace.setDefaultClass(arkClass);
+    }
+}
+
+function buildNamespaces(projectName: string, arkFile: ArkFile, file: NativeFile, builtClasses: Map<number, ArkClass>): void {
+    const namespaceByPath = collectNamespaces(file);
     const namespaceObjects = new Map<string, ArkNamespace>();
     const orderedPaths = Array.from(namespaceByPath.keys()).sort((left, right) => left.split('.').length - right.split('.').length);
     for (const path of orderedPaths) {
         const namespace = namespaceByPath.get(path)!;
-        const segments = path.split('.');
-        const name = segments[segments.length - 1];
-        const parentPath = segments.slice(0, -1).join('.');
+        const parentPath = path.split('.').slice(0, -1).join('.');
         const parent = parentPath === '' ? undefined : namespaceObjects.get(parentPath);
-        const proposed = parent === undefined
-            ? new NamespaceSignature(name, arkFile.getFileSignature())
-            : new NamespaceSignature(name, arkFile.getFileSignature(), parent.getSignature());
-        const registry = SignatureCanonicalizerRegistry.getInstance();
-        const namespaceSigId = registry.namespaceSigCanonicalizer.getOrCreateId(proposed);
-        const signature = registry.namespaceSigCanonicalizer.get(namespaceSigId) ?? proposed;
-        const arkNamespace = new ArkNamespace(arkFile.getFileSigID(), parent?.getNamespaceSigID(), signature);
-        const namespacePositions = callNative(() => namespace.getOriginFullPositions());
-        if (namespacePositions.length > 0) {
-            arkNamespace.setOriginFullPositions(
-                namespacePositions.map(position => new FullPosition(position.firstLine, position.firstCol, position.lastLine, position.lastCol)),
-            );
-        }
+        const arkNamespace = createArkNamespace(arkFile, path, parent);
+        applyNamespacePositions(arkNamespace, namespace);
         if (parent === undefined) {
             arkFile.addNamespace(arkNamespace);
         } else {
             parent.addNamespace(arkNamespace);
         }
         namespaceObjects.set(path, arkNamespace);
-        for (const cls of callNative(() => namespace.getClasses())) {
-            const arkClass = buildClass(projectName, arkFile, cls, signature);
-            builtClasses.set(cls.id, arkClass);
-            arkNamespace.addArkClass(arkClass);
-        }
-        const namespaceDefault = callNative(() => namespace.getDefaultClass());
-        if (namespaceDefault !== null && !builtClasses.has(namespaceDefault.id)) {
-            const arkClass = buildClass(projectName, arkFile, namespaceDefault, signature);
-            builtClasses.set(namespaceDefault.id, arkClass);
-            arkNamespace.addArkClass(arkClass);
-            arkNamespace.setDefaultClass(arkClass);
-        }
+        addNamespaceClasses(projectName, arkFile, arkNamespace, namespace, arkNamespace.getSignature(), builtClasses);
     }
+}
+
+function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile {
+    const arkFile = createNativeArkFile(projectName, scene, file);
+    applyFileExports(arkFile, file);
+    applyFileImports(arkFile, file);
+    const builtClasses = buildDirectClasses(projectName, arkFile, file);
+    buildNamespaces(projectName, arkFile, file, builtClasses);
     const nativeDefaultClass = callNative(() => file.getDefaultClass());
     if (nativeDefaultClass) {
         const defaultClass = builtClasses.get(nativeDefaultClass.id) ?? buildClass(projectName, arkFile, nativeDefaultClass);
@@ -626,63 +825,89 @@ function buildFile(projectName: string, scene: Scene, file: NativeFile): ArkFile
     return arkFile;
 }
 
-export function refreshMirrorSignatures(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null; getFileStmtPositions(id: number): StmtPositionDto[] }): number {
+interface NativeSceneFiles {
+    getFiles(): NativeFile[];
+    getFileJson(id: number): string | null;
+    getFileStmtPositions(id: number): StmtPositionDto[];
+}
+
+function refreshMirrorMethodSignature(arkClass: ArkClass, methodDto: MethodDto, used: Set<string>): boolean {
+    const key = `${methodDto.signature.name}#${methodDto.signature.parameters.length}`;
+    if (used.has(key)) {
+        return false;
+    }
+    const method = arkClass
+        .getMethods()
+        .find(
+            candidate =>
+                candidate.getName() === methodDto.signature.name &&
+                candidate.getParameters().length === methodDto.signature.parameters.length &&
+                !used.has(`${candidate.getName()}#${candidate.getParameters().length}`)
+        );
+    if (method === undefined) {
+        return false;
+    }
+    let refreshedSignature = deserializeMethodSignature(methodDto.signature);
+    if (method.getSignature().getMethodSubSignature().isStatic()) {
+        const sub = refreshedSignature.getMethodSubSignature();
+        const classId = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(refreshedSignature.getDeclaringClassSignature());
+        refreshedSignature = new MethodSignature(classId, new MethodSubSignature(sub.getMethodName(), sub.getParameters(), sub.getReturnTypeID(), true));
+    }
+    if (method.getSignature().equals(refreshedSignature)) {
+        return false;
+    }
+    used.add(key);
+    method.setImplementationSignature(refreshedSignature);
+    arkClass.addMethod(method);
+    return true;
+}
+
+function refreshClassMirrorSignatures(arkFile: ArkFile, classDto: ClassDto): number {
+    const arkClass = arkFile.getClassWithName(classDto.signature.name);
+    if (arkClass === null) {
+        return 0;
+    }
+    const used = new Set<string>();
     let refreshed = 0;
-    for (const file of callNative(() => nativeScene.getFiles())) {
-        const raw = callNative(() => nativeScene.getFileJson(file.id));
-        if (raw === null) {
-            continue;
-        }
-        const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
-        if (arkFile === undefined) {
-            continue;
-        }
-        const dto = JSON.parse(raw) as ArkFileDto;
-        const visit = (classDto: ClassDto): void => {
-            const arkClass = arkFile.getClassWithName(classDto.signature.name);
-            if (arkClass === null) {
-                return;
-            }
-            const used = new Set<string>();
-            for (const methodDto of classDto.methods) {
-                const key = `${methodDto.signature.name}#${methodDto.signature.parameters.length}`;
-                if (used.has(key)) {
-                    continue;
-                }
-                const method = arkClass.getMethods().find(candidate =>
-                    candidate.getName() === methodDto.signature.name && candidate.getParameters().length === methodDto.signature.parameters.length && !used.has(`${candidate.getName()}#${candidate.getParameters().length}`)
-                );
-                if (method === undefined) {
-                    continue;
-                }
-                let refreshedSignature = deserializeMethodSignature(methodDto.signature);
-                if (method.getSignature().getMethodSubSignature().isStatic()) {
-                    const sub = refreshedSignature.getMethodSubSignature();
-                    const classId = SignatureCanonicalizerRegistry.getInstance().classSigCanonicalizer.getOrCreateId(refreshedSignature.getDeclaringClassSignature());
-                    refreshedSignature = new MethodSignature(classId, new MethodSubSignature(sub.getMethodName(), sub.getParameters(), sub.getReturnTypeID(), true));
-                }
-                if (method.getSignature().equals(refreshedSignature)) {
-                    continue;
-                }
-                used.add(key);
-                method.setImplementationSignature(refreshedSignature);
-                arkClass.addMethod(method);
-                refreshed += 1;
-            }
-        };
-        for (const classDto of dto.classes) {
-            visit(classDto);
-        }
-        for (const namespaceDto of dto.namespaces) {
-            for (const classDto of namespaceDto.classes) {
-                visit(classDto);
-            }
+    for (const methodDto of classDto.methods) {
+        if (refreshMirrorMethodSignature(arkClass, methodDto, used)) {
+            refreshed += 1;
         }
     }
     return refreshed;
 }
 
-export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): NativeFile[]; getFileJson(id: number): string | null; getFileStmtPositions(id: number): StmtPositionDto[] }): number {
+function refreshFileMirrorSignatures(scene: Scene, nativeScene: NativeSceneFiles, file: NativeFile): number {
+    const raw = callNative(() => nativeScene.getFileJson(file.id));
+    if (raw === null) {
+        return 0;
+    }
+    const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
+    if (arkFile === undefined) {
+        return 0;
+    }
+    const dto = JSON.parse(raw) as ArkFileDto;
+    let refreshed = 0;
+    for (const classDto of dto.classes) {
+        refreshed += refreshClassMirrorSignatures(arkFile, classDto);
+    }
+    for (const namespaceDto of dto.namespaces) {
+        for (const classDto of namespaceDto.classes) {
+            refreshed += refreshClassMirrorSignatures(arkFile, classDto);
+        }
+    }
+    return refreshed;
+}
+
+export function refreshMirrorSignatures(scene: Scene, nativeScene: NativeSceneFiles): number {
+    let refreshed = 0;
+    for (const file of callNative(() => nativeScene.getFiles())) {
+        refreshed += refreshFileMirrorSignatures(scene, nativeScene, file);
+    }
+    return refreshed;
+}
+
+export function refreshHydratedBodies(scene: Scene, nativeScene: NativeSceneFiles): number {
     let hydrated = 0;
     for (const file of callNative(() => nativeScene.getFiles())) {
         const arkFile = scene.getFiles().find(candidate => candidate.getName() === file.name);
@@ -690,9 +915,17 @@ export function refreshHydratedBodies(scene: Scene, nativeScene: { getFiles(): N
             continue;
         }
         const positions = callNative(() => nativeScene.getFileStmtPositions(file.id));
-        hydrated += hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(file.id)), true, positions);
+        hydrated += hydrateFileBodies(
+            arkFile,
+            callNative(() => nativeScene.getFileJson(file.id)),
+            true,
+            positions
+        );
         if (typeof file.getFileJsDoc === 'function') {
-            applyJsDoc(arkFile, callNative(() => file.getFileJsDoc()));
+            applyJsDoc(
+                arkFile,
+                callNative(() => file.getFileJsDoc())
+            );
         }
     }
     return hydrated;
@@ -734,7 +967,7 @@ function applyTopologicalFileOrder(scene: Scene, nativeScene: { getFiles(): Nati
         visit(file);
     }
     if (orderedIds.length === files.length) {
-        scene.setBuiltFileOrderForNative(orderedIds);
+        (scene as unknown as { builtFileOrder: number[] }).builtFileOrder = orderedIds.slice();
     }
 }
 
@@ -771,26 +1004,18 @@ export function nativeCoreEnabled(): boolean {
     return !legacyTsForced() && process.env[NATIVE_ENABLE_ENV] === '1';
 }
 
-export function buildSceneFromNative(
-    scene: Scene,
-    projectName: string,
-    projectDir: string,
-    ohosSdkHome?: string,
-    sdks?: Array<{ moduleName?: string; name: string; path: string }>,
-    options?: { sdkGlobalFolders?: string[] },
-): NativeScene {
-    const addon = loadNativeAddon();
-    const nativeScene = new addon.NativeScene();
-    const sdkInputs = sdks?.map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName ?? null }));
-    const sceneOptionsForNative = scene.getOptions();
-    const optionsJson = JSON.stringify({
+function nativeSceneOptionsJson(scene: Scene, options?: { sdkGlobalFolders?: string[] }): string {
+    const sceneOptions = scene.getOptions();
+    return JSON.stringify({
         sdkGlobalFolders: options?.sdkGlobalFolders ?? [],
-        enableJSDoc: sceneOptionsForNative.enableJSDoc ?? false,
-        enableLeadingComments: sceneOptionsForNative.enableLeadingComments ?? false,
-        enableTrailingComments: sceneOptionsForNative.enableTrailingComments ?? false,
+        enableJSDoc: sceneOptions.enableJSDoc ?? false,
+        enableLeadingComments: sceneOptions.enableLeadingComments ?? false,
+        enableTrailingComments: sceneOptions.enableTrailingComments ?? false,
         blockOrder: true,
     });
-    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null, optionsJson));
+}
+
+function mergeGlobalFolders(scene: Scene, options?: { sdkGlobalFolders?: string[] }): void {
     const globalFolders = options?.sdkGlobalFolders ?? [];
     const sceneOptions = scene.getOptions();
     for (const folder of globalFolders) {
@@ -798,34 +1023,73 @@ export function buildSceneFromNative(
             sceneOptions.sdkGlobalFolders.push(folder);
         }
     }
-    for (const sdkFile of callNative(() => nativeScene.getSdkFiles())) {
-        const arkFile = buildFile(projectName, scene, sdkFile);
-        scene.addSdkArkFile(arkFile);
-        SdkUtils.loadGlobalAPI(arkFile, SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
-        for (const field of arkFile.getDefaultClass().getFields()) {
-            if (!field.getType() || field.getName().startsWith('#') || field.getName().startsWith('%')) {
-                continue;
-            }
-            SdkUtils.loadAPI(new Local(field.getName(), field.getType()), SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
-        }
-    }
-    SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
+}
 
+function loadSdkFile(projectName: string, scene: Scene, sdkFile: NativeFile): void {
+    const arkFile = buildFile(projectName, scene, sdkFile);
+    scene.addSdkArkFile(arkFile);
+    SdkUtils.loadGlobalAPI(arkFile, SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
+    for (const field of arkFile.getDefaultClass().getFields()) {
+        if (!field.getType() || field.getName().startsWith('#') || field.getName().startsWith('%')) {
+            continue;
+        }
+        SdkUtils.loadAPI(new Local(field.getName(), field.getType()), SignatureCanonicalizerRegistry.getInstance().sdkGlobalMap);
+    }
+}
+
+function collectUnhandledFilePaths(scene: Scene, nativeScene: NativeScene): void {
+    const unhandledFilePaths = scene.getUnhandledFileSet();
     if (typeof nativeScene.getUnhandledFilePaths === 'function') {
-        scene.addNativeUnhandledFilePaths(callNative(() => nativeScene.getUnhandledFilePaths()));
+        for (const filePath of callNative(() => nativeScene.getUnhandledFilePaths())) {
+            unhandledFilePaths.add(filePath);
+        }
     }
     if (typeof nativeScene.getSyntaxErrorFilePaths === 'function') {
-        scene.addNativeUnhandledFilePaths(callNative(() => nativeScene.getSyntaxErrorFilePaths()));
-    }
-    for (const projectFile of callNative(() => nativeScene.getFiles())) {
-        const arkFile = buildFile(projectName, scene, projectFile);
-        const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
-        hydrateFileBodies(arkFile, callNative(() => nativeScene.getFileJson(projectFile.id)), false, positions);
-        if (typeof projectFile.getFileJsDoc === 'function') {
-            applyJsDoc(arkFile, callNative(() => projectFile.getFileJsDoc()));
+        for (const filePath of callNative(() => nativeScene.getSyntaxErrorFilePaths())) {
+            unhandledFilePaths.add(filePath);
         }
-        applyStmtComments(arkFile);
-        scene.setFile(arkFile);
+    }
+}
+
+function buildProjectFile(projectName: string, scene: Scene, nativeScene: NativeScene, projectFile: NativeFile): void {
+    const arkFile = buildFile(projectName, scene, projectFile);
+    const positions = callNative(() => nativeScene.getFileStmtPositions(projectFile.id));
+    hydrateFileBodies(
+        arkFile,
+        callNative(() => nativeScene.getFileJson(projectFile.id)),
+        false,
+        positions
+    );
+    if (typeof projectFile.getFileJsDoc === 'function') {
+        applyJsDoc(
+            arkFile,
+            callNative(() => projectFile.getFileJsDoc())
+        );
+    }
+    applyStmtComments(arkFile);
+    scene.setFile(arkFile);
+}
+
+export function buildSceneFromNative(
+    scene: Scene,
+    projectName: string,
+    projectDir: string,
+    ohosSdkHome?: string,
+    sdks?: Array<{ moduleName?: string; name: string; path: string }>,
+    options?: { sdkGlobalFolders?: string[] }
+): NativeScene {
+    const addon = loadNativeAddon();
+    const nativeScene = new addon.NativeScene();
+    const sdkInputs = sdks?.map(sdk => ({ name: sdk.name, path: sdk.path, moduleName: sdk.moduleName ?? null }));
+    callNative(() => nativeScene.buildSceneFromProjectDir(projectDir, ohosSdkHome ?? null, sdkInputs ?? null, nativeSceneOptionsJson(scene, options)));
+    mergeGlobalFolders(scene, options);
+    for (const sdkFile of callNative(() => nativeScene.getSdkFiles())) {
+        loadSdkFile(projectName, scene, sdkFile);
+    }
+    SignatureCanonicalizerRegistry.getInstance().markProjectFileBoundary();
+    collectUnhandledFilePaths(scene, nativeScene);
+    for (const projectFile of callNative(() => nativeScene.getFiles())) {
+        buildProjectFile(projectName, scene, nativeScene, projectFile);
     }
     applyTopologicalFileOrder(scene, nativeScene, projectName);
     linkClassHeritage(scene);

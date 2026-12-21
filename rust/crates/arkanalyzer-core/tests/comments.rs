@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::config::SceneConfig;
 use arkanalyzer_core::scene::Scene;
 
@@ -26,7 +39,11 @@ fn comments_are_off_by_default() {
 fn leading_comments_are_attached_to_models() {
     let scene = build(true);
     let class = scene.get_class_with_name("Calculator").expect("class");
-    let class_comment = class.get_comments().first().cloned().expect("class comment");
+    let class_comment = class
+        .get_comments()
+        .into_iter()
+        .find(|comment| comment.content.contains("Calculator accumulates values."))
+        .expect("class comment");
     assert!(class_comment.content.contains("Calculator accumulates values."), "{}", class_comment.content);
 
     let method = scene.get_method_with_name("add").expect("method");

@@ -1,4 +1,15 @@
-#![allow(clippy::too_many_arguments)]
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
 use crate::ast::{Arena, FieldValue, NodeId};
 use crate::scanner::Scanner;
@@ -422,6 +433,39 @@ impl Parser {
         result
     }
 
+    fn parse_type_export_declaration(&mut self, pos: u32, combined: Vec<NodeId>, modifiers: Vec<NodeId>) -> NodeId {
+        if !self.look_ahead(|p| {
+            p.next_token();
+            p.token() == 18 || p.token() == 41
+        }) {
+            return self.parse_type_alias_declaration(pos, modifiers);
+        }
+        self.next_token();
+        let id = self.parse_export_declaration_after_export(pos);
+        self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
+        if !combined.is_empty() {
+            self.set_nodes(id, "modifiers", combined);
+        }
+        id
+    }
+
+    fn parse_export_declaration_default(&mut self, pos: u32) -> NodeId {
+        let type_only = self.token() == 155 || (self.token() == 79 && self.scanner.get_token_text() == "type");
+        if type_only {
+            let followed_by_clause = self.look_ahead(|p| {
+                p.next_token();
+                p.token() == 18 || p.token() == 41
+            });
+            if followed_by_clause {
+                self.next_token();
+                let id = self.parse_export_declaration_after_export(pos);
+                self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
+                return id;
+            }
+        }
+        self.parse_export_declaration_after_export(pos)
+    }
+
     fn parse_declaration_worker(&mut self, pos: u32, decorators: Vec<NodeId>, modifiers: Vec<NodeId>) -> NodeId {
         let combined = combine_decorators_modifiers(&decorators, &modifiers);
         match self.token() {
@@ -436,44 +480,14 @@ impl Parser {
                 }
             }
             119 => self.parse_interface_declaration(pos, decorators, modifiers),
-            155 => {
-                if self.look_ahead(|p| {
-                    p.next_token();
-                    p.token() == 18 || p.token() == 41
-                }) {
-                    self.next_token();
-                    let id = self.parse_export_declaration_after_export(pos);
-                    self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
-                    if !combined.is_empty() {
-                        self.set_nodes(id, "modifiers", combined);
-                    }
-                    id
-                } else {
-                    self.parse_type_alias_declaration(pos, modifiers)
-                }
-            }
+            155 => self.parse_type_export_declaration(pos, combined, modifiers),
             93 => self.parse_enum_declaration(pos, modifiers),
             143 | 144 | 161 => self.parse_module_declaration(pos, modifiers),
             94 => {
                 self.next_token();
                 match self.token() {
                     89 | 63 => self.parse_export_assignment(pos),
-                    _ => {
-                        let type_only = self.token() == 155 || (self.token() == 79 && self.scanner.get_token_text() == "type");
-                        if type_only {
-                            let followed_by_clause = self.look_ahead(|p| {
-                                p.next_token();
-                                p.token() == 18 || p.token() == 41
-                            });
-                            if followed_by_clause {
-                                self.next_token();
-                                let id = self.parse_export_declaration_after_export(pos);
-                                self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(true));
-                                return id;
-                            }
-                        }
-                        self.parse_export_declaration_after_export(pos)
-                    }
+                    _ => self.parse_export_declaration_default(pos),
                 }
             }
             _ => {
@@ -1086,48 +1100,61 @@ impl Parser {
 
     fn parse_import_specifier(&mut self) -> NodeId {
         let pos = self.get_node_pos();
+        let (name, property_name, is_type_only) = self.parse_import_specifier_name();
+        let id = self.alloc(K::IMPORT_SPECIFIER.0);
+        self.set_node(id, "propertyName", property_name);
+        self.set_node(id, "name", Some(name));
+        self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(is_type_only));
+        self.finish(id, pos)
+    }
+
+    fn parse_import_specifier_name(&mut self) -> (NodeId, Option<NodeId>, bool) {
         let mut name = self.parse_identifier_name();
         let mut property_name: Option<NodeId> = None;
         let mut is_type_only = false;
-        let mut can_parse_as = true;
-        if self.arena.get(name).str_field("escapedText") == Some("type") {
+        if self.arena.get(name).str_field("escapedText") != Some("type") {
             if self.token() == 129 {
-                let first_as = self.parse_identifier_name();
-                if self.token() == 129 {
-                    let second_as = self.parse_identifier_name();
-                    if self.token() >= 79 {
-                        is_type_only = true;
-                        property_name = Some(first_as);
-                        name = self.parse_identifier_name();
-                        can_parse_as = false;
-                    } else {
-                        property_name = Some(name);
-                        name = second_as;
-                        can_parse_as = false;
-                    }
-                } else if self.token() >= 79 {
-                    property_name = Some(name);
-                    can_parse_as = false;
-                    name = self.parse_identifier_name();
-                } else {
-                    is_type_only = true;
-                    name = first_as;
-                }
-            } else if self.token() >= 79 {
-                is_type_only = true;
+                property_name = Some(name);
+                self.parse_expected(129);
                 name = self.parse_identifier_name();
             }
+            return (name, property_name, is_type_only);
+        }
+        let mut can_parse_as = true;
+        if self.token() == 129 {
+            let first_as = self.parse_identifier_name();
+            if self.token() == 129 {
+                return self.finish_import_specifier_second_as(name, first_as, is_type_only);
+            }
+            if self.token() >= 79 {
+                property_name = Some(name);
+                name = self.parse_identifier_name();
+                can_parse_as = false;
+            } else {
+                is_type_only = true;
+                name = first_as;
+            }
+        } else if self.token() >= 79 {
+            is_type_only = true;
+            name = self.parse_identifier_name();
         }
         if can_parse_as && self.token() == 129 {
             property_name = Some(name);
             self.parse_expected(129);
             name = self.parse_identifier_name();
         }
-        let id = self.alloc(K::IMPORT_SPECIFIER.0);
-        self.set_node(id, "propertyName", property_name);
-        self.set_node(id, "name", Some(name));
-        self.arena.get_mut(id).set_field("isTypeOnly", FieldValue::Bool(is_type_only));
-        self.finish(id, pos)
+        (name, property_name, is_type_only)
+    }
+
+    fn finish_import_specifier_second_as(&mut self, mut name: NodeId, first_as: NodeId, mut is_type_only: bool) -> (NodeId, Option<NodeId>, bool) {
+        let second_as = self.parse_identifier_name();
+        if self.token() >= 79 {
+            is_type_only = true;
+            name = self.parse_identifier_name();
+            (name, Some(first_as), is_type_only)
+        } else {
+            (second_as, Some(name), is_type_only)
+        }
     }
 
     fn parse_export_assignment(&mut self, pos: u32) -> NodeId {
@@ -1434,25 +1461,30 @@ impl Parser {
             if self.token() == 102 && self.in_context(DISALLOW_IN) {
                 break;
             }
-            if self.token() == 129 || self.token() == 151 {
-                if self.scanner.has_preceding_line_break() {
-                    break;
-                }
-                let keyword = self.token();
-                self.next_token();
-                let ty = self.parse_type();
-                let kind = if keyword == 151 { 239 } else { 235 };
-                let id = self.arena.alloc(kind, self.arena.get(left).pos, self.arena.get(left).pos);
-                self.set_node(id, "expression", Some(left));
-                self.set_node(id, "type", Some(ty));
-                left = self.finish(id, self.arena.get(left).pos);
-            } else {
-                let op = self.parse_token_node();
-                let right = self.parse_binary_expression_or_higher(new_precedence);
-                left = self.make_binary_expression(left, op, right, pos);
+            let is_type_operator = self.token() == 129 || self.token() == 151;
+            if is_type_operator && self.scanner.has_preceding_line_break() {
+                break;
             }
+            if is_type_operator {
+                left = self.parse_binary_type_operator(left);
+                continue;
+            }
+            let op = self.parse_token_node();
+            let right = self.parse_binary_expression_or_higher(new_precedence);
+            left = self.make_binary_expression(left, op, right, pos);
         }
         left
+    }
+
+    fn parse_binary_type_operator(&mut self, left: NodeId) -> NodeId {
+        let keyword = self.token();
+        self.next_token();
+        let ty = self.parse_type();
+        let kind = if keyword == 151 { 239 } else { 235 };
+        let id = self.arena.alloc(kind, self.arena.get(left).pos, self.arena.get(left).pos);
+        self.set_node(id, "expression", Some(left));
+        self.set_node(id, "type", Some(ty));
+        self.finish(id, self.arena.get(left).pos)
     }
 
     fn parse_unary_expression_or_higher(&mut self) -> NodeId {
@@ -1468,6 +1500,12 @@ impl Parser {
     }
 
     fn parse_simple_unary_expression(&mut self) -> NodeId {
+        // TypeScript type assertion `<Foo>bar` (only outside ETS/JSX contexts).
+        if self.token() == 29 && !self.in_ets_context() {
+            if let Some(node) = self.try_parse(Parser::try_parse_type_assertion) {
+                return node;
+            }
+        }
         match self.token() {
             39 | 40 | 54 | 53 => {
                 let pos = self.get_node_pos();
@@ -1493,6 +1531,24 @@ impl Parser {
             }
             _ => self.parse_update_expression(),
         }
+    }
+
+    fn try_parse_type_assertion(&mut self) -> Option<NodeId> {
+        if self.scanner.re_scan_less_than_token() != 29 {
+            return None;
+        }
+        let pos = self.get_node_pos();
+        self.next_token();
+        let ty = self.parse_type();
+        if self.scanner.re_scan_greater_token() != 31 {
+            return None;
+        }
+        self.next_token();
+        let expression = self.parse_simple_unary_expression();
+        let id = self.arena.alloc(216, pos, pos);
+        self.set_node(id, "type", Some(ty));
+        self.set_node(id, "expression", Some(expression));
+        Some(self.finish(id, pos))
     }
 
     fn parse_prefix_keyword_expression(&mut self, kind: u16) -> NodeId {
@@ -1575,33 +1631,13 @@ impl Parser {
             }
             if is_property_access {
                 let name = self.parse_right_side_of_dot();
-                let is_optional = question_dot.is_some() || (self.arena.get(expression).flags & 32 != 0);
-                let id = self.arena.alloc(K::PROPERTY_ACCESS_EXPRESSION.0, pos, pos);
-                self.set_node(id, "expression", Some(expression));
-                if let Some(q) = question_dot {
-                    self.set_node(id, "questionDotToken", Some(q));
-                }
-                self.set_node(id, "name", Some(name));
-                if is_optional {
-                    self.arena.get_mut(id).flags |= 32;
-                }
-                expression = self.finish(id, pos);
+                expression = self.finish_property_access_expression(pos, expression, name, question_dot);
                 continue;
             }
             if (question_dot.is_some() || !self.in_context(DECORATOR)) && self.parse_optional(22) {
                 let argument = self.parse_expression();
                 self.parse_expected(23);
-                let is_optional = question_dot.is_some() || (self.arena.get(expression).flags & 32 != 0);
-                let id = self.arena.alloc(K::ELEMENT_ACCESS_EXPRESSION.0, pos, pos);
-                self.set_node(id, "expression", Some(expression));
-                if let Some(q) = question_dot {
-                    self.set_node(id, "questionDotToken", Some(q));
-                }
-                self.set_node(id, "argumentExpression", Some(argument));
-                if is_optional {
-                    self.arena.get_mut(id).flags |= 32;
-                }
-                expression = self.finish(id, pos);
+                expression = self.finish_element_access_expression(pos, expression, argument, question_dot);
                 continue;
             }
             if self.token() == 14 || self.token() == 15 {
@@ -1612,27 +1648,55 @@ impl Parser {
                 expression = self.finish(id, pos);
                 continue;
             }
-            if question_dot.is_none() {
-                if self.token() == 53 && !self.scanner.has_preceding_line_break() {
-                    self.next_token();
-                    let id = self.arena.alloc(236, pos, pos);
-                    self.set_node(id, "expression", Some(expression));
-                    expression = self.finish(id, pos);
-                    continue;
-                }
-                if self.token() == 29 {
-                    let ta = self.try_parse(|p| p.try_parse_type_arguments_in_expression());
-                    if let Some(type_args) = ta {
-                        let id = self.arena.alloc(K::EXPRESSION_WITH_TYPE_ARGUMENTS.0, pos, pos);
-                        self.set_node(id, "expression", Some(expression));
-                        self.set_nodes(id, "typeArguments", type_args);
-                        expression = self.finish(id, pos);
-                        continue;
-                    }
-                }
+            if question_dot.is_some() {
+                return expression;
+            }
+            if self.token() == 53 && !self.scanner.has_preceding_line_break() {
+                self.next_token();
+                let id = self.arena.alloc(236, pos, pos);
+                self.set_node(id, "expression", Some(expression));
+                expression = self.finish(id, pos);
+                continue;
+            }
+            if self.token() == 29
+                && let Some(type_args) = self.try_parse(Parser::try_parse_type_arguments_in_expression)
+            {
+                let id = self.arena.alloc(K::EXPRESSION_WITH_TYPE_ARGUMENTS.0, pos, pos);
+                self.set_node(id, "expression", Some(expression));
+                self.set_nodes(id, "typeArguments", type_args);
+                expression = self.finish(id, pos);
+                continue;
             }
             return expression;
         }
+    }
+
+    fn finish_property_access_expression(&mut self, pos: u32, expression: NodeId, name: NodeId, question_dot: Option<NodeId>) -> NodeId {
+        let is_optional = question_dot.is_some() || (self.arena.get(expression).flags & 32 != 0);
+        let id = self.arena.alloc(K::PROPERTY_ACCESS_EXPRESSION.0, pos, pos);
+        self.set_node(id, "expression", Some(expression));
+        if let Some(q) = question_dot {
+            self.set_node(id, "questionDotToken", Some(q));
+        }
+        self.set_node(id, "name", Some(name));
+        if is_optional {
+            self.arena.get_mut(id).flags |= 32;
+        }
+        self.finish(id, pos)
+    }
+
+    fn finish_element_access_expression(&mut self, pos: u32, expression: NodeId, argument: NodeId, question_dot: Option<NodeId>) -> NodeId {
+        let is_optional = question_dot.is_some() || (self.arena.get(expression).flags & 32 != 0);
+        let id = self.arena.alloc(K::ELEMENT_ACCESS_EXPRESSION.0, pos, pos);
+        self.set_node(id, "expression", Some(expression));
+        if let Some(q) = question_dot {
+            self.set_node(id, "questionDotToken", Some(q));
+        }
+        self.set_node(id, "argumentExpression", Some(argument));
+        if is_optional {
+            self.arena.get_mut(id).flags |= 32;
+        }
+        self.finish(id, pos)
     }
 
     fn try_parse_type_arguments_in_expression(&mut self) -> Option<Vec<NodeId>> {
@@ -1673,72 +1737,10 @@ impl Parser {
             expression = self.parse_member_expression_rest(pos, expression, true);
             let question_dot = self.parse_optional_token(28);
             if question_dot.is_some() || self.token() == 20 {
-                let mut type_args: Option<Vec<NodeId>> = None;
-                if question_dot.is_none() && self.arena.get(expression).kind == K::EXPRESSION_WITH_TYPE_ARGUMENTS.0 {
-                    type_args = Some(self.arena.get(expression).nodes_field("typeArguments"));
-                    expression = self.arena.get(expression).node_field("expression").unwrap();
-                }
-                if type_args.is_none() && self.is_valid_virtual_type_args_context() && self.arena.get(expression).kind == K::PROPERTY_ACCESS_EXPRESSION.0 {
-                    if let Some((root, typ)) = self.get_root_component(expression) {
-                        if typ == "etsComponentType" {
-                            let root_name = self
-                                .arena
-                                .get(root)
-                                .node_field("expression")
-                                .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
-                                .unwrap_or_default();
-                            type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root_name)));
-                        }
-                    }
-                }
-                let mut is_state_styles_call = false;
-                if self.arena.get(expression).kind == K::PROPERTY_ACCESS_EXPRESSION.0 {
-                    let pa_name = self
-                        .arena
-                        .get(expression)
-                        .node_field("name")
-                        .and_then(|nm| self.arena.get(nm).str_field("escapedText").map(|s| s.to_string()))
-                        .unwrap_or_default();
-                    let state_root = self.state_styles_root.clone();
-                    if state_root.is_none() && self.is_valid_virtual_type_args_context() && pa_name == "stateStyles" {
-                        let root_name = match self.get_root_component(expression) {
-                            Some((_, "otherType")) => "Common".to_string(),
-                            Some((root, _)) => self
-                                .arena
-                                .get(root)
-                                .node_field("expression")
-                                .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
-                                .unwrap_or_else(|| "Common".to_string()),
-                            None => match &self.extend_instance {
-                                Some(inst) => inst.strip_suffix("Instance").unwrap_or(inst).to_string(),
-                                None => "Common".to_string(),
-                            },
-                        };
-                        self.state_styles_root = Some(root_name.clone());
-                        is_state_styles_call = true;
-                        if type_args.is_none() {
-                            type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root_name)));
-                        }
-                    } else if let Some(root) = state_root {
-                        if type_args.is_none() {
-                            type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root)));
-                        }
-                    }
-                }
+                let type_args = self.parse_call_type_arguments(pos, &mut expression, question_dot);
+                let (is_state_styles_call, type_args) = self.parse_call_state_styles_type_args(pos, expression, type_args);
                 let arguments = self.parse_argument_list();
-                let id = self.arena.alloc(K::CALL_EXPRESSION.0, pos, pos);
-                self.set_node(id, "expression", Some(expression));
-                if let Some(q) = question_dot {
-                    self.set_node(id, "questionDotToken", Some(q));
-                }
-                if let Some(ta) = type_args {
-                    self.set_nodes(id, "typeArguments", ta);
-                }
-                self.set_nodes(id, "arguments", arguments);
-                expression = self.finish(id, pos);
-                if is_state_styles_call {
-                    self.state_styles_root = None;
-                }
+                expression = self.finish_call_expression(pos, expression, question_dot, type_args, arguments, is_state_styles_call);
                 continue;
             }
             if let Some(q) = question_dot {
@@ -1756,6 +1758,88 @@ impl Parser {
         expression
     }
 
+    fn parse_call_type_arguments(&mut self, pos: u32, expression: &mut NodeId, question_dot: Option<NodeId>) -> Option<Vec<NodeId>> {
+        if question_dot.is_none() && self.arena.get(*expression).kind == K::EXPRESSION_WITH_TYPE_ARGUMENTS.0 {
+            let type_args = self.arena.get(*expression).nodes_field("typeArguments");
+            *expression = self.arena.get(*expression).node_field("expression").unwrap();
+            return Some(type_args);
+        }
+        if !self.is_valid_virtual_type_args_context() || self.arena.get(*expression).kind != K::PROPERTY_ACCESS_EXPRESSION.0 {
+            return None;
+        }
+        let (root, typ) = self.get_root_component(*expression)?;
+        if typ != "etsComponentType" {
+            return None;
+        }
+        let root_name = self
+            .arena
+            .get(root)
+            .node_field("expression")
+            .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
+            .unwrap_or_default();
+        Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root_name)))
+    }
+
+    fn parse_call_state_styles_type_args(&mut self, pos: u32, expression: NodeId, mut type_args: Option<Vec<NodeId>>) -> (bool, Option<Vec<NodeId>>) {
+        if self.arena.get(expression).kind != K::PROPERTY_ACCESS_EXPRESSION.0 {
+            return (false, type_args);
+        }
+        let pa_name = self
+            .arena
+            .get(expression)
+            .node_field("name")
+            .and_then(|nm| self.arena.get(nm).str_field("escapedText").map(|s| s.to_string()))
+            .unwrap_or_default();
+        let state_root = self.state_styles_root.clone();
+        if state_root.is_none() && self.is_valid_virtual_type_args_context() && pa_name == "stateStyles" {
+            let root_name = self.state_styles_root_name(expression);
+            self.state_styles_root = Some(root_name.clone());
+            if type_args.is_none() {
+                type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root_name)));
+            }
+            return (true, type_args);
+        }
+        if let Some(root) = state_root {
+            if type_args.is_none() {
+                type_args = Some(self.parse_ets_type_arguments(pos, &format!("{}Attribute", root)));
+            }
+        }
+        (false, type_args)
+    }
+
+    fn state_styles_root_name(&self, expression: NodeId) -> String {
+        match self.get_root_component(expression) {
+            Some((_, "otherType")) => "Common".to_string(),
+            Some((root, _)) => self
+                .arena
+                .get(root)
+                .node_field("expression")
+                .and_then(|e| self.arena.get(e).str_field("escapedText").map(|s| s.to_string()))
+                .unwrap_or_else(|| "Common".to_string()),
+            None => match &self.extend_instance {
+                Some(inst) => inst.strip_suffix("Instance").unwrap_or(inst).to_string(),
+                None => "Common".to_string(),
+            },
+        }
+    }
+
+    fn finish_call_expression(&mut self, pos: u32, expression: NodeId, question_dot: Option<NodeId>, type_args: Option<Vec<NodeId>>, arguments: Vec<NodeId>, is_state_styles_call: bool) -> NodeId {
+        let id = self.arena.alloc(K::CALL_EXPRESSION.0, pos, pos);
+        self.set_node(id, "expression", Some(expression));
+        if let Some(q) = question_dot {
+            self.set_node(id, "questionDotToken", Some(q));
+        }
+        if let Some(ta) = type_args {
+            self.set_nodes(id, "typeArguments", ta);
+        }
+        self.set_nodes(id, "arguments", arguments);
+        let finished = self.finish(id, pos);
+        if is_state_styles_call {
+            self.state_styles_root = None;
+        }
+        finished
+    }
+
     fn is_valid_virtual_type_args_context(&self) -> bool {
         self.in_build_context() || self.in_builder_context() || self.in_ets_flag(ETS_STYLES) || self.in_ets_flag(ETS_EXTEND)
     }
@@ -1766,17 +1850,14 @@ impl Parser {
             if n.kind == K::ETS_COMPONENT_EXPRESSION.0 {
                 return Some((node, "etsComponentType"));
             }
-            if n.kind == K::CALL_EXPRESSION.0 {
-                if let Some(expr) = n.node_field("expression") {
-                    if self.arena.get(expr).kind == 79 {
-                        return Some((node, "otherType"));
-                    }
-                }
-            }
+            if n.kind == K::CALL_EXPRESSION.0
+                && let Some(expr) = n.node_field("expression")
+                && self.arena.get(expr).kind == 79
             {
-                let e = n.node_field("expression")?;
-                node = e
+                return Some((node, "otherType"));
             }
+            let e = n.node_field("expression")?;
+            node = e;
         }
     }
 
@@ -2175,43 +2256,50 @@ impl Parser {
         let pos = self.get_node_pos();
         let mut ty = self.parse_base_type();
         while !self.scanner.has_preceding_line_break() {
-            match self.token() {
-                53 => {
-                    self.next_token();
-                    let id = self.arena.alloc(K::JS_DOC_NON_NULLABLE_TYPE.0, pos, pos);
-                    self.set_node(id, "type", Some(ty));
-                    ty = self.finish(id, pos);
-                }
-                57 => {
-                    if self.look_ahead(|p| is_start_of_type_token(p.next_token())) {
-                        return ty;
-                    }
-                    self.next_token();
-                    let id = self.arena.alloc(K::JS_DOC_NULLABLE_TYPE.0, pos, pos);
-                    self.set_node(id, "type", Some(ty));
-                    ty = self.finish(id, pos);
-                }
-                22 => {
-                    let arr_pos = self.arena.get(ty).pos;
-                    self.next_token();
-                    if self.token() == 23 {
-                        self.next_token();
-                        let id = self.arena.alloc(K::ARRAY_TYPE.0, arr_pos, arr_pos);
-                        self.set_node(id, "elementType", Some(ty));
-                        ty = self.finish(id, arr_pos);
-                    } else {
-                        let index = self.parse_type();
-                        self.parse_expected(23);
-                        let id = self.arena.alloc(K::INDEXED_ACCESS_TYPE.0, arr_pos, arr_pos);
-                        self.set_node(id, "objectType", Some(ty));
-                        self.set_node(id, "indexType", Some(index));
-                        ty = self.finish(id, arr_pos);
-                    }
-                }
-                _ => return ty,
-            }
+            let Some(updated) = self.parse_postfix_type_step(pos, ty) else {
+                return ty;
+            };
+            ty = updated;
         }
         ty
+    }
+
+    fn parse_postfix_type_step(&mut self, pos: u32, ty: NodeId) -> Option<NodeId> {
+        match self.token() {
+            53 => {
+                self.next_token();
+                let id = self.arena.alloc(K::JS_DOC_NON_NULLABLE_TYPE.0, pos, pos);
+                self.set_node(id, "type", Some(ty));
+                Some(self.finish(id, pos))
+            }
+            57 => {
+                if self.look_ahead(|p| is_start_of_type_token(p.next_token())) {
+                    return None;
+                }
+                self.next_token();
+                let id = self.arena.alloc(K::JS_DOC_NULLABLE_TYPE.0, pos, pos);
+                self.set_node(id, "type", Some(ty));
+                Some(self.finish(id, pos))
+            }
+            22 => {
+                let arr_pos = self.arena.get(ty).pos;
+                self.next_token();
+                if self.token() == 23 {
+                    self.next_token();
+                    let id = self.arena.alloc(K::ARRAY_TYPE.0, arr_pos, arr_pos);
+                    self.set_node(id, "elementType", Some(ty));
+                    Some(self.finish(id, arr_pos))
+                } else {
+                    let index = self.parse_type();
+                    self.parse_expected(23);
+                    let id = self.arena.alloc(K::INDEXED_ACCESS_TYPE.0, arr_pos, arr_pos);
+                    self.set_node(id, "objectType", Some(ty));
+                    self.set_node(id, "indexType", Some(index));
+                    Some(self.finish(id, arr_pos))
+                }
+            }
+            _ => None,
+        }
     }
 
     fn parse_base_type(&mut self) -> NodeId {
@@ -2327,18 +2415,17 @@ impl Parser {
         if self.token() == 21 || self.token() == 25 {
             return true;
         }
-        if self.skip_parameter_start() {
-            if matches!(self.token(), 58 | 27 | 57 | 63) {
-                return true;
-            }
-            if self.token() == 21 {
-                self.next_token();
-                if self.token() == 38 {
-                    return true;
-                }
-            }
+        if !self.skip_parameter_start() {
+            return false;
         }
-        false
+        if matches!(self.token(), 58 | 27 | 57 | 63) {
+            return true;
+        }
+        if self.token() != 21 {
+            return false;
+        }
+        self.next_token();
+        self.token() == 38
     }
 
     fn skip_parameter_start(&mut self) -> bool {
@@ -2710,15 +2797,17 @@ impl Parser {
         let mut has_once = false;
         for &d in decorators {
             let node = self.arena.get(d);
-            if let Some(expr) = node.node_field("expression") {
-                let en = self.arena.get(expr);
-                if en.kind == 79 {
-                    match en.str_field("escapedText") {
-                        Some("Param") => has_param = true,
-                        Some("Once") => has_once = true,
-                        _ => {}
-                    }
-                }
+            let Some(expr) = node.node_field("expression") else {
+                continue;
+            };
+            let en = self.arena.get(expr);
+            if en.kind != 79 {
+                continue;
+            }
+            match en.str_field("escapedText") {
+                Some("Param") => has_param = true,
+                Some("Once") => has_once = true,
+                _ => {}
             }
         }
         has_param && !has_once
@@ -2740,10 +2829,7 @@ impl Parser {
                     return self.look_ahead(|p| p.next_token_can_follow_default_keyword());
                 }
                 if self.token() == 155 {
-                    return self.look_ahead(|p| {
-                        p.next_token();
-                        p.can_follow_export_modifier()
-                    });
+                    return self.look_ahead(Parser::next_token_can_follow_export_modifier);
                 }
                 self.can_follow_export_modifier()
             }
@@ -2757,6 +2843,11 @@ impl Parser {
                 if self.scanner.has_preceding_line_break() { false } else { self.can_follow_modifier() }
             }
         }
+    }
+
+    fn next_token_can_follow_export_modifier(&mut self) -> bool {
+        self.next_token();
+        self.can_follow_export_modifier()
     }
 
     fn can_follow_modifier(&self) -> bool {
@@ -3055,21 +3146,22 @@ impl Parser {
         let mut virtual_param_props = Vec::new();
         for &m in &members {
             virtual_members.push(m);
-            if self.arena.get(m).kind == K::PROPERTY_DECLARATION.0 {
-                let name = self.arena.get(m).node_field("name");
-                let ty = self.arena.get(m).node_field("type");
-                let mods: Vec<NodeId> = self.arena.get(m).nodes_field("modifiers").into_iter().filter(|&id| self.arena.get(id).kind != K::DECORATOR.0).collect();
-                let ps = self.arena.alloc(K::PROPERTY_SIGNATURE.0, 0, 0);
-                if !mods.is_empty() {
-                    self.set_nodes(ps, "modifiers", mods);
-                }
-                self.set_node(ps, "name", name);
-                let qt = self.arena.alloc(57, 0, 0);
-                self.set_node(ps, "questionToken", Some(qt));
-                self.set_node(ps, "type", ty);
-                self.finish_virtual(ps, 0, 0);
-                virtual_param_props.push(ps);
+            if self.arena.get(m).kind != K::PROPERTY_DECLARATION.0 {
+                continue;
             }
+            let name = self.arena.get(m).node_field("name");
+            let ty = self.arena.get(m).node_field("type");
+            let mods: Vec<NodeId> = self.arena.get(m).nodes_field("modifiers").into_iter().filter(|&id| self.arena.get(id).kind != K::DECORATOR.0).collect();
+            let ps = self.arena.alloc(K::PROPERTY_SIGNATURE.0, 0, 0);
+            if !mods.is_empty() {
+                self.set_nodes(ps, "modifiers", mods);
+            }
+            self.set_node(ps, "name", name);
+            let qt = self.arena.alloc(57, 0, 0);
+            self.set_node(ps, "questionToken", Some(qt));
+            self.set_node(ps, "type", ty);
+            self.finish_virtual(ps, 0, 0);
+            virtual_param_props.push(ps);
         }
         let mut props_type_literal: Option<NodeId> = None;
         if !virtual_param_props.is_empty() {
@@ -3312,13 +3404,15 @@ impl Parser {
     fn has_builder_decorator(&self, modifiers: &[NodeId]) -> bool {
         for &m in modifiers {
             let node = self.arena.get(m);
-            if node.kind == K::DECORATOR.0 {
-                if let Some(expr) = node.node_field("expression") {
-                    let text = self.arena.get(expr).str_field("escapedText").unwrap_or("");
-                    if text == "Builder" || text == "LocalBuilder" {
-                        return true;
-                    }
-                }
+            if node.kind != K::DECORATOR.0 {
+                continue;
+            }
+            let Some(expr) = node.node_field("expression") else {
+                continue;
+            };
+            let text = self.arena.get(expr).str_field("escapedText").unwrap_or("");
+            if text == "Builder" || text == "LocalBuilder" {
+                return true;
             }
         }
         false
@@ -3327,12 +3421,14 @@ impl Parser {
     fn has_styles_decorator(&self, modifiers: &[NodeId]) -> bool {
         for &m in modifiers {
             let node = self.arena.get(m);
-            if node.kind == K::DECORATOR.0 {
-                if let Some(expr) = node.node_field("expression") {
-                    if self.arena.get(expr).str_field("escapedText") == Some("Styles") {
-                        return true;
-                    }
-                }
+            if node.kind != K::DECORATOR.0 {
+                continue;
+            }
+            let Some(expr) = node.node_field("expression") else {
+                continue;
+            };
+            if self.arena.get(expr).str_field("escapedText") == Some("Styles") {
+                return true;
             }
         }
         false
@@ -3361,11 +3457,12 @@ impl Parser {
                 continue;
             }
             let args = en.nodes_field("arguments");
-            if let Some(&arg0) = args.first() {
-                let comp_name = self.arena.get(arg0).str_field("escapedText").unwrap_or("");
-                if let Some((_, ty)) = self.extend_components.iter().find(|(n, _)| n == comp_name) {
-                    return Some(ty.clone());
-                }
+            let Some(&arg0) = args.first() else {
+                continue;
+            };
+            let comp_name = self.arena.get(arg0).str_field("escapedText").unwrap_or("");
+            if let Some((_, ty)) = self.extend_components.iter().find(|(n, _)| n == comp_name) {
+                return Some(ty.clone());
             }
         }
         None
@@ -3622,7 +3719,7 @@ fn binary_precedence(t: u16) -> u8 {
 }
 
 pub fn parse(file_name: &str, text: &str, language_version: u32, script_kind: u32) -> (Arena, NodeId) {
-    parse_with_full_options_result(file_name, text, language_version, script_kind, Vec::new(), String::new(), String::new(), Vec::new()).into_parts()
+    parse_with_full_options_result(file_name, text, language_version, script_kind, EtsOptions::default()).into_parts()
 }
 
 pub fn parse_with_options(file_name: &str, text: &str, language_version: u32, script_kind: u32, components: Vec<String>, custom_component: String) -> (Arena, NodeId) {
@@ -3630,23 +3727,32 @@ pub fn parse_with_options(file_name: &str, text: &str, language_version: u32, sc
 }
 
 pub fn parse_with_options_result(file_name: &str, text: &str, language_version: u32, script_kind: u32, components: Vec<String>, custom_component: String) -> ParseResult {
-    parse_with_full_options_result(file_name, text, language_version, script_kind, components, custom_component, String::new(), Vec::new())
+    parse_with_full_options_result(
+        file_name,
+        text,
+        language_version,
+        script_kind,
+        EtsOptions {
+            components,
+            custom_component,
+            ..EtsOptions::default()
+        },
+    )
 }
 
-pub fn parse_with_full_options_result(
-    file_name: &str,
-    text: &str,
-    language_version: u32,
-    script_kind: u32,
-    components: Vec<String>,
-    custom_component: String,
-    styles_type: String,
-    extend_components: Vec<(String, String)>,
-) -> ParseResult {
+#[derive(Clone, Debug, Default)]
+pub struct EtsOptions {
+    pub components: Vec<String>,
+    pub custom_component: String,
+    pub styles_type: String,
+    pub extend_components: Vec<(String, String)>,
+}
+
+pub fn parse_with_full_options_result(file_name: &str, text: &str, language_version: u32, script_kind: u32, ets_options: EtsOptions) -> ParseResult {
     let utf16: Vec<u16> = text.encode_utf16().collect();
     let mut parser = Parser::new(file_name, utf16, language_version, script_kind);
-    parser.set_ets_options(components, custom_component);
-    parser.set_ets_styles_extend(styles_type, extend_components);
+    parser.set_ets_options(ets_options.components, ets_options.custom_component);
+    parser.set_ets_styles_extend(ets_options.styles_type, ets_options.extend_components);
     let root = parser.parse_source_file();
     parser.arena.fixup_parent_references(root);
     let diagnostics = parser.diagnostics();
@@ -3657,17 +3763,8 @@ pub fn parse_with_full_options_result(
     }
 }
 
-pub fn parse_with_full_options(
-    file_name: &str,
-    text: &str,
-    language_version: u32,
-    script_kind: u32,
-    components: Vec<String>,
-    custom_component: String,
-    styles_type: String,
-    extend_components: Vec<(String, String)>,
-) -> (Arena, NodeId) {
-    parse_with_full_options_result(file_name, text, language_version, script_kind, components, custom_component, styles_type, extend_components).into_parts()
+pub fn parse_with_full_options(file_name: &str, text: &str, language_version: u32, script_kind: u32, ets_options: EtsOptions) -> (Arena, NodeId) {
+    parse_with_full_options_result(file_name, text, language_version, script_kind, ets_options).into_parts()
 }
 
 pub fn serialize_node_text(arena: &Arena, id: NodeId, text: &[u16]) -> String {

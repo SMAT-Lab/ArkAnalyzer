@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 const LOW_BITS_SIZE: u32 = 16;
 const LOW_BITS_MASK: u32 = 0xffff;
 const HIGH_BITS_MASK: u32 = 0xffff0000;
@@ -6,26 +19,31 @@ pub const INVALID_LINE: i32 = -1;
 
 pub type LineCol = i32;
 
+#[doc(alias = "setLine")]
 pub fn set_line(line_col: LineCol, line_no: u32) -> LineCol {
     let line_no = line_no.min(MAX_NUMBER);
     ((line_no << LOW_BITS_SIZE) | (line_col as u32 & LOW_BITS_MASK)) as i32
 }
 
+#[doc(alias = "setCol")]
 pub fn set_col(line_col: LineCol, col_no: u32) -> LineCol {
     let col_no = col_no.min(MAX_NUMBER);
     ((line_col as u32 & HIGH_BITS_MASK) | col_no) as i32
 }
 
+#[doc(alias = "setLineCol")]
 pub fn set_line_col(line_no: u32, col_no: u32) -> LineCol {
     let lc = set_line(0, line_no);
     set_col(lc, col_no)
 }
 
+#[doc(alias = "getLineNo")]
 pub fn get_line_no(line_col: LineCol) -> i32 {
     let line = (line_col as u32) >> LOW_BITS_SIZE;
     if line == 0 { INVALID_LINE } else { line as i32 }
 }
 
+#[doc(alias = "getColNo")]
 pub fn get_col_no(line_col: LineCol) -> i32 {
     let col = (line_col as u32) & LOW_BITS_MASK;
     if col == 0 { INVALID_LINE } else { col as i32 }
@@ -59,6 +77,7 @@ pub fn clear_line_starts_cache() {
     LINE_STARTS_SHARED.with(|c| *c.borrow_mut() = None);
 }
 
+#[doc(alias = "buildLineStartsShared")]
 pub fn build_line_starts_shared(source_text: &[u16]) -> std::rc::Rc<Vec<u32>> {
     let key: LineStartsKey = (source_text.as_ptr() as usize, source_text.len());
     if let Some(hit) = LINE_STARTS_SHARED.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| std::rc::Rc::clone(v))) {
@@ -85,6 +104,7 @@ fn compute_line_starts(source_text: &[u16]) -> Vec<u32> {
     line_starts
 }
 
+#[doc(alias = "buildLineStarts")]
 pub fn build_line_starts(source_text: &[u16]) -> Vec<u32> {
     let key = (source_text.as_ptr() as usize, source_text.len());
     if let Some(hit) = LINE_STARTS_CACHE.with(|c| c.borrow().as_ref().filter(|(p, l, _)| (*p, *l) == key).map(|(_, _, v)| v.clone())) {
@@ -109,14 +129,26 @@ impl LineColPosition {
         }
     }
 
+    pub fn from_packed(line_col: LineCol) -> Self {
+        Self { line_col }
+    }
+
+    #[doc(alias = "getPacked")]
+    pub fn get_packed(&self) -> LineCol {
+        self.line_col
+    }
+
+    #[doc(alias = "getLineNo")]
     pub fn get_line_no(&self) -> i32 {
         get_line_no(self.line_col)
     }
 
+    #[doc(alias = "getColNo")]
     pub fn get_col_no(&self) -> i32 {
         get_col_no(self.line_col)
     }
 
+    #[doc(alias = "buildFromOffsets")]
     pub fn build_from_offsets(line_starts: &[u32], start_offset: u32) -> Self {
         let line = line_index_of_position(line_starts, start_offset);
         Self::new(line as u32 + 1, start_offset - line_starts[line] + 1)
@@ -137,6 +169,7 @@ impl Default for FullPosition {
 
 impl FullPosition {
     pub const DEFAULT: FullPosition = FullPosition { first: 0, last: 0 };
+    pub const DEFAULT_PACKED: [LineCol; 2] = [0, 0];
 
     pub fn new(first_line: u32, first_col: u32, last_line: u32, last_col: u32) -> Self {
         Self {
@@ -145,29 +178,44 @@ impl FullPosition {
         }
     }
 
+    pub fn from_signed(first_line: i32, first_col: i32, last_line: i32, last_col: i32) -> Self {
+        let clamp = |value: i32| value.clamp(0, MAX_NUMBER as i32) as u32;
+        Self::new(clamp(first_line), clamp(first_col), clamp(last_line), clamp(last_col))
+    }
+
+    #[doc(alias = "getFirstLine")]
     pub fn get_first_line(&self) -> i32 {
         get_line_no(self.first)
     }
+    #[doc(alias = "getLastLine")]
     pub fn get_last_line(&self) -> i32 {
         get_line_no(self.last)
     }
+    #[doc(alias = "getFirstCol")]
     pub fn get_first_col(&self) -> i32 {
         get_col_no(self.first)
     }
+    #[doc(alias = "getLastCol")]
     pub fn get_last_col(&self) -> i32 {
         get_col_no(self.last)
     }
+    #[doc(alias = "getFirstPacked")]
     pub fn get_first_packed(&self) -> LineCol {
         self.first
     }
+    #[doc(alias = "getLastPacked")]
     pub fn get_last_packed(&self) -> LineCol {
         self.last
     }
 
     pub fn from_packed(first: LineCol, last: LineCol) -> Self {
+        if first == 0 && last == 0 {
+            return Self::DEFAULT;
+        }
         Self { first, last }
     }
 
+    #[doc(alias = "buildFromOffsets")]
     pub fn build_from_offsets(line_starts: &[u32], start_offset: u32, end_offset: u32) -> Self {
         let start_line = line_index_of_position(line_starts, start_offset);
         let end_line = line_index_of_position(line_starts, end_offset);

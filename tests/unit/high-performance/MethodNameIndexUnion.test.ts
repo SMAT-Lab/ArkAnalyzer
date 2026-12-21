@@ -22,6 +22,7 @@ import { ArkMethod } from '../../../src/core/model/ArkMethod';
 import { FileSignature, ClassSignature, MethodSignature, MethodSubSignature } from '../../../src/core/model/ArkSignature';
 import { UnknownType } from '../../../src/core/base/Type';
 import { MethodParameter } from '../../../src/core/model/builder/ArkMethodBuilder';
+import { CompactMap } from '../../../src/utils/HighPerfUtils/CompactMap';
 
 function setupClass(scene: Scene, className: string, language: Language = Language.TYPESCRIPT): ArkClass {
     const arkFile = new ArkFile(language);
@@ -60,6 +61,7 @@ describe('methodNameIndex single-entry union storage', () => {
         arkClass.addMethod(method);
 
         const index = (arkClass as unknown as Record<string, unknown>).methodNameIndex as Map<string, number[] | number>;
+        expect(index instanceof CompactMap).toBe(true);
         expect(index.get('single')).toBe(method.getMethodSigID());
         expect(indexIDs(arkClass.getMethodNameIndex(), 'single')).toEqual([method.getMethodSigID()]);
     });
@@ -86,6 +88,7 @@ describe('methodNameIndex single-entry union storage', () => {
         arkClass.addMethod(method);
 
         const index = (arkClass as unknown as Record<string, unknown>).staticMethodNameIndex as Map<string, number[] | number>;
+        expect(index instanceof CompactMap).toBe(true);
         expect(index.get('staticSingle')).toBe(method.getMethodSigID());
         expect(indexIDs(arkClass.getStaticMethodNameIndex(), 'staticSingle')).toEqual([method.getMethodSigID()]);
     });

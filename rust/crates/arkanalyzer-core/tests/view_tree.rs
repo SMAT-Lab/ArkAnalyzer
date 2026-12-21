@@ -1,4 +1,17 @@
-use arkanalyzer_core::graph::view_tree::{ViewTree, append_child, new_node, walk_node};
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use arkanalyzer_core::graph::viewtree::{ViewTree, append_child, new_node, walk_node};
 use arkanalyzer_core::save::view_tree_printer::{dump_view_tree_to_dot, dump_view_tree_to_json};
 
 fn sample_tree() -> ViewTree {
@@ -76,7 +89,7 @@ fn arkui_scene() -> arkanalyzer_core::scene::Scene {
 
 #[test]
 fn builds_a_view_tree_from_arkui_builder_calls() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree_for_class;
+    use arkanalyzer_core::graph::viewtree::build_view_tree_for_class;
     let scene = arkui_scene();
     let class = scene.get_classes().into_iter().find(|class| class.get_name(&scene.registry) == "Parent").expect("Parent struct");
     let tree = build_view_tree_for_class(&scene, &class);
@@ -91,7 +104,7 @@ fn builds_a_view_tree_from_arkui_builder_calls() {
 
 #[test]
 fn view_tree_builder_returns_empty_for_plain_classes() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree_for_class;
+    use arkanalyzer_core::graph::viewtree::build_view_tree_for_class;
     let project = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/m1regressions/project");
     let mut config = arkanalyzer_core::config::SceneConfig::new(None);
     config.build_from_project_dir(project, &[]);
@@ -104,7 +117,7 @@ fn view_tree_builder_returns_empty_for_plain_classes() {
 
 #[test]
 fn view_tree_expands_nested_builders() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree;
+    use arkanalyzer_core::graph::viewtree::build_view_tree;
     let project = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/viewtree/project");
     let mut config = arkanalyzer_core::config::SceneConfig::new(None);
     config.build_from_project_dir(project, &[]);
@@ -127,7 +140,7 @@ fn view_tree_expands_nested_builders() {
 
 #[test]
 fn view_tree_expands_builder_methods() {
-    use arkanalyzer_core::graph::view_tree_builder::build_view_tree;
+    use arkanalyzer_core::graph::viewtree::build_view_tree;
     let project = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/viewtree/project");
     let mut config = arkanalyzer_core::config::SceneConfig::new(None);
     config.build_from_project_dir(project, &[]);

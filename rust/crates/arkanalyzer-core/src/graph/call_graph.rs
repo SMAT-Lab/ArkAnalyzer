@@ -1,10 +1,26 @@
-use crate::base::ir::{StmtKind, ValueData};
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+use crate::base::ir::{InvokeExprData, StmtId, StmtKind, ValueData};
 use crate::scene::Scene;
 use indexmap::IndexMap;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
+pub use crate::graph::rta::{ChaOptions, build_cha_call_graph};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CallEdgeKind {
     Direct,
     Virtual,
@@ -22,6 +38,7 @@ impl CallEdgeKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CallGraphNodeKind {
     Real,
     Virtual,
@@ -118,10 +135,12 @@ impl CallGraph {
         self.stmt_sites.entry(stmt).or_default().push(index);
     }
 
+    #[doc(alias = "getNodes")]
     pub fn get_nodes(&self) -> &IndexMap<i32, CallGraphNode> {
         &self.nodes
     }
 
+    #[doc(alias = "getNode")]
     pub fn get_node(&self, id: i32) -> Option<&CallGraphNode> {
         self.nodes.get(&id)
     }
@@ -130,6 +149,7 @@ impl CallGraph {
         self.nodes.get(&id).map(|node| node.signature.as_str())
     }
 
+    #[doc(alias = "getNodeCount")]
     pub fn get_node_count(&self) -> usize {
         self.nodes.len()
     }
@@ -138,18 +158,22 @@ impl CallGraph {
         self.nodes.values().filter(|node| node.is_sdk).count()
     }
 
+    #[doc(alias = "getCallSites")]
     pub fn get_call_sites(&self) -> &[CallSite] {
         &self.call_sites
     }
 
+    #[doc(alias = "getCallees")]
     pub fn get_callees(&self, caller: i32) -> Vec<&CallSite> {
         self.callees.get(&caller).map(|sites| sites.iter().map(|&index| &self.call_sites[index]).collect()).unwrap_or_default()
     }
 
+    #[doc(alias = "getCallers")]
     pub fn get_callers(&self, callee: i32) -> Vec<&CallSite> {
         self.callers.get(&callee).map(|sites| sites.iter().map(|&index| &self.call_sites[index]).collect()).unwrap_or_default()
     }
 
+    #[doc(alias = "getCallSitesOf")]
     pub fn get_call_sites_of(&self, caller: i32) -> Vec<&CallSite> {
         self.caller_sites
             .get(&caller)
@@ -161,6 +185,7 @@ impl CallGraph {
         self.stmt_sites.get(&stmt).map(|sites| sites.iter().map(|&index| &self.call_sites[index]).collect()).unwrap_or_default()
     }
 
+    #[doc(alias = "getInvokeStmtsOf")]
     pub fn get_invoke_stmts_of(&self, caller: i32) -> Vec<u32> {
         let mut stmts: Vec<u32> = Vec::new();
         for site in self.get_call_sites_of(caller) {
@@ -171,6 +196,7 @@ impl CallGraph {
         stmts
     }
 
+    #[doc(alias = "getCallPairs")]
     pub fn get_call_pairs(&self) -> Vec<(i32, i32)> {
         let mut pairs: Vec<(i32, i32)> = Vec::new();
         for site in &self.call_sites {
@@ -182,6 +208,7 @@ impl CallGraph {
         pairs
     }
 
+    #[doc(alias = "hasEdge")]
     pub fn has_edge(&self, caller: i32, callee: i32) -> bool {
         self.get_callees(caller).iter().any(|site| site.callee == callee)
     }
@@ -229,6 +256,7 @@ impl CallGraph {
         dummy_id
     }
 
+    #[doc(alias = "setEntries")]
     pub fn set_entries(&mut self, entries: Vec<i32>) {
         self.entries = entries;
     }
@@ -245,15 +273,12 @@ impl CallGraph {
             if current == to {
                 return true;
             }
-            for site in self.get_callees(current) {
-                if seen.insert(site.callee) {
-                    queue.push(site.callee);
-                }
-            }
+            queue.extend(self.get_callees(current).into_iter().filter(|site| seen.insert(site.callee)).map(|site| site.callee));
         }
         false
     }
 
+    #[doc(alias = "dumpDot")]
     pub fn dump_dot(&self) -> String {
         let mut out = String::from("digraph \"CallGraph\" {\n");
         for node in self.nodes.values() {
@@ -275,6 +300,7 @@ impl CallGraph {
         out
     }
 
+    #[doc(alias = "dumpJson")]
     pub fn dump_json(&self) -> String {
         let nodes: Vec<_> = self
             .nodes
@@ -320,7 +346,7 @@ fn resolve_unresolved_signature(scene: &Scene, invoke: &crate::base::ir::InvokeE
     if let Some(signature) = &invoke.signature {
         return signature.to_string_repr(&scene.registry);
     }
-    let name = invoke.method_name.clone().unwrap_or_else(|| "unknown".to_string());
+    let name = invoke.method_name.as_deref().unwrap_or("unknown").to_string();
     format!("@%unk/%unk: %unk.{name}()")
 }
 
@@ -328,11 +354,13 @@ fn sdk_method_ids(scene: &Scene) -> HashSet<i32> {
     let mut ids: HashSet<i32> = HashSet::new();
     for file in scene.get_sdk_files() {
         for class in file.get_classes(&scene.registry) {
-            for method in class.get_methods(&scene.registry, true) {
-                if let Some(sig_id) = method.get_method_sig_id() {
-                    ids.insert(sig_id as i32);
-                }
-            }
+            ids.extend(
+                class
+                    .get_methods(&scene.registry, true)
+                    .iter()
+                    .filter_map(|method| method.get_method_sig_id())
+                    .map(|sig_id| sig_id as i32),
+            );
         }
     }
     ids
@@ -361,79 +389,115 @@ fn edge_kind_of(scene: &Scene, invoke_kind_is_direct: bool, callee_id: i32, clas
     }
 }
 
+#[doc(alias = "buildCallGraph")]
 pub fn build_call_graph(scene: &Scene) -> CallGraph {
-    let mut graph = CallGraph::new();
-    let sdk_ids = sdk_method_ids(scene);
-    let mut class_category_cache: HashMap<i32, u32> = HashMap::new();
-    let mut virtual_nodes: HashMap<String, i32> = HashMap::new();
-    let mut virtual_count: usize = 0;
-    {
-        for class in scene.get_all_classes() {
-            for method in class.get_methods(&scene.registry, true) {
-                let Some(caller_sig_id) = method.get_method_sig_id() else {
-                    continue;
-                };
-                let caller_id = caller_sig_id as i32;
-                let caller_text = method.get_signature(&scene.registry).map(|signature| signature.to_string_repr(&scene.registry)).unwrap_or_default();
-                graph.add_node(caller_id, &caller_text);
-                let Some(body) = method.get_body() else {
-                    continue;
-                };
-                let Some(cfg_id) = body.get_cfg() else {
-                    continue;
-                };
-                let Some(cfg) = scene.cfgs.get(cfg_id as usize) else {
-                    continue;
-                };
-                for block in &cfg.blocks {
-                    for &stmt_id in &block.stmts {
-                        let value_id = match scene.ir_arena.stmt(stmt_id).kind {
-                            StmtKind::Invoke { invoke_expr } => invoke_expr,
-                            StmtKind::Assign { right, .. } => right,
-                            _ => continue,
-                        };
-                        let (invoke, is_direct) = match scene.ir_arena.value(value_id) {
-                            ValueData::InstanceInvokeExpr { invoke, .. } => (invoke, false),
-                            ValueData::StaticInvokeExpr { invoke } => (invoke, true),
-                            ValueData::PtrInvokeExpr { invoke, .. } => {
-                                let target_has_body = scene.get_method(invoke.method_sig_id.max(0) as u32).map(|method| method.get_body().is_some()).unwrap_or(false);
-                                if invoke.method_sig_id < 0 || !target_has_body {
-                                    continue;
-                                }
-                                (invoke, true)
-                            }
-                            _ => continue,
-                        };
-                        if invoke.method_sig_id < 0 {
-                            let text = resolve_unresolved_signature(scene, invoke);
-                            let callee_id = match virtual_nodes.get(&text) {
-                                Some(id) => *id,
-                                None => {
-                                    let id = virtual_node_key(virtual_count);
-                                    virtual_count += 1;
-                                    graph.add_node_with(id, &text, CallGraphNodeKind::Virtual, false);
-                                    virtual_nodes.insert(text, id);
-                                    id
-                                }
-                            };
-                            let kind = if is_direct { CallEdgeKind::Direct } else { CallEdgeKind::Virtual };
-                            graph.add_call_site(caller_id, callee_id, stmt_id, kind);
-                            continue;
-                        }
-                        let callee_id = invoke.method_sig_id;
-                        let callee_text = scene
-                            .registry
-                            .method_sig_canonicalizer
-                            .get(callee_id as usize)
-                            .map(|signature| signature.to_string_repr(&scene.registry))
-                            .unwrap_or_default();
-                        graph.add_node_with(callee_id, &callee_text, CallGraphNodeKind::Real, sdk_ids.contains(&callee_id));
-                        let kind = edge_kind_of(scene, is_direct, callee_id, &mut class_category_cache);
-                        graph.add_call_site(caller_id, callee_id, stmt_id, kind);
-                    }
-                }
+    CallGraphBuildState::new(scene).build()
+}
+
+struct CallGraphBuildState<'a> {
+    scene: &'a Scene,
+    graph: CallGraph,
+    sdk_ids: HashSet<i32>,
+    class_category_cache: HashMap<i32, u32>,
+    virtual_nodes: HashMap<String, i32>,
+    virtual_count: usize,
+}
+
+impl<'a> CallGraphBuildState<'a> {
+    fn new(scene: &'a Scene) -> Self {
+        Self {
+            scene,
+            graph: CallGraph::new(),
+            sdk_ids: sdk_method_ids(scene),
+            class_category_cache: HashMap::new(),
+            virtual_nodes: HashMap::new(),
+            virtual_count: 0,
+        }
+    }
+
+    fn build(mut self) -> CallGraph {
+        for class in self.scene.get_all_classes() {
+            for method in class.get_methods(&self.scene.registry, true) {
+                self.add_method(&method);
+            }
+        }
+        self.graph
+    }
+
+    fn add_method(&mut self, method: &crate::model::ark_method::ArkMethod) {
+        let Some(caller_sig_id) = method.get_method_sig_id() else {
+            return;
+        };
+        let caller_id = caller_sig_id as i32;
+        let caller_text = method
+            .get_signature(&self.scene.registry)
+            .map(|signature| signature.to_string_repr(&self.scene.registry))
+            .unwrap_or_default();
+        self.graph.add_node(caller_id, &caller_text);
+        let Some(body) = method.get_body() else {
+            return;
+        };
+        let Some(cfg_id) = body.get_cfg() else {
+            return;
+        };
+        let Some(cfg) = self.scene.cfgs.get(cfg_id as usize) else {
+            return;
+        };
+        for block in &cfg.blocks {
+            for &stmt_id in &block.stmts {
+                self.add_stmt(caller_id, stmt_id);
             }
         }
     }
-    graph
+
+    fn add_stmt(&mut self, caller_id: i32, stmt_id: StmtId) {
+        let value_id = match self.scene.ir_arena.stmt(stmt_id).kind {
+            StmtKind::Invoke { invoke_expr } => invoke_expr,
+            StmtKind::Assign { right, .. } => right,
+            _ => return,
+        };
+        let (invoke, is_direct) = match self.scene.ir_arena.value(value_id) {
+            ValueData::InstanceInvokeExpr { invoke, .. } => (invoke, false),
+            ValueData::StaticInvokeExpr { invoke } => (invoke, true),
+            ValueData::PtrInvokeExpr { invoke, .. } if invoke.method_sig_id >= 0 && ptr_invoke_target_has_body(self.scene, invoke) => (invoke, true),
+            _ => return,
+        };
+        if invoke.method_sig_id < 0 {
+            self.add_unresolved_call(caller_id, stmt_id, invoke, is_direct);
+            return;
+        }
+        self.add_resolved_call(caller_id, stmt_id, invoke.method_sig_id, is_direct);
+    }
+
+    fn add_unresolved_call(&mut self, caller_id: i32, stmt_id: StmtId, invoke: &InvokeExprData, is_direct: bool) {
+        let text = resolve_unresolved_signature(self.scene, invoke);
+        let callee_id = if let Some(&id) = self.virtual_nodes.get(&text) {
+            id
+        } else {
+            let id = virtual_node_key(self.virtual_count);
+            self.virtual_count += 1;
+            self.graph.add_node_with(id, &text, CallGraphNodeKind::Virtual, false);
+            self.virtual_nodes.insert(text, id);
+            id
+        };
+        let kind = if is_direct { CallEdgeKind::Direct } else { CallEdgeKind::Virtual };
+        self.graph.add_call_site(caller_id, callee_id, stmt_id.get(), kind);
+    }
+
+    fn add_resolved_call(&mut self, caller_id: i32, stmt_id: StmtId, callee_id: i32, is_direct: bool) {
+        let callee_text = self
+            .scene
+            .registry
+            .method_sig_canonicalizer
+            .get(callee_id as usize)
+            .map(|signature| signature.to_string_repr(&self.scene.registry))
+            .unwrap_or_default();
+        self.graph.add_node_with(callee_id, &callee_text, CallGraphNodeKind::Real, self.sdk_ids.contains(&callee_id));
+        let kind = edge_kind_of(self.scene, is_direct, callee_id, &mut self.class_category_cache);
+        self.graph.add_call_site(caller_id, callee_id, stmt_id.get(), kind);
+    }
+}
+
+fn ptr_invoke_target_has_body(scene: &Scene, invoke: &InvokeExprData) -> bool {
+    scene.get_method(invoke.method_sig_id.max(0) as u32).map(|method| method.get_body().is_some()).unwrap_or(false)
 }

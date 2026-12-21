@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer::{Scene, TypeData, type_to_string};
 use napi_derive::napi;
 
@@ -42,9 +55,11 @@ fn kind_name(data: &TypeData) -> &'static str {
         TypeData::Closure { .. } => "ClosureType",
         TypeData::Generic { .. } => "GenericType",
         TypeData::AliasType { .. } => "AliasType",
+        TypeData::AnnotationNamespace { .. } => "AnnotationNamespaceType",
         TypeData::TypeQuery { .. } => "TypeQueryType",
         TypeData::Keyof { .. } => "KeyofType",
         TypeData::LexicalEnv { .. } => "LexicalEnvType",
+        TypeData::EnumValue { .. } => "EnumValueType",
     }
 }
 
@@ -96,6 +111,17 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
         TypeData::UnclearReference { name, .. } => (name.clone(), None, None, None),
         TypeData::Generic { name, .. } => (name.clone(), None, None, None),
         TypeData::AliasType { alias_name, .. } => (alias_name.clone(), None, None, None),
+        TypeData::AnnotationNamespace { namespace_sig_id } => (
+            scene
+                .registry
+                .namespace_sig_canonicalizer
+                .get(*namespace_sig_id as usize)
+                .map(|signature| signature.namespace_name.clone())
+                .unwrap_or_default(),
+            None,
+            None,
+            None,
+        ),
         TypeData::Array { base_type_id, dimension, .. } => {
             element_types = Some(vec![type_dto(scene, *base_type_id)]);
             (String::new(), None, Some(*base_type_id), Some(*dimension))
@@ -121,7 +147,9 @@ pub fn type_dto(scene: &Scene, type_id: u32) -> TypeDto {
             _ => None,
         },
         type_parameters: match &data {
-            TypeData::Class { real_generic_type_ids: Some(ids), .. } => Some(ids.iter().map(|id| type_dto(scene, *id)).collect()),
+            TypeData::Class { real_generic_type_ids: Some(ids), .. }
+            | TypeData::UnclearReference { real_generic_type_ids: Some(ids), .. }
+            | TypeData::AliasType { real_generic_type_ids: Some(ids), .. } => Some(ids.iter().map(|id| type_dto(scene, *id)).collect()),
             _ => None,
         },
         readonly: match &data {

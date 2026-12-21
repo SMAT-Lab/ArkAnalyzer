@@ -1,11 +1,24 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer_core::base::ir::{IrArena, StmtKind, ValueData};
-use arkanalyzer_core::common::ir_transformer::IrTransformer;
-use arkanalyzer_core::common::registry::Registry;
+use arkanalyzer_core::frontend::arkts::lowering::ir_transformer::IrTransformer;
+use arkanalyzer_core::registry::Registry;
 
 fn transform_stmts(src: &str) -> (Registry, IrArena, Vec<arkanalyzer_core::base::ir::StmtId>) {
     let mut reg = Registry::new();
     let mut arena = IrArena::new();
-    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, Vec::new(), String::new(), String::new(), Vec::new());
+    let (ast, root) = arkanalyzer_parser::parser::parse_with_full_options("t.ts", src, 99, 3, arkanalyzer_parser::parser::EtsOptions::default());
     let utf16: Vec<u16> = src.encode_utf16().collect();
     let stmt = ast.children(root)[0];
     let mut it = IrTransformer::new(&mut arena, 0);
@@ -71,8 +84,9 @@ fn variable_statement_const_flag() {
     assert_eq!(stmts.len(), 1);
     if let StmtKind::Assign { left, right } = arena.stmt(stmts[0]).kind {
         if let ValueData::Local(l) = arena.value(left) {
-            assert_eq!(l.name, "x");
-            assert!(l.const_flag);
+            let name_id = l.name_id;
+            assert_eq!(arena.strings.get(name_id), "x");
+            assert!(l.get_const_flag());
         } else {
             panic!("expected local");
         }
@@ -88,7 +102,7 @@ fn variable_statement_let_not_const() {
     assert_eq!(stmts.len(), 1);
     if let StmtKind::Assign { left, .. } = arena.stmt(stmts[0]).kind {
         if let ValueData::Local(l) = arena.value(left) {
-            assert!(!l.const_flag);
+            assert!(!l.get_const_flag());
         } else {
             panic!("expected local");
         }

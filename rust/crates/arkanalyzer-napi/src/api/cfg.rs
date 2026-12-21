@@ -1,6 +1,21 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 //! CFG and basic block bindings.
 
 use napi_derive::napi;
+
+use arkanalyzer_core::graph::cfg::BasicBlock;
 
 use crate::error::{guard, not_found};
 use crate::shared::{SharedScene, with_scene_ref};
@@ -11,6 +26,15 @@ pub struct BlockDto {
     pub stmts: Vec<u32>,
     pub predecessors: Vec<u32>,
     pub successors: Vec<u32>,
+}
+
+fn block_summary(block_id: u32, block: &BasicBlock) -> BlockDto {
+    BlockDto {
+        id: block_id,
+        stmts: block.stmts.iter().map(|stmt| stmt.get()).collect(),
+        predecessors: block.predecessor_blocks.iter().map(|block| block.get()).collect(),
+        successors: block.successor_blocks.iter().map(|block| block.get()).collect(),
+    }
 }
 
 #[napi]
@@ -35,11 +59,10 @@ impl NativeCfg {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
                 Ok(cfg
                     .get_blocks()
-                    .iter()
-                    .map(|&block_id| NativeBlock {
+                    .map(|block_id| NativeBlock {
                         scene: scene_handle.clone(),
                         cfg_id,
-                        id: block_id,
+                        id: block_id.into(),
                     })
                     .collect())
             })
@@ -53,19 +76,7 @@ impl NativeCfg {
         guard("cfg.getBlockSummaries", move || {
             with_scene_ref(&scene, |scene| {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
-                Ok(cfg
-                    .get_blocks()
-                    .iter()
-                    .map(|&block_id| {
-                        let block = cfg.block(block_id);
-                        BlockDto {
-                            id: block_id,
-                            stmts: block.stmts.clone(),
-                            predecessors: block.predecessor_blocks.clone(),
-                            successors: block.successor_blocks.clone(),
-                        }
-                    })
-                    .collect())
+                Ok(cfg.get_blocks().map(|block_id| block_summary(block_id.into(), cfg.block(block_id))).collect())
             })
         })
     }
@@ -82,7 +93,7 @@ impl NativeCfg {
                     .into_iter()
                     .map(|stmt_id| crate::api::ir::NativeStmt {
                         scene: scene_handle.clone(),
-                        id: stmt_id,
+                        id: stmt_id.into(),
                     })
                     .collect())
             })
@@ -96,7 +107,7 @@ impl NativeCfg {
         guard("cfg.getStartingBlock", move || {
             with_scene_ref(&scene, |scene| {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
-                Ok(cfg.get_starting_block())
+                Ok(cfg.get_starting_block(&scene.ir_arena).map(|block| block.get()))
             })
         })
     }
@@ -124,16 +135,13 @@ impl NativeBlock {
         guard("block.getStmts", move || {
             with_scene_ref(&scene_handle, |scene| {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
-                if block_id as usize >= cfg.blocks.len() {
-                    return Err(not_found(format!("block not found: {block_id}")));
-                }
-                Ok(cfg
-                    .block(block_id)
+                let block = cfg.blocks.get(block_id as usize).ok_or_else(|| not_found(format!("block not found: {block_id}")))?;
+                Ok(block
                     .stmts
                     .iter()
                     .map(|&stmt_id| crate::api::ir::NativeStmt {
                         scene: scene_handle.clone(),
-                        id: stmt_id,
+                        id: stmt_id.into(),
                     })
                     .collect())
             })
@@ -148,10 +156,8 @@ impl NativeBlock {
         guard("block.getPredecessors", move || {
             with_scene_ref(&scene, |scene| {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
-                if block_id as usize >= cfg.blocks.len() {
-                    return Err(not_found(format!("block not found: {block_id}")));
-                }
-                Ok(cfg.block(block_id).predecessor_blocks.clone())
+                let block = cfg.blocks.get(block_id as usize).ok_or_else(|| not_found(format!("block not found: {block_id}")))?;
+                Ok(block.predecessor_blocks.iter().map(|block| block.get()).collect())
             })
         })
     }
@@ -164,10 +170,8 @@ impl NativeBlock {
         guard("block.getSuccessors", move || {
             with_scene_ref(&scene, |scene| {
                 let cfg = scene.cfgs.get(cfg_id as usize).ok_or_else(|| not_found(format!("cfg not found: {cfg_id}")))?;
-                if block_id as usize >= cfg.blocks.len() {
-                    return Err(not_found(format!("block not found: {block_id}")));
-                }
-                Ok(cfg.block(block_id).successor_blocks.clone())
+                let block = cfg.blocks.get(block_id as usize).ok_or_else(|| not_found(format!("block not found: {block_id}")))?;
+                Ok(block.successor_blocks.iter().map(|block| block.get()).collect())
             })
         })
     }

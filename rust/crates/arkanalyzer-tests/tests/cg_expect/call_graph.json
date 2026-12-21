@@ -1,0 +1,4339 @@
+{
+ "oracle": {
+  "commit": "a26551964c655d8240191a6dfecee93e763fcc2c",
+  "builder": "TypeScript CallGraphBuilder",
+  "legacyTs": true,
+  "fixtureRoot": "tests/resources/callgraph",
+  "note": "R3 callgraph fixtures are branch-local; the oracle pinned lib/index.js builds them at runtime.",
+  "displayGeneratedMethod": {
+   "cha": false,
+   "rta": true
+  }
+ },
+ "cases": [
+  {
+   "fixture": "cha_rta_test",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@cha_rta_test/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@cha_rta_test/main.ts: %dflt.main()",
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+    "@cha_rta_test/main.ts: Animal.sound()",
+    "@cha_rta_test/main.ts: Cat.constructor()",
+    "@cha_rta_test/main.ts: Cat.sound()",
+    "@cha_rta_test/main.ts: Dog.constructor()",
+    "@cha_rta_test/main.ts: Dog.sound()",
+    "@cha_rta_test/main.ts: Pig.sound()"
+   ],
+   "edges": [
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Animal.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Pig.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Animal.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Pig.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@cha_rta_test/main.ts: %dflt.main()": 1,
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)": 1,
+    "@cha_rta_test/main.ts: Animal.sound()": 1,
+    "@cha_rta_test/main.ts: Cat.constructor()": 1,
+    "@cha_rta_test/main.ts: Cat.sound()": 1,
+    "@cha_rta_test/main.ts: Dog.constructor()": 1,
+    "@cha_rta_test/main.ts: Dog.sound()": 1,
+    "@cha_rta_test/main.ts: Pig.sound()": 1
+   }
+  },
+  {
+   "fixture": "cha_rta_test",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()",
+    "@cha_rta_test/main.ts: %dflt.main()",
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+    "@cha_rta_test/main.ts: Animal.%instInit()",
+    "@cha_rta_test/main.ts: Animal.%statInit()",
+    "@cha_rta_test/main.ts: Animal.constructor()",
+    "@cha_rta_test/main.ts: Animal.sound()",
+    "@cha_rta_test/main.ts: Cat.%instInit()",
+    "@cha_rta_test/main.ts: Cat.%statInit()",
+    "@cha_rta_test/main.ts: Cat.constructor()",
+    "@cha_rta_test/main.ts: Cat.sound()",
+    "@cha_rta_test/main.ts: Dog.%instInit()",
+    "@cha_rta_test/main.ts: Dog.%statInit()",
+    "@cha_rta_test/main.ts: Dog.constructor()",
+    "@cha_rta_test/main.ts: Dog.sound()",
+    "@cha_rta_test/main.ts: Pig.%instInit()",
+    "@cha_rta_test/main.ts: Pig.%statInit()",
+    "@cha_rta_test/main.ts: Pig.constructor()",
+    "@cha_rta_test/main.ts: Pig.sound()"
+   ],
+   "edges": [
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Animal.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Pig.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Animal.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Pig.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()": 0,
+    "@cha_rta_test/main.ts: %dflt.main()": 0,
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)": 0,
+    "@cha_rta_test/main.ts: Animal.%instInit()": 2,
+    "@cha_rta_test/main.ts: Animal.%statInit()": 2,
+    "@cha_rta_test/main.ts: Animal.constructor()": 2,
+    "@cha_rta_test/main.ts: Animal.sound()": 0,
+    "@cha_rta_test/main.ts: Cat.%instInit()": 2,
+    "@cha_rta_test/main.ts: Cat.%statInit()": 2,
+    "@cha_rta_test/main.ts: Cat.constructor()": 2,
+    "@cha_rta_test/main.ts: Cat.sound()": 0,
+    "@cha_rta_test/main.ts: Dog.%instInit()": 2,
+    "@cha_rta_test/main.ts: Dog.%statInit()": 2,
+    "@cha_rta_test/main.ts: Dog.constructor()": 2,
+    "@cha_rta_test/main.ts: Dog.sound()": 0,
+    "@cha_rta_test/main.ts: Pig.%instInit()": 2,
+    "@cha_rta_test/main.ts: Pig.%statInit()": 2,
+    "@cha_rta_test/main.ts: Pig.constructor()": 2,
+    "@cha_rta_test/main.ts: Pig.sound()": 0
+   }
+  },
+  {
+   "fixture": "cha_rta_test",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@cha_rta_test/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()",
+    "@cha_rta_test/main.ts: %dflt.main()",
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+    "@cha_rta_test/main.ts: Animal.constructor()",
+    "@cha_rta_test/main.ts: Animal.sound()",
+    "@cha_rta_test/main.ts: Cat.%instInit()",
+    "@cha_rta_test/main.ts: Cat.constructor()",
+    "@cha_rta_test/main.ts: Cat.sound()",
+    "@cha_rta_test/main.ts: Dog.%instInit()",
+    "@cha_rta_test/main.ts: Dog.constructor()",
+    "@cha_rta_test/main.ts: Dog.sound()",
+    "@cha_rta_test/main.ts: Pig.sound()"
+   ],
+   "edges": [
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Cat.constructor()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.constructor()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Cat.constructor()",
+     "@cha_rta_test/main.ts: Cat.%instInit()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.constructor()",
+     "@cha_rta_test/main.ts: Dog.%instInit()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()": 1,
+    "@cha_rta_test/main.ts: %dflt.main()": 1,
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)": 1,
+    "@cha_rta_test/main.ts: Animal.constructor()": 1,
+    "@cha_rta_test/main.ts: Animal.sound()": 1,
+    "@cha_rta_test/main.ts: Cat.%instInit()": 1,
+    "@cha_rta_test/main.ts: Cat.constructor()": 1,
+    "@cha_rta_test/main.ts: Cat.sound()": 1,
+    "@cha_rta_test/main.ts: Dog.%instInit()": 1,
+    "@cha_rta_test/main.ts: Dog.constructor()": 1,
+    "@cha_rta_test/main.ts: Dog.sound()": 1,
+    "@cha_rta_test/main.ts: Pig.sound()": 1
+   }
+  },
+  {
+   "fixture": "cha_rta_test",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()",
+    "@cha_rta_test/main.ts: %dflt.main()",
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+    "@cha_rta_test/main.ts: Animal.%instInit()",
+    "@cha_rta_test/main.ts: Animal.%statInit()",
+    "@cha_rta_test/main.ts: Animal.constructor()",
+    "@cha_rta_test/main.ts: Animal.sound()",
+    "@cha_rta_test/main.ts: Cat.%instInit()",
+    "@cha_rta_test/main.ts: Cat.%statInit()",
+    "@cha_rta_test/main.ts: Cat.constructor()",
+    "@cha_rta_test/main.ts: Cat.sound()",
+    "@cha_rta_test/main.ts: Dog.%instInit()",
+    "@cha_rta_test/main.ts: Dog.%statInit()",
+    "@cha_rta_test/main.ts: Dog.constructor()",
+    "@cha_rta_test/main.ts: Dog.sound()",
+    "@cha_rta_test/main.ts: Pig.%instInit()",
+    "@cha_rta_test/main.ts: Pig.%statInit()",
+    "@cha_rta_test/main.ts: Pig.constructor()",
+    "@cha_rta_test/main.ts: Pig.sound()"
+   ],
+   "edges": [
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Cat.constructor()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.constructor()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.main()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Cat.constructor()",
+     "@cha_rta_test/main.ts: Cat.%instInit()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.constructor()",
+     "@cha_rta_test/main.ts: Dog.%instInit()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Cat.sound()"
+    ],
+    [
+     "@cha_rta_test/main.ts: Dog.sound()",
+     "@cha_rta_test/main.ts: Dog.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@cha_rta_test/main.ts: %dflt.[static]%dflt()": 0,
+    "@cha_rta_test/main.ts: %dflt.main()": 0,
+    "@cha_rta_test/main.ts: %dflt.makeSound(@cha_rta_test/main.ts: Animal)": 0,
+    "@cha_rta_test/main.ts: Animal.%instInit()": 2,
+    "@cha_rta_test/main.ts: Animal.%statInit()": 2,
+    "@cha_rta_test/main.ts: Animal.constructor()": 2,
+    "@cha_rta_test/main.ts: Animal.sound()": 0,
+    "@cha_rta_test/main.ts: Cat.%instInit()": 2,
+    "@cha_rta_test/main.ts: Cat.%statInit()": 2,
+    "@cha_rta_test/main.ts: Cat.constructor()": 2,
+    "@cha_rta_test/main.ts: Cat.sound()": 0,
+    "@cha_rta_test/main.ts: Dog.%instInit()": 2,
+    "@cha_rta_test/main.ts: Dog.%statInit()": 2,
+    "@cha_rta_test/main.ts: Dog.constructor()": 2,
+    "@cha_rta_test/main.ts: Dog.sound()": 0,
+    "@cha_rta_test/main.ts: Pig.%instInit()": 2,
+    "@cha_rta_test/main.ts: Pig.%statInit()": 2,
+    "@cha_rta_test/main.ts: Pig.constructor()": 2,
+    "@cha_rta_test/main.ts: Pig.sound()": 0
+   }
+  },
+  {
+   "fixture": "rta_interface",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_interface/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_interface/main.ts: %dflt.main()",
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+    "@rta_interface/main.ts: Animal.sound()",
+    "@rta_interface/main.ts: Cat.sound()",
+    "@rta_interface/main.ts: Dog.constructor()",
+    "@rta_interface/main.ts: Dog.sound()"
+   ],
+   "edges": [
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Animal.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Cat.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Dog.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_interface/main.ts: %dflt.main()": 1,
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)": 1,
+    "@rta_interface/main.ts: Animal.sound()": 1,
+    "@rta_interface/main.ts: Cat.sound()": 1,
+    "@rta_interface/main.ts: Dog.constructor()": 1,
+    "@rta_interface/main.ts: Dog.sound()": 1
+   }
+  },
+  {
+   "fixture": "rta_interface",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_interface/main.ts: %dflt.[static]%dflt()",
+    "@rta_interface/main.ts: %dflt.main()",
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+    "@rta_interface/main.ts: Animal.sound()",
+    "@rta_interface/main.ts: Cat.%instInit()",
+    "@rta_interface/main.ts: Cat.%statInit()",
+    "@rta_interface/main.ts: Cat.constructor()",
+    "@rta_interface/main.ts: Cat.sound()",
+    "@rta_interface/main.ts: Dog.%instInit()",
+    "@rta_interface/main.ts: Dog.%statInit()",
+    "@rta_interface/main.ts: Dog.constructor()",
+    "@rta_interface/main.ts: Dog.sound()"
+   ],
+   "edges": [
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Animal.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Cat.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Dog.sound()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_interface/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_interface/main.ts: %dflt.main()": 0,
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)": 0,
+    "@rta_interface/main.ts: Animal.sound()": 4,
+    "@rta_interface/main.ts: Cat.%instInit()": 2,
+    "@rta_interface/main.ts: Cat.%statInit()": 2,
+    "@rta_interface/main.ts: Cat.constructor()": 2,
+    "@rta_interface/main.ts: Cat.sound()": 0,
+    "@rta_interface/main.ts: Dog.%instInit()": 2,
+    "@rta_interface/main.ts: Dog.%statInit()": 2,
+    "@rta_interface/main.ts: Dog.constructor()": 2,
+    "@rta_interface/main.ts: Dog.sound()": 0
+   }
+  },
+  {
+   "fixture": "rta_interface",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_interface/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_interface/main.ts: %dflt.[static]%dflt()",
+    "@rta_interface/main.ts: %dflt.main()",
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+    "@rta_interface/main.ts: Animal.sound()",
+    "@rta_interface/main.ts: Cat.sound()",
+    "@rta_interface/main.ts: Dog.%instInit()",
+    "@rta_interface/main.ts: Dog.constructor()",
+    "@rta_interface/main.ts: Dog.sound()"
+   ],
+   "edges": [
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: Dog.constructor()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Dog.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: Dog.constructor()",
+     "@rta_interface/main.ts: Dog.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_interface/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_interface/main.ts: %dflt.main()": 1,
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)": 1,
+    "@rta_interface/main.ts: Animal.sound()": 1,
+    "@rta_interface/main.ts: Cat.sound()": 1,
+    "@rta_interface/main.ts: Dog.%instInit()": 1,
+    "@rta_interface/main.ts: Dog.constructor()": 1,
+    "@rta_interface/main.ts: Dog.sound()": 1
+   }
+  },
+  {
+   "fixture": "rta_interface",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_interface/main.ts: %dflt.[static]%dflt()",
+    "@rta_interface/main.ts: %dflt.main()",
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+    "@rta_interface/main.ts: Animal.sound()",
+    "@rta_interface/main.ts: Cat.%instInit()",
+    "@rta_interface/main.ts: Cat.%statInit()",
+    "@rta_interface/main.ts: Cat.constructor()",
+    "@rta_interface/main.ts: Cat.sound()",
+    "@rta_interface/main.ts: Dog.%instInit()",
+    "@rta_interface/main.ts: Dog.%statInit()",
+    "@rta_interface/main.ts: Dog.constructor()",
+    "@rta_interface/main.ts: Dog.sound()"
+   ],
+   "edges": [
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.main()",
+     "@rta_interface/main.ts: Dog.constructor()"
+    ],
+    [
+     "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)",
+     "@rta_interface/main.ts: Dog.sound()"
+    ],
+    [
+     "@rta_interface/main.ts: Dog.constructor()",
+     "@rta_interface/main.ts: Dog.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_interface/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_interface/main.ts: %dflt.main()": 0,
+    "@rta_interface/main.ts: %dflt.makeSound(@rta_interface/main.ts: Animal)": 0,
+    "@rta_interface/main.ts: Animal.sound()": 4,
+    "@rta_interface/main.ts: Cat.%instInit()": 2,
+    "@rta_interface/main.ts: Cat.%statInit()": 2,
+    "@rta_interface/main.ts: Cat.constructor()": 2,
+    "@rta_interface/main.ts: Cat.sound()": 0,
+    "@rta_interface/main.ts: Dog.%instInit()": 2,
+    "@rta_interface/main.ts: Dog.%statInit()": 2,
+    "@rta_interface/main.ts: Dog.constructor()": 2,
+    "@rta_interface/main.ts: Dog.sound()": 0
+   }
+  },
+  {
+   "fixture": "rta_typed_param",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_typed_param/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+    "@rta_typed_param/main.ts: %dflt.main()",
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Cow.constructor()",
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Food.constructor()"
+   ],
+   "edges": [
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)": 1,
+    "@rta_typed_param/main.ts: %dflt.main()": 1,
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)": 1,
+    "@rta_typed_param/main.ts: Cow.constructor()": 1,
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)": 1,
+    "@rta_typed_param/main.ts: Food.constructor()": 1
+   }
+  },
+  {
+   "fixture": "rta_typed_param",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()",
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+    "@rta_typed_param/main.ts: %dflt.main()",
+    "@rta_typed_param/main.ts: Animal.%instInit()",
+    "@rta_typed_param/main.ts: Animal.%statInit()",
+    "@rta_typed_param/main.ts: Animal.constructor()",
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Cow.%instInit()",
+    "@rta_typed_param/main.ts: Cow.%statInit()",
+    "@rta_typed_param/main.ts: Cow.constructor()",
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Food.%instInit()",
+    "@rta_typed_param/main.ts: Food.%statInit()",
+    "@rta_typed_param/main.ts: Food.constructor()",
+    "@rta_typed_param/main.ts: Grass.%instInit()",
+    "@rta_typed_param/main.ts: Grass.%statInit()",
+    "@rta_typed_param/main.ts: Grass.constructor()"
+   ],
+   "edges": [
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)": 0,
+    "@rta_typed_param/main.ts: %dflt.main()": 0,
+    "@rta_typed_param/main.ts: Animal.%instInit()": 2,
+    "@rta_typed_param/main.ts: Animal.%statInit()": 2,
+    "@rta_typed_param/main.ts: Animal.constructor()": 2,
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)": 0,
+    "@rta_typed_param/main.ts: Cow.%instInit()": 2,
+    "@rta_typed_param/main.ts: Cow.%statInit()": 2,
+    "@rta_typed_param/main.ts: Cow.constructor()": 2,
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)": 0,
+    "@rta_typed_param/main.ts: Food.%instInit()": 2,
+    "@rta_typed_param/main.ts: Food.%statInit()": 2,
+    "@rta_typed_param/main.ts: Food.constructor()": 2,
+    "@rta_typed_param/main.ts: Grass.%instInit()": 2,
+    "@rta_typed_param/main.ts: Grass.%statInit()": 2,
+    "@rta_typed_param/main.ts: Grass.constructor()": 2
+   }
+  },
+  {
+   "fixture": "rta_typed_param",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_typed_param/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()",
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+    "@rta_typed_param/main.ts: %dflt.main()",
+    "@rta_typed_param/main.ts: Animal.constructor()",
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Cow.%instInit()",
+    "@rta_typed_param/main.ts: Cow.constructor()",
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Food.%instInit()",
+    "@rta_typed_param/main.ts: Food.constructor()"
+   ],
+   "edges": [
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Food.constructor()"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: Cow.constructor()"
+    ],
+    [
+     "@rta_typed_param/main.ts: Cow.constructor()",
+     "@rta_typed_param/main.ts: Cow.%instInit()"
+    ],
+    [
+     "@rta_typed_param/main.ts: Food.constructor()",
+     "@rta_typed_param/main.ts: Food.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)": 1,
+    "@rta_typed_param/main.ts: %dflt.main()": 1,
+    "@rta_typed_param/main.ts: Animal.constructor()": 1,
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)": 1,
+    "@rta_typed_param/main.ts: Cow.%instInit()": 1,
+    "@rta_typed_param/main.ts: Cow.constructor()": 1,
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)": 1,
+    "@rta_typed_param/main.ts: Food.%instInit()": 1,
+    "@rta_typed_param/main.ts: Food.constructor()": 1
+   }
+  },
+  {
+   "fixture": "rta_typed_param",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()",
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+    "@rta_typed_param/main.ts: %dflt.main()",
+    "@rta_typed_param/main.ts: Animal.%instInit()",
+    "@rta_typed_param/main.ts: Animal.%statInit()",
+    "@rta_typed_param/main.ts: Animal.constructor()",
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Cow.%instInit()",
+    "@rta_typed_param/main.ts: Cow.%statInit()",
+    "@rta_typed_param/main.ts: Cow.constructor()",
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)",
+    "@rta_typed_param/main.ts: Food.%instInit()",
+    "@rta_typed_param/main.ts: Food.%statInit()",
+    "@rta_typed_param/main.ts: Food.constructor()",
+    "@rta_typed_param/main.ts: Grass.%instInit()",
+    "@rta_typed_param/main.ts: Grass.%statInit()",
+    "@rta_typed_param/main.ts: Grass.constructor()"
+   ],
+   "edges": [
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)",
+     "@rta_typed_param/main.ts: Food.constructor()"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)"
+    ],
+    [
+     "@rta_typed_param/main.ts: %dflt.main()",
+     "@rta_typed_param/main.ts: Cow.constructor()"
+    ],
+    [
+     "@rta_typed_param/main.ts: Cow.constructor()",
+     "@rta_typed_param/main.ts: Cow.%instInit()"
+    ],
+    [
+     "@rta_typed_param/main.ts: Food.constructor()",
+     "@rta_typed_param/main.ts: Food.%instInit()"
+    ],
+    [
+     "@rta_typed_param/main.ts: Grass.constructor()",
+     "@rta_typed_param/main.ts: Food.constructor()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_typed_param/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_typed_param/main.ts: %dflt.feed(@rta_typed_param/main.ts: Animal)": 0,
+    "@rta_typed_param/main.ts: %dflt.main()": 0,
+    "@rta_typed_param/main.ts: Animal.%instInit()": 2,
+    "@rta_typed_param/main.ts: Animal.%statInit()": 2,
+    "@rta_typed_param/main.ts: Animal.constructor()": 2,
+    "@rta_typed_param/main.ts: Animal.eat(@rta_typed_param/main.ts: Food)": 0,
+    "@rta_typed_param/main.ts: Cow.%instInit()": 2,
+    "@rta_typed_param/main.ts: Cow.%statInit()": 2,
+    "@rta_typed_param/main.ts: Cow.constructor()": 2,
+    "@rta_typed_param/main.ts: Cow.eat(@rta_typed_param/main.ts: Food)": 0,
+    "@rta_typed_param/main.ts: Food.%instInit()": 2,
+    "@rta_typed_param/main.ts: Food.%statInit()": 2,
+    "@rta_typed_param/main.ts: Food.constructor()": 2,
+    "@rta_typed_param/main.ts: Grass.%instInit()": 2,
+    "@rta_typed_param/main.ts: Grass.%statInit()": 2,
+    "@rta_typed_param/main.ts: Grass.constructor()": 2
+   }
+  },
+  {
+   "fixture": "rta_field_callback",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_field_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_field_callback/main.ts: %dflt.main()",
+    "@rta_field_callback/main.ts: %dflt.onReady()",
+    "@rta_field_callback/main.ts: %dflt.runHolder()",
+    "@rta_field_callback/main.ts: Holder.constructor()",
+    "@rta_field_callback/main.ts: Holder.invoke()"
+   ],
+   "edges": [
+    [
+     "@rta_field_callback/main.ts: %dflt.main()",
+     "@rta_field_callback/main.ts: %dflt.runHolder()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.invoke()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.invoke()",
+     "@rta_field_callback/main.ts: %dflt.onReady()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_field_callback/main.ts: %dflt.main()": 1,
+    "@rta_field_callback/main.ts: %dflt.onReady()": 1,
+    "@rta_field_callback/main.ts: %dflt.runHolder()": 1,
+    "@rta_field_callback/main.ts: Holder.constructor()": 1,
+    "@rta_field_callback/main.ts: Holder.invoke()": 1
+   }
+  },
+  {
+   "fixture": "rta_field_callback",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_field_callback/main.ts: %dflt.main()",
+    "@rta_field_callback/main.ts: %dflt.onReady()",
+    "@rta_field_callback/main.ts: %dflt.runHolder()",
+    "@rta_field_callback/main.ts: Holder.%AM0()",
+    "@rta_field_callback/main.ts: Holder.%instInit()",
+    "@rta_field_callback/main.ts: Holder.%statInit()",
+    "@rta_field_callback/main.ts: Holder.constructor()",
+    "@rta_field_callback/main.ts: Holder.invoke()"
+   ],
+   "edges": [
+    [
+     "@rta_field_callback/main.ts: %dflt.main()",
+     "@rta_field_callback/main.ts: %dflt.runHolder()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.invoke()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.invoke()",
+     "@rta_field_callback/main.ts: %dflt.onReady()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_field_callback/main.ts: %dflt.main()": 0,
+    "@rta_field_callback/main.ts: %dflt.onReady()": 0,
+    "@rta_field_callback/main.ts: %dflt.runHolder()": 0,
+    "@rta_field_callback/main.ts: Holder.%AM0()": 4,
+    "@rta_field_callback/main.ts: Holder.%instInit()": 2,
+    "@rta_field_callback/main.ts: Holder.%statInit()": 2,
+    "@rta_field_callback/main.ts: Holder.constructor()": 2,
+    "@rta_field_callback/main.ts: Holder.invoke()": 0
+   }
+  },
+  {
+   "fixture": "rta_field_callback",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_field_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_field_callback/main.ts: %dflt.main()",
+    "@rta_field_callback/main.ts: %dflt.onReady()",
+    "@rta_field_callback/main.ts: %dflt.runHolder()",
+    "@rta_field_callback/main.ts: Holder.%instInit()",
+    "@rta_field_callback/main.ts: Holder.constructor()",
+    "@rta_field_callback/main.ts: Holder.invoke()"
+   ],
+   "edges": [
+    [
+     "@rta_field_callback/main.ts: %dflt.main()",
+     "@rta_field_callback/main.ts: %dflt.runHolder()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.constructor()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.invoke()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.constructor()",
+     "@rta_field_callback/main.ts: Holder.%instInit()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.invoke()",
+     "@rta_field_callback/main.ts: %dflt.onReady()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_field_callback/main.ts: %dflt.main()": 1,
+    "@rta_field_callback/main.ts: %dflt.onReady()": 1,
+    "@rta_field_callback/main.ts: %dflt.runHolder()": 1,
+    "@rta_field_callback/main.ts: Holder.%instInit()": 1,
+    "@rta_field_callback/main.ts: Holder.constructor()": 1,
+    "@rta_field_callback/main.ts: Holder.invoke()": 1
+   }
+  },
+  {
+   "fixture": "rta_field_callback",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_field_callback/main.ts: %dflt.main()",
+    "@rta_field_callback/main.ts: %dflt.onReady()",
+    "@rta_field_callback/main.ts: %dflt.runHolder()",
+    "@rta_field_callback/main.ts: Holder.%AM0()",
+    "@rta_field_callback/main.ts: Holder.%instInit()",
+    "@rta_field_callback/main.ts: Holder.%statInit()",
+    "@rta_field_callback/main.ts: Holder.constructor()",
+    "@rta_field_callback/main.ts: Holder.invoke()"
+   ],
+   "edges": [
+    [
+     "@rta_field_callback/main.ts: %dflt.main()",
+     "@rta_field_callback/main.ts: %dflt.runHolder()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.constructor()"
+    ],
+    [
+     "@rta_field_callback/main.ts: %dflt.runHolder()",
+     "@rta_field_callback/main.ts: Holder.invoke()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.constructor()",
+     "@rta_field_callback/main.ts: Holder.%instInit()"
+    ],
+    [
+     "@rta_field_callback/main.ts: Holder.invoke()",
+     "@rta_field_callback/main.ts: %dflt.onReady()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_field_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_field_callback/main.ts: %dflt.main()": 0,
+    "@rta_field_callback/main.ts: %dflt.onReady()": 0,
+    "@rta_field_callback/main.ts: %dflt.runHolder()": 0,
+    "@rta_field_callback/main.ts: Holder.%AM0()": 4,
+    "@rta_field_callback/main.ts: Holder.%instInit()": 2,
+    "@rta_field_callback/main.ts: Holder.%statInit()": 2,
+    "@rta_field_callback/main.ts: Holder.constructor()": 2,
+    "@rta_field_callback/main.ts: Holder.invoke()": 0
+   }
+  },
+  {
+   "fixture": "rta_sdk_gate",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_sdk_gate/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()",
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))",
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()",
+    "@rta_sdk_gate/main.ts: %dflt.main()",
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+   ],
+   "edges": [
+    [
+     "@rta_sdk_gate/main.ts: %dflt.main()",
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()": 1,
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))": 1,
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()": 1,
+    "@rta_sdk_gate/main.ts: %dflt.main()": 1,
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()": 1
+   }
+  },
+  {
+   "fixture": "rta_sdk_gate",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()",
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))",
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()",
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()",
+    "@rta_sdk_gate/main.ts: %dflt.main()",
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+   ],
+   "edges": [
+    [
+     "@rta_sdk_gate/main.ts: %dflt.main()",
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()": 1,
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))": 1,
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.main()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()": 0
+   }
+  },
+  {
+   "fixture": "rta_sdk_gate",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_sdk_gate/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()",
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))",
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()",
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()",
+    "@rta_sdk_gate/main.ts: %dflt.main()",
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+   ],
+   "edges": [
+    [
+     "@rta_sdk_gate/main.ts: %dflt.main()",
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()": 1,
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))": 1,
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()": 1,
+    "@rta_sdk_gate/main.ts: %dflt.main()": 1,
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()": 1
+   }
+  },
+  {
+   "fixture": "rta_sdk_gate",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()",
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))",
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()",
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()",
+    "@rta_sdk_gate/main.ts: %dflt.main()",
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+   ],
+   "edges": [
+    [
+     "@rta_sdk_gate/main.ts: %dflt.main()",
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))"
+    ],
+    [
+     "@rta_sdk_gate/main.ts: %dflt.usePromise()",
+     "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.promise.d.ts: PromiseConstructor.resolve()": 1,
+    "@built-in/lib.es5.d.ts: Promise.then(null|undefined|@built-in/lib.es5.d.ts: Promise.%AM0(T), null|undefined|@built-in/lib.es5.d.ts: Promise.%AM1(any))": 1,
+    "@rta_sdk_gate/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.%AM0$usePromise()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.main()": 0,
+    "@rta_sdk_gate/main.ts: %dflt.usePromise()": 0
+   }
+  },
+  {
+   "fixture": "rta_class_callback",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_class_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_class_callback/main.ts: %dflt.main()",
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+    "@rta_class_callback/main.ts: %dflt.onReady(string)",
+    "@rta_class_callback/main.ts: Callback.create(T)"
+   ],
+   "edges": [
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.onReady(string)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+     "@rta_class_callback/main.ts: Callback.create(T)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_class_callback/main.ts: %dflt.main()": 1,
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)": 1,
+    "@rta_class_callback/main.ts: %dflt.onReady(string)": 1,
+    "@rta_class_callback/main.ts: Callback.create(T)": 1
+   }
+  },
+  {
+   "fixture": "rta_class_callback",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_class_callback/main.ts: %dflt.main()",
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+    "@rta_class_callback/main.ts: %dflt.onReady(string)",
+    "@rta_class_callback/main.ts: Callback.create(T)"
+   ],
+   "edges": [
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.onReady(string)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+     "@rta_class_callback/main.ts: Callback.create(T)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_class_callback/main.ts: %dflt.main()": 0,
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)": 0,
+    "@rta_class_callback/main.ts: %dflt.onReady(string)": 0,
+    "@rta_class_callback/main.ts: Callback.create(T)": 4
+   }
+  },
+  {
+   "fixture": "rta_class_callback",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_class_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_class_callback/main.ts: %dflt.main()",
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+    "@rta_class_callback/main.ts: %dflt.onReady(string)"
+   ],
+   "edges": [
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+     "@rta_class_callback/main.ts: %dflt.onReady(string)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_class_callback/main.ts: %dflt.main()": 1,
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)": 1,
+    "@rta_class_callback/main.ts: %dflt.onReady(string)": 1
+   }
+  },
+  {
+   "fixture": "rta_class_callback",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_class_callback/main.ts: %dflt.main()",
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+    "@rta_class_callback/main.ts: %dflt.onReady(string)",
+    "@rta_class_callback/main.ts: Callback.create(T)"
+   ],
+   "edges": [
+    [
+     "@rta_class_callback/main.ts: %dflt.main()",
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)"
+    ],
+    [
+     "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)",
+     "@rta_class_callback/main.ts: %dflt.onReady(string)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_class_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_class_callback/main.ts: %dflt.main()": 0,
+    "@rta_class_callback/main.ts: %dflt.notify(@rta_class_callback/main.ts: Callback<string>)": 0,
+    "@rta_class_callback/main.ts: %dflt.onReady(string)": 0,
+    "@rta_class_callback/main.ts: Callback.create(T)": 4
+   }
+  },
+  {
+   "fixture": "rta_constructor",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_constructor/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_constructor/main.ts: %dflt.main()",
+    "@rta_constructor/main.ts: %dflt.useBase()",
+    "@rta_constructor/main.ts: %dflt.useDerived()",
+    "@rta_constructor/main.ts: Base.constructor()",
+    "@rta_constructor/main.ts: Base.greet()",
+    "@rta_constructor/main.ts: Derived.constructor()",
+    "@rta_constructor/main.ts: Derived.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useDerived()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_constructor/main.ts: %dflt.main()": 1,
+    "@rta_constructor/main.ts: %dflt.useBase()": 1,
+    "@rta_constructor/main.ts: %dflt.useDerived()": 1,
+    "@rta_constructor/main.ts: Base.constructor()": 1,
+    "@rta_constructor/main.ts: Base.greet()": 1,
+    "@rta_constructor/main.ts: Derived.constructor()": 1,
+    "@rta_constructor/main.ts: Derived.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_constructor",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()",
+    "@rta_constructor/main.ts: %dflt.main()",
+    "@rta_constructor/main.ts: %dflt.useBase()",
+    "@rta_constructor/main.ts: %dflt.useDerived()",
+    "@rta_constructor/main.ts: Base.%instInit()",
+    "@rta_constructor/main.ts: Base.%statInit()",
+    "@rta_constructor/main.ts: Base.constructor()",
+    "@rta_constructor/main.ts: Base.greet()",
+    "@rta_constructor/main.ts: Derived.%instInit()",
+    "@rta_constructor/main.ts: Derived.%statInit()",
+    "@rta_constructor/main.ts: Derived.constructor()",
+    "@rta_constructor/main.ts: Derived.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useDerived()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_constructor/main.ts: %dflt.main()": 0,
+    "@rta_constructor/main.ts: %dflt.useBase()": 0,
+    "@rta_constructor/main.ts: %dflt.useDerived()": 0,
+    "@rta_constructor/main.ts: Base.%instInit()": 2,
+    "@rta_constructor/main.ts: Base.%statInit()": 2,
+    "@rta_constructor/main.ts: Base.constructor()": 2,
+    "@rta_constructor/main.ts: Base.greet()": 0,
+    "@rta_constructor/main.ts: Derived.%instInit()": 2,
+    "@rta_constructor/main.ts: Derived.%statInit()": 2,
+    "@rta_constructor/main.ts: Derived.constructor()": 2,
+    "@rta_constructor/main.ts: Derived.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_constructor",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_constructor/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()",
+    "@rta_constructor/main.ts: %dflt.main()",
+    "@rta_constructor/main.ts: %dflt.useBase()",
+    "@rta_constructor/main.ts: %dflt.useDerived()",
+    "@rta_constructor/main.ts: Base.%instInit()",
+    "@rta_constructor/main.ts: Base.constructor()",
+    "@rta_constructor/main.ts: Base.greet()",
+    "@rta_constructor/main.ts: Derived.%instInit()",
+    "@rta_constructor/main.ts: Derived.constructor()",
+    "@rta_constructor/main.ts: Derived.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useDerived()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: Base.constructor()",
+     "@rta_constructor/main.ts: Base.%instInit()"
+    ],
+    [
+     "@rta_constructor/main.ts: Derived.constructor()",
+     "@rta_constructor/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: Derived.constructor()",
+     "@rta_constructor/main.ts: Derived.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_constructor/main.ts: %dflt.main()": 1,
+    "@rta_constructor/main.ts: %dflt.useBase()": 1,
+    "@rta_constructor/main.ts: %dflt.useDerived()": 1,
+    "@rta_constructor/main.ts: Base.%instInit()": 1,
+    "@rta_constructor/main.ts: Base.constructor()": 1,
+    "@rta_constructor/main.ts: Base.greet()": 1,
+    "@rta_constructor/main.ts: Derived.%instInit()": 1,
+    "@rta_constructor/main.ts: Derived.constructor()": 1,
+    "@rta_constructor/main.ts: Derived.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_constructor",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()",
+    "@rta_constructor/main.ts: %dflt.main()",
+    "@rta_constructor/main.ts: %dflt.useBase()",
+    "@rta_constructor/main.ts: %dflt.useDerived()",
+    "@rta_constructor/main.ts: Base.%instInit()",
+    "@rta_constructor/main.ts: Base.%statInit()",
+    "@rta_constructor/main.ts: Base.constructor()",
+    "@rta_constructor/main.ts: Base.greet()",
+    "@rta_constructor/main.ts: Derived.%instInit()",
+    "@rta_constructor/main.ts: Derived.%statInit()",
+    "@rta_constructor/main.ts: Derived.constructor()",
+    "@rta_constructor/main.ts: Derived.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.main()",
+     "@rta_constructor/main.ts: %dflt.useDerived()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useBase()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: %dflt.useDerived()",
+     "@rta_constructor/main.ts: Derived.greet()"
+    ],
+    [
+     "@rta_constructor/main.ts: Base.constructor()",
+     "@rta_constructor/main.ts: Base.%instInit()"
+    ],
+    [
+     "@rta_constructor/main.ts: Derived.constructor()",
+     "@rta_constructor/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_constructor/main.ts: Derived.constructor()",
+     "@rta_constructor/main.ts: Derived.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_constructor/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_constructor/main.ts: %dflt.main()": 0,
+    "@rta_constructor/main.ts: %dflt.useBase()": 0,
+    "@rta_constructor/main.ts: %dflt.useDerived()": 0,
+    "@rta_constructor/main.ts: Base.%instInit()": 2,
+    "@rta_constructor/main.ts: Base.%statInit()": 2,
+    "@rta_constructor/main.ts: Base.constructor()": 2,
+    "@rta_constructor/main.ts: Base.greet()": 0,
+    "@rta_constructor/main.ts: Derived.%instInit()": 2,
+    "@rta_constructor/main.ts: Derived.%statInit()": 2,
+    "@rta_constructor/main.ts: Derived.constructor()": 2,
+    "@rta_constructor/main.ts: Derived.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_callback",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_callback/main.ts: %dflt.%AM0()",
+    "@rta_callback/main.ts: %dflt.first()",
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+    "@rta_callback/main.ts: %dflt.main()",
+    "@rta_callback/main.ts: %dflt.second()"
+   ],
+   "edges": [
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.first()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.second()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback/main.ts: %dflt.%AM0()": 1,
+    "@rta_callback/main.ts: %dflt.first()": 1,
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())": 1,
+    "@rta_callback/main.ts: %dflt.main()": 1,
+    "@rta_callback/main.ts: %dflt.second()": 1
+   }
+  },
+  {
+   "fixture": "rta_callback",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback/main.ts: %dflt.%AM0()",
+    "@rta_callback/main.ts: %dflt.first()",
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+    "@rta_callback/main.ts: %dflt.main()",
+    "@rta_callback/main.ts: %dflt.second()"
+   ],
+   "edges": [
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.first()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.second()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_callback/main.ts: %dflt.%AM0()": 4,
+    "@rta_callback/main.ts: %dflt.first()": 0,
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())": 0,
+    "@rta_callback/main.ts: %dflt.main()": 0,
+    "@rta_callback/main.ts: %dflt.second()": 0
+   }
+  },
+  {
+   "fixture": "rta_callback",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_callback/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback/main.ts: %dflt.first()",
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+    "@rta_callback/main.ts: %dflt.main()",
+    "@rta_callback/main.ts: %dflt.second()"
+   ],
+   "edges": [
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.first()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.second()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_callback/main.ts: %dflt.first()": 1,
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())": 1,
+    "@rta_callback/main.ts: %dflt.main()": 1,
+    "@rta_callback/main.ts: %dflt.second()": 1
+   }
+  },
+  {
+   "fixture": "rta_callback",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_callback/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback/main.ts: %dflt.%AM0()",
+    "@rta_callback/main.ts: %dflt.first()",
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+    "@rta_callback/main.ts: %dflt.main()",
+    "@rta_callback/main.ts: %dflt.second()"
+   ],
+   "edges": [
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.first()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())",
+     "@rta_callback/main.ts: %dflt.second()"
+    ],
+    [
+     "@rta_callback/main.ts: %dflt.main()",
+     "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_callback/main.ts: %dflt.%AM0()": 4,
+    "@rta_callback/main.ts: %dflt.first()": 0,
+    "@rta_callback/main.ts: %dflt.invoke(@rta_callback/main.ts: %dflt.%AM0())": 0,
+    "@rta_callback/main.ts: %dflt.main()": 0,
+    "@rta_callback/main.ts: %dflt.second()": 0
+   }
+  },
+  {
+   "fixture": "rta_callback_forward",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_callback_forward/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_callback_forward/main.ts: %dflt.%AM0()",
+    "@rta_callback_forward/main.ts: %dflt.%AM1()",
+    "@rta_callback_forward/main.ts: %dflt.job()",
+    "@rta_callback_forward/main.ts: %dflt.main()",
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+   ],
+   "edges": [
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+     "@rta_callback_forward/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.%AM1()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback_forward/main.ts: %dflt.%AM0()": 1,
+    "@rta_callback_forward/main.ts: %dflt.%AM1()": 1,
+    "@rta_callback_forward/main.ts: %dflt.job()": 1,
+    "@rta_callback_forward/main.ts: %dflt.main()": 1,
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())": 1,
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())": 1
+   }
+  },
+  {
+   "fixture": "rta_callback_forward",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback_forward/main.ts: %dflt.%AM0()",
+    "@rta_callback_forward/main.ts: %dflt.%AM1()",
+    "@rta_callback_forward/main.ts: %dflt.job()",
+    "@rta_callback_forward/main.ts: %dflt.main()",
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+   ],
+   "edges": [
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+     "@rta_callback_forward/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.%AM1()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_callback_forward/main.ts: %dflt.%AM0()": 4,
+    "@rta_callback_forward/main.ts: %dflt.%AM1()": 4,
+    "@rta_callback_forward/main.ts: %dflt.job()": 0,
+    "@rta_callback_forward/main.ts: %dflt.main()": 0,
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())": 0,
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())": 0
+   }
+  },
+  {
+   "fixture": "rta_callback_forward",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_callback_forward/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback_forward/main.ts: %dflt.job()",
+    "@rta_callback_forward/main.ts: %dflt.main()",
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+   ],
+   "edges": [
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+     "@rta_callback_forward/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_callback_forward/main.ts: %dflt.job()": 1,
+    "@rta_callback_forward/main.ts: %dflt.main()": 1,
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())": 1,
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())": 1
+   }
+  },
+  {
+   "fixture": "rta_callback_forward",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()",
+    "@rta_callback_forward/main.ts: %dflt.%AM0()",
+    "@rta_callback_forward/main.ts: %dflt.%AM1()",
+    "@rta_callback_forward/main.ts: %dflt.job()",
+    "@rta_callback_forward/main.ts: %dflt.main()",
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+   ],
+   "edges": [
+    [
+     "@rta_callback_forward/main.ts: %dflt.main()",
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())",
+     "@rta_callback_forward/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())",
+     "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_callback_forward/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_callback_forward/main.ts: %dflt.%AM0()": 4,
+    "@rta_callback_forward/main.ts: %dflt.%AM1()": 4,
+    "@rta_callback_forward/main.ts: %dflt.job()": 0,
+    "@rta_callback_forward/main.ts: %dflt.main()": 0,
+    "@rta_callback_forward/main.ts: %dflt.schedule(@rta_callback_forward/main.ts: %dflt.%AM0())": 0,
+    "@rta_callback_forward/main.ts: %dflt.start(@rta_callback_forward/main.ts: %dflt.%AM1())": 0
+   }
+  },
+  {
+   "fixture": "rta_closure",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_closure/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_closure/main.ts: %dflt.%AM0()",
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+    "@rta_closure/main.ts: %dflt.job()",
+    "@rta_closure/main.ts: %dflt.main()",
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+   ],
+   "edges": [
+    [
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+     "@rta_closure/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())",
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_closure/main.ts: %dflt.%AM0()": 1,
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])": 1,
+    "@rta_closure/main.ts: %dflt.job()": 1,
+    "@rta_closure/main.ts: %dflt.main()": 1,
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())": 1
+   }
+  },
+  {
+   "fixture": "rta_closure",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_closure/main.ts: %dflt.[static]%dflt()",
+    "@rta_closure/main.ts: %dflt.%AM0()",
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+    "@rta_closure/main.ts: %dflt.job()",
+    "@rta_closure/main.ts: %dflt.main()",
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+   ],
+   "edges": [
+    [
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+     "@rta_closure/main.ts: %dflt.%AM0()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())",
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_closure/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_closure/main.ts: %dflt.%AM0()": 4,
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])": 0,
+    "@rta_closure/main.ts: %dflt.job()": 0,
+    "@rta_closure/main.ts: %dflt.main()": 0,
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())": 0
+   }
+  },
+  {
+   "fixture": "rta_closure",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_closure/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_closure/main.ts: %dflt.[static]%dflt()",
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+    "@rta_closure/main.ts: %dflt.job()",
+    "@rta_closure/main.ts: %dflt.main()",
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+   ],
+   "edges": [
+    [
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+     "@rta_closure/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())",
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_closure/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])": 1,
+    "@rta_closure/main.ts: %dflt.job()": 1,
+    "@rta_closure/main.ts: %dflt.main()": 1,
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())": 1
+   }
+  },
+  {
+   "fixture": "rta_closure",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_closure/main.ts: %dflt.[static]%dflt()",
+    "@rta_closure/main.ts: %dflt.%AM0()",
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+    "@rta_closure/main.ts: %dflt.job()",
+    "@rta_closure/main.ts: %dflt.main()",
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+   ],
+   "edges": [
+    [
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])",
+     "@rta_closure/main.ts: %dflt.job()"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.main()",
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())"
+    ],
+    [
+     "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())",
+     "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_closure/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_closure/main.ts: %dflt.%AM0()": 4,
+    "@rta_closure/main.ts: %dflt.%AM1$runLater([cb])": 0,
+    "@rta_closure/main.ts: %dflt.job()": 0,
+    "@rta_closure/main.ts: %dflt.main()": 0,
+    "@rta_closure/main.ts: %dflt.runLater(@rta_closure/main.ts: %dflt.%AM0())": 0
+   }
+  },
+  {
+   "fixture": "rta_generic_base",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_generic_base/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+    "@rta_generic_base/main.ts: %dflt.main()",
+    "@rta_generic_base/main.ts: Container.put(T)",
+    "@rta_generic_base/main.ts: NumberBox.constructor()",
+    "@rta_generic_base/main.ts: NumberBox.put(number)"
+   ],
+   "edges": [
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: Container.put(T)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: NumberBox.put(number)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)": 1,
+    "@rta_generic_base/main.ts: %dflt.main()": 1,
+    "@rta_generic_base/main.ts: Container.put(T)": 1,
+    "@rta_generic_base/main.ts: NumberBox.constructor()": 1,
+    "@rta_generic_base/main.ts: NumberBox.put(number)": 1
+   }
+  },
+  {
+   "fixture": "rta_generic_base",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()",
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+    "@rta_generic_base/main.ts: %dflt.main()",
+    "@rta_generic_base/main.ts: Container.%instInit()",
+    "@rta_generic_base/main.ts: Container.%statInit()",
+    "@rta_generic_base/main.ts: Container.constructor()",
+    "@rta_generic_base/main.ts: Container.put(T)",
+    "@rta_generic_base/main.ts: NumberBox.%instInit()",
+    "@rta_generic_base/main.ts: NumberBox.%statInit()",
+    "@rta_generic_base/main.ts: NumberBox.constructor()",
+    "@rta_generic_base/main.ts: NumberBox.put(number)"
+   ],
+   "edges": [
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: Container.put(T)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: NumberBox.put(number)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)": 0,
+    "@rta_generic_base/main.ts: %dflt.main()": 0,
+    "@rta_generic_base/main.ts: Container.%instInit()": 2,
+    "@rta_generic_base/main.ts: Container.%statInit()": 2,
+    "@rta_generic_base/main.ts: Container.constructor()": 2,
+    "@rta_generic_base/main.ts: Container.put(T)": 0,
+    "@rta_generic_base/main.ts: NumberBox.%instInit()": 2,
+    "@rta_generic_base/main.ts: NumberBox.%statInit()": 2,
+    "@rta_generic_base/main.ts: NumberBox.constructor()": 2,
+    "@rta_generic_base/main.ts: NumberBox.put(number)": 0
+   }
+  },
+  {
+   "fixture": "rta_generic_base",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_generic_base/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()",
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+    "@rta_generic_base/main.ts: %dflt.main()",
+    "@rta_generic_base/main.ts: Container.constructor()",
+    "@rta_generic_base/main.ts: Container.put(T)",
+    "@rta_generic_base/main.ts: NumberBox.%instInit()",
+    "@rta_generic_base/main.ts: NumberBox.constructor()",
+    "@rta_generic_base/main.ts: NumberBox.put(number)"
+   ],
+   "edges": [
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: NumberBox.put(number)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: NumberBox.constructor()"
+    ],
+    [
+     "@rta_generic_base/main.ts: NumberBox.constructor()",
+     "@rta_generic_base/main.ts: NumberBox.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)": 1,
+    "@rta_generic_base/main.ts: %dflt.main()": 1,
+    "@rta_generic_base/main.ts: Container.constructor()": 1,
+    "@rta_generic_base/main.ts: Container.put(T)": 1,
+    "@rta_generic_base/main.ts: NumberBox.%instInit()": 1,
+    "@rta_generic_base/main.ts: NumberBox.constructor()": 1,
+    "@rta_generic_base/main.ts: NumberBox.put(number)": 1
+   }
+  },
+  {
+   "fixture": "rta_generic_base",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()",
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+    "@rta_generic_base/main.ts: %dflt.main()",
+    "@rta_generic_base/main.ts: Container.%instInit()",
+    "@rta_generic_base/main.ts: Container.%statInit()",
+    "@rta_generic_base/main.ts: Container.constructor()",
+    "@rta_generic_base/main.ts: Container.put(T)",
+    "@rta_generic_base/main.ts: NumberBox.%instInit()",
+    "@rta_generic_base/main.ts: NumberBox.%statInit()",
+    "@rta_generic_base/main.ts: NumberBox.constructor()",
+    "@rta_generic_base/main.ts: NumberBox.put(number)"
+   ],
+   "edges": [
+    [
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)",
+     "@rta_generic_base/main.ts: NumberBox.put(number)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)"
+    ],
+    [
+     "@rta_generic_base/main.ts: %dflt.main()",
+     "@rta_generic_base/main.ts: NumberBox.constructor()"
+    ],
+    [
+     "@rta_generic_base/main.ts: NumberBox.constructor()",
+     "@rta_generic_base/main.ts: NumberBox.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_generic_base/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_generic_base/main.ts: %dflt.fill(@rta_generic_base/main.ts: Container<number>)": 0,
+    "@rta_generic_base/main.ts: %dflt.main()": 0,
+    "@rta_generic_base/main.ts: Container.%instInit()": 2,
+    "@rta_generic_base/main.ts: Container.%statInit()": 2,
+    "@rta_generic_base/main.ts: Container.constructor()": 2,
+    "@rta_generic_base/main.ts: Container.put(T)": 0,
+    "@rta_generic_base/main.ts: NumberBox.%instInit()": 2,
+    "@rta_generic_base/main.ts: NumberBox.%statInit()": 2,
+    "@rta_generic_base/main.ts: NumberBox.constructor()": 2,
+    "@rta_generic_base/main.ts: NumberBox.put(number)": 0
+   }
+  },
+  {
+   "fixture": "rta_namespace",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_namespace/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_namespace/main.ts: %dflt.main()",
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+    "@rta_namespace/main.ts: A.Base.greet()",
+    "@rta_namespace/main.ts: A.Impl.constructor()",
+    "@rta_namespace/main.ts: A.Impl.greet()",
+    "@rta_namespace/main.ts: B.Base.greet()",
+    "@rta_namespace/main.ts: B.Impl.constructor()",
+    "@rta_namespace/main.ts: B.Impl.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Base.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Base.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Impl.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_namespace/main.ts: %dflt.main()": 1,
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)": 1,
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)": 1,
+    "@rta_namespace/main.ts: A.Base.greet()": 1,
+    "@rta_namespace/main.ts: A.Impl.constructor()": 1,
+    "@rta_namespace/main.ts: A.Impl.greet()": 1,
+    "@rta_namespace/main.ts: B.Base.greet()": 1,
+    "@rta_namespace/main.ts: B.Impl.constructor()": 1,
+    "@rta_namespace/main.ts: B.Impl.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_namespace",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: %dflt.main()",
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: A.Base.%instInit()",
+    "@rta_namespace/main.ts: A.Base.%statInit()",
+    "@rta_namespace/main.ts: A.Base.constructor()",
+    "@rta_namespace/main.ts: A.Base.greet()",
+    "@rta_namespace/main.ts: A.Impl.%instInit()",
+    "@rta_namespace/main.ts: A.Impl.%statInit()",
+    "@rta_namespace/main.ts: A.Impl.constructor()",
+    "@rta_namespace/main.ts: A.Impl.greet()",
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: B.Base.%instInit()",
+    "@rta_namespace/main.ts: B.Base.%statInit()",
+    "@rta_namespace/main.ts: B.Base.constructor()",
+    "@rta_namespace/main.ts: B.Base.greet()",
+    "@rta_namespace/main.ts: B.Impl.%instInit()",
+    "@rta_namespace/main.ts: B.Impl.%statInit()",
+    "@rta_namespace/main.ts: B.Impl.constructor()",
+    "@rta_namespace/main.ts: B.Impl.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Base.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Base.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Impl.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: %dflt.main()": 0,
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)": 0,
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)": 0,
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: A.Base.%instInit()": 2,
+    "@rta_namespace/main.ts: A.Base.%statInit()": 2,
+    "@rta_namespace/main.ts: A.Base.constructor()": 2,
+    "@rta_namespace/main.ts: A.Base.greet()": 0,
+    "@rta_namespace/main.ts: A.Impl.%instInit()": 2,
+    "@rta_namespace/main.ts: A.Impl.%statInit()": 2,
+    "@rta_namespace/main.ts: A.Impl.constructor()": 2,
+    "@rta_namespace/main.ts: A.Impl.greet()": 0,
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: B.Base.%instInit()": 2,
+    "@rta_namespace/main.ts: B.Base.%statInit()": 2,
+    "@rta_namespace/main.ts: B.Base.constructor()": 2,
+    "@rta_namespace/main.ts: B.Base.greet()": 0,
+    "@rta_namespace/main.ts: B.Impl.%instInit()": 2,
+    "@rta_namespace/main.ts: B.Impl.%statInit()": 2,
+    "@rta_namespace/main.ts: B.Impl.constructor()": 2,
+    "@rta_namespace/main.ts: B.Impl.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_namespace",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_namespace/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: %dflt.main()",
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: A.Base.constructor()",
+    "@rta_namespace/main.ts: A.Base.greet()",
+    "@rta_namespace/main.ts: A.Impl.%instInit()",
+    "@rta_namespace/main.ts: A.Impl.constructor()",
+    "@rta_namespace/main.ts: A.Impl.greet()",
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: B.Base.constructor()",
+    "@rta_namespace/main.ts: B.Base.greet()",
+    "@rta_namespace/main.ts: B.Impl.%instInit()",
+    "@rta_namespace/main.ts: B.Impl.constructor()",
+    "@rta_namespace/main.ts: B.Impl.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: A.Impl.constructor()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: B.Impl.constructor()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: A.Impl.constructor()",
+     "@rta_namespace/main.ts: A.Impl.%instInit()"
+    ],
+    [
+     "@rta_namespace/main.ts: B.Impl.constructor()",
+     "@rta_namespace/main.ts: B.Impl.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_namespace/main.ts: %dflt.main()": 1,
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)": 1,
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)": 1,
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()": 1,
+    "@rta_namespace/main.ts: A.Base.constructor()": 1,
+    "@rta_namespace/main.ts: A.Base.greet()": 1,
+    "@rta_namespace/main.ts: A.Impl.%instInit()": 1,
+    "@rta_namespace/main.ts: A.Impl.constructor()": 1,
+    "@rta_namespace/main.ts: A.Impl.greet()": 1,
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()": 1,
+    "@rta_namespace/main.ts: B.Base.constructor()": 1,
+    "@rta_namespace/main.ts: B.Base.greet()": 1,
+    "@rta_namespace/main.ts: B.Impl.%instInit()": 1,
+    "@rta_namespace/main.ts: B.Impl.constructor()": 1,
+    "@rta_namespace/main.ts: B.Impl.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_namespace",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: %dflt.main()",
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: A.Base.%instInit()",
+    "@rta_namespace/main.ts: A.Base.%statInit()",
+    "@rta_namespace/main.ts: A.Base.constructor()",
+    "@rta_namespace/main.ts: A.Base.greet()",
+    "@rta_namespace/main.ts: A.Impl.%instInit()",
+    "@rta_namespace/main.ts: A.Impl.%statInit()",
+    "@rta_namespace/main.ts: A.Impl.constructor()",
+    "@rta_namespace/main.ts: A.Impl.greet()",
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()",
+    "@rta_namespace/main.ts: B.Base.%instInit()",
+    "@rta_namespace/main.ts: B.Base.%statInit()",
+    "@rta_namespace/main.ts: B.Base.constructor()",
+    "@rta_namespace/main.ts: B.Base.greet()",
+    "@rta_namespace/main.ts: B.Impl.%instInit()",
+    "@rta_namespace/main.ts: B.Impl.%statInit()",
+    "@rta_namespace/main.ts: B.Impl.constructor()",
+    "@rta_namespace/main.ts: B.Impl.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: A.Impl.constructor()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.main()",
+     "@rta_namespace/main.ts: B.Impl.constructor()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)",
+     "@rta_namespace/main.ts: A.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)",
+     "@rta_namespace/main.ts: B.Impl.greet()"
+    ],
+    [
+     "@rta_namespace/main.ts: A.Impl.constructor()",
+     "@rta_namespace/main.ts: A.Impl.%instInit()"
+    ],
+    [
+     "@rta_namespace/main.ts: B.Impl.constructor()",
+     "@rta_namespace/main.ts: B.Impl.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_namespace/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: %dflt.main()": 0,
+    "@rta_namespace/main.ts: %dflt.useA(@rta_namespace/main.ts: A.Base)": 0,
+    "@rta_namespace/main.ts: %dflt.useB(@rta_namespace/main.ts: B.Base)": 0,
+    "@rta_namespace/main.ts: A.%dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: A.Base.%instInit()": 2,
+    "@rta_namespace/main.ts: A.Base.%statInit()": 2,
+    "@rta_namespace/main.ts: A.Base.constructor()": 2,
+    "@rta_namespace/main.ts: A.Base.greet()": 0,
+    "@rta_namespace/main.ts: A.Impl.%instInit()": 2,
+    "@rta_namespace/main.ts: A.Impl.%statInit()": 2,
+    "@rta_namespace/main.ts: A.Impl.constructor()": 2,
+    "@rta_namespace/main.ts: A.Impl.greet()": 0,
+    "@rta_namespace/main.ts: B.%dflt.[static]%dflt()": 0,
+    "@rta_namespace/main.ts: B.Base.%instInit()": 2,
+    "@rta_namespace/main.ts: B.Base.%statInit()": 2,
+    "@rta_namespace/main.ts: B.Base.constructor()": 2,
+    "@rta_namespace/main.ts: B.Base.greet()": 0,
+    "@rta_namespace/main.ts: B.Impl.%instInit()": 2,
+    "@rta_namespace/main.ts: B.Impl.%statInit()": 2,
+    "@rta_namespace/main.ts: B.Impl.constructor()": 2,
+    "@rta_namespace/main.ts: B.Impl.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_unreachable",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_unreachable/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_unreachable/main.ts: %dflt.main()",
+    "@rta_unreachable/main.ts: %dflt.useBase()",
+    "@rta_unreachable/main.ts: Base.constructor()",
+    "@rta_unreachable/main.ts: Base.greet()",
+    "@rta_unreachable/main.ts: Ghost.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_unreachable/main.ts: %dflt.main()",
+     "@rta_unreachable/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Ghost.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unreachable/main.ts: %dflt.main()": 1,
+    "@rta_unreachable/main.ts: %dflt.useBase()": 1,
+    "@rta_unreachable/main.ts: Base.constructor()": 1,
+    "@rta_unreachable/main.ts: Base.greet()": 1,
+    "@rta_unreachable/main.ts: Ghost.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_unreachable",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()",
+    "@rta_unreachable/main.ts: %dflt.main()",
+    "@rta_unreachable/main.ts: %dflt.unreachable()",
+    "@rta_unreachable/main.ts: %dflt.useBase()",
+    "@rta_unreachable/main.ts: Base.%instInit()",
+    "@rta_unreachable/main.ts: Base.%statInit()",
+    "@rta_unreachable/main.ts: Base.constructor()",
+    "@rta_unreachable/main.ts: Base.greet()",
+    "@rta_unreachable/main.ts: Ghost.%instInit()",
+    "@rta_unreachable/main.ts: Ghost.%statInit()",
+    "@rta_unreachable/main.ts: Ghost.constructor()",
+    "@rta_unreachable/main.ts: Ghost.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_unreachable/main.ts: %dflt.main()",
+     "@rta_unreachable/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.unreachable()",
+     "@rta_unreachable/main.ts: Ghost.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Ghost.greet()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_unreachable/main.ts: %dflt.main()": 0,
+    "@rta_unreachable/main.ts: %dflt.unreachable()": 0,
+    "@rta_unreachable/main.ts: %dflt.useBase()": 0,
+    "@rta_unreachable/main.ts: Base.%instInit()": 2,
+    "@rta_unreachable/main.ts: Base.%statInit()": 2,
+    "@rta_unreachable/main.ts: Base.constructor()": 2,
+    "@rta_unreachable/main.ts: Base.greet()": 0,
+    "@rta_unreachable/main.ts: Ghost.%instInit()": 2,
+    "@rta_unreachable/main.ts: Ghost.%statInit()": 2,
+    "@rta_unreachable/main.ts: Ghost.constructor()": 2,
+    "@rta_unreachable/main.ts: Ghost.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_unreachable",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_unreachable/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()",
+    "@rta_unreachable/main.ts: %dflt.main()",
+    "@rta_unreachable/main.ts: %dflt.useBase()",
+    "@rta_unreachable/main.ts: Base.%instInit()",
+    "@rta_unreachable/main.ts: Base.constructor()",
+    "@rta_unreachable/main.ts: Base.greet()",
+    "@rta_unreachable/main.ts: Ghost.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_unreachable/main.ts: %dflt.main()",
+     "@rta_unreachable/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: Base.constructor()",
+     "@rta_unreachable/main.ts: Base.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_unreachable/main.ts: %dflt.main()": 1,
+    "@rta_unreachable/main.ts: %dflt.useBase()": 1,
+    "@rta_unreachable/main.ts: Base.%instInit()": 1,
+    "@rta_unreachable/main.ts: Base.constructor()": 1,
+    "@rta_unreachable/main.ts: Base.greet()": 1,
+    "@rta_unreachable/main.ts: Ghost.greet()": 1
+   }
+  },
+  {
+   "fixture": "rta_unreachable",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()",
+    "@rta_unreachable/main.ts: %dflt.main()",
+    "@rta_unreachable/main.ts: %dflt.unreachable()",
+    "@rta_unreachable/main.ts: %dflt.useBase()",
+    "@rta_unreachable/main.ts: Base.%instInit()",
+    "@rta_unreachable/main.ts: Base.%statInit()",
+    "@rta_unreachable/main.ts: Base.constructor()",
+    "@rta_unreachable/main.ts: Base.greet()",
+    "@rta_unreachable/main.ts: Ghost.%instInit()",
+    "@rta_unreachable/main.ts: Ghost.%statInit()",
+    "@rta_unreachable/main.ts: Ghost.constructor()",
+    "@rta_unreachable/main.ts: Ghost.greet()"
+   ],
+   "edges": [
+    [
+     "@rta_unreachable/main.ts: %dflt.main()",
+     "@rta_unreachable/main.ts: %dflt.useBase()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.unreachable()",
+     "@rta_unreachable/main.ts: Ghost.constructor()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.unreachable()",
+     "@rta_unreachable/main.ts: Ghost.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Base.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: %dflt.useBase()",
+     "@rta_unreachable/main.ts: Ghost.greet()"
+    ],
+    [
+     "@rta_unreachable/main.ts: Base.constructor()",
+     "@rta_unreachable/main.ts: Base.%instInit()"
+    ],
+    [
+     "@rta_unreachable/main.ts: Ghost.constructor()",
+     "@rta_unreachable/main.ts: Base.constructor()"
+    ],
+    [
+     "@rta_unreachable/main.ts: Ghost.constructor()",
+     "@rta_unreachable/main.ts: Ghost.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unreachable/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_unreachable/main.ts: %dflt.main()": 0,
+    "@rta_unreachable/main.ts: %dflt.unreachable()": 0,
+    "@rta_unreachable/main.ts: %dflt.useBase()": 0,
+    "@rta_unreachable/main.ts: Base.%instInit()": 2,
+    "@rta_unreachable/main.ts: Base.%statInit()": 2,
+    "@rta_unreachable/main.ts: Base.constructor()": 2,
+    "@rta_unreachable/main.ts: Base.greet()": 0,
+    "@rta_unreachable/main.ts: Ghost.%instInit()": 2,
+    "@rta_unreachable/main.ts: Ghost.%statInit()": 2,
+    "@rta_unreachable/main.ts: Ghost.constructor()": 2,
+    "@rta_unreachable/main.ts: Ghost.greet()": 0
+   }
+  },
+  {
+   "fixture": "rta_unresolved",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)",
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "edges": [
+    [
+     "@rta_unresolved/main.ts: %dflt.main()",
+     "@rta_unresolved/main.ts: %dflt.callUnknown(any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)": 1,
+    "@rta_unresolved/main.ts: %dflt.main()": 1
+   }
+  },
+  {
+   "fixture": "rta_unresolved",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()",
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)",
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "edges": [
+    [
+     "@rta_unresolved/main.ts: %dflt.main()",
+     "@rta_unresolved/main.ts: %dflt.callUnknown(any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)": 0,
+    "@rta_unresolved/main.ts: %dflt.main()": 0
+   }
+  },
+  {
+   "fixture": "rta_unresolved",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()",
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)",
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "edges": [
+    [
+     "@rta_unresolved/main.ts: %dflt.main()",
+     "@rta_unresolved/main.ts: %dflt.callUnknown(any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)": 1,
+    "@rta_unresolved/main.ts: %dflt.main()": 1
+   }
+  },
+  {
+   "fixture": "rta_unresolved",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()",
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)",
+    "@rta_unresolved/main.ts: %dflt.main()"
+   ],
+   "edges": [
+    [
+     "@rta_unresolved/main.ts: %dflt.main()",
+     "@rta_unresolved/main.ts: %dflt.callUnknown(any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@rta_unresolved/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_unresolved/main.ts: %dflt.callUnknown(any)": 0,
+    "@rta_unresolved/main.ts: %dflt.main()": 0
+   }
+  },
+  {
+   "fixture": "rta_array",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_array/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_array/main.ts: %dflt.main()",
+    "@rta_array/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_array/main.ts: %dflt.main()",
+     "@rta_array/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_array/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_array/main.ts: %dflt.main()": 1,
+    "@rta_array/main.ts: %dflt.useArray()": 1
+   }
+  },
+  {
+   "fixture": "rta_array",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_array/main.ts: %dflt.[static]%dflt()",
+    "@rta_array/main.ts: %dflt.main()",
+    "@rta_array/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_array/main.ts: %dflt.main()",
+     "@rta_array/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_array/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_array/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_array/main.ts: %dflt.main()": 0,
+    "@rta_array/main.ts: %dflt.useArray()": 0
+   }
+  },
+  {
+   "fixture": "rta_array",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_array/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_array/main.ts: %dflt.[static]%dflt()",
+    "@rta_array/main.ts: %dflt.main()",
+    "@rta_array/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_array/main.ts: %dflt.main()",
+     "@rta_array/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_array/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_array/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_array/main.ts: %dflt.main()": 1,
+    "@rta_array/main.ts: %dflt.useArray()": 1
+   }
+  },
+  {
+   "fixture": "rta_array",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_array/main.ts: %dflt.[static]%dflt()",
+    "@rta_array/main.ts: %dflt.main()",
+    "@rta_array/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_array/main.ts: %dflt.main()",
+     "@rta_array/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_array/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_array/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_array/main.ts: %dflt.main()": 0,
+    "@rta_array/main.ts: %dflt.useArray()": 0
+   }
+  },
+  {
+   "fixture": "rta_container",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@rta_container/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_container/main.ts: %dflt.handler()",
+    "@rta_container/main.ts: %dflt.main()",
+    "@rta_container/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_container/main.ts: %dflt.main()",
+     "@rta_container/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@rta_container/main.ts: %dflt.handler()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_container/main.ts: %dflt.handler()": 1,
+    "@rta_container/main.ts: %dflt.main()": 1,
+    "@rta_container/main.ts: %dflt.useArray()": 1
+   }
+  },
+  {
+   "fixture": "rta_container",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_container/main.ts: %dflt.[static]%dflt()",
+    "@rta_container/main.ts: %dflt.%AM0()",
+    "@rta_container/main.ts: %dflt.handler()",
+    "@rta_container/main.ts: %dflt.main()",
+    "@rta_container/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_container/main.ts: %dflt.main()",
+     "@rta_container/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@rta_container/main.ts: %dflt.handler()"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_container/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_container/main.ts: %dflt.%AM0()": 4,
+    "@rta_container/main.ts: %dflt.handler()": 0,
+    "@rta_container/main.ts: %dflt.main()": 0,
+    "@rta_container/main.ts: %dflt.useArray()": 0
+   }
+  },
+  {
+   "fixture": "rta_container",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@rta_container/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_container/main.ts: %dflt.[static]%dflt()",
+    "@rta_container/main.ts: %dflt.main()",
+    "@rta_container/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_container/main.ts: %dflt.main()",
+     "@rta_container/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_container/main.ts: %dflt.[static]%dflt()": 1,
+    "@rta_container/main.ts: %dflt.main()": 1,
+    "@rta_container/main.ts: %dflt.useArray()": 1
+   }
+  },
+  {
+   "fixture": "rta_container",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es5.d.ts: Array.push(T[])",
+    "@rta_container/main.ts: %dflt.[static]%dflt()",
+    "@rta_container/main.ts: %dflt.%AM0()",
+    "@rta_container/main.ts: %dflt.handler()",
+    "@rta_container/main.ts: %dflt.main()",
+    "@rta_container/main.ts: %dflt.useArray()"
+   ],
+   "edges": [
+    [
+     "@rta_container/main.ts: %dflt.main()",
+     "@rta_container/main.ts: %dflt.useArray()"
+    ],
+    [
+     "@rta_container/main.ts: %dflt.useArray()",
+     "@built-in/lib.es5.d.ts: Array.push(T[])"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es5.d.ts: Array.push(T[])": 1,
+    "@rta_container/main.ts: %dflt.[static]%dflt()": 0,
+    "@rta_container/main.ts: %dflt.%AM0()": 4,
+    "@rta_container/main.ts: %dflt.handler()": 0,
+    "@rta_container/main.ts: %dflt.main()": 0,
+    "@rta_container/main.ts: %dflt.useArray()": 0
+   }
+  },
+  {
+   "fixture": "recursive",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@recursive/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@recursive/main.ts: %dflt.main()",
+    "@recursive/main.ts: %dflt.re()"
+   ],
+   "edges": [
+    [
+     "@recursive/main.ts: %dflt.main()",
+     "@recursive/main.ts: %dflt.re()"
+    ],
+    [
+     "@recursive/main.ts: %dflt.re()",
+     "@recursive/main.ts: %dflt.re()"
+    ]
+   ],
+   "nodeKinds": {
+    "@recursive/main.ts: %dflt.main()": 1,
+    "@recursive/main.ts: %dflt.re()": 1
+   }
+  },
+  {
+   "fixture": "recursive",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@recursive/main.ts: %dflt.[static]%dflt()",
+    "@recursive/main.ts: %dflt.main()",
+    "@recursive/main.ts: %dflt.re()"
+   ],
+   "edges": [
+    [
+     "@recursive/main.ts: %dflt.main()",
+     "@recursive/main.ts: %dflt.re()"
+    ],
+    [
+     "@recursive/main.ts: %dflt.re()",
+     "@recursive/main.ts: %dflt.re()"
+    ]
+   ],
+   "nodeKinds": {
+    "@recursive/main.ts: %dflt.[static]%dflt()": 0,
+    "@recursive/main.ts: %dflt.main()": 0,
+    "@recursive/main.ts: %dflt.re()": 0
+   }
+  },
+  {
+   "fixture": "recursive",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@recursive/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@recursive/main.ts: %dflt.[static]%dflt()",
+    "@recursive/main.ts: %dflt.main()",
+    "@recursive/main.ts: %dflt.re()"
+   ],
+   "edges": [
+    [
+     "@recursive/main.ts: %dflt.main()",
+     "@recursive/main.ts: %dflt.re()"
+    ],
+    [
+     "@recursive/main.ts: %dflt.re()",
+     "@recursive/main.ts: %dflt.re()"
+    ]
+   ],
+   "nodeKinds": {
+    "@recursive/main.ts: %dflt.[static]%dflt()": 1,
+    "@recursive/main.ts: %dflt.main()": 1,
+    "@recursive/main.ts: %dflt.re()": 1
+   }
+  },
+  {
+   "fixture": "recursive",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@recursive/main.ts: %dflt.[static]%dflt()",
+    "@recursive/main.ts: %dflt.main()",
+    "@recursive/main.ts: %dflt.re()"
+   ],
+   "edges": [
+    [
+     "@recursive/main.ts: %dflt.main()",
+     "@recursive/main.ts: %dflt.re()"
+    ],
+    [
+     "@recursive/main.ts: %dflt.re()",
+     "@recursive/main.ts: %dflt.re()"
+    ]
+   ],
+   "nodeKinds": {
+    "@recursive/main.ts: %dflt.[static]%dflt()": 0,
+    "@recursive/main.ts: %dflt.main()": 0,
+    "@recursive/main.ts: %dflt.re()": 0
+   }
+  },
+  {
+   "fixture": "calltest",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@calltest/callTest1.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)",
+    "@calltest/callTest1.ts: %dflt.log()",
+    "@calltest/callTest1.ts: %dflt.main()",
+    "@calltest/callTest1.ts: Circle.constructor()",
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Dummy.constructor()",
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+     "@calltest/callTest1.ts: %dflt.log()"
+    ]
+   ],
+   "nodeKinds": {
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)": 1,
+    "@calltest/callTest1.ts: %dflt.log()": 1,
+    "@calltest/callTest1.ts: %dflt.main()": 1,
+    "@calltest/callTest1.ts: Circle.constructor()": 1,
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)": 1,
+    "@calltest/callTest1.ts: Dummy.constructor()": 1,
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)": 1
+   }
+  },
+  {
+   "fixture": "calltest",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()",
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)",
+    "@calltest/callTest1.ts: %dflt.log()",
+    "@calltest/callTest1.ts: %dflt.main()",
+    "@calltest/callTest1.ts: Circle.%instInit()",
+    "@calltest/callTest1.ts: Circle.%statInit()",
+    "@calltest/callTest1.ts: Circle.constructor()",
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Dummy.%instInit()",
+    "@calltest/callTest1.ts: Dummy.%statInit()",
+    "@calltest/callTest1.ts: Dummy.constructor()",
+    "@calltest/callTest1.ts: Rectangle.%instInit()",
+    "@calltest/callTest1.ts: Rectangle.%statInit()",
+    "@calltest/callTest1.ts: Rectangle.constructor()",
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Shape.%instInit()",
+    "@calltest/callTest1.ts: Shape.%statInit()",
+    "@calltest/callTest1.ts: Shape.constructor()",
+    "@calltest/callTest1.ts: Shape.draw(@calltest/callTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+     "@calltest/callTest1.ts: %dflt.log()"
+    ]
+   ],
+   "nodeKinds": {
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()": 0,
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)": 0,
+    "@calltest/callTest1.ts: %dflt.log()": 0,
+    "@calltest/callTest1.ts: %dflt.main()": 0,
+    "@calltest/callTest1.ts: Circle.%instInit()": 2,
+    "@calltest/callTest1.ts: Circle.%statInit()": 2,
+    "@calltest/callTest1.ts: Circle.constructor()": 2,
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)": 0,
+    "@calltest/callTest1.ts: Dummy.%instInit()": 2,
+    "@calltest/callTest1.ts: Dummy.%statInit()": 2,
+    "@calltest/callTest1.ts: Dummy.constructor()": 2,
+    "@calltest/callTest1.ts: Rectangle.%instInit()": 2,
+    "@calltest/callTest1.ts: Rectangle.%statInit()": 2,
+    "@calltest/callTest1.ts: Rectangle.constructor()": 2,
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)": 0,
+    "@calltest/callTest1.ts: Shape.%instInit()": 2,
+    "@calltest/callTest1.ts: Shape.%statInit()": 2,
+    "@calltest/callTest1.ts: Shape.constructor()": 2,
+    "@calltest/callTest1.ts: Shape.draw(@calltest/callTest1.ts: Dummy)": 4
+   }
+  },
+  {
+   "fixture": "calltest",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@calltest/callTest1.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()",
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)",
+    "@calltest/callTest1.ts: %dflt.log()",
+    "@calltest/callTest1.ts: %dflt.main()",
+    "@calltest/callTest1.ts: Circle.%instInit()",
+    "@calltest/callTest1.ts: Circle.constructor()",
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Dummy.%instInit()",
+    "@calltest/callTest1.ts: Dummy.constructor()",
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Shape.constructor()"
+   ],
+   "edges": [
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.constructor()"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Dummy.constructor()"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.constructor()",
+     "@calltest/callTest1.ts: Circle.%instInit()"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+     "@calltest/callTest1.ts: %dflt.log()"
+    ],
+    [
+     "@calltest/callTest1.ts: Dummy.constructor()",
+     "@calltest/callTest1.ts: Dummy.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()": 1,
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)": 1,
+    "@calltest/callTest1.ts: %dflt.log()": 1,
+    "@calltest/callTest1.ts: %dflt.main()": 1,
+    "@calltest/callTest1.ts: Circle.%instInit()": 1,
+    "@calltest/callTest1.ts: Circle.constructor()": 1,
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)": 1,
+    "@calltest/callTest1.ts: Dummy.%instInit()": 1,
+    "@calltest/callTest1.ts: Dummy.constructor()": 1,
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)": 1,
+    "@calltest/callTest1.ts: Shape.constructor()": 1
+   }
+  },
+  {
+   "fixture": "calltest",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()",
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)",
+    "@calltest/callTest1.ts: %dflt.log()",
+    "@calltest/callTest1.ts: %dflt.main()",
+    "@calltest/callTest1.ts: Circle.%instInit()",
+    "@calltest/callTest1.ts: Circle.%statInit()",
+    "@calltest/callTest1.ts: Circle.constructor()",
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Dummy.%instInit()",
+    "@calltest/callTest1.ts: Dummy.%statInit()",
+    "@calltest/callTest1.ts: Dummy.constructor()",
+    "@calltest/callTest1.ts: Rectangle.%instInit()",
+    "@calltest/callTest1.ts: Rectangle.%statInit()",
+    "@calltest/callTest1.ts: Rectangle.constructor()",
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)",
+    "@calltest/callTest1.ts: Shape.%instInit()",
+    "@calltest/callTest1.ts: Shape.%statInit()",
+    "@calltest/callTest1.ts: Shape.constructor()",
+    "@calltest/callTest1.ts: Shape.draw(@calltest/callTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.constructor()"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)"
+    ],
+    [
+     "@calltest/callTest1.ts: %dflt.main()",
+     "@calltest/callTest1.ts: Dummy.constructor()"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.constructor()",
+     "@calltest/callTest1.ts: Circle.%instInit()"
+    ],
+    [
+     "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)",
+     "@calltest/callTest1.ts: %dflt.log()"
+    ],
+    [
+     "@calltest/callTest1.ts: Dummy.constructor()",
+     "@calltest/callTest1.ts: Dummy.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@calltest/callTest1.ts: %dflt.[static]%dflt()": 0,
+    "@calltest/callTest1.ts: %dflt.id(@calltest/callTest1.ts: Shape)": 0,
+    "@calltest/callTest1.ts: %dflt.log()": 0,
+    "@calltest/callTest1.ts: %dflt.main()": 0,
+    "@calltest/callTest1.ts: Circle.%instInit()": 2,
+    "@calltest/callTest1.ts: Circle.%statInit()": 2,
+    "@calltest/callTest1.ts: Circle.constructor()": 2,
+    "@calltest/callTest1.ts: Circle.draw(@calltest/callTest1.ts: Dummy)": 0,
+    "@calltest/callTest1.ts: Dummy.%instInit()": 2,
+    "@calltest/callTest1.ts: Dummy.%statInit()": 2,
+    "@calltest/callTest1.ts: Dummy.constructor()": 2,
+    "@calltest/callTest1.ts: Rectangle.%instInit()": 2,
+    "@calltest/callTest1.ts: Rectangle.%statInit()": 2,
+    "@calltest/callTest1.ts: Rectangle.constructor()": 2,
+    "@calltest/callTest1.ts: Rectangle.draw(@calltest/callTest1.ts: Dummy)": 0,
+    "@calltest/callTest1.ts: Shape.%instInit()": 2,
+    "@calltest/callTest1.ts: Shape.%statInit()": 2,
+    "@calltest/callTest1.ts: Shape.constructor()": 2,
+    "@calltest/callTest1.ts: Shape.draw(@calltest/callTest1.ts: Dummy)": 4
+   }
+  },
+  {
+   "fixture": "thisPtrTest",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ]
+   ],
+   "nodeKinds": {
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)": 1
+   }
+  },
+  {
+   "fixture": "thisPtrTest",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()",
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%statInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%statInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ]
+   ],
+   "nodeKinds": {
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%statInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%statInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)": 3,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)": 0
+   }
+  },
+  {
+   "fixture": "thisPtrTest",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()",
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()": 1,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)": 1
+   }
+  },
+  {
+   "fixture": "thisPtrTest",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()",
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%statInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%statInit()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()",
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+   ],
+   "edges": [
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: %dflt.main()",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()",
+     "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()"
+    ],
+    [
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)",
+     "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.[static]%dflt()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: %dflt.main()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%instInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.%statInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Dummy.constructor()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%instInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.%statInit()": 2,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.constructor(@thisPtrTest/thisPtrTest1.ts: Dummy)": 3,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.getD()": 0,
+    "@thisPtrTest/thisPtrTest1.ts: Sharp.setD(@thisPtrTest/thisPtrTest1.ts: Dummy)": 0
+   }
+  },
+  {
+   "fixture": "aliasDuplication",
+   "algorithm": "cha",
+   "mode": "entries",
+   "entries": [
+    "@aliasDuplication/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@aliasDuplication/main.ts: %dflt.main()",
+    "@aliasDuplication/main.ts: App.constructor()",
+    "@aliasDuplication/main.ts: App.run()",
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)",
+    "@aliasDuplication/main.ts: CommonInterface.release()"
+   ],
+   "edges": [
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.run()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.release()"
+    ]
+   ],
+   "nodeKinds": {
+    "@aliasDuplication/main.ts: %dflt.main()": 1,
+    "@aliasDuplication/main.ts: App.constructor()": 1,
+    "@aliasDuplication/main.ts: App.run()": 1,
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)": 1,
+    "@aliasDuplication/main.ts: CommonInterface.release()": 1
+   }
+  },
+  {
+   "fixture": "aliasDuplication",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()",
+    "@aliasDuplication/main.ts: %dflt.main()",
+    "@aliasDuplication/main.ts: App.%instInit()",
+    "@aliasDuplication/main.ts: App.%statInit()",
+    "@aliasDuplication/main.ts: App.constructor()",
+    "@aliasDuplication/main.ts: App.run()",
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()",
+    "@aliasDuplication/main.ts: CommonInterface.%statInit()",
+    "@aliasDuplication/main.ts: CommonInterface.constructor()",
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)",
+    "@aliasDuplication/main.ts: CommonInterface.release()"
+   ],
+   "edges": [
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.run()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.release()"
+    ]
+   ],
+   "nodeKinds": {
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()": 0,
+    "@aliasDuplication/main.ts: %dflt.main()": 0,
+    "@aliasDuplication/main.ts: App.%instInit()": 2,
+    "@aliasDuplication/main.ts: App.%statInit()": 2,
+    "@aliasDuplication/main.ts: App.constructor()": 2,
+    "@aliasDuplication/main.ts: App.run()": 0,
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.%statInit()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.constructor()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)": 0,
+    "@aliasDuplication/main.ts: CommonInterface.release()": 0
+   }
+  },
+  {
+   "fixture": "aliasDuplication",
+   "algorithm": "rta",
+   "mode": "entries",
+   "entries": [
+    "@aliasDuplication/main.ts: %dflt.main()"
+   ],
+   "nodes": [
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()",
+    "@aliasDuplication/main.ts: %dflt.main()",
+    "@aliasDuplication/main.ts: App.%instInit()",
+    "@aliasDuplication/main.ts: App.constructor()",
+    "@aliasDuplication/main.ts: App.run()",
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()",
+    "@aliasDuplication/main.ts: CommonInterface.constructor()",
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)",
+    "@aliasDuplication/main.ts: CommonInterface.release()"
+   ],
+   "edges": [
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.constructor()"
+    ],
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.run()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.%instInit()",
+     "@aliasDuplication/main.ts: CommonInterface.constructor()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.constructor()",
+     "@aliasDuplication/main.ts: App.%instInit()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.release()"
+    ],
+    [
+     "@aliasDuplication/main.ts: CommonInterface.constructor()",
+     "@aliasDuplication/main.ts: CommonInterface.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()": 1,
+    "@aliasDuplication/main.ts: %dflt.main()": 1,
+    "@aliasDuplication/main.ts: App.%instInit()": 1,
+    "@aliasDuplication/main.ts: App.constructor()": 1,
+    "@aliasDuplication/main.ts: App.run()": 1,
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()": 1,
+    "@aliasDuplication/main.ts: CommonInterface.constructor()": 1,
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)": 1,
+    "@aliasDuplication/main.ts: CommonInterface.release()": 1
+   }
+  },
+  {
+   "fixture": "aliasDuplication",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()",
+    "@aliasDuplication/main.ts: %dflt.main()",
+    "@aliasDuplication/main.ts: App.%instInit()",
+    "@aliasDuplication/main.ts: App.%statInit()",
+    "@aliasDuplication/main.ts: App.constructor()",
+    "@aliasDuplication/main.ts: App.run()",
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()",
+    "@aliasDuplication/main.ts: CommonInterface.%statInit()",
+    "@aliasDuplication/main.ts: CommonInterface.constructor()",
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)",
+    "@aliasDuplication/main.ts: CommonInterface.release()"
+   ],
+   "edges": [
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.constructor()"
+    ],
+    [
+     "@aliasDuplication/main.ts: %dflt.main()",
+     "@aliasDuplication/main.ts: App.run()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.%instInit()",
+     "@aliasDuplication/main.ts: CommonInterface.constructor()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.constructor()",
+     "@aliasDuplication/main.ts: App.%instInit()"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)"
+    ],
+    [
+     "@aliasDuplication/main.ts: App.run()",
+     "@aliasDuplication/main.ts: CommonInterface.release()"
+    ],
+    [
+     "@aliasDuplication/main.ts: CommonInterface.constructor()",
+     "@aliasDuplication/main.ts: CommonInterface.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@aliasDuplication/main.ts: %dflt.[static]%dflt()": 0,
+    "@aliasDuplication/main.ts: %dflt.main()": 0,
+    "@aliasDuplication/main.ts: App.%instInit()": 2,
+    "@aliasDuplication/main.ts: App.%statInit()": 2,
+    "@aliasDuplication/main.ts: App.constructor()": 2,
+    "@aliasDuplication/main.ts: App.run()": 0,
+    "@aliasDuplication/main.ts: CommonInterface.%instInit()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.%statInit()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.constructor()": 2,
+    "@aliasDuplication/main.ts: CommonInterface.getCurrentController(string)": 0,
+    "@aliasDuplication/main.ts: CommonInterface.release()": 0
+   }
+  },
+  {
+   "fixture": "simpleCall",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@simpleCall/simpleCallTest.ts: %dflt.[static]%dflt()",
+    "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+    "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)",
+    "@simpleCall/simpleCallTest.ts: Animal.%instInit()",
+    "@simpleCall/simpleCallTest.ts: Animal.%statInit()",
+    "@simpleCall/simpleCallTest.ts: Animal.constructor()",
+    "@simpleCall/simpleCallTest.ts: Eye.%instInit()",
+    "@simpleCall/simpleCallTest.ts: Eye.%statInit()",
+    "@simpleCall/simpleCallTest.ts: Eye.constructor()"
+   ],
+   "edges": [
+    [
+     "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+     "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)"
+    ]
+   ],
+   "nodeKinds": {
+    "@simpleCall/simpleCallTest.ts: %dflt.[static]%dflt()": 0,
+    "@simpleCall/simpleCallTest.ts: %dflt.foo()": 0,
+    "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)": 0,
+    "@simpleCall/simpleCallTest.ts: Animal.%instInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Animal.%statInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Animal.constructor()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.%instInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.%statInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.constructor()": 2
+   }
+  },
+  {
+   "fixture": "simpleCall",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@simpleCall/simpleCallTest.ts: %dflt.[static]%dflt()",
+    "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+    "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)",
+    "@simpleCall/simpleCallTest.ts: Animal.%instInit()",
+    "@simpleCall/simpleCallTest.ts: Animal.%statInit()",
+    "@simpleCall/simpleCallTest.ts: Animal.constructor()",
+    "@simpleCall/simpleCallTest.ts: Eye.%instInit()",
+    "@simpleCall/simpleCallTest.ts: Eye.%statInit()",
+    "@simpleCall/simpleCallTest.ts: Eye.constructor()"
+   ],
+   "edges": [
+    [
+     "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+     "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)"
+    ],
+    [
+     "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+     "@simpleCall/simpleCallTest.ts: Animal.constructor()"
+    ],
+    [
+     "@simpleCall/simpleCallTest.ts: %dflt.foo()",
+     "@simpleCall/simpleCallTest.ts: Eye.constructor()"
+    ],
+    [
+     "@simpleCall/simpleCallTest.ts: Animal.constructor()",
+     "@simpleCall/simpleCallTest.ts: Animal.%instInit()"
+    ],
+    [
+     "@simpleCall/simpleCallTest.ts: Eye.constructor()",
+     "@simpleCall/simpleCallTest.ts: Eye.%instInit()"
+    ]
+   ],
+   "nodeKinds": {
+    "@simpleCall/simpleCallTest.ts: %dflt.[static]%dflt()": 0,
+    "@simpleCall/simpleCallTest.ts: %dflt.foo()": 0,
+    "@simpleCall/simpleCallTest.ts: %dflt.getMe(@simpleCall/simpleCallTest.ts: Animal)": 0,
+    "@simpleCall/simpleCallTest.ts: Animal.%instInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Animal.%statInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Animal.constructor()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.%instInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.%statInit()": 2,
+    "@simpleCall/simpleCallTest.ts: Eye.constructor()": 2
+   }
+  },
+  {
+   "fixture": "funPtrTest1",
+   "algorithm": "cha",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)",
+    "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)",
+    "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)",
+    "@built-in/lib.es5.d.ts: CallableFunction.call(@built-in/lib.es5.d.ts: CallableFunction.%AM2(T, A), T, A extends any[])",
+    "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])",
+    "@built-in/lib.es5.d.ts: NewableFunction.call(ConstructorType, T, A extends any[])",
+    "@built-in/lib.es5.d.ts: String.toString()",
+    "@funPtrTest1/fnPtrTest1.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any)",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM1$foo()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.testlocal(any)",
+    "@funPtrTest1/fnPtrTest2.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%statInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%instInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%statInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.constructor()",
+    "@funPtrTest1/fnPtrTest3.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM0(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM1(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM2()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM3(@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM4()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM5(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM6()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM7()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM8(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.[static]foo()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%instInit()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%statInit()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.f()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.g()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.f()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.g()",
+    "@funPtrTest1/fnPtrTest4.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.s()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()"
+   ],
+   "edges": [
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM1$foo()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()",
+     "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+     "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@built-in/lib.es5.d.ts: CallableFunction.call(@built-in/lib.es5.d.ts: CallableFunction.%AM2(T, A), T, A extends any[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@built-in/lib.es5.d.ts: NewableFunction.call(ConstructorType, T, A extends any[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()",
+     "@built-in/lib.es5.d.ts: String.toString()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)": 1,
+    "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)": 1,
+    "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)": 1,
+    "@built-in/lib.es5.d.ts: CallableFunction.call(@built-in/lib.es5.d.ts: CallableFunction.%AM2(T, A), T, A extends any[])": 1,
+    "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])": 1,
+    "@built-in/lib.es5.d.ts: NewableFunction.call(ConstructorType, T, A extends any[])": 1,
+    "@built-in/lib.es5.d.ts: String.toString()": 1,
+    "@funPtrTest1/fnPtrTest1.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any)": 4,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM1$foo()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.testlocal(any)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.constructor()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM0(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM1(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM2()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM3(@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM4()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM5(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM6()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM7()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM8(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.[static]foo()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)": 3,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.f()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.g()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.f()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.g()": 4,
+    "@funPtrTest1/fnPtrTest4.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.s()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()": 0
+   }
+  },
+  {
+   "fixture": "funPtrTest1",
+   "algorithm": "rta",
+   "mode": "whole",
+   "entries": [],
+   "nodes": [
+    "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)",
+    "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)",
+    "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)",
+    "@built-in/lib.es5.d.ts: CallableFunction.call(@built-in/lib.es5.d.ts: CallableFunction.%AM2(T, A), T, A extends any[])",
+    "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])",
+    "@built-in/lib.es5.d.ts: NewableFunction.call(ConstructorType, T, A extends any[])",
+    "@built-in/lib.es5.d.ts: String.toString()",
+    "@funPtrTest1/fnPtrTest1.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any)",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM1$foo()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()",
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.testlocal(any)",
+    "@funPtrTest1/fnPtrTest2.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%statInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%instInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%statInit()",
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.constructor()",
+    "@funPtrTest1/fnPtrTest3.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM0(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM1(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM2()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM3(@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM4()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM5(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM6()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM7()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM8(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.[static]foo()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%instInit()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%statInit()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.f()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.g()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.f()",
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.g()",
+    "@funPtrTest1/fnPtrTest4.ts: %dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.[static]%dflt()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.s()",
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()"
+   ],
+   "edges": [
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()",
+     "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()",
+     "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+     "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()",
+     "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.[static]foo()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()",
+     "@built-in/lib.es5.d.ts: String.toString()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)",
+     "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%instInit()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()"
+    ],
+    [
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()",
+     "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)"
+    ]
+   ],
+   "nodeKinds": {
+    "@built-in/lib.es2015.collection.d.ts: Set.forEach(@built-in/lib.es2015.collection.d.ts: Set.%AM0(T, T, @built-in/lib.es2015.collection.d.ts: Set<T>), any)": 1,
+    "@built-in/lib.es2015.collection.d.ts: SetConstructor.construct-signature(readonly T = any[]|null)": 1,
+    "@built-in/lib.es5.d.ts: Array.forEach(@built-in/lib.es5.d.ts: Array.%AM4(T, number, T[]), any)": 1,
+    "@built-in/lib.es5.d.ts: CallableFunction.call(@built-in/lib.es5.d.ts: CallableFunction.%AM2(T, A), T, A extends any[])": 1,
+    "@built-in/lib.es5.d.ts: Function.call(@built-in/lib.es5.d.ts: Function, any, any[])": 1,
+    "@built-in/lib.es5.d.ts: NewableFunction.call(ConstructorType, T, A extends any[])": 1,
+    "@built-in/lib.es5.d.ts: String.toString()": 1,
+    "@funPtrTest1/fnPtrTest1.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any)": 4,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM1$foo()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM2$main(any)": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.foo(@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.%AM0(any))": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest1.ts: FnPtrTest1.%dflt.testlocal(any)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.%AM0$main([foo], number)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.getArr(number[])": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.gfun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%AM0$fooFun(@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.constructor()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.fooFun()": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Foo.handleNum(number)": 0,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest2.ts: AnoTest.Fru.constructor()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM0(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM1(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM2()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM3(@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM4()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM5(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM6()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM7()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM8(number)": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.%AM9$main([m], number)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.id(T)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.%dflt.times2(number)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.[static]foo()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%instInit()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.%statInit()": 2,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.bar()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.constructor(string)": 3,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.f()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.g()": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.MyStruct.gen(T)": 0,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.f()": 4,
+    "@funPtrTest1/fnPtrTest3.ts: FnPtrTest3.Trait.g()": 4,
+    "@funPtrTest1/fnPtrTest4.ts: %dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.[static]%dflt()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM0$setTime()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.%AM1$setTime()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.A()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.B()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func1(any, any, any)": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.func2(any, any)": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.main()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.s()": 0,
+    "@funPtrTest1/fnPtrTest4.ts: FnPtrTest4.%dflt.setTime()": 0
+   }
+  }
+ ]
+}

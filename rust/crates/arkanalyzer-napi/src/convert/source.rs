@@ -1,3 +1,16 @@
+// Copyright (c) 2026 Huawei Device Co., Ltd.
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 use arkanalyzer::Scene;
 use napi_derive::napi;
 
@@ -36,7 +49,7 @@ pub struct DiagnosticDto {
     pub message: String,
 }
 
-pub fn import_dto(reg: &arkanalyzer::common::registry::Registry, info: &arkanalyzer::model::ark_import::ImportInfo) -> ImportDto {
+pub fn import_dto(reg: &arkanalyzer_core::registry::Registry, info: &arkanalyzer::model::ark_import::ImportInfo) -> ImportDto {
     let _ = reg;
     ImportDto {
         name: info.get_import_clause_name().to_string(),
@@ -49,10 +62,10 @@ pub fn import_dto(reg: &arkanalyzer::common::registry::Registry, info: &arkanaly
     }
 }
 
-pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo, reg: &arkanalyzer_core::common::registry::Registry) -> ExportDto {
+pub fn export_dto(info: &arkanalyzer::model::ark_export::ExportInfo, reg: &arkanalyzer_core::registry::Registry) -> ExportDto {
     use arkanalyzer::model::ark_export::ExportRef;
     let (kind, name) = match info.ark_export.as_ref() {
-        Some(ExportRef::Local(name)) => ("local".to_string(), name.clone()),
+        Some(ExportRef::Local(name)) => ("local".to_string(), name.to_string()),
         Some(ExportRef::Class(id)) => (
             "class".to_string(),
             reg.class_sig_canonicalizer.get_model(*id as usize).map(|class| class.get_name(reg)).unwrap_or_default(),

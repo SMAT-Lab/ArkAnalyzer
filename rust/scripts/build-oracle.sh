@@ -1,28 +1,42 @@
 #!/usr/bin/env bash
+#
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 # Build a reproducible TypeScript oracle from a pinned mainline commit.
 #
 # The oracle is the TS side of every IR parity check (roadmap §3.2 C1, decision D7):
 # it must come from a pinned `arkanalyzer-master` commit, never from a checked-in
-# build artifact. `rust/oracle.lock` records the commit and the hash of the emitted
+# build artifact. `rust/oracle.lock.json` records the commit and the hash of the emitted
 # tree so a drifting toolchain shows up as a hash mismatch instead of a silent diff.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$script_dir/../.." && pwd)"
-lock="$root/rust/oracle.lock"
+lock="$root/rust/oracle.lock.json"
 cache_parent="$root/rust/target/oracle"
 
 usage() {
     cat <<'EOF'
 usage: build-oracle.sh [options]
 
-  --commit <rev>    mainline revision to build (default: rust/oracle.lock, else master)
+  --commit <rev>    mainline revision to build (default: rust/oracle.lock.json, else master)
   --repo <path>     mainline checkout (default: $ARKANALYZER_MAINLINE, then ../arkanalyzer-master, then this repo)
   --out <dir>       cache directory (default: rust/target/oracle/<short-sha>)
   --print-root      ensure the oracle is built and print its root (contains lib/)
   --print-resources print the corpus directory names of the pinned commit
-  --check           build if needed, then compare against rust/oracle.lock
-  --write-lock      rewrite rust/oracle.lock from the current build
+  --check           build if needed, then compare against rust/oracle.lock.json
+  --write-lock      rewrite rust/oracle.lock.json from the current build
   --force           rebuild even when the cache is warm
   --quiet           only print warnings and errors
 
@@ -85,7 +99,7 @@ hash_files_stdin() {
 }
 
 lock_field() {
-    # lock_field <key>: read a top-level string field from oracle.lock
+    # lock_field <key>: read a top-level string field from oracle.lock.json
     [ -f "$lock" ] || return 0
     sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\{0,1\}\([^\",}]*\)\"\{0,1\}.*/\1/p" "$lock" | head -1
 }
